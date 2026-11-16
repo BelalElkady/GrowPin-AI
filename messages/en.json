@@ -18,7 +18,22 @@
   "auth": {
     "signIn": "Sign in",
     "signUp": "Sign up",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "signInTitle": "Welcome back",
+    "signInSubtitle": "Sign in to your workspace",
+    "signUpTitle": "Create your account",
+    "signUpSubtitle": "Start managing your agency with GrowPin",
+    "fullName": "Full name",
+    "email": "Email",
+    "password": "Password",
+    "passwordHint": "At least 8 characters",
+    "submitSignIn": "Sign in",
+    "submitSignUp": "Create account",
+    "continueWithGoogle": "Continue with Google",
+    "or": "or",
+    "noAccount": "Don't have an account?",
+    "haveAccount": "Already have an account?",
+    "appPlaceholder": "Your workspace"
   },
   "nav": {
     "home": "Home",
@@ -56,7 +71,10 @@
     "invitation_email_mismatch": "This invitation was sent to a different email address.",
     "email_unconfirmed": "Please confirm your email address first.",
     "last_owner": "An agency must keep at least one owner.",
-    "unknown": "Something went wrong. Please try again."
+    "unknown": "Something went wrong. Please try again.",
+    "invalid_credentials": "The email or password is incorrect.",
+    "email_taken": "An account with this email already exists.",
+    "weak_password": "Please choose a password with at least 8 characters."
   },
   "soon": {
     "title": "Coming soon",

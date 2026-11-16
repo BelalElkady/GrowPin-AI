@@ -1,13 +1,13 @@
 import type { NextRequest } from "next/server";
 import createIntlMiddleware from "next-intl/middleware";
 import { routing } from "@/i18n/routing";
+import { updateSession } from "@/lib/supabase/proxy";
 
 const intlMiddleware = createIntlMiddleware(routing);
 
-// Compose further steps (e.g. Supabase session refresh) after the intl step:
-// run `intlMiddleware(request)` first, then pass its response to the next step.
 export async function proxy(request: NextRequest) {
-  return intlMiddleware(request);
+  const response = intlMiddleware(request);
+  return updateSession(request, response);
 }
 
 export const config = {

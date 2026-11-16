@@ -1,0 +1,32 @@
+import type { Page } from "@playwright/test";
+
+export function uniqueEmail(prefix: string): string {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
+}
+
+export async function signUp(
+  page: Page,
+  o: { name: string; email: string; password: string; locale?: string },
+) {
+  await page.goto(`/${o.locale ?? "en"}/sign-up`);
+  await page.locator("#fullName").fill(o.name);
+  await page.locator("#email").fill(o.email);
+  await page.locator("#password").fill(o.password);
+  await page.getByTestId("auth-submit").click();
+}
+
+export async function signIn(
+  page: Page,
+  o: { email: string; password: string; locale?: string; next?: string },
+) {
+  const q = o.next ? `?next=${encodeURIComponent(o.next)}` : "";
+  await page.goto(`/${o.locale ?? "en"}/sign-in${q}`);
+  await page.locator("#email").fill(o.email);
+  await page.locator("#password").fill(o.password);
+  await page.getByTestId("auth-submit").click();
+}
+
+export async function signOut(page: Page) {
+  await page.getByTestId("sign-out").click();
+  await page.waitForURL(/\/sign-in/);
+}

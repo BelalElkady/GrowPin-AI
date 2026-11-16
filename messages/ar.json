@@ -18,7 +18,22 @@
   "auth": {
     "signIn": "تسجيل الدخول",
     "signUp": "إنشاء حساب",
-    "signOut": "تسجيل الخروج"
+    "signOut": "تسجيل الخروج",
+    "signInTitle": "مرحبًا بعودتك",
+    "signInSubtitle": "سجّل الدخول إلى مساحة عملك",
+    "signUpTitle": "أنشئ حسابك",
+    "signUpSubtitle": "ابدأ إدارة وكالتك مع GrowPin",
+    "fullName": "الاسم الكامل",
+    "email": "البريد الإلكتروني",
+    "password": "كلمة المرور",
+    "passwordHint": "٨ أحرف على الأقل",
+    "submitSignIn": "تسجيل الدخول",
+    "submitSignUp": "إنشاء حساب",
+    "continueWithGoogle": "المتابعة باستخدام Google",
+    "or": "أو",
+    "noAccount": "ليس لديك حساب؟",
+    "haveAccount": "لديك حساب بالفعل؟",
+    "appPlaceholder": "مساحة عملك"
   },
   "nav": {
     "home": "الرئيسية",
@@ -56,7 +71,10 @@
     "invitation_email_mismatch": "أُرسلت هذه الدعوة إلى بريد إلكتروني آخر.",
     "email_unconfirmed": "يرجى تأكيد بريدك الإلكتروني أولًا.",
     "last_owner": "يجب أن تحتفظ الوكالة بمالك واحد على الأقل.",
-    "unknown": "حدث خطأ ما. يرجى المحاولة مرة أخرى."
+    "unknown": "حدث خطأ ما. يرجى المحاولة مرة أخرى.",
+    "invalid_credentials": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
+    "email_taken": "يوجد حساب مسجّل بهذا البريد الإلكتروني بالفعل.",
+    "weak_password": "يرجى اختيار كلمة مرور لا تقل عن ٨ أحرف."
   },
   "soon": {
     "title": "قريبًا",

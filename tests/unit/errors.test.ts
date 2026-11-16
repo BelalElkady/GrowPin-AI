@@ -1,0 +1,21 @@
+import { describe, expect, it } from "vitest";
+import { toErrorCode } from "@/lib/errors";
+
+describe("toErrorCode", () => {
+  it("parses GP codes from Postgres messages", () => {
+    expect(toErrorCode({ message: "GP:last_owner" })).toBe("last_owner");
+    expect(toErrorCode({ message: "GP:not_allowed" })).toBe("not_allowed");
+  });
+  it("maps Supabase auth codes", () => {
+    expect(toErrorCode({ code: "invalid_credentials" })).toBe("invalid_credentials");
+    expect(toErrorCode({ code: "user_already_exists" })).toBe("email_taken");
+    expect(toErrorCode({ code: "email_exists" })).toBe("email_taken");
+    expect(toErrorCode({ code: "weak_password" })).toBe("weak_password");
+    expect(toErrorCode({ code: "email_not_confirmed" })).toBe("email_unconfirmed");
+  });
+  it("falls back to unknown", () => {
+    expect(toErrorCode(new Error("boom"))).toBe("unknown");
+    expect(toErrorCode({ message: "GP:bogus" })).toBe("unknown");
+    expect(toErrorCode(null)).toBe("unknown");
+  });
+});

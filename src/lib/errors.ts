@@ -1,0 +1,49 @@
+export type ErrorCode =
+  | "not_authenticated"
+  | "not_allowed"
+  | "invalid_input"
+  | "not_found"
+  | "already_member"
+  | "invitation_invalid"
+  | "invitation_email_mismatch"
+  | "email_unconfirmed"
+  | "last_owner"
+  | "invalid_credentials"
+  | "email_taken"
+  | "weak_password"
+  | "unknown";
+
+export type ActionResult<T = void> =
+  | { ok: true; data: T }
+  | { ok: false; error: ErrorCode };
+
+const GP_CODES = new Set<string>([
+  "not_authenticated",
+  "not_allowed",
+  "invalid_input",
+  "not_found",
+  "already_member",
+  "invitation_invalid",
+  "invitation_email_mismatch",
+  "email_unconfirmed",
+  "last_owner",
+]);
+
+const AUTH_CODES: Record<string, ErrorCode> = {
+  invalid_credentials: "invalid_credentials",
+  user_already_exists: "email_taken",
+  email_exists: "email_taken",
+  weak_password: "weak_password",
+  email_not_confirmed: "email_unconfirmed",
+};
+
+export function toErrorCode(e: unknown): ErrorCode {
+  if (!e || typeof e !== "object") return "unknown";
+  const { message, code } = e as { message?: unknown; code?: unknown };
+  if (typeof message === "string") {
+    const m = /GP:([a-z_]+)/.exec(message);
+    if (m && GP_CODES.has(m[1])) return m[1] as ErrorCode;
+  }
+  if (typeof code === "string" && code in AUTH_CODES) return AUTH_CODES[code];
+  return "unknown";
+}
