@@ -217,7 +217,27 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            [_ in never]: never
+            "agency_role":
+{ Args: { "_agency": string }; Returns: string
+                           },
+"can_access_client":
+{ Args: { "_client": string }; Returns: boolean
+                           },
+"can_edit_client":
+{ Args: { "_client": string }; Returns: boolean
+                           },
+"can_write_in_agency":
+{ Args: { "_agency": string }; Returns: boolean
+                           },
+"is_agency_manager":
+{ Args: { "_agency": string }; Returns: boolean
+                           },
+"is_agency_member":
+{ Args: { "_agency": string }; Returns: boolean
+                           },
+"is_platform_admin":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           }
           }
           Enums: {
             [_ in never]: never
