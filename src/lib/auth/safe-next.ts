@@ -4,7 +4,6 @@ function isSafe(path: string): boolean {
   if (path.startsWith("//") || path.startsWith("/\\")) return false;
   // Control characters (tab, newline...) and backslashes can be normalised by
   // browsers into "//evil.com".
-  // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001f\u007f\\]/.test(path)) return false;
   return true;
 }

@@ -7,3 +7,9 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## GrowPin
+
+- Architecture rules live in the README ("Architecture rules"). Follow them in every change.
+- Design spec: `docs/superpowers/specs/2026-11-16-growpin-saas-design.md`. Implementation plans: `docs/superpowers/plans/`.
+- Before committing, the pgTAP (`npx supabase test db`), unit (`npm run test`) and e2e (`npm run e2e`) suites must pass, along with `npm run check`.
