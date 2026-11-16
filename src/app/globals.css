@@ -1,26 +1,142 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-app);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-heading: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* Dark is the default theme; .light is the alternative. */
+:root,
+.dark {
+  color-scheme: dark;
+  --background: #0E0F10;
+  --foreground: #F4F4F2;
+  --card: #1C1D20;
+  --card-foreground: #F4F4F2;
+  --popover: #1C1D20;
+  --popover-foreground: #F4F4F2;
+  --primary: #F5EF42;
+  --primary-foreground: #111111;
+  --secondary: #26282C;
+  --secondary-foreground: #F4F4F2;
+  --muted: #26282C;
+  --muted-foreground: #A1A4AB;
+  --accent: #26282C;
+  --accent-foreground: #F4F4F2;
+  --destructive: #F87171;
+  --border: #2A2C30;
+  --input: #34363B;
+  --ring: #F5EF42;
+  --chart-1: #F5EF42;
+  --chart-2: #A1A4AB;
+  --chart-3: #6B6E75;
+  --chart-4: #4B4D53;
+  --chart-5: #34363B;
+  --radius: 0.625rem;
+  --sidebar: #0E0F10;
+  --sidebar-foreground: #F4F4F2;
+  --sidebar-primary: #F5EF42;
+  --sidebar-primary-foreground: #111111;
+  --sidebar-accent: #26282C;
+  --sidebar-accent-foreground: #F4F4F2;
+  --sidebar-border: #2A2C30;
+  --sidebar-ring: #F5EF42;
+}
+
+.light {
+  color-scheme: light;
+  --background: #FFFFFF;
+  --foreground: #111111;
+  --card: #FFFFFF;
+  --card-foreground: #111111;
+  --popover: #FFFFFF;
+  --popover-foreground: #111111;
+  --primary: #F5EF42;
+  --primary-foreground: #111111;
+  --secondary: #F3F4F6;
+  --secondary-foreground: #111111;
+  --muted: #F3F4F6;
+  --muted-foreground: #5F6368;
+  --accent: #F3F4F6;
+  --accent-foreground: #111111;
+  --destructive: #DC2626;
+  --border: #E5E7EB;
+  --input: #D1D5DB;
+  --ring: #111111;
+  --chart-1: #CFC800;
+  --chart-2: #5F6368;
+  --chart-3: #8A8E94;
+  --chart-4: #B4B7BC;
+  --chart-5: #D1D5DB;
+  --sidebar: #F7F7F5;
+  --sidebar-foreground: #111111;
+  --sidebar-primary: #111111;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #EDEDEA;
+  --sidebar-accent-foreground: #111111;
+  --sidebar-border: #E5E7EB;
+  --sidebar-ring: #111111;
+}
+
+/* Arabic font comes first for lang="ar". */
+html {
+  --font-app: var(--font-latin), var(--font-arabic), ui-sans-serif, system-ui, sans-serif;
+}
+html[lang="ar"] {
+  --font-app: var(--font-arabic), var(--font-latin), ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
   }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
 }

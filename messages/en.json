@@ -1,0 +1,64 @@
+{
+  "common": {
+    "appName": "GrowPin",
+    "language": "Language",
+    "theme": "Theme",
+    "themeDark": "Dark",
+    "themeLight": "Light",
+    "switchToDark": "Switch to dark theme",
+    "switchToLight": "Switch to light theme",
+    "english": "English",
+    "arabic": "العربية",
+    "loading": "Loading...",
+    "save": "Save",
+    "cancel": "Cancel",
+    "retry": "Try again"
+  },
+  "auth": {
+    "signIn": "Sign in",
+    "signUp": "Sign up",
+    "signOut": "Sign out"
+  },
+  "nav": {
+    "home": "Home",
+    "agency": "Agency",
+    "team": "Team",
+    "clients": "Clients",
+    "settings": "Settings"
+  },
+  "home": {
+    "tagline": "One calm workspace for your agency, your team and your clients.",
+    "subtitle": "Plan, collaborate and deliver marketing work in English and Arabic."
+  },
+  "agency": {
+    "title": "Agency"
+  },
+  "team": {
+    "title": "Team"
+  },
+  "clients": {
+    "title": "Clients"
+  },
+  "settings": {
+    "title": "Settings"
+  },
+  "invite": {
+    "title": "Invitation"
+  },
+  "errors": {
+    "not_authenticated": "Please sign in to continue.",
+    "not_allowed": "You do not have permission to do this.",
+    "invalid_input": "Some of the information you entered is not valid.",
+    "not_found": "We could not find what you were looking for.",
+    "already_member": "This person is already a member of the agency.",
+    "invitation_invalid": "This invitation is invalid or has expired.",
+    "invitation_email_mismatch": "This invitation was sent to a different email address.",
+    "email_unconfirmed": "Please confirm your email address first.",
+    "last_owner": "An agency must keep at least one owner.",
+    "unknown": "Something went wrong. Please try again."
+  },
+  "soon": {
+    "title": "Coming soon",
+    "body": "We are still building this part of GrowPin."
+  }
+}
