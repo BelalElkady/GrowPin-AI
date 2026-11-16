@@ -71,11 +71,19 @@ export async function signIn(
   redirect(await landingPath(formData.next));
 }
 
-export async function signOut(rawLocale: Locale): Promise<void> {
+export async function signOut(
+  rawLocale: Locale,
+  next?: string,
+): Promise<void> {
   const locale = resolveLocale(rawLocale);
   const supabase = await createSupabaseServerClient();
   await supabase.auth.signOut();
-  redirect(`/${locale}/sign-in`);
+  const target = next ? safeNextPath(next, "") : "";
+  redirect(
+    target
+      ? `/${locale}/sign-in?next=${encodeURIComponent(target)}`
+      : `/${locale}/sign-in`,
+  );
 }
 
 export async function signInWithGoogle(

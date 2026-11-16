@@ -46,3 +46,27 @@ export async function signOut(page: Page) {
   await page.getByTestId("sign-out").click();
   await page.waitForURL(/\/sign-in/);
 }
+
+// Opens the invite dialog on the team page, invites `email` and returns the
+// link shown in the dialog. Assumes the caller is a signed-in manager.
+export async function inviteMember(
+  page: Page,
+  o: { agencyId: string; email: string; role: string; locale?: string },
+): Promise<string> {
+  await page.goto(`/${o.locale ?? "en"}/app/${o.agencyId}/team`);
+  await page.getByTestId("invite-open").click();
+  await page.locator("#inviteEmail").fill(o.email);
+  await page.getByTestId("invite-role").click();
+  await page.getByTestId(`role-option-${o.role}`).click();
+  await page.getByTestId("invite-submit").click();
+  const link = await page.getByTestId("invite-link").inputValue();
+  await page.getByTestId("invite-done").click();
+  return link;
+}
+
+// Assumes the user is signed in: opens the invite link and accepts it.
+export async function acceptInvite(page: Page, link: string): Promise<void> {
+  await page.goto(link);
+  await page.getByTestId("invite-accept").click();
+  await page.waitForURL(/\/app\/[0-9a-f-]{36}$/);
+}

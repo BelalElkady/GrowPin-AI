@@ -53,7 +53,53 @@
     "title": "Agency"
   },
   "team": {
-    "title": "Team"
+    "title": "Team",
+    "subtitle": "Manage who has access to this agency.",
+    "members": "Members",
+    "name": "Name",
+    "email": "Email",
+    "role": "Role",
+    "joined": "Joined",
+    "actions": "Actions",
+    "you": "You",
+    "leave": "Leave agency",
+    "remove": "Remove",
+    "changeRole": "Change role",
+    "invite": "Invite member",
+    "roles": {
+      "owner": "Owner",
+      "admin": "Admin",
+      "strategist": "Strategist",
+      "viewer": "Viewer"
+    },
+    "inviteDialog": {
+      "title": "Invite a team member",
+      "description": "They will get a link to join this agency.",
+      "email": "Email address",
+      "role": "Role",
+      "submit": "Send invitation",
+      "linkReady": "Invitation created. Share this link:",
+      "copy": "Copy link",
+      "copied": "Link copied",
+      "emailSent": "We also emailed the invitation.",
+      "emailNotSent": "Email is not set up, so copy the link and send it yourself.",
+      "done": "Done"
+    },
+    "pending": {
+      "title": "Pending invitations",
+      "empty": "No pending invitations.",
+      "expires": "Expires",
+      "copyLink": "Copy link",
+      "revoke": "Revoke"
+    },
+    "inviteEmail": {
+      "subject": "{inviter} invited you to join {agency} on GrowPin",
+      "heading": "You have been invited",
+      "body": "{inviter} invited you to join {agency} as {role} on GrowPin.",
+      "cta": "Accept invitation",
+      "linkFallback": "If the button does not work, open this link:",
+      "ignore": "If you were not expecting this invitation, you can ignore this email."
+    }
   },
   "clients": {
     "title": "Clients"
@@ -62,7 +108,19 @@
     "title": "Settings"
   },
   "invite": {
-    "title": "Invitation"
+    "title": "Invitation",
+    "join": "Join {agency} as {role}",
+    "description": "Accept this invitation to start working with the team.",
+    "accept": "Accept invitation",
+    "signedInAs": "You are signed in as {email}.",
+    "switchAccount": "Sign out and use another account",
+    "signInPrompt": "Sign in or create an account to accept this invitation.",
+    "status": {
+      "expired": "This invitation has expired. Ask for a new one.",
+      "used": "This invitation has already been used.",
+      "revoked": "This invitation was revoked.",
+      "unknown": "We could not find this invitation."
+    }
   },
   "errors": {
     "not_authenticated": "Please sign in to continue.",
