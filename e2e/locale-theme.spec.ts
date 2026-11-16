@@ -27,3 +27,8 @@ test("locale switch keeps the path", async ({ page }) => {
   await expect(page).toHaveURL(/\/ar$/);
   await expect(page.locator("html[dir=rtl]")).toHaveCount(1);
 });
+
+test("bare path gets the locale prefix", async ({ page }) => {
+  await page.goto("/sign-in");
+  await expect(page).toHaveURL(/\/en\/sign-in$/);
+});

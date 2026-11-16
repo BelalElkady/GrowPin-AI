@@ -7,6 +7,7 @@ export default defineConfig({
   },
   test: {
     include: ["tests/unit/**/*.test.ts"],
+    server: { deps: { inline: ["next-intl"] } },
     passWithNoTests: true,
   },
 });
