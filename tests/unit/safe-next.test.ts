@@ -16,6 +16,10 @@ describe("safeNextPath", () => {
       null,
       undefined,
       "en/app",
+      "/%2F%2Fevil.com",
+      "/%2f%2fevil.com",
+      "/%5Cevil.com",
+      "/%E0%A4%A",
       "/\tevil.com",
     ])
       expect(safeNextPath(bad as string, "/en/app")).toBe("/en/app");

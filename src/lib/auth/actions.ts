@@ -6,6 +6,7 @@ import type { Locale } from "@/i18n/routing";
 import { routing } from "@/i18n/routing";
 import { type ActionResult, toErrorCode } from "@/lib/errors";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { resolveLocale } from "./resolve-locale";
 import { safeNextPath } from "./safe-next";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
@@ -20,15 +21,16 @@ async function landingPath(next: string | undefined): Promise<string> {
       .select("locale")
       .eq("user_id", auth.user.id)
       .maybeSingle();
-    if (data?.locale) locale = data.locale;
+    if (data?.locale) locale = resolveLocale(data.locale);
   }
   return safeNextPath(next, `/${locale}/app`);
 }
 
 export async function signUp(
-  locale: Locale,
+  rawLocale: Locale,
   formData: { fullName: string; email: string; password: string; next?: string },
 ): Promise<ActionResult> {
+  const locale = resolveLocale(rawLocale);
   const fullName = formData.fullName.trim();
   const email = formData.email.trim();
   if (!fullName || !email || formData.password.length < 8)
@@ -57,10 +59,9 @@ export async function signUp(
 }
 
 export async function signIn(
-  locale: Locale,
+  _locale: Locale,
   formData: { email: string; password: string; next?: string },
 ): Promise<ActionResult> {
-  void locale;
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.signInWithPassword({
     email: formData.email.trim(),
@@ -70,16 +71,18 @@ export async function signIn(
   redirect(await landingPath(formData.next));
 }
 
-export async function signOut(locale: Locale): Promise<void> {
+export async function signOut(rawLocale: Locale): Promise<void> {
+  const locale = resolveLocale(rawLocale);
   const supabase = await createSupabaseServerClient();
   await supabase.auth.signOut();
   redirect(`/${locale}/sign-in`);
 }
 
 export async function signInWithGoogle(
-  locale: Locale,
+  rawLocale: Locale,
   next?: string,
 ): Promise<ActionResult> {
+  const locale = resolveLocale(rawLocale);
   const supabase = await createSupabaseServerClient();
   const h = await headers();
   const origin = h.get("origin") ?? SITE_URL;

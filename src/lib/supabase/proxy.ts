@@ -2,12 +2,25 @@ import { createServerClient } from "@supabase/ssr";
 import type { NextRequest, NextResponse } from "next/server";
 import type { Database } from "./database.types";
 
-// Refreshes the auth cookies and writes them onto the given response
-// (the next-intl response, so its redirects and cookies are preserved).
+type CookieToSet = Parameters<NextResponse["cookies"]["set"]>;
+
+/**
+ * Refreshes the Supabase session and writes the refreshed cookies onto the
+ * response produced by `createResponse`.
+ *
+ * ORDER MATTERS: the refresh runs BEFORE `createResponse` (the next-intl
+ * middleware). next-intl snapshots `request.headers` (including the cookie
+ * header) when it builds its response and forwards that snapshot to server
+ * components. Updating `request.cookies` first means the RSC render sees the
+ * fresh tokens instead of refreshing again with an already-spent refresh token.
+ * The collected Set-Cookie entries are then copied onto whatever response
+ * comes back, including redirects.
+ */
 export async function updateSession(
   request: NextRequest,
-  response: NextResponse,
+  createResponse: () => NextResponse | Promise<NextResponse>,
 ): Promise<NextResponse> {
+  const pending: CookieToSet[] = [];
   const supabase = createServerClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -15,13 +28,16 @@ export async function updateSession(
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll(toSet) {
-          for (const { name, value } of toSet) request.cookies.set(name, value);
-          for (const { name, value, options } of toSet)
-            response.cookies.set(name, value, options);
+          for (const { name, value, options } of toSet) {
+            request.cookies.set(name, value);
+            pending.push([name, value, options]);
+          }
         },
       },
     },
   );
   await supabase.auth.getUser();
+  const response = await createResponse();
+  for (const args of pending) response.cookies.set(...args);
   return response;
 }

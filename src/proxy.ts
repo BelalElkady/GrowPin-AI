@@ -6,8 +6,8 @@ import { updateSession } from "@/lib/supabase/proxy";
 const intlMiddleware = createIntlMiddleware(routing);
 
 export async function proxy(request: NextRequest) {
-  const response = intlMiddleware(request);
-  return updateSession(request, response);
+  // Session refresh must run before intl (see updateSession).
+  return updateSession(request, () => intlMiddleware(request));
 }
 
 export const config = {
