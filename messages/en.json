@@ -32,15 +32,18 @@
     "continueWithGoogle": "Continue with Google",
     "or": "or",
     "noAccount": "Don't have an account?",
-    "haveAccount": "Already have an account?",
-    "appPlaceholder": "Your workspace"
+    "haveAccount": "Already have an account?"
   },
   "nav": {
     "home": "Home",
     "agency": "Agency",
     "team": "Team",
     "clients": "Clients",
-    "settings": "Settings"
+    "settings": "Settings",
+    "deliverables": "Deliverables",
+    "runs": "Runs",
+    "brandKit": "Brand kit",
+    "billing": "Billing"
   },
   "home": {
     "tagline": "One calm workspace for your agency, your team and your clients.",
@@ -79,5 +82,36 @@
   "soon": {
     "title": "Coming soon",
     "body": "We are still building this part of GrowPin."
+  },
+  "shell": {
+    "mainNav": "Main navigation",
+    "openMenu": "Open menu",
+    "switchAgency": "Switch agency",
+    "yourAgencies": "Your agencies",
+    "createAgency": "Create agency",
+    "userMenu": "Account menu"
+  },
+  "onboarding": {
+    "title": "Create your agency",
+    "subtitle": "Set up your workspace. You can invite your team afterwards.",
+    "name": "Agency name",
+    "country": "Country",
+    "countryOther": "Other / skip",
+    "submit": "Create agency"
+  },
+  "noAccess": {
+    "title": "You don't have access to this agency",
+    "body": "This agency does not exist, or you are not a member of it.",
+    "back": "Go to my workspace"
+  },
+  "agencyHome": {
+    "clients": "Clients",
+    "members": "Team members",
+    "gettingStarted": "Getting started",
+    "step": {
+      "created": "Create your agency",
+      "invite": "Invite your team",
+      "client": "Add your first client"
+    }
   }
 }

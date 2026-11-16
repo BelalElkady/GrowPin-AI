@@ -1,27 +1,27 @@
-import { getTranslations, setRequestLocale } from "next-intl/server";
-import { Button } from "@/components/ui/button";
-import type { Locale } from "@/i18n/routing";
-import { signOut } from "@/lib/auth/actions";
+import { redirect } from "next/navigation";
+import { setRequestLocale } from "next-intl/server";
+import { resolveLandingPath } from "@/lib/agency/landing";
+import { getLastAgencyId, getMyAgencies } from "@/lib/agency/queries";
 import { requireUser } from "@/lib/auth/require-user";
+import { resolveLocale } from "@/lib/auth/resolve-locale";
 
-// Placeholder: replaced by the real app shell in Task 7.
-export default async function AppPage({
+export default async function AppIndexPage({
   params,
 }: {
   params: Promise<{ locale: string }>;
 }) {
-  const { locale } = await params;
+  const locale = resolveLocale((await params).locale);
   setRequestLocale(locale);
-  await requireUser(locale as Locale, "/app");
-  const t = await getTranslations();
-  return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-4">
-      <p>{t("auth.appPlaceholder")}</p>
-      <form action={signOut.bind(null, locale as Locale)}>
-        <Button type="submit" variant="outline" data-testid="sign-out">
-          {t("auth.signOut")}
-        </Button>
-      </form>
-    </main>
+  await requireUser(locale, "/app");
+  const [agencies, lastAgencyId] = await Promise.all([
+    getMyAgencies(),
+    getLastAgencyId(),
+  ]);
+  redirect(
+    resolveLandingPath({
+      locale,
+      lastAgencyId,
+      agencyIds: agencies.map((a) => a.id),
+    }),
   );
 }

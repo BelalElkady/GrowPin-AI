@@ -32,15 +32,18 @@
     "continueWithGoogle": "المتابعة باستخدام Google",
     "or": "أو",
     "noAccount": "ليس لديك حساب؟",
-    "haveAccount": "لديك حساب بالفعل؟",
-    "appPlaceholder": "مساحة عملك"
+    "haveAccount": "لديك حساب بالفعل؟"
   },
   "nav": {
     "home": "الرئيسية",
     "agency": "الوكالة",
     "team": "الفريق",
     "clients": "العملاء",
-    "settings": "الإعدادات"
+    "settings": "الإعدادات",
+    "deliverables": "المخرجات",
+    "runs": "التشغيلات",
+    "brandKit": "هوية العلامة",
+    "billing": "الفوترة"
   },
   "home": {
     "tagline": "مساحة عمل واحدة تجمع وكالتك وفريقك وعملاءك.",
@@ -79,5 +82,36 @@
   "soon": {
     "title": "قريبًا",
     "body": "ما زلنا نعمل على هذا القسم من GrowPin."
+  },
+  "shell": {
+    "mainNav": "التنقل الرئيسي",
+    "openMenu": "فتح القائمة",
+    "switchAgency": "تبديل الوكالة",
+    "yourAgencies": "وكالاتك",
+    "createAgency": "إنشاء وكالة",
+    "userMenu": "قائمة الحساب"
+  },
+  "onboarding": {
+    "title": "أنشئ وكالتك",
+    "subtitle": "جهّز مساحة عملك. يمكنك دعوة فريقك بعد ذلك.",
+    "name": "اسم الوكالة",
+    "country": "الدولة",
+    "countryOther": "أخرى / تخطّي",
+    "submit": "إنشاء الوكالة"
+  },
+  "noAccess": {
+    "title": "ليست لديك صلاحية الوصول إلى هذه الوكالة",
+    "body": "هذه الوكالة غير موجودة، أو أنك لست عضوًا فيها.",
+    "back": "الانتقال إلى مساحة عملي"
+  },
+  "agencyHome": {
+    "clients": "العملاء",
+    "members": "أعضاء الفريق",
+    "gettingStarted": "البدء",
+    "step": {
+      "created": "أنشئ وكالتك",
+      "invite": "ادعُ فريقك",
+      "client": "أضف أول عميل لك"
+    }
   }
 }

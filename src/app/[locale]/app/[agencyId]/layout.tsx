@@ -1,0 +1,70 @@
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { AppShell } from "@/components/app-shell/sidebar";
+import { Link } from "@/i18n/navigation";
+import { getMembership, getMyAgencies } from "@/lib/agency/queries";
+import { requireUser } from "@/lib/auth/require-user";
+import { resolveLocale } from "@/lib/auth/resolve-locale";
+
+export default async function AgencyLayout({
+  children,
+  params,
+}: {
+  children: React.ReactNode;
+  params: Promise<{ locale: string; agencyId: string }>;
+}) {
+  const { locale: rawLocale, agencyId } = await params;
+  const locale = resolveLocale(rawLocale);
+  setRequestLocale(locale);
+  const { user, supabase } = await requireUser(locale, `/app/${agencyId}`);
+  const membership = await getMembership(agencyId);
+
+  if (!membership) {
+    const t = await getTranslations("noAccess");
+    return (
+      <main
+        data-testid="no-access"
+        className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center"
+      >
+        <h1 className="text-2xl font-bold">{t("title")}</h1>
+        <p className="max-w-md text-sm text-muted-foreground">{t("body")}</p>
+        <Link
+          href="/app"
+          className="font-medium text-primary underline underline-offset-4"
+        >
+          {t("back")}
+        </Link>
+      </main>
+    );
+  }
+
+  // Remember the agency for the next visit. Failures are ignored so this
+  // never blocks rendering.
+  try {
+    await supabase
+      .from("user_preferences")
+      .update({ last_agency_id: membership.agency.id })
+      .eq("user_id", user.id);
+  } catch {
+    // ignore
+  }
+
+  const [agencies, profile] = await Promise.all([
+    getMyAgencies(),
+    supabase
+      .from("profiles")
+      .select("full_name")
+      .eq("id", user.id)
+      .maybeSingle(),
+  ]);
+
+  return (
+    <AppShell
+      agencyId={membership.agency.id}
+      agencies={agencies.map(({ id, name }) => ({ id, name }))}
+      userName={profile.data?.full_name ?? ""}
+      userEmail={user.email ?? ""}
+    >
+      {children}
+    </AppShell>
+  );
+}
