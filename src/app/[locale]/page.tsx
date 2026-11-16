@@ -33,10 +33,10 @@ export default async function HomePage({
         </p>
         <div className="flex items-center gap-3">
           <Button size="lg" asChild>
-            <Link href="/signup">{t("auth.signUp")}</Link>
+            <Link href="/sign-up">{t("auth.signUp")}</Link>
           </Button>
           <Button size="lg" variant="outline" asChild>
-            <Link href="/login">{t("auth.signIn")}</Link>
+            <Link href="/sign-in">{t("auth.signIn")}</Link>
           </Button>
         </div>
       </main>
