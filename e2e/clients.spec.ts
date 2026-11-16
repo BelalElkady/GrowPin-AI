@@ -1,0 +1,144 @@
+import { expect, test, type Page } from "@playwright/test";
+import {
+  acceptInvite,
+  createAgency,
+  inviteMember,
+  signUp,
+  uniqueEmail,
+} from "./helpers";
+
+const password = "Passw0rd!x";
+
+async function createClient(
+  page: Page,
+  agencyId: string,
+  name: string,
+  website?: string,
+): Promise<string> {
+  await page.goto(`/en/app/${agencyId}/clients/new`);
+  await page.locator("#clientName").fill(name);
+  if (website) await page.locator("#clientWebsite").fill(website);
+  await page.getByTestId("client-submit").click();
+  await page.waitForURL(/\/clients\/[0-9a-f-]{36}$/);
+  await expect(page.getByTestId("client-name")).toHaveText(name);
+  return page.url();
+}
+
+async function joinAs(
+  page: Page,
+  owner: Page,
+  agencyId: string,
+  fullName: string,
+  role: string,
+) {
+  const email = uniqueEmail(role);
+  const link = await inviteMember(owner, { agencyId, email, role });
+  await signUp(page, { name: fullName, email, password });
+  await page.waitForURL(/\/en\/app\/new-agency$/);
+  await acceptInvite(page, link);
+}
+
+test("clients: create, assign, visibility and permissions", async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const owner = await (await browser.newContext()).newPage();
+  const strategist = await (await browser.newContext()).newPage();
+  const viewer = await (await browser.newContext()).newPage();
+
+  await signUp(owner, {
+    name: "Sara Owner",
+    email: uniqueEmail("owner"),
+    password,
+  });
+  await owner.waitForURL(/\/en\/app\/new-agency$/);
+  const agencyId = await createAgency(owner, { name: "Nile Digital" });
+
+  // Empty state on the list
+  await owner.goto(`/en/app/${agencyId}/clients`);
+  await expect(owner.getByTestId("clients-empty")).toBeVisible();
+
+  const nileUrl = await createClient(
+    owner,
+    agencyId,
+    "Nile Dental",
+    "https://niledental.example",
+  );
+  const cairoUrl = await createClient(owner, agencyId, "Cairo Fit");
+
+  // The website renders as a safe link
+  await owner.goto(nileUrl);
+  const link = owner.getByTestId("client-website").getByRole("link");
+  await expect(link).toHaveAttribute("href", "https://niledental.example");
+  await expect(link).toHaveAttribute("target", "_blank");
+  await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+
+  // Invalid website is rejected before reaching the server
+  await owner.goto(`/en/app/${agencyId}/clients/new`);
+  await owner.locator("#clientName").fill("Bad Site");
+  await owner.locator("#clientWebsite").fill("ftp://bad.example");
+  await owner.getByTestId("client-submit").click();
+  await expect(owner.getByTestId("client-error")).toBeVisible();
+
+  await joinAs(strategist, owner, agencyId, "Strat User", "strategist");
+  await joinAs(viewer, owner, agencyId, "Viewer User", "viewer");
+
+  // Owner assigns the strategist to Nile Dental only
+  await owner.goto(nileUrl);
+  await owner.getByTestId("assign-open").click();
+  await owner.getByRole("checkbox", { name: /Strat User/ }).click();
+  await owner.getByTestId("assign-submit").click();
+  await expect(owner.getByTestId("assign-dialog")).toBeHidden();
+  await expect(owner.getByTestId("client-members")).toContainText("Strat User");
+
+  // Strategist sees only Nile Dental; Cairo Fit is not found
+  await strategist.goto(`/en/app/${agencyId}/clients`);
+  await expect(strategist.getByTestId("client-row")).toHaveCount(1);
+  await expect(strategist.getByTestId("client-table")).toContainText(
+    "Nile Dental",
+  );
+  await expect(strategist.getByTestId("client-table")).not.toContainText(
+    "Cairo Fit",
+  );
+  await strategist.goto(cairoUrl);
+  await expect(strategist.getByTestId("client-not-found")).toBeVisible();
+
+  // Strategist can edit the assigned client but cannot assign
+  await strategist.goto(nileUrl);
+  await expect(strategist.getByTestId("client-form")).toBeVisible();
+  await expect(strategist.getByTestId("assign-open")).toHaveCount(0);
+
+  // Strategist creates Bake Co and sees it (auto-assigned)
+  await createClient(strategist, agencyId, "Bake Co");
+  await strategist.goto(`/en/app/${agencyId}/clients`);
+  await expect(strategist.getByTestId("client-row")).toHaveCount(2);
+  await expect(strategist.getByTestId("client-table")).toContainText("Bake Co");
+
+  // Viewer: nothing before assignment, then read-only after
+  await viewer.goto(`/en/app/${agencyId}/clients`);
+  await expect(viewer.getByTestId("clients-empty")).toBeVisible();
+  await owner.goto(nileUrl);
+  await owner.getByTestId("assign-open").click();
+  await owner.getByRole("checkbox", { name: /Viewer User/ }).click();
+  await owner.getByTestId("assign-submit").click();
+  await expect(owner.getByTestId("assign-dialog")).toBeHidden();
+
+  await viewer.goto(`/en/app/${agencyId}/clients`);
+  await expect(viewer.getByTestId("client-table")).toContainText("Nile Dental");
+  await expect(viewer.getByTestId("new-client")).toHaveCount(0);
+  await viewer.goto(nileUrl);
+  await expect(viewer.getByTestId("client-name")).toHaveText("Nile Dental");
+  await expect(viewer.getByTestId("client-form")).toHaveCount(0);
+  await expect(viewer.getByTestId("assign-open")).toHaveCount(0);
+  await viewer.goto(`/en/app/${agencyId}/clients/new`);
+  await expect(viewer.getByTestId("not-allowed")).toBeVisible();
+  await expect(viewer.getByTestId("client-form")).toHaveCount(0);
+
+  // Malformed id is not found
+  await owner.goto(`/en/app/${agencyId}/clients/not-a-uuid`);
+  await expect(owner.getByTestId("client-not-found")).toBeVisible();
+
+  // Home count: 3 for the owner
+  await owner.goto(`/en/app/${agencyId}`);
+  await expect(owner.getByTestId("count-clients")).toHaveText("3");
+});

@@ -1,0 +1,105 @@
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { AssignMembersDialog } from "@/components/clients/assign-members-dialog";
+import { ClientForm } from "@/components/clients/client-form";
+import { MemberAvatars } from "@/components/clients/member-avatars";
+import { Panel } from "@/components/clients/panel";
+import { WebsiteLink } from "@/components/clients/website-link";
+import { canWrite, isManager } from "@/lib/agency/permissions";
+import { getMembership } from "@/lib/agency/queries";
+import { requireUser } from "@/lib/auth/require-user";
+import { resolveLocale } from "@/lib/auth/resolve-locale";
+import { getClient } from "@/lib/clients/queries";
+
+export default async function ClientPage({
+  params,
+}: {
+  params: Promise<{ locale: string; agencyId: string; clientId: string }>;
+}) {
+  const { locale: rawLocale, agencyId, clientId } = await params;
+  const locale = resolveLocale(rawLocale);
+  setRequestLocale(locale);
+  const { supabase } = await requireUser(
+    locale,
+    `/app/${agencyId}/clients/${clientId}`,
+  );
+  const membership = await getMembership(agencyId);
+  if (!membership) return null;
+  const [t, client] = await Promise.all([
+    getTranslations("clients"),
+    getClient(clientId),
+  ]);
+
+  // A client of another agency is treated as not found.
+  if (!client || client.agencyId !== agencyId)
+    return (
+      <Panel
+        testId="client-not-found"
+        title={t("notFoundTitle")}
+        body={t("notFoundBody")}
+        backHref={`/app/${agencyId}/clients`}
+        backLabel={t("backToList")}
+      />
+    );
+
+  const manager = isManager(membership.role);
+  let team: { userId: string; fullName: string; email: string }[] = [];
+  if (manager) {
+    const { data } = await supabase.rpc("agency_team", { _agency: agencyId });
+    team = (data ?? []).map((m) => ({
+      userId: m.user_id,
+      fullName: m.full_name,
+      email: m.email,
+    }));
+  }
+
+  return (
+    <div className="flex flex-col gap-8 p-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-bold" data-testid="client-name">
+            {client.name}
+          </h1>
+          <div className="text-sm" data-testid="client-website">
+            <WebsiteLink website={client.website} />
+          </div>
+        </div>
+        {manager && (
+          <AssignMembersDialog
+            clientId={client.id}
+            members={team}
+            assigned={client.members.map((m) => m.userId)}
+          />
+        )}
+      </div>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">{t("members")}</h2>
+        {client.members.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t("noMembers")}</p>
+        ) : (
+          <div className="flex flex-col gap-3">
+            <MemberAvatars members={client.members} />
+            <ul className="text-sm" data-testid="client-members">
+              {client.members.map((m) => (
+                <li key={m.userId}>{m.fullName}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+
+      {canWrite(membership.role) && (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-lg font-semibold">{t("editTitle")}</h2>
+          <ClientForm
+            mode="edit"
+            clientId={client.id}
+            initial={{ name: client.name, website: client.website }}
+          />
+        </section>
+      )}
+
+      <p className="text-sm text-muted-foreground">{t("profileComingSoon")}</p>
+    </div>
+  );
+}

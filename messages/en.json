@@ -102,7 +102,38 @@
     }
   },
   "clients": {
-    "title": "Clients"
+    "title": "Clients",
+    "subtitle": "The brands your agency works for.",
+    "new": "New client",
+    "newTitle": "Add a client",
+    "name": "Client name",
+    "website": "Website",
+    "websiteHint": "Optional. Must start with http:// or https://",
+    "create": "Create client",
+    "save": "Save changes",
+    "saved": "Client updated",
+    "members": "Assigned team",
+    "noMembers": "No one is assigned yet.",
+    "assign": "Assign team",
+    "assignTitle": "Assign team members",
+    "assignDescription": "Choose who can access this client. Owners and admins always see every client.",
+    "assignSave": "Save assignment",
+    "assignSaved": "Team updated",
+    "emptyTitle": "No clients yet",
+    "emptyBody": "Add your first client to start planning their work.",
+    "emptyRestricted": "You have not been assigned to any client yet.",
+    "notAllowedTitle": "You cannot add clients",
+    "notAllowedBody": "Your role has read-only access. Ask an owner or admin to change it.",
+    "notFoundTitle": "Client not found",
+    "notFoundBody": "This client does not exist, or you do not have access to it.",
+    "backToList": "Back to clients",
+    "profileComingSoon": "The full client profile and data uploads arrive in the next release.",
+    "editTitle": "Client details",
+    "table": {
+      "name": "Name",
+      "website": "Website",
+      "team": "Team"
+    }
   },
   "settings": {
     "title": "Settings"
