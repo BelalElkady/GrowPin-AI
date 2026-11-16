@@ -58,9 +58,11 @@ Local email confirmations are **off** so sign-up works instantly. Production mus
 | `npm run lint` | ESLint (must print zero warnings) |
 | `npm run typecheck` | `next typegen && tsc --noEmit` |
 | `npm run test` | Vitest unit tests |
-| `npm run e2e` | Playwright end-to-end tests (needs the Supabase stack running) |
+| `npm run e2e` | Playwright end-to-end tests against a production build (needs the Supabase stack running) |
 | `npm run check` | lint + typecheck + unit tests |
 | `npm run db:types` | Regenerate `src/lib/supabase/database.types.ts` from the local database |
+
+E2E tests run against a production build: Playwright runs `npm run build && npm run start` itself, because the dev server compiles on demand and made parallel specs flaky. To run against an already-running server, start one on http://localhost:3000 (for example `npm run build && npm run start`) before `npm run e2e`; it is reused unless `CI` is set. Stop any dev server on port 3000 first, or it will be reused instead.
 
 Database tests (pgTAP) run with `npx supabase test db`. Full verification:
 
