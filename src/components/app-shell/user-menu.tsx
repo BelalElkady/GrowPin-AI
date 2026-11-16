@@ -48,8 +48,8 @@ export function UserMenu({ name, email }: { name: string; email: string }) {
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <div className="flex items-center justify-between gap-2 px-1.5 py-1">
-          <ThemeToggle />
-          <LocaleSwitch />
+          <ThemeToggle persist />
+          <LocaleSwitch persist />
         </div>
         <DropdownMenuSeparator />
         <DropdownMenuItem

@@ -1,0 +1,65 @@
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { AgencySettingsForm } from "@/components/settings/agency-settings-form";
+import { PersonalSettingsForm } from "@/components/settings/personal-settings-form";
+import { isManager } from "@/lib/agency/permissions";
+import { getMembership } from "@/lib/agency/queries";
+import { requireUser } from "@/lib/auth/require-user";
+import { resolveLocale } from "@/lib/auth/resolve-locale";
+
+const COUNTRIES = ["EG", "SA", "AE", "KW", "QA", "BH", "OM", "JO", "US", "GB"];
+
+export default async function SettingsPage({
+  params,
+}: {
+  params: Promise<{ locale: string; agencyId: string }>;
+}) {
+  const { locale: rawLocale, agencyId } = await params;
+  const locale = resolveLocale(rawLocale);
+  setRequestLocale(locale);
+  const { user, supabase } = await requireUser(
+    locale,
+    `/app/${agencyId}/settings`,
+  );
+  // The layout renders the no-access panel, but pages must not rely on it.
+  const membership = await getMembership(agencyId);
+  if (!membership) return null;
+
+  const [t, profile] = await Promise.all([
+    getTranslations("settings"),
+    supabase
+      .from("profiles")
+      .select("full_name")
+      .eq("id", user.id)
+      .maybeSingle(),
+  ]);
+  const names = new Intl.DisplayNames([locale], { type: "region" });
+  const countries = COUNTRIES.map((code) => ({
+    code,
+    label: names.of(code) ?? code,
+  }));
+  // A stored country outside the shortlist still shows up.
+  const current = membership.agency.country;
+  if (current && !COUNTRIES.includes(current))
+    countries.push({ code: current, label: names.of(current) ?? current });
+
+  return (
+    <div className="flex flex-col gap-8 p-6">
+      <h1 className="text-2xl font-bold">{t("title")}</h1>
+      <section className="flex flex-col gap-4">
+        <h2 className="text-lg font-semibold">{t("agencySection")}</h2>
+        <AgencySettingsForm
+          key={`${membership.agency.name}|${current}`}
+          agencyId={membership.agency.id}
+          initialName={membership.agency.name}
+          initialCountry={current}
+          countries={countries}
+          canEdit={isManager(membership.role)}
+        />
+      </section>
+      <section className="flex flex-col gap-4">
+        <h2 className="text-lg font-semibold">{t("personalSection")}</h2>
+        <PersonalSettingsForm initialFullName={profile.data?.full_name ?? ""} />
+      </section>
+    </div>
+  );
+}

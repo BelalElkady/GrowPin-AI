@@ -136,7 +136,16 @@
     }
   },
   "settings": {
-    "title": "Settings"
+    "title": "Settings",
+    "agencySection": "Agency",
+    "personalSection": "Personal",
+    "agencyName": "Agency name",
+    "country": "Country",
+    "managersOnly": "Only owners and admins can change agency details.",
+    "saveAgency": "Save agency",
+    "fullName": "Full name",
+    "saveProfile": "Save name",
+    "saved": "Saved"
   },
   "invite": {
     "title": "Invitation",

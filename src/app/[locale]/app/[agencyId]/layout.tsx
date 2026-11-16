@@ -1,4 +1,5 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { ThemeSync } from "@/components/theme-sync";
 import { AppShell } from "@/components/app-shell/sidebar";
 import { Link } from "@/i18n/navigation";
 import { getMembership, getMyAgencies } from "@/lib/agency/queries";
@@ -48,14 +49,20 @@ export default async function AgencyLayout({
     // ignore
   }
 
-  const [agencies, profile] = await Promise.all([
+  const [agencies, profile, prefs] = await Promise.all([
     getMyAgencies(),
     supabase
       .from("profiles")
       .select("full_name")
       .eq("id", user.id)
       .maybeSingle(),
+    supabase
+      .from("user_preferences")
+      .select("theme")
+      .eq("user_id", user.id)
+      .maybeSingle(),
   ]);
+  const theme = prefs.data?.theme === "light" ? "light" : "dark";
 
   return (
     <AppShell
@@ -64,6 +71,7 @@ export default async function AgencyLayout({
       userName={profile.data?.full_name ?? ""}
       userEmail={user.email ?? ""}
     >
+      <ThemeSync preferred={theme} />
       {children}
     </AppShell>
   );

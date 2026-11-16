@@ -136,7 +136,16 @@
     }
   },
   "settings": {
-    "title": "الإعدادات"
+    "title": "الإعدادات",
+    "agencySection": "الوكالة",
+    "personalSection": "الحساب الشخصي",
+    "agencyName": "اسم الوكالة",
+    "country": "الدولة",
+    "managersOnly": "يمكن للمالكين والمشرفين فقط تعديل بيانات الوكالة.",
+    "saveAgency": "حفظ بيانات الوكالة",
+    "fullName": "الاسم الكامل",
+    "saveProfile": "حفظ الاسم",
+    "saved": "تم الحفظ"
   },
   "invite": {
     "title": "الدعوة",
