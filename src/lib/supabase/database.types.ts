@@ -217,8 +217,16 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "agency_role":
+            "accept_invitation":
+{ Args: { "_token": string }; Returns: string
+                           },
+"agency_role":
 { Args: { "_agency": string }; Returns: string
+                           },
+"agency_team":
+{ Args: { "_agency": string }; Returns: {
+              "email": string,"full_name": string,"joined_at": string,"role": string,"user_id": string
+            }[]
                            },
 "can_access_client":
 { Args: { "_client": string }; Returns: boolean
@@ -229,6 +237,25 @@ isOneToOne: false
 "can_write_in_agency":
 { Args: { "_agency": string }; Returns: boolean
                            },
+"change_member_role":
+{ Args: { "_agency": string,"_role": string,"_user": string }; Returns: undefined
+                           },
+"create_agency":
+{ Args: { "_country"?: string,"_name": string }; Returns: string
+                           },
+"create_client":
+{ Args: { "_agency": string,"_name": string,"_website"?: string }; Returns: string
+                           },
+"invitation_preview":
+{ Args: { "_token": string }; Returns: {
+              "agency_name": string,"role": string,"status": string
+            }[]
+                           },
+"invite_member":
+{ Args: { "_agency": string,"_email": string,"_role": string }; Returns: {
+              "invitation_id": string,"token": string
+            }[]
+                           },
 "is_agency_manager":
 { Args: { "_agency": string }; Returns: boolean
                            },
@@ -237,6 +264,18 @@ isOneToOne: false
                            },
 "is_platform_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"remove_member":
+{ Args: { "_agency": string,"_user": string }; Returns: undefined
+                           },
+"revoke_invitation":
+{ Args: { "_invitation": string }; Returns: undefined
+                           },
+"set_client_members":
+{ Args: { "_client": string,"_user_ids": (string)[] }; Returns: undefined
+                           },
+"update_agency":
+{ Args: { "_agency": string,"_country": string,"_name": string }; Returns: undefined
                            }
           }
           Enums: {
