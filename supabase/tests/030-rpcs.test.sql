@@ -1,5 +1,5 @@
 begin;
-select plan(59);
+select plan(63);
 
 -- Fixture (as postgres) ---------------------------------------------------
 create temp table fx as select
@@ -84,6 +84,13 @@ select results_eq($$ select role from agency_members where user_id = (select sar
 select results_eq($$ select accept_invitation((select token from tok where k = 'sara')) $$,
   $$ select agency_a from fx $$, 'second accept returns same agency id');
 select tests.clear_authentication();
+update user_preferences set last_agency_id = null where user_id = (select sara from fx);
+select tests.authenticate_as(sara) from fx;
+select results_eq($$ select accept_invitation((select token from tok where k = 'sara')) $$,
+  $$ select agency_a from fx $$, 're-accept after clearing returns agency id');
+select tests.clear_authentication();
+select results_eq($$ select last_agency_id from user_preferences where user_id = (select sara from fx) $$,
+  $$ select agency_a from fx $$, 're-accept sets last_agency_id again');
 select results_eq($$ select count(*)::int from agency_members where user_id = (select sara from fx) $$,
   $$ values (1) $$, 'no duplicate member row');
 
@@ -176,6 +183,8 @@ select tests.authenticate_as(strat_a3) from fx;
 insert into tok select 'client', create_client((select agency_a from fx), 'Mine', 'https://m.com'), null;
 select results_eq($$ select count(*)::int from clients where id = (select id from tok where k = 'client') $$, $$ values (1) $$, 'creator can select the new client');
 select throws_ok($$ select create_client((select agency_a from fx), 'Bad', 'ftp://x') $$, 'P0001', 'GP:invalid_input', 'bad website rejected');
+select lives_ok($$ select create_client((select agency_a from fx), 'Upper', 'HTTPS://ok.com') $$, 'uppercase scheme accepted');
+select throws_ok($$ update clients set website = 'javascript:alert(1)' where id = (select id from tok where k = 'client') $$, '23514', null, 'direct update to non-http website rejected');
 -- column-level update grants
 select throws_ok($$ update clients set created_by = (select strat_a3 from fx) where id = (select id from tok where k = 'client') $$, '42501', null, 'cannot forge clients.created_by');
 select results_eq($$ with u as (update clients set name = 'Renamed' where id = (select id from tok where k = 'client') returning 1) select count(*)::int from u $$, $$ values (1) $$, 'strategist can still rename client');

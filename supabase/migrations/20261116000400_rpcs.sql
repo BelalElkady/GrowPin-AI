@@ -11,6 +11,9 @@ grant update (name, website) on public.clients to authenticated;
 grant update (full_name) on public.profiles to authenticated;
 grant update (locale, theme, last_agency_id) on public.user_preferences to authenticated;
 
+-- Direct UPDATE on website is granted, so the http(s) rule must live in the table, not only in create_client.
+alter table public.clients add constraint clients_website_http check (website is null or website ~* '^https?://');
+
 -- Private schema (not exposed to the API) --------------------------------
 create schema private;
 revoke usage on schema private from public, anon, authenticated;
@@ -144,7 +147,11 @@ begin
   if _email is distinct from _inv.email then raise exception 'GP:invitation_email_mismatch'; end if;
 
   if _inv.accepted_at is not null then
-    if _inv.accepted_by = _uid then return _inv.agency_id; end if;
+    if _inv.accepted_by = _uid then
+      insert into public.user_preferences (user_id, last_agency_id) values (_uid, _inv.agency_id)
+      on conflict (user_id) do update set last_agency_id = excluded.last_agency_id;
+      return _inv.agency_id;
+    end if;
     raise exception 'GP:invitation_invalid';
   end if;
   if _inv.revoked_at is not null or _inv.expires_at <= now() then
@@ -248,7 +255,7 @@ declare
 begin
   if _uid is null then raise exception 'GP:not_authenticated'; end if;
   if not public.can_write_in_agency(_agency) then raise exception 'GP:not_allowed'; end if;
-  if _website is not null and _website !~ '^https?://' then raise exception 'GP:invalid_input'; end if;
+  if _website is not null and _website !~* '^https?://' then raise exception 'GP:invalid_input'; end if;
   insert into public.clients (agency_id, name, website, created_by)
   values (_agency, btrim(_name), _website, _uid)
   returning id into _id;
