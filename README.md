@@ -25,6 +25,8 @@ NEXT_PUBLIC_SITE_URL=http://localhost:3000
 
 Optional: `RESEND_API_KEY` and `EMAIL_FROM` (invitation emails; without them the invite link is shown to copy), and `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true` (Google sign-in).
 
+The three `NEXT_PUBLIC_*` values above are read through `src/lib/env.ts`, which throws an error naming any missing variable. `next build` and `next start` check them up front. `NEXT_PUBLIC_SITE_URL` falls back to `http://localhost:3000` only outside production; a production build without it fails.
+
 Then start the app:
 
 ```bash
@@ -46,7 +48,7 @@ The local Supabase stack uses non-default ports, because the default 543xx range
 | Local email (`local_smtp`) | 55324 |
 | Connection pooler | 55329 |
 
-Local email confirmations are **off** so sign-up works instantly. Production must turn them **on** (see Hosted setup).
+Local email confirmations are **off** so sign-up works instantly. Production must turn them **on** (see Hosted setup). Emails the local stack sends (for example confirmation emails in `npm run e2e:confirm`) appear in Mailpit at http://127.0.0.1:55324.
 
 ## Scripts
 
@@ -59,16 +61,21 @@ Local email confirmations are **off** so sign-up works instantly. Production mus
 | `npm run typecheck` | `next typegen && tsc --noEmit` |
 | `npm run test` | Vitest unit tests |
 | `npm run e2e` | Playwright end-to-end tests against a production build (needs the Supabase stack running) |
+| `npm run e2e:confirm` | Email-confirmation e2e: restarts the local stack with confirmations **on**, runs `e2e/confirm/`, then restarts it with the committed config (confirmations off) |
 | `npm run check` | lint + typecheck + unit tests |
 | `npm run db:types` | Regenerate `src/lib/supabase/database.types.ts` from the local database |
 
 E2E tests run against a production build: Playwright runs `npm run build && npm run start` itself, because the dev server compiles on demand and made parallel specs flaky. To run against an already-running server, start one on http://localhost:3000 (for example `npm run build && npm run start`) before `npm run e2e`; it is reused unless `CI` is set. Stop any dev server on port 3000 first, or it will be reused instead.
 
+`npm run e2e:confirm` proves that a user who signs up from an invite link, then opens the confirmation email on another device, lands on the invite in their language. It needs confirmations on, while every other spec needs them off, so it is kept out of `npm run e2e` and switches the setting with the Supabase CLI's environment override (`SUPABASE_AUTH_EMAIL_ENABLE_CONFIRMATIONS=true`), never by editing `config.toml`. It restarts the Supabase stack twice (local data is kept), so do not run it alongside `npm run e2e`. If it is interrupted, run `npx supabase stop && npx supabase start` to get confirmations off again.
+
 Database tests (pgTAP) run with `npx supabase test db`. Full verification:
 
 ```bash
-npx supabase db reset && npx supabase test db && npm run check && npm run build && npm run e2e
+npx supabase db reset && npx supabase test db && npm run db:types && npm run check && npm run build && npm run e2e
 ```
+
+Run `npm run e2e:confirm` too when you change sign-up, `/auth/confirm`, `/auth/callback` or the email template.
 
 `db reset` wipes local data. Run all of pgTAP, unit and e2e before committing.
 
@@ -79,18 +86,21 @@ messages/                 en.json and ar.json (identical key sets)
 supabase/
   config.toml             local stack config
   migrations/             schema, access helpers, RLS policies, RPCs
+  templates/              auth email templates (sign-up confirmation)
   tests/                  pgTAP tests
+scripts/                  e2e-confirm.mjs (confirmations-on e2e runner)
 src/
   proxy.ts                next-intl routing + Supabase session refresh
   i18n/                   routing, request config, navigation helpers
   app/[locale]/           pages: landing, auth, invite, app (agency shell,
                           clients, team, settings, coming-soon sections)
-  app/auth/callback/      OAuth / email-confirmation callback
+  app/auth/callback/      OAuth (PKCE code exchange) callback
+  app/auth/confirm/       email confirmation (token_hash, works cross-device)
   components/             ui (shadcn), app-shell, auth, agency, team,
                           clients, settings, theme and locale controls
   lib/                    supabase clients, auth, agency, team, clients,
                           prefs, email, i18n helpers
-e2e/                      Playwright specs and helpers
+e2e/                      Playwright specs and helpers (confirm/: confirmations-on spec)
 docs/superpowers/         design spec and implementation plans
 ```
 
@@ -117,8 +127,29 @@ docs/superpowers/         design spec and implementation plans
    npx supabase db push
    ```
 3. **Auth settings** (Supabase dashboard, Authentication):
-   - Turn **on** email confirmations.
-   - Set the Site URL to your site, and add the redirect URL `<site>/auth/callback`.
-4. **Google sign-in (optional).** Configure the Google provider in Supabase Auth, then set `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true`.
-5. **Email (optional).** Create a Resend domain, then set `RESEND_API_KEY` and `EMAIL_FROM`. Without them invitations still work through the copyable link.
-6. **Vercel.** Create a Vercel project with the same env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (from the hosted project's API settings), `NEXT_PUBLIC_SITE_URL` (the production URL), plus the optional ones above. Never add a service-role key.
+   - Sign In / Providers → Email: turn **on** "Confirm email", and set the minimum password length to **8** (the app requires 8 too).
+   - URL Configuration: set the Site URL to your production URL (the same value as `NEXT_PUBLIC_SITE_URL`). Add these redirect URLs:
+     - `<site>/auth/confirm`
+     - `<site>/auth/callback`
+     - `<site>/**` (sign-up passes `<site>/auth/callback?next=…` as the redirect, and the query must be allowed)
+     - your Vercel preview domains, for example `https://*-<team>.vercel.app/**`
+4. **SMTP** (Authentication → Emails → SMTP Settings). The built-in sender only delivers to your project's team members and is heavily rate-limited, so real users never get their confirmation email without custom SMTP. With Resend:
+   - Host `smtp.resend.com`, port `465` (or `587`), username `resend`, password = a Resend API key.
+   - Sender address on your verified Resend domain (for example `GrowPin <no-reply@your-domain>`).
+   - Afterwards, raise the email rate limit under Authentication → Rate Limits to fit your expected sign-ups.
+5. **Confirmation email template** (Authentication → Emails → Templates → Confirm signup). Paste the body of `supabase/templates/confirmation.html` (subject: `Confirm your GrowPin account`). Its link is:
+   ```
+   {{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next={{ .RedirectTo }}
+   ```
+   How it fits together: sign-up sends `emailRedirectTo = <site>/auth/callback?next=<path>`, where `<path>` is the page the user signed up from (for example `/ar/invite/<token>`) or `/<locale>/app`. Supabase puts that URL in `{{ .RedirectTo }}` and URL-encodes it into the link. `/auth/confirm` verifies `token_hash` with `verifyOtp`, which needs no cookie from the sign-up browser, so the link works on any device. It then unwraps `next` and redirects there. On failure it sends the user to `/<locale>/sign-in?error=confirm_failed`.
+   If the default template is left in place, confirmation only works in the browser that signed up (PKCE). Opened elsewhere, it ends on the sign-in page with an error.
+   Previews: `{{ .SiteURL }}` is the production URL, so a sign-up on a preview deployment confirms on production and lands on the production app home.
+6. **Google sign-in (optional).** Configure the Google provider in Supabase Auth, then set `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true`.
+7. **Invitation email (optional).** Create a Resend domain, then set `RESEND_API_KEY` and `EMAIL_FROM`. Without them invitations still work through the copyable link.
+8. **Vercel.** Create a Vercel project with the same env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (from the hosted project's API settings), `NEXT_PUBLIC_SITE_URL` (the production URL, required: the build fails without it), plus the optional ones above. Never add a service-role key.
+9. **Post-deploy smoke test** (after every auth or email change):
+   1. As an owner, create an agency, switch to العربية and invite a fresh email address you control.
+   2. Open the invite link in a private window and choose "Sign up". Expect the "check your email" message that shows the address.
+   3. Open the confirmation email on **another device** (for example your phone) and tap the link. Expect to land on the Arabic invite page, signed in.
+   4. Accept. Expect to land in the agency, in Arabic (`dir="rtl"`).
+   5. Tap the same confirmation link again. Expect the Arabic sign-in page with the "could not confirm your email" message.
