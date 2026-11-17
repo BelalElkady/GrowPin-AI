@@ -48,7 +48,9 @@ export default async function SettingsPage({
       <section className="flex flex-col gap-4">
         <h2 className="text-lg font-semibold">{t("agencySection")}</h2>
         <AgencySettingsForm
-          key={`${membership.agency.name}|${current}`}
+          // Keyed by id, not by the saved values: a save revalidates this page,
+          // and remounting on the new name would drop the "Saved" status.
+          key={membership.agency.id}
           agencyId={membership.agency.id}
           initialName={membership.agency.name}
           initialCountry={current}
