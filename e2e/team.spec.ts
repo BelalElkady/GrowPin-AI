@@ -109,6 +109,15 @@ test("invite, accept, mismatch, role change, removal and revoke", async ({
 
   // Owner removes the invitee; no access afterwards
   await owner.getByTestId(`remove-${inviteeEmail}`).click();
+  const dialog = owner.getByTestId("confirm-member-dialog");
+  await expect(dialog).toContainText("Invited User");
+  await expect(dialog).toContainText("client assignments will be removed");
+  // Cancelling keeps the member
+  await owner.getByTestId("confirm-member-cancel").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(owner.getByTestId(`member-${inviteeEmail}`)).toBeVisible();
+  await owner.getByTestId(`remove-${inviteeEmail}`).click();
+  await owner.getByTestId("confirm-member-action").click();
   await expect(owner.getByTestId(`member-${inviteeEmail}`)).toHaveCount(0);
   await invitee.goto(`/en/app/${agencyId}`);
   await expect(invitee.getByTestId("no-access")).toBeVisible();
@@ -152,6 +161,10 @@ test("acceptInvite helper joins an agency, then leaving works", async ({ browser
   // Leaving the agency sends the member back to onboarding
   await member.goto(`/en/app/${agencyId}/team`);
   await member.getByTestId("leave-agency").click();
+  await expect(member.getByTestId("confirm-member-dialog")).toContainText(
+    "Leave this agency?",
+  );
+  await member.getByTestId("confirm-member-action").click();
   await member.waitForURL(/\/en\/app\/new-agency$/);
   await ownerCtx.close();
   await memberCtx.close();

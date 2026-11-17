@@ -6,6 +6,15 @@ import { RoleSelect } from "@/components/team/role-select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   Table,
   TableBody,
   TableCell,
@@ -44,10 +53,21 @@ export function MemberList({
 }) {
   const t = useTranslations("team");
   const te = useTranslations("errors");
+  const tCommon = useTranslations("common");
   const locale = useLocale() as Locale;
   const format = useFormatter();
   const [error, setError] = useState<ErrorCode | null>(null);
   const [pending, startTransition] = useTransition();
+  // Removing a member (or leaving) is confirmed in a dialog first.
+  const [confirming, setConfirming] = useState<TeamMember | null>(null);
+  const leaving = confirming?.userId === myUserId;
+
+  function confirmRemoval() {
+    if (!confirming) return;
+    const userId = confirming.userId;
+    setConfirming(null);
+    run(() => removeMemberAction(locale, agencyId, userId));
+  }
 
   function run(fn: () => Promise<ActionResult>) {
     setError(null);
@@ -130,9 +150,7 @@ export function MemberList({
                       size="sm"
                       disabled={pending}
                       data-testid="leave-agency"
-                      onClick={() =>
-                        run(() => removeMemberAction(locale, agencyId, m.userId))
-                      }
+                      onClick={() => setConfirming(m)}
                     >
                       {t("leave")}
                     </Button>
@@ -144,11 +162,7 @@ export function MemberList({
                         size="sm"
                         disabled={pending}
                         data-testid={`remove-${m.email}`}
-                        onClick={() =>
-                          run(() =>
-                            removeMemberAction(locale, agencyId, m.userId),
-                          )
-                        }
+                        onClick={() => setConfirming(m)}
                       >
                         {t("remove")}
                       </Button>
@@ -160,6 +174,48 @@ export function MemberList({
           })}
         </TableBody>
       </Table>
+      <Dialog
+        open={confirming !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirming(null);
+        }}
+      >
+        <DialogContent data-testid="confirm-member-dialog">
+          <DialogHeader>
+            <DialogTitle>
+              {t(leaving ? "confirmLeave.title" : "confirmRemove.title")}
+            </DialogTitle>
+            <DialogDescription>
+              {leaving
+                ? t("confirmLeave.body")
+                : t.rich("confirmRemove.body", {
+                    name: confirming?.fullName || confirming?.email || "",
+                    bdi: (chunks) => <bdi>{chunks}</bdi>,
+                  })}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button
+                type="button"
+                variant="outline"
+                data-testid="confirm-member-cancel"
+              >
+                {tCommon("cancel")}
+              </Button>
+            </DialogClose>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={pending}
+              data-testid="confirm-member-action"
+              onClick={confirmRemoval}
+            >
+              {t(leaving ? "confirmLeave.confirm" : "confirmRemove.confirm")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

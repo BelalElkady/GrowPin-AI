@@ -106,6 +106,16 @@
       "cta": "Accept invitation",
       "linkFallback": "If the button does not work, open this link:",
       "ignore": "If you were not expecting this invitation, you can ignore this email."
+    },
+    "confirmRemove": {
+      "title": "Remove this member?",
+      "body": "<bdi>{name}</bdi> will lose access to this agency, and their client assignments will be removed.",
+      "confirm": "Remove member"
+    },
+    "confirmLeave": {
+      "title": "Leave this agency?",
+      "body": "You will lose access to this agency, and your client assignments will be removed. You will need a new invitation to rejoin.",
+      "confirm": "Leave agency"
     }
   },
   "clients": {
