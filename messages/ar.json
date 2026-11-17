@@ -102,7 +102,7 @@
     "inviteEmail": {
       "subject": "دعاك {inviter} للانضمام إلى {agency} على GrowPin",
       "heading": "لقد تمت دعوتك",
-      "body": "دعاك {inviter} للانضمام إلى {agency} بدور {role} على GrowPin.",
+      "body": "دعاك <bdi>{inviter}</bdi> للانضمام إلى <bdi>{agency}</bdi> بدور {role} على GrowPin.",
       "cta": "قبول الدعوة",
       "linkFallback": "إذا لم يعمل الزر، افتح هذا الرابط:",
       "ignore": "إذا لم تكن تتوقع هذه الدعوة، يمكنك تجاهل هذه الرسالة."
@@ -166,10 +166,10 @@
   },
   "invite": {
     "title": "الدعوة",
-    "join": "انضم إلى {agency} بدور {role}",
+    "join": "انضم إلى <bdi>{agency}</bdi> بدور {role}",
     "description": "اقبل هذه الدعوة لتبدأ العمل مع الفريق.",
     "accept": "قبول الدعوة",
-    "signedInAs": "أنت مسجّل الدخول بالبريد {email}.",
+    "signedInAs": "أنت مسجّل الدخول بالبريد <bdi>{email}</bdi>.",
     "switchAccount": "تسجيل الخروج واستخدام حساب آخر",
     "signInPrompt": "سجّل الدخول أو أنشئ حسابًا لقبول هذه الدعوة.",
     "status": {

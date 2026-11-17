@@ -102,7 +102,7 @@
     "inviteEmail": {
       "subject": "{inviter} invited you to join {agency} on GrowPin",
       "heading": "You have been invited",
-      "body": "{inviter} invited you to join {agency} as {role} on GrowPin.",
+      "body": "<bdi>{inviter}</bdi> invited you to join <bdi>{agency}</bdi> as {role} on GrowPin.",
       "cta": "Accept invitation",
       "linkFallback": "If the button does not work, open this link:",
       "ignore": "If you were not expecting this invitation, you can ignore this email."
@@ -166,10 +166,10 @@
   },
   "invite": {
     "title": "Invitation",
-    "join": "Join {agency} as {role}",
+    "join": "Join <bdi>{agency}</bdi> as {role}",
     "description": "Accept this invitation to start working with the team.",
     "accept": "Accept invitation",
-    "signedInAs": "You are signed in as {email}.",
+    "signedInAs": "You are signed in as <bdi>{email}</bdi>.",
     "switchAccount": "Sign out and use another account",
     "signInPrompt": "Sign in or create an account to accept this invitation.",
     "status": {

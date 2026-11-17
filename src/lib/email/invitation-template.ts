@@ -43,7 +43,15 @@ export function renderInvitationEmail(input: InvitationEmailInput): {
   const inviter = input.inviterName.trim() || "GrowPin";
   const values = { inviter, agency: input.agencyName, role: roleLabel };
   const subject = t("subject", values);
-  const body = t("body", values);
+  // Names are usually Latin inside Arabic text: isolate them with <bdi> in the
+  // HTML (values escaped first), and keep them plain in the text part.
+  const bodyHtml = t.markup("body", {
+    inviter: esc(inviter),
+    agency: esc(input.agencyName),
+    role: esc(roleLabel),
+    bdi: (chunks) => `<bdi>${chunks}</bdi>`,
+  });
+  const body = t.markup("body", { ...values, bdi: (chunks) => chunks });
   const dir = getDirection(locale);
   const safeLink = esc(link);
 
@@ -52,7 +60,7 @@ export function renderInvitationEmail(input: InvitationEmailInput): {
 <body style="margin:0;padding:24px;background:#f6f7f9;font-family:Arial,Helvetica,sans-serif;color:#111827;">
 <div dir="${dir}" style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:12px;padding:32px;">
 <h1 style="font-size:20px;margin:0 0 16px;">${esc(t("heading"))}</h1>
-<p style="font-size:15px;line-height:1.6;margin:0 0 24px;">${esc(body)}</p>
+<p style="font-size:15px;line-height:1.6;margin:0 0 24px;">${bodyHtml}</p>
 <p style="margin:0 0 24px;"><a href="${safeLink}" style="display:inline-block;background:#111827;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-size:15px;">${esc(t("cta"))}</a></p>
 <p style="font-size:13px;color:#6b7280;margin:0 0 8px;">${esc(t("linkFallback"))}</p>
 <p style="font-size:13px;margin:0 0 24px;word-break:break-all;"><a href="${safeLink}">${safeLink}</a></p>

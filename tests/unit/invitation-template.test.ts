@@ -39,5 +39,21 @@ describe("renderInvitationEmail", () => {
     expect(r.html).not.toContain("<script>");
     expect(r.html).not.toContain("<b>Eve</b>");
     expect(r.html).toContain("&lt;script&gt;");
+    expect(r.html).toContain("<bdi>&lt;b&gt;Eve&lt;/b&gt;</bdi>");
+    expect(r.html).toContain(
+      "<bdi>&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;</bdi>",
+    );
+  });
+
+  it("isolates interpolated names with bdi in both languages", () => {
+    for (const locale of ["en", "ar"] as const) {
+      const r = renderInvitationEmail({ ...base, locale });
+      expect(r.html).toContain("<bdi>Nile Digital</bdi>");
+      expect(r.html).toContain("<bdi>Sara</bdi>");
+      // plain-text part and subject carry no markup
+      expect(r.text).not.toContain("<bdi>");
+      expect(r.subject).not.toContain("<bdi>");
+      expect(r.text).toContain("Nile Digital");
+    }
   });
 });

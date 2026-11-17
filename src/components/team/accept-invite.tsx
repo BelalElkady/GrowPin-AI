@@ -38,7 +38,10 @@ export function AcceptInvite({
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-muted-foreground" data-testid="invite-signed-in-as">
-        {t("invite.signedInAs", { email })}
+        {t.rich("invite.signedInAs", {
+          email,
+          bdi: (chunks) => <bdi>{chunks}</bdi>,
+        })}
       </p>
       {error && (
         <p

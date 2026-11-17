@@ -65,7 +65,11 @@ export default async function InvitePage({
             <>
               <div className="flex flex-col gap-1">
                 <h1 className="text-2xl font-bold" data-testid="invite-title">
-                  {t("invite.join", { agency: agencyName, role: roleLabel })}
+                  {t.rich("invite.join", {
+                    agency: agencyName,
+                    role: roleLabel,
+                    bdi: (chunks) => <bdi>{chunks}</bdi>,
+                  })}
                 </h1>
                 <p className="text-sm text-muted-foreground">
                   {t("invite.description")}
