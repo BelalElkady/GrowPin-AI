@@ -32,7 +32,14 @@
     "continueWithGoogle": "Continue with Google",
     "or": "or",
     "noAccount": "Don't have an account?",
-    "haveAccount": "Already have an account?"
+    "haveAccount": "Already have an account?",
+    "checkEmailTitle": "Check your email to confirm your account",
+    "checkEmailBody": "We sent a confirmation link to <bdi>{email}</bdi>. Open it on any device to finish creating your account.",
+    "checkEmailHint": "The link expires in one hour. If it does not arrive, check your spam folder.",
+    "callbackErrors": {
+      "confirm_failed": "We could not confirm your email. The link may have expired or already been used. Sign in, or sign up again to get a new link.",
+      "auth_failed": "Sign-in could not be completed. Please try again."
+    }
   },
   "nav": {
     "home": "Home",

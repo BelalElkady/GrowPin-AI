@@ -252,6 +252,13 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
+# Sign-up confirmation links go to the app's /auth/confirm route (token_hash
+# flow), which works when the link is opened on another device. RedirectTo is
+# the absolute URL the user continues to after confirming (see README).
+[auth.email.template.confirmation]
+subject = "Confirm your GrowPin account"
+content_path = "./supabase/templates/confirmation.html"
+
 # Uncomment to customize email template
 # [auth.email.template.invite]
 # subject = "You have been invited"

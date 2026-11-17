@@ -8,20 +8,25 @@ import { Label } from "@/components/ui/label";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { signIn, signInWithGoogle, signUp } from "@/lib/auth/actions";
+import type { AuthErrorCode } from "@/lib/auth/redirects";
 import type { ErrorCode } from "@/lib/errors";
 
 export function AuthForm({
   mode,
   next,
   googleEnabled,
+  notice,
 }: {
   mode: "sign-in" | "sign-up";
   next?: string;
   googleEnabled: boolean;
+  // Whitelisted error from /auth/callback or /auth/confirm.
+  notice?: AuthErrorCode | null;
 }) {
   const t = useTranslations();
   const locale = useLocale() as Locale;
   const [error, setError] = useState<ErrorCode | null>(null);
+  const [confirmEmail, setConfirmEmail] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const isSignUp = mode === "sign-up";
   const nextQuery = next ? `?next=${encodeURIComponent(next)}` : "";
@@ -33,18 +38,44 @@ export function AuthForm({
     const password = String(f.get("password") ?? "");
     setError(null);
     startTransition(async () => {
-      const res = isSignUp
-        ? await signUp(locale, {
-            fullName: String(f.get("fullName") ?? ""),
-            email,
-            password,
-            next,
-          })
-        : await signIn(locale, { email, password, next });
-      // On success the action redirects and never returns.
-      if (res && !res.ok) setError(res.error);
+      // On success the actions redirect and never return, except sign-up
+      // when the email must be confirmed first.
+      if (isSignUp) {
+        const res = await signUp(locale, {
+          fullName: String(f.get("fullName") ?? ""),
+          email,
+          password,
+          next,
+        });
+        if (!res) return;
+        if (res.ok) setConfirmEmail(res.data.confirmEmail);
+        else setError(res.error);
+      } else {
+        const res = await signIn(locale, { email, password, next });
+        if (res && !res.ok) setError(res.error);
+      }
     });
   }
+
+  if (confirmEmail)
+    return (
+      <div
+        className="flex flex-col gap-3"
+        role="status"
+        data-testid="check-email"
+      >
+        <h1 className="text-2xl font-bold">{t("auth.checkEmailTitle")}</h1>
+        <p className="text-sm">
+          {t.rich("auth.checkEmailBody", {
+            email: confirmEmail,
+            bdi: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
+          })}
+        </p>
+        <p className="text-sm text-muted-foreground">
+          {t("auth.checkEmailHint")}
+        </p>
+      </div>
+    );
 
   return (
     <div className="flex flex-col gap-6">
@@ -56,6 +87,15 @@ export function AuthForm({
           {t(isSignUp ? "auth.signUpSubtitle" : "auth.signInSubtitle")}
         </p>
       </div>
+      {notice && !error && (
+        <p
+          role="alert"
+          data-testid="auth-notice"
+          className="text-sm text-destructive"
+        >
+          {t(`auth.callbackErrors.${notice}`)}
+        </p>
+      )}
       <form onSubmit={onSubmit} className="flex flex-col gap-4">
         {isSignUp && (
           <div className="flex flex-col gap-2">

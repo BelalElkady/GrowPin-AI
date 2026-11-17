@@ -11,6 +11,7 @@ describe("proxy matcher", () => {
   it.each([
     "/api/x",
     "/auth/callback",
+    "/auth/confirm",
     "/_next/static/a.js",
     "/favicon.ico",
     "/robots.txt",
