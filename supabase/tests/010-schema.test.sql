@@ -1,5 +1,5 @@
 begin;
-select plan(21);
+select plan(26);
 
 select has_table('public', t, t) from unnest(array['profiles','agencies','agency_members','user_preferences','invitations','clients','client_members','support_grants','platform_admins','audit_events']) t;
 select is_empty($$ select relname from pg_class c join pg_namespace n on n.oid=c.relnamespace
@@ -34,6 +34,29 @@ select results_eq($$ select table_name::text, privilege_type::text from informat
     or (privilege_type='UPDATE' and table_name in ('clients','profiles','user_preferences'))
     or (privilege_type='DELETE' and table_name='clients')) $$, $$ select null::text, null::text where false $$, 'authenticated has only the intended privileges');
 select is((select count(*)::int from information_schema.role_table_grants where table_schema='public' and grantee='authenticated' and privilege_type='SELECT'), 10, 'authenticated selects all 10 tables');
+select ok((select count(*) > 0 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and c.relkind = 'S'), 'public schema has sequences to check');
+select is_empty($$ select c.relname, r.rolname, p.priv
+  from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  cross join (values ('anon'), ('authenticated')) r(rolname)
+  cross join (values ('USAGE'), ('SELECT'), ('UPDATE')) p(priv)
+  where n.nspname = 'public' and c.relkind = 'S' and has_sequence_privilege(r.rolname, c.oid, p.priv) $$,
+  'anon and authenticated have no privileges on public sequences');
+
+-- handle_new_user: long names are truncated, the sign-up locale is stored
+insert into auth.users (instance_id, id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+values ('00000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000e0001', 'authenticated', 'authenticated',
+  'longname@x.com', '', '{}'::jsonb, jsonb_build_object('full_name', repeat('N', 300), 'locale', 'ar'), now(), now());
+select results_eq($$ select char_length(full_name) from profiles where id = '00000000-0000-0000-0000-0000000e0001' $$,
+  $$ values (120) $$, 'long full_name truncated to 120');
+select results_eq($$ select locale from user_preferences where user_id = '00000000-0000-0000-0000-0000000e0001' $$,
+  $$ values ('ar'::text) $$, 'sign-up locale stored in preferences');
+insert into auth.users (instance_id, id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+values ('00000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000e0002', 'authenticated', 'authenticated',
+  'badlocale@x.com', '', '{}'::jsonb, '{"locale":"fr"}'::jsonb, now(), now());
+select results_eq($$ select locale from user_preferences where user_id = '00000000-0000-0000-0000-0000000e0002' $$,
+  $$ values ('en'::text) $$, 'unknown sign-up locale falls back to en');
+
 create table public.zz_default_priv_probe(id int);
 select is_empty($$ select 1 from information_schema.role_table_grants where table_name='zz_default_priv_probe' and grantee in ('anon','authenticated') $$, 'new tables get no anon/authenticated privileges');
 
