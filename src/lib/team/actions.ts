@@ -6,10 +6,10 @@ import type { Locale } from "@/i18n/routing";
 import { isUuid } from "@/lib/agency/queries";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
 import { sendInvitationEmail } from "@/lib/email/send-invitation";
+import { publicEnv } from "@/lib/env";
 import { type ActionResult, toErrorCode } from "@/lib/errors";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 const INVITE_ROLES = ["admin", "strategist", "viewer"] as const;
 const ALL_ROLES = ["owner", ...INVITE_ROLES] as const;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -42,7 +42,7 @@ export async function inviteMemberAction(
   const row = Array.isArray(data) ? data[0] : data;
   if (error || !row?.token) return { ok: false, error: toErrorCode(error) };
 
-  const link = `${SITE_URL}/${locale}/invite/${row.token}`;
+  const link = `${publicEnv().siteUrl}/${locale}/invite/${row.token}`;
 
   const [{ data: agency }, { data: profile }] = await Promise.all([
     supabase.from("agencies").select("name").eq("id", agencyId).maybeSingle(),

@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import type { NextRequest, NextResponse } from "next/server";
+import { publicEnv } from "@/lib/env";
 import type { Database } from "./database.types";
 
 type CookieToSet = Parameters<NextResponse["cookies"]["set"]>;
@@ -22,8 +23,8 @@ export async function updateSession(
 ): Promise<NextResponse> {
   const pending: CookieToSet[] = [];
   const supabase = createServerClient<Database>(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    publicEnv().supabaseUrl,
+    publicEnv().supabaseAnonKey,
     {
       cookies: {
         getAll: () => request.cookies.getAll(),

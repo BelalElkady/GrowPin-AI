@@ -22,6 +22,9 @@ vi.mock("@supabase/ssr", () => ({
 
 import { updateSession } from "@/lib/supabase/proxy";
 
+vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:55321");
+vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon");
+
 describe("updateSession", () => {
   it("refreshes cookies before the response is built and copies them onto it", async () => {
     const request = new NextRequest("http://localhost:3000/en/app", {
