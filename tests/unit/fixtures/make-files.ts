@@ -1,3 +1,4 @@
+import ExcelJS from "exceljs";
 import JSZip from "jszip";
 import { PDFDocument } from "pdf-lib";
 
@@ -59,4 +60,11 @@ export async function makePptx(slides: string[]): Promise<Uint8Array> {
     );
   });
   return zip.generateAsync({ type: "uint8array" });
+}
+
+export async function makeXlsx(rows: (string | number)[][]): Promise<Uint8Array> {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("Sheet1");
+  for (const row of rows) ws.addRow(row);
+  return new Uint8Array(await wb.xlsx.writeBuffer());
 }
