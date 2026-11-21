@@ -65,3 +65,50 @@ describe("summariseTable", () => {
     expect(summary.columns[1]).toMatchObject({ type: "text", distinct: 2 });
   });
 });
+
+const detectOne = (header: string, values: string[]) =>
+  detectPersonalColumns({ headers: [header], rows: values.map((v) => [v]) });
+
+describe("phone value rule leaves metrics visible", () => {
+  it.each(["0.58620689655", "0.0123456789", "0.30000000000000004", "-12345678", "(12345678)", "12 345 678"])(
+    "does not mask %s",
+    (v) => {
+      expect(detectOne("Metric", [v, v, v])).toEqual([]);
+    },
+  );
+
+  it.each(["01012345678", "+201012345678", "(02) 2345-6789", "+20 100 123 4567", "010-123-4567", "0100 123 4567"])(
+    "still masks %s",
+    (v) => {
+      expect(detectOne("Metric", [v, v, v])).toEqual([0]);
+    },
+  );
+});
+
+describe("header and value normalisation", () => {
+  const personalHeaders = [
+    "الإسم", "إسم", "الأسم", "اسمـ", "الاسْم", "\u200Fالاسم", "Phone\u200B", "Customer", "Contact",
+    "Mobile No.", "Phone 1", "WhatsApp Number", "رقم الجوال", "الموبايل", "الاسم بالكامل",
+    "Full Name", "Customer Name", "Email Address",
+  ];
+  it.each(personalHeaders)("masks header %j regardless of values", (h) => {
+    expect(detectOne(h, ["1012345678", "201012345678"])).toEqual([0]);
+    const table = { headers: [h], rows: [["1012345678"], ["201012345678"]] };
+    const { summary, preview } = summariseTable(table, detectPersonalColumns(table));
+    const out = JSON.stringify({ summary, preview });
+    expect(out).not.toContain("1012345678");
+  });
+
+  it.each(["Campaign name", "Ad set name", "Product name", "Page name", "اسم الحملة", "Impressions"])(
+    "keeps header %j visible",
+    (h) => {
+      expect(detectOne(h, ["abc", "def"])).toEqual([]);
+    },
+  );
+
+  it("detects Arabic-Indic and Persian digit phones and numeric-looking emails by value", () => {
+    expect(detectOne("Col", ["٠١٠١٢٣٤٥٦٧٨", "٠١١٩٨٧٦٥٤٣٢"])).toEqual([0]);
+    expect(detectOne("Col", ["۰۱۰۱۲۳۴۵۶۷۸"])).toEqual([0]);
+    expect(detectOne("Col", ["12345678@x.com", "99999999@y.org"])).toEqual([0]);
+  });
+});

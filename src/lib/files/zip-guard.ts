@@ -4,10 +4,10 @@ import JSZip from "jszip";
 // These helpers bound the inflated size before any parser (mammoth, exceljs) sees the archive.
 export const MAX_ENTRY_BYTES = 20 * 1024 * 1024;
 export const MAX_TOTAL_BYTES = 100 * 1024 * 1024;
-// XLSX sheets of ~100k rows by many columns are legitimately larger as XML than a document,
-// so each entry and the whole archive get double the DOCX/PPTX allowance. Still finite.
-export const MAX_XLSX_ENTRY_BYTES = 40 * 1024 * 1024;
-export const MAX_XLSX_TOTAL_BYTES = 200 * 1024 * 1024;
+// exceljs expands sheet XML into cell objects (many times the XML size), so XLSX caps stay
+// small enough for a ~1 GB serverless function: 25 MB per entry, 60 MB for the whole archive.
+export const MAX_XLSX_ENTRY_BYTES = 25 * 1024 * 1024;
+export const MAX_XLSX_TOTAL_BYTES = 60 * 1024 * 1024;
 
 export type ZipCaps = { entry: number; total: number };
 export const DOCUMENT_CAPS: ZipCaps = { entry: MAX_ENTRY_BYTES, total: MAX_TOTAL_BYTES };
@@ -65,23 +65,28 @@ export function readEntryCapped(
   });
 }
 
-// Pre-scans declared sizes, streams every entry through the capped reader with a shared
+export type RebuildOptions = {
+  caps?: ZipCaps;
+  // Chooses which entries are carried over (skipped entries are never inflated).
+  select?: (zip: JSZip) => Promise<(name: string) => boolean>;
+  // Sees each verified entry, so callers can run cheap pre-checks before the parser starts.
+  onEntry?: (name: string, raw: Uint8Array) => void;
+};
+
+// Pre-scans declared sizes, streams every kept entry through the capped reader with a shared
 // budget, and returns a clean archive that is safe to hand to an unbounded parser.
-// onEntry sees each verified entry, so callers can run cheap pre-checks before the parser starts.
-export async function rebuildVerifiedZip(
-  bytes: Uint8Array,
-  caps: ZipCaps = DOCUMENT_CAPS,
-  onEntry?: (name: string, raw: Uint8Array) => void,
-): Promise<Uint8Array> {
+export async function rebuildVerifiedZip(bytes: Uint8Array, options: RebuildOptions = {}): Promise<Uint8Array> {
+  const caps = options.caps ?? DOCUMENT_CAPS;
   const zip = await JSZip.loadAsync(bytes);
   assertDeclaredSizes(zip, caps);
+  const keep = options.select ? await options.select(zip) : () => true;
   const verified = new JSZip();
   let remaining = caps.total;
   for (const [name, entry] of Object.entries(zip.files)) {
-    if (entry.dir) continue;
+    if (entry.dir || !keep(name)) continue;
     const raw = await readEntryCapped(zip, name, remaining, caps.entry);
     remaining -= raw.length;
-    onEntry?.(name, raw);
+    options.onEntry?.(name, raw);
     verified.file(name, raw);
   }
   return verified.generateAsync({ type: "uint8array" });

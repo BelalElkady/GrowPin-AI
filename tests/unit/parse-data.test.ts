@@ -49,6 +49,37 @@ describe("parseDataFile csv", () => {
   });
 });
 
+describe("parseDataFile limits", () => {
+  it("rejects a header wider than 500 columns quickly", async () => {
+    const header = Array.from({ length: 3000 }, (_, i) => `h${i}`).join(",");
+    const csv = header + "\n" + Array.from({ length: 1000 }, () => "1").join("\n");
+    const t0 = Date.now();
+    expect(await parseDataFile(enc(csv), "csv")).toEqual({ ok: false, error: "too_many_columns" });
+    expect(Date.now() - t0).toBeLessThan(3000);
+  });
+
+  it("rejects rows x columns above the cell cap as too_many_rows", async () => {
+    const header = Array.from({ length: 500 }, (_, i) => `h${i}`).join(",");
+    const csv = header + "\n" + Array.from({ length: 100_000 }, () => "1").join("\n");
+    const t0 = Date.now();
+    expect(await parseDataFile(enc(csv), "csv")).toEqual({ ok: false, error: "too_many_rows" });
+    expect(Date.now() - t0).toBeLessThan(10_000);
+  });
+
+  it("counts only non-blank rows: comma-only and blank lines over the cap", async () => {
+    const commas = "a\n" + Array.from({ length: 105_000 }, () => "1").join("\n,\n");
+    expect(await parseDataFile(enc(commas), "csv")).toEqual({ ok: false, error: "too_many_rows" });
+    const blanks = "a\n" + Array.from({ length: 105_000 }, () => "1").join("\n\n");
+    expect(await parseDataFile(enc(blanks), "csv")).toEqual({ ok: false, error: "too_many_rows" });
+  });
+
+  it("keeps the exact row count just under the cap with blank lines", async () => {
+    const csv = "a\n" + Array.from({ length: 99_000 }, () => "1").join("\n\n  \n");
+    const r = await parseDataFile(enc(csv), "csv");
+    expect(r.ok && r.table.rows.length).toBe(99_000);
+  });
+});
+
 describe("parseDataFile xlsx", () => {
   it("reads the first sheet with ISO dates and string numbers", async () => {
     expect(await parseDataFile(await makeXlsx([["Day", "Clicks"], ["2026-10-01", 5]]), "xlsx")).toMatchObject({
@@ -83,6 +114,55 @@ describe("parseDataFile xlsx", () => {
     const rows: (string | number)[][] = [["n"], ...Array.from({ length: 100_001 }, (_, i) => [i])];
     expect(await parseDataFile(await makeXlsx(rows), "xlsx")).toEqual({ ok: false, error: "too_many_rows" });
   }, 60_000);
+
+  it("rejects a wide XLSX header before expanding", async () => {
+    const header: (string | number)[] = ["h"];
+    header[16383] = "x";
+    expect(await parseDataFile(await makeXlsx([header, ["1"]]), "xlsx")).toEqual({
+      ok: false,
+      error: "too_many_columns",
+    });
+  });
+
+  it("does not expand sparse rows to the highest used column", async () => {
+    const rows: (string | number)[][] = [["h"]];
+    for (let i = 0; i < 5000; i++) {
+      const r: (string | number)[] = [i];
+      r[16383] = "x";
+      rows.push(r);
+    }
+    const bytes = await makeXlsx(rows);
+    const t0 = Date.now();
+    const r = await parseDataFile(bytes, "xlsx");
+    expect(r.ok && r.table.rows[0]).toEqual(["0"]);
+    expect(Date.now() - t0).toBeLessThan(15_000);
+  }, 60_000);
+
+  const padSheets = async (names: string[], pad: number, ks: number[]) => {
+    const wb = new ExcelJS.Workbook();
+    for (const n of names) wb.addWorksheet(n).addRows([["h"], [n]]);
+    const zip = await JSZip.loadAsync(await wb.xlsx.writeBuffer());
+    for (const k of ks) {
+      const name = `xl/worksheets/sheet${k}.xml`;
+      const xml = await zip.file(name)!.async("string");
+      zip.file(name, xml.replace("</worksheet>", `${" ".repeat(pad)}</worksheet>`), { compression: "DEFLATE" });
+    }
+    return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
+  };
+
+  it("materialises only the first worksheet of a multi-sheet workbook", async () => {
+    const bytes = await padSheets(["A", "B", "C"], 10 * 1024 * 1024, [2, 3]);
+    const t0 = Date.now();
+    expect(await parseDataFile(bytes, "xlsx")).toMatchObject({ ok: true, table: { rows: [["A"]] } });
+    expect(Date.now() - t0).toBeLessThan(10_000);
+  });
+
+  it("fails cleanly when several sheets are huge", async () => {
+    const bytes = await padSheets(["A", "B", "C", "D"], 38 * 1024 * 1024, [1, 2, 3, 4]);
+    const t0 = Date.now();
+    expect(await parseDataFile(bytes, "xlsx")).toEqual({ ok: false, error: "corrupt" });
+    expect(Date.now() - t0).toBeLessThan(10_000);
+  });
 
   describe("zip bombs", () => {
     const bomb = async () => {

@@ -17,34 +17,87 @@ const PREVIEW_ROWS = 20;
 const SAMPLE_VALUES = 200;
 const MASK = "•••";
 
+const INVISIBLE = /[\u200B-\u200D\uFEFF\u2060\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
+const ARABIC_MARKS = /[\u0640\u064B-\u065F\u0670]/g; // tatweel, harakat, dagger alef
+
+// Folds visual variants so headers and values are compared in one canonical form: NFKC,
+// no bidi/zero-width characters, no tatweel or diacritics, alef/yeh variants unified,
+// and Arabic-Indic / Persian digits turned into ASCII digits.
+export function foldText(s: string): string {
+  return s
+    .normalize("NFKC")
+    .replace(INVISIBLE, "")
+    .replace(ARABIC_MARKS, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x6f0));
+}
+
 function normaliseHeader(h: string): string {
-  return h.toLowerCase().trim().replace(/[\s_-]+/g, " ");
+  return foldText(h).toLowerCase().replace(/[\s_.-]+/g, " ").trim();
 }
 
 const PERSONAL_HEADERS = new Set(
   [
     "name", "full name", "first name", "last name", "customer name", "contact name", "lead name", "client name",
+    "customer", "contact",
     "email", "e-mail", "email address",
-    "phone", "phone number", "mobile", "mobile number", "telephone", "tel", "whatsapp",
+    "phone", "phone number", "phone 1", "phone 2", "mobile", "mobile number", "mobile no", "mobile no.",
+    "telephone", "tel", "whatsapp", "whatsapp number",
     "address", "street", "street address",
-    "الاسم", "اسم", "الاسم الكامل", "اسم العميل",
+    "الاسم", "اسم", "الاسم الكامل", "الاسم بالكامل", "اسم العميل", "الإسم", "إسم", "الأسم",
     "البريد الإلكتروني", "البريد", "الايميل", "ايميل",
-    "الهاتف", "هاتف", "رقم الهاتف", "الجوال", "جوال", "موبايل", "رقم الموبايل", "واتساب",
+    "الهاتف", "هاتف", "رقم الهاتف", "الجوال", "جوال", "رقم الجوال", "موبايل", "الموبايل", "رقم الموبايل",
+    "واتساب",
     "العنوان", "عنوان",
   ].map(normaliseHeader),
 );
+
+const PERSONAL_TOKENS = new Set(
+  [
+    "email", "e-mail", "mail", "phone", "mobile", "tel", "telephone", "whatsapp",
+    "ايميل", "بريد", "البريد", "جوال", "الجوال", "هاتف", "الهاتف", "موبايل", "الموبايل", "واتساب",
+  ].map(normaliseHeader),
+);
+const NAME_TOKENS = new Set(["name", "اسم", "الاسم"].map(normaliseHeader));
+const NAME_QUALIFIERS = new Set(
+  [
+    "full", "first", "last", "customer", "contact", "client", "lead", "person", "user",
+    "الكامل", "بالكامل", "العميل", "الاول", "الاخير",
+  ].map(normaliseHeader),
+);
+
+function isPersonalHeader(header: string): boolean {
+  const norm = normaliseHeader(header);
+  if (PERSONAL_HEADERS.has(norm)) return true;
+  const tokens = norm.split(" ").filter((t) => t !== "");
+  if (tokens.some((t) => PERSONAL_TOKENS.has(t))) return true;
+  // "name" alone or with person qualifiers only; "Campaign name" and "اسم الحملة" stay visible.
+  return (
+    tokens.some((t) => NAME_TOKENS.has(t)) &&
+    tokens.every((t) => NAME_TOKENS.has(t) || NAME_QUALIFIERS.has(t))
+  );
+}
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE = /^\+?[\d\s\-().]{8,20}$/;
 // Dates such as 2026-10-01 also satisfy the phone shape, so they are excluded explicitly.
 const DATE_LIKE = /^(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})$/;
+// Ordinary metrics that happen to be long digit strings: decimals, negatives, accounting
+// negatives and space-grouped thousands. Local (0...) and + numbers are never excluded.
+const METRIC_LIKE = [/^[+-]?\d+\.\d+$/, /^-\d+$/, /^\(\d[\d,. ]*\)$/];
+const SPACE_GROUPED = /^\d{1,3}( \d{3})+$/;
 
 function isEmail(v: string): boolean {
-  return EMAIL.test(v);
+  return EMAIL.test(foldText(v).trim());
 }
 
-function isPhone(v: string): boolean {
+function isPhone(raw: string): boolean {
+  const v = foldText(raw).trim();
   if (!PHONE.test(v) || DATE_LIKE.test(v)) return false;
+  if (METRIC_LIKE.some((re) => re.test(v))) return false;
+  if (SPACE_GROUPED.test(v) && !v.startsWith("0")) return false;
   if (v.replace(/\D/g, "").length < 8) return false;
   return v.startsWith("+") || v.startsWith("0") || /[\s\-(]/.test(v);
 }
@@ -52,7 +105,7 @@ function isPhone(v: string): boolean {
 export function detectPersonalColumns(table: Table): number[] {
   const personal: number[] = [];
   table.headers.forEach((header, c) => {
-    if (PERSONAL_HEADERS.has(normaliseHeader(header))) {
+    if (isPersonalHeader(header)) {
       personal.push(c);
       return;
     }
@@ -100,7 +153,7 @@ export function summariseTable(
   const headers = table.headers.map((h, c) => {
     const v = h.trim();
     const leaks =
-      isEmail(v) || isPhone(v) || (masked.has(c) && table.rows.some((r) => cell(r, c).trim() === v));
+      isEmail(v) || isPhone(v) || (masked.has(c) && table.rows.some((r) => foldText(cell(r, c)).trim() === foldText(v)));
     return leaks ? `column_${c + 1}` : h;
   });
 
