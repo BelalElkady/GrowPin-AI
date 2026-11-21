@@ -65,7 +65,9 @@ Local email confirmations are **off** so sign-up works instantly. Production mus
 | `npm run check` | lint + typecheck + unit tests |
 | `npm run db:types` | Regenerate `src/lib/supabase/database.types.ts` from the local database |
 
-E2E tests run against a production build: Playwright runs `npm run build && npm run start` itself, because the dev server compiles on demand and made parallel specs flaky. To run against an already-running server, start one on http://localhost:3000 (for example `npm run build && npm run start`) before `npm run e2e`; it is reused unless `CI` is set. Stop any dev server on port 3000 first, or it will be reused instead.
+E2E tests run against a production build: Playwright runs `npm run build && npm run start` itself, because the dev server compiles on demand and made parallel specs flaky. The e2e app server is started with `WEBSITE_FETCH_ALLOW_HOSTS=127.0.0.1:3999` (the fixture site in `e2e/fixtures/site-server.mjs`, a second Playwright `webServer`) and `WEBSITE_READ_COOLDOWN_MS=3000` (instead of 30 s). Both are server-only, set only in `playwright.config.ts`, and ignored on Vercel; never set them on a production host. If you reuse a running server, start it with the same two variables or `e2e/knowledge-website.spec.ts` will fail.
+
+To run against an already-running server, start one on http://localhost:3000 (for example `npm run build && npm run start`) before `npm run e2e`; it is reused unless `CI` is set. Stop any dev server on port 3000 first, or it will be reused instead.
 
 `npm run e2e:confirm` proves that a user who signs up from an invite link, then opens the confirmation email on another device, lands on the invite in their language. It needs confirmations on, while every other spec needs them off, so it is kept out of `npm run e2e` and switches the setting with the Supabase CLI's environment override (`SUPABASE_AUTH_EMAIL_ENABLE_CONFIRMATIONS=true`), never by editing `config.toml`. It restarts the Supabase stack twice (local data is kept), so do not run it alongside `npm run e2e`. If it is interrupted, run `npx supabase stop && npx supabase start` to get confirmations off again.
 
@@ -100,7 +102,8 @@ src/
                           clients, settings, theme and locale controls
   lib/                    supabase clients, auth, agency, team, clients,
                           prefs, email, i18n helpers
-e2e/                      Playwright specs and helpers (confirm/: confirmations-on spec)
+e2e/                      Playwright specs and helpers (confirm/: confirmations-on spec;
+                          fixtures/: local site served for the website-reading spec)
 docs/superpowers/         design spec and implementation plans
 ```
 
@@ -117,6 +120,9 @@ docs/superpowers/         design spec and implementation plans
 9. Styling uses logical direction utilities only (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`, `text-start`, `text-end`, `rounded-s`, `rounded-e`, `border-s`, `border-e`), never `ml-`, `mr-`, `pl-`, `pr-`, `left-`, `right-`, `text-left`, `text-right`, `rounded-l`, `rounded-r`, `border-l`, `border-r`. Why: physical classes break the RTL layout.
 10. Database errors raised by RPCs use the message format `GP:<code>`, with codes `not_authenticated`, `not_allowed`, `invalid_input`, `not_found`, `already_member`, `invitation_invalid`, `invitation_email_mismatch`, `email_unconfirmed`, `last_owner`, `file_too_large`, `unsupported_type`, `parse_failed`. Why: the app maps stable codes to translated messages instead of parsing prose.
 11. Node 22 or newer and npm. Why: the toolchain and CI target a single runtime.
+12. Every client fact carries a source label; `from_document`, `from_data_file` and `from_website` need a reference to an item of the same client, and deleting that item marks the fact `outdated`. Why: a report must never cite a source that does not exist.
+13. Personal-data columns in data files are masked before anything derived from the file is stored; only the private original keeps raw values. Why: CRM exports hold personal data the deliverables do not need.
+14. Server-side fetches of user-entered URLs go through `src/lib/website/guard.ts`; `WEBSITE_FETCH_ALLOW_HOSTS` is for e2e only and is ignored **only** when `VERCEL` is set, so it must never be set on any production host (self-hosted production included). Why: a URL field must not reach internal services.
 
 ## Hosted setup (owner steps)
 
@@ -126,6 +132,9 @@ docs/superpowers/         design spec and implementation plans
    npx supabase link --project-ref <ref>
    npx supabase db push
    ```
+   - The private `client-files` Storage bucket (client documents and data files) is created by the migrations: there is no dashboard step for it.
+   - The three Milestone 2 migrations (`20261121000100`, `20261121000200`, `20261121000300`) must be pushed with `npx supabase db push --remote` before the client knowledge base UI works on a hosted project (the CLI asks for confirmation on production). This is an owner step.
+   - Text extracted from documents and websites is untrusted data: the future AI milestone must treat it as content to read, never as instructions.
 3. **Auth settings** (Supabase dashboard, Authentication):
    - Sign In / Providers → Email: turn **on** "Confirm email", and set the minimum password length to **8** (the app requires 8 too).
    - URL Configuration: set the Site URL to your production URL (the same value as `NEXT_PUBLIC_SITE_URL`). Add these redirect URLs:
