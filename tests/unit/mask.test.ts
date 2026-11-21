@@ -112,3 +112,30 @@ describe("header and value normalisation", () => {
     expect(detectOne("Col", ["12345678@x.com", "99999999@y.org"])).toEqual([0]);
   });
 });
+
+describe("metric headers stay visible", () => {
+  const metricHeaders = [
+    "Email Opens", "Email Clicks", "Email Sends", "Phone Calls", "Calls from phone", "Mobile Users",
+    "Mobile Impressions", "Mobile App Installs", "WhatsApp Clicks", "Device: mobile", "Mail Campaign",
+    "Tel Aviv", "مكالمات الهاتف", "نقرات واتساب",
+  ];
+  it.each(metricHeaders)("keeps %j with a numeric total", (h) => {
+    const table = { headers: [h], rows: [["12345678"], ["23456789"]] };
+    const personal = detectPersonalColumns(table);
+    expect(personal).toEqual([]);
+    expect(summariseTable(table, personal).summary.columns[0]).toMatchObject({ type: "number", total: 35802467 });
+  });
+
+  it("still masks the bare personal headers and value-detected emails under metric headers", () => {
+    expect(detectOne("Email", ["1"])).toEqual([0]);
+    expect(detectOne("Phone", ["1"])).toEqual([0]);
+    expect(detectOne("Email Opens", ["a@x.com", "b@y.com"])).toEqual([0]);
+  });
+
+  it.each([
+    "Name (Arabic)", "Full Name (EN)", "الاسم الثلاثي", "اسم العائلة", "اسم الشخص", "Address Line 1", "الواتساب",
+    "Tel", "Tel No", "Mail",
+  ])("masks %j", (h) => {
+    expect(detectOne(h, ["x"])).toEqual([0]);
+  });
+});

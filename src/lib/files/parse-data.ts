@@ -6,6 +6,7 @@ import { readEntryCapped, rebuildVerifiedZip, XLSX_CAPS } from "./zip-guard";
 
 export type { Table } from "./mask";
 
+/** Task 7 maps `too_many_columns` to the existing `unsupported` parse error. */
 export type DataParseError = "no_text" | "corrupt" | "too_many_rows" | "too_many_columns";
 export type DataParseResult = { ok: true; table: Table } | { ok: false; error: DataParseError };
 
@@ -36,19 +37,19 @@ class TableBuilder {
   }
 
   push(raw: string[]): void {
-    const r = raw.map(clean);
-    if (r.every((v) => v.trim() === "")) return;
+    // Blank test and width checks run on the source row; only header-width cells are ever copied.
+    if (!raw.some((v) => clean(v).trim() !== "")) return;
     const headers = this.headers;
     if (!headers) {
-      let width = r.length;
-      while (width > 0 && r[width - 1].trim() === "") width--;
+      let width = raw.length;
+      while (width > 0 && clean(raw[width - 1]).trim() === "") width--;
       if (width > MAX_COLUMNS) throw new ParseFailure("too_many_columns");
-      this.headers = r.slice(0, width).map((h, i) => (h.trim() === "" ? `column_${i + 1}` : h));
+      this.headers = raw.slice(0, width).map((h, i) => (clean(h).trim() === "" ? `column_${i + 1}` : clean(h)));
       return;
     }
     if (this.rows.length >= MAX_ROWS) throw new ParseFailure("too_many_rows");
     if ((this.rows.length + 1) * headers.length > MAX_CELLS) throw new ParseFailure("too_many_rows");
-    this.rows.push(headers.map((_, i) => r[i] ?? ""));
+    this.rows.push(headers.map((_, i) => clean(raw[i] ?? "")));
   }
 
   result(): DataParseResult {
@@ -66,7 +67,7 @@ function parseCsv(bytes: Uint8Array): DataParseResult {
     skipEmptyLines: "greedy",
     step: (result, parser) => {
       try {
-        builder.push(result.data.map(String));
+        builder.push(result.data);
       } catch (e) {
         if (!(e instanceof ParseFailure)) throw e;
         failure.error = e;
@@ -92,21 +93,41 @@ function cellText(v: ExcelJS.CellValue | undefined): string {
 
 const SHEET_PATH = /^xl\/worksheets\/[^/]+\.xml$/;
 
+// Attributes of one XML tag, parsed with a fixed linear pattern (never a pattern built from file content).
+function tagAttributes(tag: string): Map<string, string> {
+  const attrs = new Map<string, string>();
+  for (const m of tag.matchAll(/([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) attrs.set(m[1], m[2] ?? m[3] ?? "");
+  return attrs;
+}
+
+// Resolves a relationship Target (relative to xl/, or absolute) to a normalised zip path.
+function resolveTarget(target: string): string {
+  const parts: string[] = [];
+  const full = target.startsWith("/") ? target.slice(1) : `xl/${target}`;
+  for (const seg of full.split("/")) {
+    if (seg === "" || seg === ".") continue;
+    if (seg === "..") parts.pop();
+    else parts.push(seg);
+  }
+  return parts.join("/");
+}
+
 // Decides the first worksheet from workbook.xml order and its relationships, falling back to
 // the lowest-numbered sheet file when those cannot be read.
-async function firstSheetPath(zip: JSZip): Promise<string | null> {
+export async function firstSheetPath(zip: JSZip): Promise<string | null> {
   const sheets = Object.keys(zip.files).filter((n) => SHEET_PATH.test(n));
   try {
     const text = async (name: string) =>
       new TextDecoder().decode(await readEntryCapped(zip, name, 2 * 1024 * 1024, 2 * 1024 * 1024));
-    const workbook = await text("xl/workbook.xml");
-    const rid = /<sheet\b[^>]*?\b(?:\w+:)?id="([^"]+)"/.exec(workbook)?.[1];
-    const rels = await text("xl/_rels/workbook.xml.rels");
-    for (const m of rels.matchAll(/<Relationship\b[^>]*>/g)) {
-      if (rid && new RegExp(`\\bId="${rid}"`).test(m[0])) {
-        const target = /\bTarget="([^"]+)"/.exec(m[0])?.[1];
-        if (target) {
-          const path = target.startsWith("/") ? target.slice(1) : `xl/${target}`;
+    const sheetTag = /<sheet\b[^>]*>/.exec(await text("xl/workbook.xml"))?.[0];
+    const sheetAttrs = sheetTag ? tagAttributes(sheetTag) : new Map<string, string>();
+    const rid = [...sheetAttrs].find(([k]) => k.endsWith(":id"))?.[1];
+    if (rid !== undefined) {
+      for (const m of (await text("xl/_rels/workbook.xml.rels")).matchAll(/<Relationship\b[^>]*>/g)) {
+        const attrs = tagAttributes(m[0]);
+        const target = attrs.get("Target");
+        if (attrs.get("Id") === rid && target !== undefined) {
+          const path = resolveTarget(target);
           if (sheets.includes(path)) return path;
         }
       }
@@ -118,17 +139,28 @@ async function firstSheetPath(zip: JSZip): Promise<string | null> {
   return [...sheets].sort((a, b) => num(a) - num(b))[0] ?? null;
 }
 
-// Counts elements without parsing, so an oversized sheet is rejected before exceljs materialises it.
-function countTags(raw: Uint8Array, tag: string): number {
+const isTagEnd = (code: number) => code === 32 || code === 9 || code === 10 || code === 13 || code === 62 || code === 47;
+
+// Scans the sheet XML without parsing it, so an oversized or too-wide sheet is rejected before
+// exceljs materialises it. Cell references are read from each <c r="..."> start tag.
+function scanSheet(raw: Uint8Array): void {
   const xml = Buffer.from(raw.buffer, raw.byteOffset, raw.byteLength).toString("latin1");
-  const open = `<${tag}`;
-  let count = 0;
-  for (let i = xml.indexOf(open); i !== -1; i = xml.indexOf(open, i + open.length)) {
-    const next = xml.charCodeAt(i + open.length);
-    // whitespace, ">" or "/" ends the tag name, so lookalikes such as <cols> are not counted
-    if (next === 32 || next === 9 || next === 10 || next === 13 || next === 62 || next === 47) count++;
+  let rows = 0;
+  for (let i = xml.indexOf("<row"); i !== -1; i = xml.indexOf("<row", i + 4)) {
+    if (isTagEnd(xml.charCodeAt(i + 4)) && ++rows > MAX_ROWS + 1) throw new ParseFailure("too_many_rows");
   }
-  return count;
+  let cells = 0;
+  for (let i = xml.indexOf("<c"); i !== -1; i = xml.indexOf("<c", i + 2)) {
+    if (!isTagEnd(xml.charCodeAt(i + 2))) continue;
+    if (++cells > MAX_CELLS) throw new ParseFailure("too_many_rows");
+    const end = xml.indexOf(">", i);
+    const tag = xml.slice(i, end === -1 ? i + 200 : Math.min(end, i + 200));
+    const letters = /\sr\s*=\s*["']([A-Za-z]+)/.exec(tag)?.[1];
+    if (letters === undefined) continue;
+    let col = 0;
+    for (const ch of letters.toUpperCase()) col = col * 26 + (ch.charCodeAt(0) - 64);
+    if (letters.length > 4 || col > MAX_COLUMNS) throw new ParseFailure("too_many_columns");
+  }
 }
 
 async function parseXlsx(bytes: Uint8Array): Promise<DataParseResult> {
@@ -141,10 +173,7 @@ async function parseXlsx(bytes: Uint8Array): Promise<DataParseResult> {
       return (name) => !SHEET_PATH.test(name) || name === first;
     },
     onEntry: (name, raw) => {
-      if (!SHEET_PATH.test(name)) return;
-      if (countTags(raw, "row") > MAX_ROWS + 1 || countTags(raw, "c") > MAX_CELLS) {
-        throw new ParseFailure("too_many_rows");
-      }
+      if (SHEET_PATH.test(name)) scanSheet(raw);
     },
   });
   const workbook = new ExcelJS.Workbook();

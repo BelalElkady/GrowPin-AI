@@ -35,7 +35,7 @@ export function foldText(s: string): string {
 }
 
 function normaliseHeader(h: string): string {
-  return foldText(h).toLowerCase().replace(/[\s_.-]+/g, " ").trim();
+  return foldText(h).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 
 const PERSONAL_HEADERS = new Set(
@@ -56,23 +56,51 @@ const PERSONAL_HEADERS = new Set(
 
 const PERSONAL_TOKENS = new Set(
   [
-    "email", "e-mail", "mail", "phone", "mobile", "tel", "telephone", "whatsapp",
-    "ايميل", "بريد", "البريد", "جوال", "الجوال", "هاتف", "الهاتف", "موبايل", "الموبايل", "واتساب",
+    "email", "e-mail", "phone", "mobile", "telephone", "whatsapp",
+    "ايميل", "بريد", "البريد", "جوال", "الجوال", "هاتف", "الهاتف", "موبايل", "الموبايل", "واتساب", "الواتساب",
+    "address",
   ].map(normaliseHeader),
 );
 const NAME_TOKENS = new Set(["name", "اسم", "الاسم"].map(normaliseHeader));
 const NAME_QUALIFIERS = new Set(
   [
     "full", "first", "last", "customer", "contact", "client", "lead", "person", "user",
-    "الكامل", "بالكامل", "العميل", "الاول", "الاخير",
+    "الكامل", "بالكامل", "العميل", "الاول", "الاخير", "الثلاثي", "العائلة", "الشخص",
   ].map(normaliseHeader),
 );
+
+// Standard ad-metric words: a header containing one skips the token rule only (the exact list
+// and the value rule still apply), so "Email Opens" or "Mobile Users" keep their totals.
+const METRIC_TOKENS = new Set(
+  [
+    "clicks", "click", "opens", "open", "sends", "sent", "calls", "call", "impressions", "impression",
+    "installs", "install", "users", "rate", "count", "conversions", "conversion", "views", "reach", "spend",
+    "cost", "revenue", "campaign", "device", "ctr", "cpc", "cpm",
+    "نقرات", "مكالمات", "ظهور", "مرات", "تثبيتات", "عدد", "معدل", "تكلفة", "ايرادات", "حملة", "جهاز",
+  ].map(normaliseHeader),
+);
+// "tel" and "mail" are common word fragments ("Tel Aviv"), so they count only next to these.
+const WEAK_TOKENS = new Set(["tel", "mail"]);
+const CONTACT_SUFFIX = new Set(["e", "number", "no", "nr", "work", "home", "office", "primary", "secondary", "personal"]);
 
 function isPersonalHeader(header: string): boolean {
   const norm = normaliseHeader(header);
   if (PERSONAL_HEADERS.has(norm)) return true;
-  const tokens = norm.split(" ").filter((t) => t !== "");
-  if (tokens.some((t) => PERSONAL_TOKENS.has(t))) return true;
+  const allTokens = norm.split(" ").filter((t) => t !== "");
+  if (allTokens.some((t) => METRIC_TOKENS.has(t))) return false;
+  // Bracketed text such as "(Arabic)" or "(EN)" is a language hint, not part of the meaning.
+  const outside = normaliseHeader(header.replace(/\([^)]*\)|\[[^\]]*\]/g, " "));
+  const tokens = (outside === "" ? norm : outside).split(" ").filter((t) => t !== "");
+  const isDigits = (t: string) => /^\d+$/.test(t);
+  if (
+    tokens.some(
+      (t) =>
+        PERSONAL_TOKENS.has(t) ||
+        (WEAK_TOKENS.has(t) && tokens.every((o) => o === t || CONTACT_SUFFIX.has(o) || isDigits(o))),
+    )
+  ) {
+    return true;
+  }
   // "name" alone or with person qualifiers only; "Campaign name" and "اسم الحملة" stay visible.
   return (
     tokens.some((t) => NAME_TOKENS.has(t)) &&

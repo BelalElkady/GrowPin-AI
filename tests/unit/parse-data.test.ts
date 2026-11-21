@@ -1,10 +1,38 @@
 import ExcelJS from "exceljs";
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
-import { parseDataFile } from "@/lib/files/parse-data";
+import { firstSheetPath, parseDataFile } from "@/lib/files/parse-data";
 import { makeXlsx } from "./fixtures/make-files";
 
 const enc = (s: string) => new TextEncoder().encode(s);
+
+const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+const REL_NS = 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+const colLetters = (n: number) => {
+  let s = "";
+  for (let i = n; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + ((i - 1) % 26)) + s;
+  return s;
+};
+const inline = (ref: string, v: string) => `<c r="${ref}" t="inlineStr"><is><t>${v}</t></is></c>`;
+const sheetXml = (rows: string) => `<worksheet ${NS}><sheetData>${rows}</sheetData></worksheet>`;
+// A minimal XLSX zip built from raw XML, so layouts exceljs is slow to write can be tested.
+async function rawXlsx(
+  sheets: Record<string, string>,
+  opts: { sheetTag?: string; rels?: string } = {},
+): Promise<Uint8Array> {
+  const zip = new JSZip();
+  zip.file("[Content_Types].xml", "<Types/>");
+  zip.file(
+    "xl/workbook.xml",
+    `<workbook ${NS} ${REL_NS}><sheets>${opts.sheetTag ?? '<sheet name="S" sheetId="1" r:id="rId1"/>'}</sheets></workbook>`,
+  );
+  zip.file(
+    "xl/_rels/workbook.xml.rels",
+    `<Relationships>${opts.rels ?? '<Relationship Id="rId1" Type="x" Target="worksheets/sheet1.xml"/>'}</Relationships>`,
+  );
+  for (const [name, xml] of Object.entries(sheets)) zip.file(`xl/worksheets/${name}`, xml, { compression: "DEFLATE" });
+  return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
+}
 
 describe("parseDataFile csv", () => {
   it("strips the BOM, detects semicolons and skips empty lines", async () => {
@@ -73,6 +101,13 @@ describe("parseDataFile limits", () => {
     expect(await parseDataFile(enc(blanks), "csv")).toEqual({ ok: false, error: "too_many_rows" });
   });
 
+  it("keeps only header-width cells of a very wide data row", async () => {
+    const csv = "a\nx" + ",".repeat(3_000_000) + "y\nz";
+    const t0 = Date.now();
+    expect(await parseDataFile(enc(csv), "csv")).toEqual({ ok: true, table: { headers: ["a"], rows: [["x"], ["z"]] } });
+    expect(Date.now() - t0).toBeLessThan(5000);
+  });
+
   it("keeps the exact row count just under the cap with blank lines", async () => {
     const csv = "a\n" + Array.from({ length: 99_000 }, () => "1").join("\n\n  \n");
     const r = await parseDataFile(enc(csv), "csv");
@@ -124,7 +159,7 @@ describe("parseDataFile xlsx", () => {
     });
   });
 
-  it("does not expand sparse rows to the highest used column", async () => {
+  it("rejects sparse data rows with a cell at the last column", async () => {
     const rows: (string | number)[][] = [["h"]];
     for (let i = 0; i < 5000; i++) {
       const r: (string | number)[] = [i];
@@ -134,7 +169,7 @@ describe("parseDataFile xlsx", () => {
     const bytes = await makeXlsx(rows);
     const t0 = Date.now();
     const r = await parseDataFile(bytes, "xlsx");
-    expect(r.ok && r.table.rows[0]).toEqual(["0"]);
+    expect(r).toEqual({ ok: false, error: "too_many_columns" });
     expect(Date.now() - t0).toBeLessThan(15_000);
   }, 60_000);
 
@@ -162,6 +197,61 @@ describe("parseDataFile xlsx", () => {
     const t0 = Date.now();
     expect(await parseDataFile(bytes, "xlsx")).toEqual({ ok: false, error: "corrupt" });
     expect(Date.now() - t0).toBeLessThan(10_000);
+  });
+
+  describe("sparse data cells", () => {
+    const sparseSheet = (col: string, rows: number) => {
+      const parts = [`<row r="1">${inline("A1", "h")}</row>`];
+      for (let i = 2; i <= rows + 1; i++) parts.push(`<row r="${i}">${inline(`A${i}`, "x")}${inline(`${col}${i}`, "y")}</row>`);
+      return sheetXml(parts.join(""));
+    };
+
+    it.each([["ALL"], ["XFD"]])("rejects a data cell at column %s on 100k rows quickly", async (col) => {
+      const bytes = await rawXlsx({ "sheet1.xml": sparseSheet(col, 100_000) });
+      const t0 = Date.now();
+      expect(await parseDataFile(bytes, "xlsx")).toEqual({ ok: false, error: "too_many_columns" });
+      expect(Date.now() - t0).toBeLessThan(5000);
+    }, 60_000);
+
+    it("still parses a legal 500-column sheet", async () => {
+      const header = Array.from({ length: 500 }, (_, i) => `h${i}`);
+      const r = await parseDataFile(await makeXlsx([header, header.map((_, i) => i)]), "xlsx");
+      expect(r.ok && r.table.headers.length).toBe(500);
+      expect(r.ok && r.table.rows[0][499]).toBe("499");
+      expect(colLetters(500)).toBe("SF");
+    });
+  });
+
+  describe("firstSheetPath", () => {
+    const pick = async (opts: { sheetTag?: string; rels?: string }) =>
+      firstSheetPath(
+        await JSZip.loadAsync(await rawXlsx({ "sheet1.xml": sheetXml(""), "sheet2.xml": sheetXml("") }, opts)),
+      );
+    const rel = (target: string, id = "rId9") => `<Relationship Id="${id}" Type="x" Target="${target}"/>`;
+    const tag = (id: string) => `<sheet name="S" sheetId="1" r:id="${id}"/>`;
+
+    it.each([
+      "./worksheets/sheet2.xml",
+      "worksheets/sheet2.xml",
+      "/xl/worksheets/sheet2.xml",
+      "../xl/worksheets/sheet2.xml",
+    ])("resolves Target %s", async (target) => {
+      expect(await pick({ sheetTag: tag("rId9"), rels: rel(target) })).toBe("xl/worksheets/sheet2.xml");
+    });
+
+    it("matches an r:id full of regex metacharacters by equality", async () => {
+      const id = "(a+)+X.*";
+      expect(await pick({ sheetTag: tag(id), rels: rel("worksheets/sheet2.xml", id) + rel("worksheets/sheet1.xml") })).toBe(
+        "xl/worksheets/sheet2.xml",
+      );
+    });
+
+    it("is immune to catastrophic-backtracking r:id values", async () => {
+      const t0 = Date.now();
+      const path = await pick({ sheetTag: tag("(a+)+X"), rels: rel("worksheets/sheet2.xml", "a".repeat(40)) });
+      expect(path).toBe("xl/worksheets/sheet1.xml");
+      expect(Date.now() - t0).toBeLessThan(500);
+    });
   });
 
   describe("zip bombs", () => {
