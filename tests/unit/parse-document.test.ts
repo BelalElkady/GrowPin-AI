@@ -1,3 +1,4 @@
+import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
 import { extractDocumentText } from "@/lib/files/parse-document";
 import { makeDocx, makePdf, makePptx } from "./fixtures/make-files";
@@ -47,5 +48,39 @@ describe("extractDocumentText", () => {
       expect(await extractDocumentText(junk, ext)).toEqual({ ok: false, error: "corrupt" });
       expect(await extractDocumentText(new Uint8Array(0), ext)).toEqual({ ok: false, error: "corrupt" });
     }
+  });
+
+  describe("zip bombs", () => {
+    const bomb = async (path: string, extra: Record<string, string> = {}) => {
+      const zip = new JSZip();
+      zip.file(path, new Uint8Array(50 * 1024 * 1024), { compression: "DEFLATE" });
+      for (const [k, v] of Object.entries(extra)) zip.file(k, v);
+      return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
+    };
+
+    it("rejects a high-ratio PPTX before inflating", async () => {
+      const bytes = await bomb("ppt/slides/slide1.xml");
+      expect(bytes.length).toBeLessThan(200_000);
+      expect(await extractDocumentText(bytes, "pptx")).toEqual({ ok: false, error: "corrupt" });
+    });
+
+    it("rejects a high-ratio DOCX before mammoth runs", async () => {
+      const bytes = await bomb("word/document.xml");
+      expect(await extractDocumentText(bytes, "docx")).toEqual({ ok: false, error: "corrupt" });
+    });
+
+    it("aborts a PPTX whose declared size is forged", async () => {
+      const bytes = await bomb("ppt/slides/slide1.xml");
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      let patched = 0;
+      for (let i = 0; i + 28 < bytes.length; i++) {
+        if (view.getUint32(i, true) === 0x02014b50 && view.getUint32(i + 24, true) === 50 * 1024 * 1024) {
+          view.setUint32(i + 24, 1000, true);
+          patched++;
+        }
+      }
+      expect(patched).toBe(1);
+      expect(await extractDocumentText(bytes, "pptx")).toEqual({ ok: false, error: "corrupt" });
+    });
   });
 });

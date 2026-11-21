@@ -7,6 +7,55 @@ export type ParseResult =
   | { ok: false; error: "no_text" | "corrupt" };
 
 const MAX_SLIDES = 1000;
+const MAX_ENTRY_BYTES = 20 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 100 * 1024 * 1024;
+
+// jszip ships no types for internalStream.
+type EntryStream = {
+  on(event: "data", cb: (chunk: Uint8Array) => void): EntryStream;
+  on(event: "error", cb: (err: Error) => void): EntryStream;
+  on(event: "end", cb: () => void): EntryStream;
+  pause(): EntryStream;
+  resume(): EntryStream;
+};
+type StreamableEntry = { internalStream(type: "uint8array"): EntryStream };
+
+type SizedEntry = { _data?: { uncompressedSize?: unknown } };
+
+// Rejects zip bombs from the declared sizes, before anything is inflated.
+function assertDeclaredSizes(zip: JSZip): void {
+  let total = 0;
+  for (const entry of Object.values(zip.files)) {
+    if (entry.dir) continue;
+    const size = (entry as unknown as SizedEntry)._data?.uncompressedSize;
+    if (typeof size !== "number" || !Number.isFinite(size) || size < 0) throw new Error("unknown size");
+    if (size > MAX_ENTRY_BYTES) throw new Error("entry too large");
+    total += size;
+    if (total > MAX_TOTAL_BYTES) throw new Error("archive too large");
+  }
+}
+
+// Declared sizes can be forged, so also count the bytes as they inflate and abort early.
+function readEntryCapped(zip: JSZip, name: string, budget: number): Promise<Uint8Array> {
+  return new Promise((resolve, reject) => {
+    const chunks: Uint8Array[] = [];
+    let seen = 0;
+    const stream = (zip.file(name) as unknown as StreamableEntry).internalStream("uint8array");
+    stream
+      .on("data", (chunk) => {
+        seen += chunk.length;
+        if (seen > Math.min(MAX_ENTRY_BYTES, budget)) {
+          stream.pause();
+          reject(new Error("inflated entry too large"));
+          return;
+        }
+        chunks.push(chunk);
+      })
+      .on("error", reject)
+      .on("end", () => resolve(Buffer.concat(chunks)));
+    stream.resume();
+  });
+}
 
 function decodeXml(s: string): string {
   return s
@@ -26,12 +75,14 @@ async function parsePdf(bytes: Uint8Array): Promise<{ text: string; pages: numbe
 }
 
 async function parseDocx(bytes: Uint8Array): Promise<{ text: string; pages: null }> {
+  assertDeclaredSizes(await JSZip.loadAsync(bytes));
   const { value } = await mammoth.extractRawText({ buffer: Buffer.from(bytes) });
   return { text: value, pages: null };
 }
 
 async function parsePptx(bytes: Uint8Array): Promise<{ text: string; pages: number }> {
   const zip = await JSZip.loadAsync(bytes);
+  assertDeclaredSizes(zip);
   const slides = Object.keys(zip.files)
     .map((name) => ({ name, n: /^ppt\/slides\/slide(\d+)\.xml$/.exec(name)?.[1] }))
     .filter((s): s is { name: string; n: string } => s.n !== undefined)
@@ -39,8 +90,11 @@ async function parsePptx(bytes: Uint8Array): Promise<{ text: string; pages: numb
     .sort((a, b) => a.n - b.n);
   if (slides.length === 0 || slides.length > MAX_SLIDES) throw new Error("no slides");
   const parts: string[] = [];
+  let remaining = MAX_TOTAL_BYTES;
   for (const { name } of slides) {
-    const xml = await zip.file(name)!.async("string");
+    const raw = await readEntryCapped(zip, name, remaining);
+    remaining -= raw.length;
+    const xml = new TextDecoder("utf-8").decode(raw);
     const runs = [...xml.matchAll(/<a:t(?:\s[^>]*)?>([^<]*)<\/a:t>/g)].map((m) => decodeXml(m[1]));
     parts.push(runs.join(" "));
   }
