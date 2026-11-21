@@ -1,4 +1,5 @@
 import { isUuid } from "@/lib/agency/queries";
+import { gapCountsFor } from "@/lib/knowledge/queries";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type ClientMember = { userId: string; fullName: string };
@@ -7,6 +8,7 @@ export type ClientSummary = {
   name: string;
   website: string | null;
   members: ClientMember[];
+  gapCount: number;
 };
 
 async function membersFor(
@@ -46,12 +48,14 @@ export async function listClients(agencyId: string): Promise<ClientSummary[]> {
     .eq("agency_id", agencyId)
     .order("created_at", { ascending: true });
   const rows = data ?? [];
-  const members = await membersFor(rows.map((r) => r.id));
+  const ids = rows.map((r) => r.id);
+  const [members, gaps] = await Promise.all([membersFor(ids), gapCountsFor(ids)]);
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
     website: r.website,
     members: members.get(r.id) ?? [],
+    gapCount: gaps.get(r.id) ?? 0,
   }));
 }
 
@@ -67,12 +71,16 @@ export async function getClient(
     .eq("id", clientId)
     .maybeSingle();
   if (!data) return null;
-  const members = await membersFor([data.id]);
+  const [members, gaps] = await Promise.all([
+    membersFor([data.id]),
+    gapCountsFor([data.id]),
+  ]);
   return {
     id: data.id,
     agencyId: data.agency_id,
     name: data.name,
     website: data.website,
     members: members.get(data.id) ?? [],
+    gapCount: gaps.get(data.id) ?? 0,
   };
 }

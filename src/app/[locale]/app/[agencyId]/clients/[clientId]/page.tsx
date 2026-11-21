@@ -2,6 +2,8 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { AssignMembersDialog } from "@/components/clients/assign-members-dialog";
 import { ClientForm } from "@/components/clients/client-form";
 import { MemberAvatars } from "@/components/clients/member-avatars";
+import { GapsCard } from "@/components/knowledge/gaps-card";
+import { ProfileForm } from "@/components/knowledge/profile-form";
 import { Panel } from "@/components/clients/panel";
 import { WebsiteLink } from "@/components/clients/website-link";
 import { canWrite, isManager } from "@/lib/agency/permissions";
@@ -9,6 +11,8 @@ import { getMembership } from "@/lib/agency/queries";
 import { requireUser } from "@/lib/auth/require-user";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
 import { getClient } from "@/lib/clients/queries";
+import { computeGaps } from "@/lib/knowledge/gaps";
+import { getClientKnowledge } from "@/lib/knowledge/queries";
 
 export default async function ClientPage({
   params,
@@ -24,9 +28,11 @@ export default async function ClientPage({
   );
   const membership = await getMembership(agencyId);
   if (!membership) return null;
-  const [t, client] = await Promise.all([
+  const [t, tk, client, knowledge] = await Promise.all([
     getTranslations("clients"),
+    getTranslations("knowledge"),
     getClient(clientId),
+    getClientKnowledge(clientId),
   ]);
 
   // A client of another agency is treated as not found.
@@ -99,7 +105,19 @@ export default async function ClientPage({
         </section>
       )}
 
-      <p className="text-sm text-muted-foreground">{t("profileComingSoon")}</p>
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">{tk("gaps.section")}</h2>
+        <GapsCard gaps={computeGaps(knowledge.facts)} />
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">{tk("profile.title")}</h2>
+        <ProfileForm
+          clientId={client.id}
+          facts={knowledge.facts}
+          canEdit={canWrite(membership.role)}
+        />
+      </section>
     </div>
   );
 }

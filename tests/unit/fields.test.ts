@@ -94,4 +94,9 @@ describe("validateFactValue", () => {
       expect(validateFactValue(f, undefined).ok).toBe(false);
     }
   });
+
+  it("rejects whitespace-only product names and list items", () => {
+    expect(check("products", [{ name: "   " }])).toBe(false);
+    expect(check("channels", ["Email", "  "])).toBe(false);
+  });
 });

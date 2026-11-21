@@ -144,12 +144,12 @@
     "notFoundTitle": "Client not found",
     "notFoundBody": "This client does not exist, or you do not have access to it.",
     "backToList": "Back to clients",
-    "profileComingSoon": "The full client profile and data uploads arrive in the next release.",
     "editTitle": "Client details",
     "table": {
       "name": "Name",
       "website": "Website",
-      "team": "Team"
+      "team": "Team",
+      "gaps": "Gaps"
     }
   },
   "settings": {
@@ -291,6 +291,43 @@
         "d2c": "Direct to consumer",
         "marketplace": "Marketplace",
         "hybrid": "Hybrid"
+      }
+    },
+    "profile": {
+      "title": "Client profile",
+      "save": "Save",
+      "saved": "Saved",
+      "clear": "Clear",
+      "required": "required",
+      "empty": "Not provided",
+      "currency": "Currency",
+      "periodLabel": "Budget period",
+      "period": {
+        "month": "Per month",
+        "quarter": "Per quarter",
+        "year": "Per year",
+        "total": "Total"
+      }
+    },
+    "sources": {
+      "verified": "Verified",
+      "client_provided": "Client provided",
+      "assumption": "Assumption",
+      "outdated": "Outdated",
+      "missing": "Missing",
+      "from_document": "From a document",
+      "from_data_file": "From a data file",
+      "from_website": "From the website",
+      "ai_suggestion": "AI suggestion"
+    },
+    "gaps": {
+      "section": "Gaps",
+      "title": "Required information still needed",
+      "none": "No gaps. All required information is in place.",
+      "reason": {
+        "absent": "not filled in",
+        "missing": "marked as missing",
+        "outdated": "marked as outdated"
       }
     }
   }

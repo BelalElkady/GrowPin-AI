@@ -27,6 +27,7 @@ export function ClientTable({
           <TableHead>{t("name")}</TableHead>
           <TableHead>{t("website")}</TableHead>
           <TableHead>{t("team")}</TableHead>
+          <TableHead>{t("gaps")}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -45,6 +46,14 @@ export function ClientTable({
             </TableCell>
             <TableCell>
               <MemberAvatars members={c.members} />
+            </TableCell>
+            <TableCell>
+              <span
+                data-testid={`client-gaps-badge-${c.id}`}
+                className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium"
+              >
+                {c.gapCount}
+              </span>
             </TableCell>
           </TableRow>
         ))}

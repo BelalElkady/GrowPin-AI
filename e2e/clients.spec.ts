@@ -2,27 +2,13 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   acceptInvite,
   createAgency,
+  createClient,
   inviteMember,
   signUp,
   uniqueEmail,
 } from "./helpers";
 
 const password = "Passw0rd!x";
-
-async function createClient(
-  page: Page,
-  agencyId: string,
-  name: string,
-  website?: string,
-): Promise<string> {
-  await page.goto(`/en/app/${agencyId}/clients/new`);
-  await page.locator("#clientName").fill(name);
-  if (website) await page.locator("#clientWebsite").fill(website);
-  await page.getByTestId("client-submit").click();
-  await page.waitForURL(/\/clients\/[0-9a-f-]{36}$/);
-  await expect(page.getByTestId("client-name")).toHaveText(name);
-  return page.url();
-}
 
 async function joinAs(
   page: Page,

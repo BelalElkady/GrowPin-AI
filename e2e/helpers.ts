@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 export function uniqueEmail(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
@@ -69,4 +69,20 @@ export async function acceptInvite(page: Page, link: string): Promise<void> {
   await page.goto(link);
   await page.getByTestId("invite-accept").click();
   await page.waitForURL(/\/app\/[0-9a-f-]{36}$/);
+}
+
+// Creates a client through the form and returns its page URL.
+export async function createClient(
+  page: Page,
+  agencyId: string,
+  name: string,
+  website?: string,
+): Promise<string> {
+  await page.goto(`/en/app/${agencyId}/clients/new`);
+  await page.locator("#clientName").fill(name);
+  if (website) await page.locator("#clientWebsite").fill(website);
+  await page.getByTestId("client-submit").click();
+  await page.waitForURL(/\/clients\/[0-9a-f-]{36}$/);
+  await expect(page.getByTestId("client-name")).toHaveText(name);
+  return page.url();
 }

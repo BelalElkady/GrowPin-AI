@@ -2,13 +2,13 @@ import { z } from "zod";
 import type { FieldDef } from "./fields";
 
 // Same list the agency country pickers offer (ISO-3166 alpha-2).
-const COUNTRY_CODES = ["EG", "SA", "AE", "KW", "QA", "BH", "OM", "JO", "US", "GB"] as const;
+export const COUNTRY_CODES = ["EG", "SA", "AE", "KW", "QA", "BH", "OM", "JO", "US", "GB"] as const;
 
 const currency = z.string().regex(/^[A-Z]{3}$/);
 const text = (max: number) => z.string().trim().min(1).max(max);
 
 const product = z.object({
-  name: z.string().min(1).max(200),
+  name: z.string().trim().min(1).max(200),
   price: z.object({ amount: z.number().min(0), currency }).optional(),
 });
 
@@ -27,7 +27,7 @@ function schemaFor(field: FieldDef): z.ZodType {
     case "select":
       return z.enum(field.options as [string, ...string[]]);
     case "list":
-      return z.array(z.string().max(200)).max(50);
+      return z.array(z.string().trim().min(1).max(200)).max(50);
     case "products":
       return z.array(product).max(50);
     case "money":
