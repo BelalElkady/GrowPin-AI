@@ -554,6 +554,61 @@ export type Database = {
           },
         ];
       };
+      website_snapshots: {
+        Row: {
+          agency_id: string;
+          client_id: string;
+          created_by: string | null;
+          error: string | null;
+          fetched_at: string;
+          id: string;
+          pages: NonNullable<Json>;
+          status: string;
+          text_content: string | null;
+          url: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          agency_id: string;
+          client_id: string;
+          created_by?: string | null;
+          error?: string | null;
+          fetched_at?: string;
+          id?: string;
+          pages?: NonNullable<Json>;
+          status: string;
+          text_content?: string | null;
+          url: string;
+        };
+        Update: {
+          agency_id?: string;
+          client_id?: string;
+          created_by?: string | null;
+          error?: string | null;
+          fetched_at?: string;
+          id?: string;
+          pages?: NonNullable<Json>;
+          status?: string;
+          text_content?: string | null;
+          url?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "website_snapshots_agency_id_fkey";
+            columns: ["agency_id"];
+            isOneToOne: false;
+            referencedRelation: "agencies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "website_snapshots_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -615,6 +670,17 @@ export type Database = {
       is_agency_manager: { Args: { _agency: string }; Returns: boolean };
       is_agency_member: { Args: { _agency: string }; Returns: boolean };
       is_platform_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      record_website_snapshot: {
+        Args: {
+          _client: string;
+          _error: string;
+          _pages: Json;
+          _status: string;
+          _text: string;
+          _url: string;
+        };
+        Returns: string;
+      };
       register_client_data_file: {
         Args: {
           _client: string;

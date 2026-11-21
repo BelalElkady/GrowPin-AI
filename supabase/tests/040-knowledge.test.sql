@@ -1,5 +1,5 @@
 begin;
-select plan(84);
+select plan(113);
 
 -- Fixture (as postgres) ---------------------------------------------------
 create temp table fx as select
@@ -181,7 +181,7 @@ select throws_ok($$ select finish_client_document(gen_random_uuid(), 'x', 1) $$,
 select lives_ok($$ select set_client_fact((select client_a1 from fx), 'industry', '"Retail"', 'from_document', jsonb_build_object('document_id', (select id from client_documents where storage_path = (select pdf from fp)))) $$, 'fact can cite a document of the same client');
 select throws_ok($$ select set_client_fact((select client_a1 from fx), 'x', '"v"', 'from_document', '{"document_id":"00000000-0000-0000-0000-00000000d0a2"}') $$, 'P0001', 'GP:invalid_input', 'fact cannot cite a document of another client');
 select throws_ok($$ select set_client_fact((select client_a1 from fx), 'x', '"v"', 'from_document', '{"document_id":"nope"}') $$, 'P0001', 'GP:invalid_input', 'malformed document ref rejected');
-select throws_ok($$ select set_client_fact((select client_a1 from fx), 'x', '"v"', 'from_website', '{"snapshot_id":"00000000-0000-0000-0000-000000000001"}') $$, 'P0001', 'GP:invalid_input', 'from_website still rejected');
+select throws_ok($$ select set_client_fact((select client_a1 from fx), 'x', '"v"', 'from_website', '{"snapshot_id":"00000000-0000-0000-0000-000000000001"}') $$, 'P0001', 'GP:invalid_input', 'from_website needs a real snapshot');
 select tests.clear_authentication();
 
 select tests.authenticate_as(owner_b) from fx;
@@ -229,6 +229,57 @@ select isnt_empty($$ select 1 from audit_events where action = 'document.uploade
 select isnt_empty($$ select 1 from audit_events where action = 'data_file.uploaded' $$, 'data_file.uploaded is audited');
 select isnt_empty($$ select 1 from audit_events where action = 'document.deleted' $$, 'document.deleted is audited');
 select isnt_empty($$ select 1 from audit_events where action = 'data_file.deleted' $$, 'data_file.deleted is audited');
+select tests.clear_authentication();
+
+-- Website snapshots -------------------------------------------------------
+create temp table ws (ok_id uuid, failed_id uuid, other_id uuid);
+grant select, insert, update on ws to authenticated;
+
+select tests.authenticate_as(strat_a1) from fx;
+select lives_ok($$ insert into ws (ok_id) select record_website_snapshot((select client_a1 from fx), 'https://nile.example/', 'ok', null, '[{"url":"https://nile.example/","fetchedAt":"2026-11-21T00:00:00Z"}]', 'hello') $$, 'editor records an ok snapshot');
+select lives_ok($$ update ws set failed_id = record_website_snapshot((select client_a1 from fx), 'https://nile.example/', 'failed', 'blocked', '[]', null) $$, 'editor records a failed snapshot');
+select lives_ok($$ update ws set other_id = record_website_snapshot('00000000-0000-0000-0000-0000000ca002', 'https://other.example/', 'ok', null, '[]', 'x') $$, 'editor records a snapshot for another client');
+select throws_ok($$ select record_website_snapshot((select client_a1 from fx), 'https://nile.example/', 'failed', 'nope', '[]', null) $$, 'P0001', 'GP:invalid_input', 'unknown snapshot error rejected');
+select throws_ok($$ select record_website_snapshot((select client_a1 from fx), 'https://nile.example/', 'failed', null, '[]', null) $$, 'P0001', 'GP:invalid_input', 'failed snapshot needs an error');
+select throws_ok($$ select record_website_snapshot((select client_a1 from fx), 'https://nile.example/', 'ok', 'blocked', '[]', 'x') $$, 'P0001', 'GP:invalid_input', 'ok snapshot cannot carry an error');
+select throws_ok($$ select record_website_snapshot((select client_a1 from fx), 'ftp://nile.example/', 'ok', null, '[]', 'x') $$, 'P0001', 'GP:invalid_input', 'non-http url rejected');
+select throws_ok($$ select record_website_snapshot((select client_a1 from fx), 'https://nile.example/', 'ok', null, '{}', 'x') $$, 'P0001', 'GP:invalid_input', 'pages must be an array');
+select lives_ok($$ select record_website_snapshot((select client_a1 from fx), 'https://big.example/', 'ok', null, '[]', repeat('a', 600000)) $$, 'oversized text is accepted and truncated');
+select results_eq($$ select char_length(text_content) from website_snapshots where url = 'https://big.example/' $$, $$ values (500000) $$, 'snapshot text is capped at 500000 characters');
+select throws_ok($$ insert into website_snapshots (agency_id, client_id, url, status, created_by) select agency_a, client_a1, 'https://x.example/', 'ok', strat_a1 from fx $$, '42501', null, 'no direct snapshot insert');
+select lives_ok($$ select set_client_fact((select client_a1 from fx), 'website_summary', '"Fresh food"', 'from_website', jsonb_build_object('snapshot_id', (select ok_id from ws), 'junk', 1)) $$, 'fact can cite an ok snapshot of the same client');
+select results_eq($$ select source_ref from client_facts where field = 'website_summary' $$, $$ select jsonb_build_object('snapshot_id', ok_id) from ws $$, 'website ref is normalised to the snapshot id only');
+select throws_ok($$ select set_client_fact((select client_a1 from fx), 'x', '"v"', 'from_website', jsonb_build_object('snapshot_id', (select failed_id from ws))) $$, 'P0001', 'GP:invalid_input', 'fact cannot cite a failed snapshot');
+select throws_ok($$ select set_client_fact((select client_a1 from fx), 'x', '"v"', 'from_website', jsonb_build_object('snapshot_id', (select other_id from ws))) $$, 'P0001', 'GP:invalid_input', 'fact cannot cite a snapshot of another client');
+select throws_ok($$ select set_client_fact((select client_a1 from fx), 'x', '"v"', 'from_website', jsonb_build_object('document_id', (select ok_id from ws))) $$, 'P0001', 'GP:invalid_input', 'wrong ref shape rejected for from_website');
+select throws_ok($$ select set_client_fact((select client_a1 from fx), 'x', '"v"', 'from_website', '{"snapshot_id":"nope"}') $$, 'P0001', 'GP:invalid_input', 'malformed snapshot id rejected');
+select throws_ok($$ select set_client_fact((select client_a1 from fx), 'x', '"v"', 'from_website') $$, 'P0001', 'GP:invalid_input', 'from_website without a ref rejected');
+select tests.clear_authentication();
+
+select tests.authenticate_as(viewer_a) from fx;
+select throws_ok($$ select record_website_snapshot((select client_a1 from fx), 'https://nile.example/', 'ok', null, '[]', 'x') $$, 'P0001', 'GP:not_allowed', 'viewer cannot record a snapshot');
+select throws_ok($$ select set_client_fact((select client_a1 from fx), 'x', '"v"', 'from_website', jsonb_build_object('snapshot_id', (select ok_id from ws))) $$, 'P0001', 'GP:not_allowed', 'viewer cannot cite a snapshot');
+select isnt_empty($$ select 1 from website_snapshots $$, 'viewer reads snapshots');
+select tests.clear_authentication();
+
+select tests.authenticate_as(owner_b) from fx;
+select is_empty($$ select 1 from website_snapshots $$, 'other agency sees no snapshots');
+select throws_ok($$ select record_website_snapshot((select client_a1 from fx), 'https://nile.example/', 'ok', null, '[]', 'x') $$, 'P0001', 'GP:not_allowed', 'other agency cannot record a snapshot');
+select throws_ok($$ select set_client_fact((select client_a1 from fx), 'x', '"v"', 'from_website', jsonb_build_object('snapshot_id', (select ok_id from ws))) $$, 'P0001', 'GP:not_allowed', 'other agency cannot cite a snapshot');
+select tests.clear_authentication();
+
+select tests.authenticate_as(strat_a2) from fx;
+select is_empty($$ select 1 from website_snapshots $$, 'unassigned strategist sees no snapshots');
+select throws_ok($$ select record_website_snapshot((select client_a1 from fx), 'https://nile.example/', 'ok', null, '[]', 'x') $$, 'P0001', 'GP:not_allowed', 'unassigned strategist cannot record a snapshot');
+select tests.clear_authentication();
+
+select tests.authenticate_as(owner_a) from fx;
+select isnt_empty($$ select 1 from audit_events where action = 'website.read' $$, 'website.read is audited');
+select tests.clear_authentication();
+
+select tests.authenticate_anon();
+select throws_ok($$ select 1 from public.website_snapshots $$, '42501', null, 'anon denied on website_snapshots');
+select throws_ok($$ select record_website_snapshot('00000000-0000-0000-0000-0000000ca001', 'https://nile.example/', 'ok', null, '[]', 'x') $$, '42501', null, 'anon cannot record a snapshot');
 select tests.clear_authentication();
 
 -- Anonymous ---------------------------------------------------------------
