@@ -311,7 +311,9 @@
         "year": "Per year",
         "total": "Total"
       },
-      "source": "Source"
+      "source": "Source",
+      "reference": "File",
+      "noReference": "Upload and read a file first"
     },
     "sources": {
       "verified": "Verified",
@@ -319,8 +321,8 @@
       "assumption": "Assumption",
       "outdated": "Outdated",
       "missing": "Missing",
-      "from_document": "From a document",
-      "from_data_file": "From a data file",
+      "from_document": "From document",
+      "from_data_file": "From data file",
       "from_website": "From the website",
       "ai_suggestion": "AI suggestion"
     },
@@ -333,6 +335,53 @@
         "missing": "marked as missing",
         "outdated": "marked as outdated"
       }
+    },
+    "upload": {
+      "choose": "Choose a file",
+      "working": "Reading the file…",
+      "kind": "Kind of data",
+      "periodStart": "Period start",
+      "periodEnd": "Period end"
+    },
+    "documents": {
+      "title": "Documents",
+      "upload": "Upload a document",
+      "hint": "PDF, Word, PowerPoint or text, up to 10 MB.",
+      "empty": "No documents yet.",
+      "pending": "Reading…",
+      "ready": "Ready",
+      "pages": "{count, plural, one {# page} other {# pages}}",
+      "delete": "Delete",
+      "deleteLabel": "Delete {name}"
+    },
+    "dataFiles": {
+      "title": "Data files",
+      "upload": "Upload a data file",
+      "hint": "CSV or Excel, up to 25 MB. Personal columns are masked.",
+      "empty": "No data files yet.",
+      "pending": "Reading…",
+      "ready": "Ready",
+      "rows": "{count, plural, one {# row} other {# rows}}",
+      "period": "{start} to {end}",
+      "columnNumber": "{name}: total {total}",
+      "columnDate": "{name}: {min} to {max}",
+      "columnText": "{name}: {distinct, plural, one {# value} other {# values}}",
+      "masked": "Masked columns",
+      "preview": "Preview",
+      "delete": "Delete",
+      "deleteLabel": "Delete {name}"
+    },
+    "kinds": {
+      "ad_platform": "Ad platform",
+      "analytics": "Analytics",
+      "crm": "CRM",
+      "other": "Other"
+    },
+    "parseErrors": {
+      "no_text": "We could not find any text or data in this file.",
+      "corrupt": "We could not read this file. It may be damaged.",
+      "too_many_rows": "This file has too many rows.",
+      "unsupported": "This file's layout or size is not supported."
     }
   }
 }

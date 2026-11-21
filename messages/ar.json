@@ -311,7 +311,9 @@
         "year": "سنويًا",
         "total": "الإجمالي"
       },
-      "source": "المصدر"
+      "source": "المصدر",
+      "reference": "الملف",
+      "noReference": "ارفع ملفًا واقرأه أولًا"
     },
     "sources": {
       "verified": "تم التحقق",
@@ -333,6 +335,53 @@
         "missing": "مُعلَّمة كغير متوفرة",
         "outdated": "مُعلَّمة كقديمة"
       }
+    },
+    "upload": {
+      "choose": "اختر ملفًا",
+      "working": "جارٍ قراءة الملف…",
+      "kind": "نوع البيانات",
+      "periodStart": "بداية الفترة",
+      "periodEnd": "نهاية الفترة"
+    },
+    "documents": {
+      "title": "المستندات",
+      "upload": "رفع مستند",
+      "hint": "PDF أو Word أو PowerPoint أو نص، حتى ١٠ ميغابايت.",
+      "empty": "لا توجد مستندات بعد.",
+      "pending": "جارٍ القراءة…",
+      "ready": "جاهز",
+      "pages": "{count, plural, one {# صفحة} two {# صفحتان} few {# صفحات} many {# صفحة} other {# صفحة}}",
+      "delete": "حذف",
+      "deleteLabel": "حذف {name}"
+    },
+    "dataFiles": {
+      "title": "ملفات البيانات",
+      "upload": "رفع ملف بيانات",
+      "hint": "CSV أو Excel، حتى ٢٥ ميغابايت. تُحجب الأعمدة الشخصية.",
+      "empty": "لا توجد ملفات بيانات بعد.",
+      "pending": "جارٍ القراءة…",
+      "ready": "جاهز",
+      "rows": "{count, plural, one {# صف} two {# صفان} few {# صفوف} many {# صفًا} other {# صف}}",
+      "period": "من {start} إلى {end}",
+      "columnNumber": "{name}: الإجمالي {total}",
+      "columnDate": "{name}: من {min} إلى {max}",
+      "columnText": "{name}: {distinct, plural, one {# قيمة} two {# قيمتان} few {# قيم} many {# قيمة} other {# قيمة}}",
+      "masked": "الأعمدة المحجوبة",
+      "preview": "معاينة",
+      "delete": "حذف",
+      "deleteLabel": "حذف {name}"
+    },
+    "kinds": {
+      "ad_platform": "منصة إعلانات",
+      "analytics": "التحليلات",
+      "crm": "إدارة العملاء",
+      "other": "أخرى"
+    },
+    "parseErrors": {
+      "no_text": "لم نجد أي نص أو بيانات في هذا الملف.",
+      "corrupt": "تعذّرت قراءة هذا الملف. قد يكون تالفًا.",
+      "too_many_rows": "يحتوي هذا الملف على عدد كبير جدًا من الصفوف.",
+      "unsupported": "تنسيق هذا الملف أو حجمه غير مدعوم."
     }
   }
 }

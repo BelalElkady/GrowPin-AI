@@ -2,6 +2,8 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { AssignMembersDialog } from "@/components/clients/assign-members-dialog";
 import { ClientForm } from "@/components/clients/client-form";
 import { MemberAvatars } from "@/components/clients/member-avatars";
+import { DataFilesPanel } from "@/components/knowledge/data-files-panel";
+import { DocumentsPanel } from "@/components/knowledge/documents-panel";
 import { GapsCard } from "@/components/knowledge/gaps-card";
 import { ProfileForm } from "@/components/knowledge/profile-form";
 import { Panel } from "@/components/clients/panel";
@@ -115,6 +117,28 @@ export default async function ClientPage({
         <ProfileForm
           clientId={client.id}
           facts={knowledge.facts}
+          canEdit={canWrite(membership.role)}
+          documents={knowledge.documents}
+          dataFiles={knowledge.dataFiles}
+        />
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">{tk("documents.title")}</h2>
+        <DocumentsPanel
+          agencyId={agencyId}
+          clientId={client.id}
+          documents={knowledge.documents}
+          canEdit={canWrite(membership.role)}
+        />
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">{tk("dataFiles.title")}</h2>
+        <DataFilesPanel
+          agencyId={agencyId}
+          clientId={client.id}
+          files={knowledge.dataFiles}
           canEdit={canWrite(membership.role)}
         />
       </section>

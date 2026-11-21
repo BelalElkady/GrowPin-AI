@@ -3,25 +3,26 @@
 import { useTranslations } from "next-intl";
 import { type FactSource, USER_SOURCES } from "@/lib/knowledge/sources";
 
-// Offers the sources a person can pick directly. A reference source already on
-// the fact stays listed so the current value displays.
+// Offers the sources a person can pick directly, plus `extra` (the file sources, when the
+// client has files to cite). A source already on the fact stays listed so it displays.
 export function SourceSelect({
   value,
   onChange,
   testId,
   id,
+  extra = [],
 }: {
   value: FactSource;
   onChange: (v: FactSource) => void;
   testId: string;
   id: string;
+  extra?: readonly FactSource[];
 }) {
   const t = useTranslations("knowledge.sources");
-  const options: readonly FactSource[] = (
-    USER_SOURCES as readonly FactSource[]
-  ).includes(value)
-    ? USER_SOURCES
-    : [...USER_SOURCES, value];
+  const base: FactSource[] = [...USER_SOURCES, ...extra];
+  const options: readonly FactSource[] = base.includes(value)
+    ? base
+    : [...base, value];
   return (
     <select
       id={id}

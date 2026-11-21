@@ -1,4 +1,5 @@
 import { isUuid } from "@/lib/agency/queries";
+import type { DataSummary } from "@/lib/files/mask";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { countGapsChunked } from "./gap-counts";
 import type { FactRow } from "./gaps";
@@ -10,7 +11,6 @@ export type KnowledgeFact = FactRow & {
   contributorName: string;
 };
 
-// Placeholders: Tasks 7 and 9 fill these in.
 export type DocumentItem = {
   id: string;
   fileName: string;
@@ -29,7 +29,7 @@ export type DataFileItem = {
   periodEnd: string | null;
   status: "pending" | "parsed" | "failed";
   error: string | null;
-  summary: unknown | null;
+  summary: DataSummary | null;
   maskedColumns: string[];
   preview: string[][] | null;
   createdAt: string;
@@ -49,6 +49,50 @@ function asRef(v: unknown): Record<string, string> | null {
     ? (v as Record<string, string>)
     : null;
 }
+
+
+const COLUMN_TYPES = ["number", "date", "text"];
+const isStr = (v: unknown): v is string => typeof v === "string";
+const isNum = (v: unknown): v is number =>
+  typeof v === "number" && Number.isFinite(v);
+
+// The summary and preview are written by the browser's session through an RPC that accepts any
+// JSON, so the page trusts only well-formed data and drops anything else.
+function asSummary(v: unknown): DataSummary | null {
+  if (!v || typeof v !== "object") return null;
+  const { rowCount, columns } = v as Record<string, unknown>;
+  if (!isNum(rowCount) || !Array.isArray(columns)) return null;
+  const out: DataSummary["columns"] = [];
+  for (const c of columns) {
+    if (!c || typeof c !== "object") return null;
+    const o = c as Record<string, unknown>;
+    if (!isStr(o.name) || !isStr(o.type) || !COLUMN_TYPES.includes(o.type))
+      return null;
+    out.push({
+      name: o.name,
+      type: o.type as DataSummary["columns"][number]["type"],
+      masked: o.masked === true,
+      ...(isNum(o.distinct) ? { distinct: o.distinct } : {}),
+      ...(isNum(o.total) ? { total: o.total } : {}),
+      ...(isStr(o.min) ? { min: o.min } : {}),
+      ...(isStr(o.max) ? { max: o.max } : {}),
+    });
+  }
+  return { rowCount, columns: out };
+}
+
+function asPreview(v: unknown): string[][] | null {
+  if (!Array.isArray(v)) return null;
+  const rows: string[][] = [];
+  for (const r of v) {
+    if (!Array.isArray(r) || !r.every(isStr)) return null;
+    rows.push(r);
+  }
+  return rows;
+}
+
+const asStatus = (v: string): "pending" | "parsed" | "failed" =>
+  v === "parsed" || v === "failed" ? v : "pending";
 
 // RLS decides which clients' facts the caller sees.
 export async function getClientKnowledge(clientId: string): Promise<{
@@ -74,8 +118,50 @@ export async function getClientKnowledge(clientId: string): Promise<{
       .in("id", ids);
     for (const p of profiles ?? []) names.set(p.id, p.full_name ?? "");
   }
+  const [docs, files] = await Promise.all([
+    supabase
+      .from("client_documents")
+      .select(
+        "id, file_name, size_bytes, parse_status, parse_error, page_count, created_at",
+      )
+      .eq("client_id", clientId)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("client_data_files")
+      .select(
+        "id, file_name, kind, period_start, period_end, parse_status, parse_error, summary, masked_columns, parsed_preview, created_at",
+      )
+      .eq("client_id", clientId)
+      .order("created_at", { ascending: false }),
+  ]);
   return {
     ...empty,
+    documents: (docs.data ?? []).map(
+      (d): DocumentItem => ({
+        id: d.id,
+        fileName: d.file_name,
+        sizeBytes: Number(d.size_bytes ?? 0),
+        status: asStatus(d.parse_status),
+        error: d.parse_error,
+        pageCount: d.page_count,
+        createdAt: d.created_at,
+      }),
+    ),
+    dataFiles: (files.data ?? []).map(
+      (f): DataFileItem => ({
+        id: f.id,
+        fileName: f.file_name,
+        kind: f.kind,
+        periodStart: f.period_start,
+        periodEnd: f.period_end,
+        status: asStatus(f.parse_status),
+        error: f.parse_error,
+        summary: asSummary(f.summary),
+        maskedColumns: (f.masked_columns ?? []).filter(isStr),
+        preview: asPreview(f.parsed_preview),
+        createdAt: f.created_at,
+      }),
+    ),
     facts: rows.map((r) => ({
       field: r.field,
       value: r.value,

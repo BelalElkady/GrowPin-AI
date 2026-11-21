@@ -11,7 +11,11 @@ import type { Locale } from "@/i18n/routing";
 import type { ErrorCode } from "@/lib/errors";
 import { clearFactAction, setFactAction } from "@/lib/knowledge/actions";
 import { FIELDS, type FieldDef } from "@/lib/knowledge/fields";
-import type { KnowledgeFact } from "@/lib/knowledge/queries";
+import type {
+  DataFileItem,
+  DocumentItem,
+  KnowledgeFact,
+} from "@/lib/knowledge/queries";
 import type { FactSource } from "@/lib/knowledge/sources";
 import { COUNTRY_CODES, validateFactValue } from "@/lib/knowledge/values";
 
@@ -23,6 +27,8 @@ type Draft = {
   currency: string;
   period: string;
   source: FactSource;
+  // Id of the cited document or data file when the source is a file source.
+  ref: string;
 };
 
 type Money = { amount?: number; currency?: string; period?: string };
@@ -36,6 +42,7 @@ function toDraft(field: FieldDef, fact: KnowledgeFact | undefined): Draft {
     currency: "EGP",
     period: "month",
     source: fact?.source ?? "client_provided",
+    ref: fact?.sourceRef?.document_id ?? fact?.sourceRef?.data_file_id ?? "",
   };
   const v = fact?.value;
   if (v === null || v === undefined) return d;
@@ -101,22 +108,68 @@ function FieldRow({
   field,
   fact,
   canEdit,
+  documents,
+  dataFiles,
 }: {
   clientId: string;
   field: FieldDef;
   fact: KnowledgeFact | undefined;
   canEdit: boolean;
+  documents: DocumentItem[];
+  dataFiles: DataFileItem[];
 }) {
   const t = useTranslations("knowledge");
   const te = useTranslations("errors");
   const locale = useLocale() as Locale;
   const [draft, setDraft] = useState<Draft>(() => toDraft(field, fact));
+  // The saved fact changed (a save, a clear, or a cited file deleted): start over from it.
+  const signature = fact
+    ? `${fact.updatedAt}|${fact.source}|${JSON.stringify(fact.sourceRef)}`
+    : "";
+  const [seen, setSeen] = useState(signature);
+  if (signature !== seen) {
+    setSeen(signature);
+    setDraft(toDraft(field, fact));
+  }
   const [error, setError] = useState<ErrorCode | null>(null);
   const [saved, setSaved] = useState(false);
   const [pending, startTransition] = useTransition();
   const key = field.key;
   const missing = draft.source === "missing";
   const countryName = new Intl.DisplayNames([locale], { type: "region" });
+
+  // Parsed files of this client can be cited; the one already cited stays listed.
+  const items = (
+    draft.source === "from_document"
+      ? documents
+      : draft.source === "from_data_file"
+        ? dataFiles
+        : []
+  ).filter((i) => i.status === "parsed" || i.id === draft.ref);
+  const fileSources: FactSource[] = [
+    ...(documents.some((d) => d.status === "parsed")
+      ? (["from_document"] as const)
+      : []),
+    ...(dataFiles.some((d) => d.status === "parsed")
+      ? (["from_data_file"] as const)
+      : []),
+  ];
+  const isFileSource =
+    draft.source === "from_document" || draft.source === "from_data_file";
+
+  function changeSource(source: FactSource) {
+    const pool =
+      source === "from_document"
+        ? documents
+        : source === "from_data_file"
+          ? dataFiles
+          : [];
+    const ref =
+      source === draft.source
+        ? draft.ref
+        : (pool.find((i) => i.status === "parsed")?.id ?? "");
+    edit({ source, ref });
+  }
 
   function edit(patch: Partial<Draft>) {
     setDraft((d) => ({ ...d, ...patch }));
@@ -135,6 +188,10 @@ function FieldRow({
       setError("invalid_input");
       return;
     }
+    if (isFileSource && !items.some((i) => i.id === draft.ref)) {
+      setError("invalid_input");
+      return;
+    }
     setError(null);
     startTransition(async () => {
       const res = await setFactAction(
@@ -143,7 +200,11 @@ function FieldRow({
         key,
         value,
         draft.source,
-        null,
+        draft.source === "from_document"
+          ? { document_id: draft.ref }
+          : draft.source === "from_data_file"
+            ? { data_file_id: draft.ref }
+            : null,
       );
       if (res.ok) setSaved(true);
       else fail(res.error);
@@ -270,12 +331,21 @@ function FieldRow({
       />
     );
 
+  const citedId = fact?.sourceRef?.document_id ?? fact?.sourceRef?.data_file_id;
+  const citedName =
+    fact?.source === "from_document"
+      ? documents.find((d) => d.id === citedId)?.fileName
+      : fact?.source === "from_data_file"
+        ? dataFiles.find((d) => d.id === citedId)?.fileName
+        : undefined;
+
   const sourceLine = fact && (
     <p
       data-testid={`profile-label-${key}`}
       className="text-xs text-muted-foreground"
     >
       {t(`sources.${fact.source}`)}
+      {citedName && ` · ${citedName}`}
       {fact.contributorName && ` · ${fact.contributorName}`}
     </p>
   );
@@ -315,9 +385,33 @@ function FieldRow({
             id={`${id}-source`}
             testId={`profile-source-${key}`}
             value={draft.source}
-            onChange={(source) => edit({ source })}
+            extra={fileSources}
+            onChange={changeSource}
           />
         </div>
+        {isFileSource && (
+          <div className="w-56">
+            <Label htmlFor={`${id}-ref`} className="sr-only">
+              {t("profile.reference")}
+            </Label>
+            <select
+              id={`${id}-ref`}
+              data-testid={`profile-ref-${key}`}
+              value={draft.ref}
+              onChange={(e) => edit({ ref: e.target.value })}
+              className={selectClass}
+            >
+              {items.length === 0 && (
+                <option value="">{t("profile.noReference")}</option>
+              )}
+              {items.map((i) => (
+                <option key={i.id} value={i.id}>
+                  {i.fileName}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <Button
           type="button"
           size="sm"
@@ -366,10 +460,14 @@ export function ProfileForm({
   clientId,
   facts,
   canEdit,
+  documents,
+  dataFiles,
 }: {
   clientId: string;
   facts: KnowledgeFact[];
   canEdit: boolean;
+  documents: DocumentItem[];
+  dataFiles: DataFileItem[];
 }) {
   return (
     <div className="flex max-w-2xl flex-col gap-6" data-testid="profile-form">
@@ -380,6 +478,8 @@ export function ProfileForm({
           field={f}
           fact={facts.find((x) => x.field === f.key)}
           canEdit={canEdit}
+          documents={documents}
+          dataFiles={dataFiles}
         />
       ))}
     </div>
