@@ -12,10 +12,9 @@ import {
   processDataFileAction,
   processDocumentAction,
 } from "@/lib/files/actions";
+import { DATA_KINDS } from "@/lib/files/constants";
 import { classifyUpload, objectPath } from "@/lib/files/limits";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
-
-const DATA_KINDS = ["ad_platform", "analytics", "crm", "other"] as const;
 
 const selectClass =
   "h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 dark:bg-input/30";
@@ -86,9 +85,12 @@ export function UploadButton({
             periodEnd || null,
           );
       if (!res.ok) return fail(res.error);
-      router.refresh();
+    } catch {
+      // A dropped connection or a failed server call: the row may exist, so it is refreshed below.
+      fail("unknown");
     } finally {
       setBusy(false);
+      router.refresh();
     }
   }
 
@@ -151,9 +153,11 @@ export function UploadButton({
             const input = e.currentTarget;
             const file = input.files?.[0];
             if (file)
-              void onFile(file).finally(() => {
-                input.value = "";
-              });
+              void onFile(file)
+                .catch(() => fail("unknown"))
+                .finally(() => {
+                  input.value = "";
+                });
           }}
         />
         <p className="text-xs text-muted-foreground">

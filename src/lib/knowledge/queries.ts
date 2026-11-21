@@ -19,11 +19,14 @@ export type DocumentItem = {
   error: string | null;
   pageCount: number | null;
   createdAt: string;
+  // Still pending long after upload: probably stuck, so the panel offers a retry hint.
+  stale: boolean;
 };
 
 export type DataFileItem = {
   id: string;
   fileName: string;
+  sizeBytes: number;
   kind: string;
   periodStart: string | null;
   periodEnd: string | null;
@@ -33,6 +36,7 @@ export type DataFileItem = {
   maskedColumns: string[];
   preview: string[][] | null;
   createdAt: string;
+  stale: boolean;
 };
 
 export type WebsiteItem = {
@@ -91,6 +95,12 @@ function asPreview(v: unknown): string[][] | null {
   return rows;
 }
 
+// A row pending for more than this is shown with a hint to delete and upload again.
+const STALE_MS = 2 * 60 * 1000;
+const isStale = (status: string, createdAt: string) =>
+  asStatus(status) === "pending" &&
+  Date.now() - new Date(createdAt).getTime() > STALE_MS;
+
 const asStatus = (v: string): "pending" | "parsed" | "failed" =>
   v === "parsed" || v === "failed" ? v : "pending";
 
@@ -129,7 +139,7 @@ export async function getClientKnowledge(clientId: string): Promise<{
     supabase
       .from("client_data_files")
       .select(
-        "id, file_name, kind, period_start, period_end, parse_status, parse_error, summary, masked_columns, parsed_preview, created_at",
+        "id, file_name, size_bytes, kind, period_start, period_end, parse_status, parse_error, summary, masked_columns, parsed_preview, created_at",
       )
       .eq("client_id", clientId)
       .order("created_at", { ascending: false }),
@@ -145,12 +155,14 @@ export async function getClientKnowledge(clientId: string): Promise<{
         error: d.parse_error,
         pageCount: d.page_count,
         createdAt: d.created_at,
+        stale: isStale(d.parse_status, d.created_at),
       }),
     ),
     dataFiles: (files.data ?? []).map(
       (f): DataFileItem => ({
         id: f.id,
         fileName: f.file_name,
+        sizeBytes: Number(f.size_bytes ?? 0),
         kind: f.kind,
         periodStart: f.period_start,
         periodEnd: f.period_end,
@@ -160,6 +172,7 @@ export async function getClientKnowledge(clientId: string): Promise<{
         maskedColumns: (f.masked_columns ?? []).filter(isStr),
         preview: asPreview(f.parsed_preview),
         createdAt: f.created_at,
+        stale: isStale(f.parse_status, f.created_at),
       }),
     ),
     facts: rows.map((r) => ({

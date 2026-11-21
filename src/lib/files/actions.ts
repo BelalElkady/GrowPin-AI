@@ -5,28 +5,17 @@ import type { Locale } from "@/i18n/routing";
 import { isUuid } from "@/lib/agency/queries";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
 import { type ActionResult, toErrorCode } from "@/lib/errors";
-import type { Json } from "@/lib/supabase/database.types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { DATA_KINDS } from "./constants";
 import { type UploadKind, classifyUpload } from "./limits";
-import { detectPersonalColumns, summariseTable } from "./mask";
-import { parseDataFile } from "./parse-data";
-import { extractDocumentText } from "./parse-document";
+import { processDataBytes, processDocumentBytes } from "./process";
 
 const BUCKET = "client-files";
-// The most text finish_client_document keeps; longer text is cut before it is sent.
-const MAX_TEXT_CHARS = 1_000_000;
-const DATA_KINDS = ["ad_platform", "analytics", "crm", "other"];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const PATH =
   /^[0-9a-f-]{36}\/([0-9a-f-]{36})\/[0-9a-f-]{36}\.(pdf|docx|pptx|txt|csv|xlsx)$/;
 
 type Supabase = Awaited<ReturnType<typeof createSupabaseServerClient>>;
-
-// Errors the RPCs accept for a failed row. too_many_columns has no code of its own there, so
-// it is stored as unsupported (the layout is not supported).
-type StoredError = "no_text" | "corrupt" | "too_many_rows" | "unsupported";
-const storedError = (e: string): StoredError =>
-  e === "too_many_columns" ? "unsupported" : (e as StoredError);
 
 // The parser follows the extension of the stored object, never a stored or sent MIME.
 function pathExt(path: unknown, clientId: string, kind: UploadKind) {
@@ -48,10 +37,15 @@ async function discardUnregistered(supabase: Supabase, path: string) {
   await supabase.storage.from(BUCKET).remove([path]);
 }
 
+// A failed download (or a throw while reading it) gives null, which processes as corrupt.
 async function download(supabase: Supabase, path: string) {
-  const { data, error } = await supabase.storage.from(BUCKET).download(path);
-  if (error || !data) return null;
-  return new Uint8Array(await data.arrayBuffer());
+  try {
+    const { data, error } = await supabase.storage.from(BUCKET).download(path);
+    if (error || !data) return null;
+    return new Uint8Array(await data.arrayBuffer());
+  } catch {
+    return null;
+  }
 }
 
 export async function processDocumentAction(
@@ -85,44 +79,31 @@ export async function processDocumentAction(
     return { ok: false, error: toErrorCode(error) };
   }
 
-  const bytes = await download(supabase, path);
-  // Storage's size at registration can be stale: the object may have been replaced since.
-  const sized = bytes ? classifyUpload(path, bytes.length, "document") : null;
-  let failure: StoredError | null = null;
-  let text = "";
-  let pages: number | null = null;
-  if (!bytes) failure = "corrupt";
-  else if (!sized?.ok) failure = "unsupported";
-  else {
-    const parsed = await extractDocumentText(bytes, ext);
-    if (!parsed.ok) failure = parsed.error;
-    else {
-      // Postgres text cannot hold NUL, and lone surrogates do not survive JSON.
-      text = parsed.text
-        .replace(/\u0000/g, "")
-        .slice(0, MAX_TEXT_CHARS)
-        .toWellFormed();
-      pages = parsed.pages;
-      if (text.trim() === "") failure = "no_text";
+  let outcome = await processDocumentBytes(await download(supabase, path), path);
+  // A finish that throws or is refused falls back to a failed row, once.
+  if (outcome.kind === "finish") {
+    let code: ReturnType<typeof toErrorCode> | null = null;
+    try {
+      const res = await supabase.rpc("finish_client_document", {
+        _id: id,
+        _text: outcome.text,
+        // The RPC takes null for formats without pages; the generated type omits it.
+        _pages: outcome.pages as number,
+      });
+      if (res.error) code = toErrorCode(res.error);
+    } catch {
+      code = "unknown";
+    }
+    if (code) {
+      if (code === "not_allowed" || code === "not_authenticated")
+        return { ok: false, error: code };
+      outcome = { kind: "fail", code: "corrupt" };
     }
   }
-  if (failure === null) {
-    const res = await supabase.rpc("finish_client_document", {
-      _id: id,
-      _text: text,
-      // The RPC takes null for formats without pages; the generated type omits it.
-      _pages: pages as number,
-    });
-    if (res.error) {
-      const code = toErrorCode(res.error);
-      if (code !== "invalid_input") return { ok: false, error: code };
-      failure = "corrupt";
-    }
-  }
-  if (failure !== null) {
+  if (outcome.kind === "fail") {
     const res = await supabase.rpc("fail_client_document", {
       _id: id,
-      _error: failure,
+      _error: outcome.code,
     });
     if (res.error) return { ok: false, error: toErrorCode(res.error) };
   }
@@ -148,7 +129,7 @@ export async function processDataFileAction(
     fileName.length < 1 ||
     fileName.length > 255 ||
     typeof kind !== "string" ||
-    !DATA_KINDS.includes(kind) ||
+    !(DATA_KINDS as readonly string[]).includes(kind) ||
     !period(periodStart) ||
     !period(periodEnd)
   )
@@ -173,43 +154,30 @@ export async function processDataFileAction(
     return { ok: false, error: toErrorCode(error) };
   }
 
-  const bytes = await download(supabase, path);
-  const sized = bytes ? classifyUpload(path, bytes.length, "data") : null;
-  let failure: StoredError | null = null;
-  let result: { summary: Json; masked: string[]; preview: Json } | null = null;
-  if (!bytes) failure = "corrupt";
-  else if (!sized?.ok) failure = "unsupported";
-  else {
-    const parsed = await parseDataFile(bytes, ext);
-    if (!parsed.ok) failure = storedError(parsed.error);
-    else {
-      const personal = detectPersonalColumns(parsed.table);
-      const { summary, preview } = summariseTable(parsed.table, personal);
-      result = {
-        summary: summary as unknown as Json,
-        // Names come from the summary, where a header equal to personal data is replaced.
-        masked: summary.columns.filter((c) => c.masked).map((c) => c.name),
-        preview,
-      };
+  let outcome = await processDataBytes(await download(supabase, path), path);
+  if (outcome.kind === "finish") {
+    let code: ReturnType<typeof toErrorCode> | null = null;
+    try {
+      const res = await supabase.rpc("finish_client_data_file", {
+        _id: id,
+        _summary: outcome.summary,
+        _masked: outcome.masked,
+        _preview: outcome.preview,
+      });
+      if (res.error) code = toErrorCode(res.error);
+    } catch {
+      code = "unknown";
+    }
+    if (code) {
+      if (code === "not_allowed" || code === "not_authenticated")
+        return { ok: false, error: code };
+      outcome = { kind: "fail", code: "unsupported" };
     }
   }
-  if (result) {
-    const res = await supabase.rpc("finish_client_data_file", {
-      _id: id,
-      _summary: result.summary,
-      _masked: result.masked,
-      _preview: result.preview,
-    });
-    if (res.error) {
-      const code = toErrorCode(res.error);
-      if (code !== "invalid_input") return { ok: false, error: code };
-      failure = "unsupported";
-    }
-  }
-  if (failure !== null) {
+  if (outcome.kind === "fail") {
     const res = await supabase.rpc("fail_client_data_file", {
       _id: id,
-      _error: failure,
+      _error: outcome.code,
     });
     if (res.error) return { ok: false, error: toErrorCode(res.error) };
   }

@@ -3,9 +3,9 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { DeleteFileButton } from "@/components/knowledge/delete-file-button";
 import { UploadButton } from "@/components/knowledge/upload-button";
+import { parseErrorKey } from "@/lib/files/constants";
+import { formatSize } from "@/lib/files/format-size";
 import type { DocumentItem } from "@/lib/knowledge/queries";
-
-const PARSE_ERRORS = ["no_text", "corrupt", "too_many_rows", "unsupported"];
 
 export function DocumentsPanel({
   agencyId,
@@ -24,9 +24,7 @@ export function DocumentsPanel({
   function status(d: DocumentItem): string {
     if (d.status === "parsed") return t("documents.ready");
     if (d.status === "failed")
-      return t(
-        `parseErrors.${PARSE_ERRORS.includes(d.error ?? "") ? d.error : "corrupt"}`,
-      );
+      return t(`parseErrors.${parseErrorKey(d.error)}`);
     return t("documents.pending");
   }
 
@@ -46,8 +44,11 @@ export function DocumentsPanel({
               className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"
             >
               <div className="flex min-w-0 flex-col gap-0.5">
-                <span className="truncate text-sm font-medium">
-                  {d.fileName}
+                <span
+                  className="truncate text-sm font-medium"
+                  title={d.fileName}
+                >
+                  <bdi>{d.fileName}</bdi>
                 </span>
                 <span className="text-xs text-muted-foreground">
                   <span data-testid={`doc-status-${d.fileName}`}>
@@ -55,8 +56,16 @@ export function DocumentsPanel({
                   </span>
                   {d.pageCount !== null &&
                     ` · ${t("documents.pages", { count: d.pageCount })}`}
-                  {` · ${format.number(d.sizeBytes / 1024, { maximumFractionDigits: 0 })} KB`}
+                  {` · ${formatSize(format, d.sizeBytes)}`}
                 </span>
+                {d.stale && (
+                  <span
+                    data-testid={`doc-stale-${d.fileName}`}
+                    className="text-xs text-muted-foreground"
+                  >
+                    {t("documents.stale")}
+                  </span>
+                )}
               </div>
               {canEdit && (
                 <DeleteFileButton

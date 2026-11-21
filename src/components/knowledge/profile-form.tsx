@@ -345,7 +345,12 @@ function FieldRow({
       className="text-xs text-muted-foreground"
     >
       {t(`sources.${fact.source}`)}
-      {citedName && ` · ${citedName}`}
+      {citedName && (
+        <>
+          {" · "}
+          <bdi>{citedName}</bdi>
+        </>
+      )}
       {fact.contributorName && ` · ${fact.contributorName}`}
     </p>
   );

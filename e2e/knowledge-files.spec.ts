@@ -27,6 +27,23 @@ test("client documents and data files: upload, parse, mask, cite, delete", async
   const agencyId = await createAgency(owner, { name: "Delta Digital" });
   const clientUrl = await createClient(owner, agencyId, "Delta Foods");
 
+  // A server call that fails mid-flight surfaces an error instead of failing silently
+  const dropActions = (route: import("@playwright/test").Route) =>
+    route.request().method() === "POST" &&
+    route.request().headers()["next-action"]
+      ? route.abort()
+      : route.continue();
+  await owner.route("**/clients/**", dropActions);
+  await owner.getByTestId("doc-upload").setInputFiles({
+    name: "lost.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("never registered"),
+  });
+  await expect(owner.getByTestId("upload-error")).toContainText(
+    "Something went wrong",
+  );
+  await owner.unroute("**/clients/**", dropActions);
+
   // A text document is parsed and shown as ready
   await owner.getByTestId("doc-upload").setInputFiles({
     name: "notes.txt",
@@ -125,6 +142,9 @@ test("client documents and data files: upload, parse, mask, cite, delete", async
   await expect(owner.getByTestId("doc-status-notes.txt")).toContainText(
     /[\u0600-\u06FF]/,
   );
+  // The size uses the page language's unit, not a hardcoded Latin one
+  await expect(owner.getByTestId("doc-row-notes.txt")).toContainText("بايت");
+  await expect(owner.getByTestId("doc-row-notes.txt")).not.toContainText("KB");
   expect(await owner.content()).not.toContain("a@x.com");
 
   // Deleting the cited document turns the fact outdated

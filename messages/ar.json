@@ -352,7 +352,8 @@
       "ready": "جاهز",
       "pages": "{count, plural, one {# صفحة} two {# صفحتان} few {# صفحات} many {# صفحة} other {# صفحة}}",
       "delete": "حذف",
-      "deleteLabel": "حذف {name}"
+      "deleteLabel": "حذف {name}",
+      "stale": "تستغرق القراءة وقتًا أطول من المتوقع. يمكنك حذف هذا الملف ثم رفعه مرة أخرى."
     },
     "dataFiles": {
       "title": "ملفات البيانات",
@@ -369,7 +370,8 @@
       "masked": "الأعمدة المحجوبة",
       "preview": "معاينة",
       "delete": "حذف",
-      "deleteLabel": "حذف {name}"
+      "deleteLabel": "حذف {name}",
+      "stale": "تستغرق القراءة وقتًا أطول من المتوقع. يمكنك حذف هذا الملف ثم رفعه مرة أخرى."
     },
     "kinds": {
       "ad_platform": "منصة إعلانات",

@@ -352,7 +352,8 @@
       "ready": "Ready",
       "pages": "{count, plural, one {# page} other {# pages}}",
       "delete": "Delete",
-      "deleteLabel": "Delete {name}"
+      "deleteLabel": "Delete {name}",
+      "stale": "Taking longer than expected. You can delete this file and upload it again."
     },
     "dataFiles": {
       "title": "Data files",
@@ -369,7 +370,8 @@
       "masked": "Masked columns",
       "preview": "Preview",
       "delete": "Delete",
-      "deleteLabel": "Delete {name}"
+      "deleteLabel": "Delete {name}",
+      "stale": "Taking longer than expected. You can delete this file and upload it again."
     },
     "kinds": {
       "ad_platform": "Ad platform",

@@ -3,10 +3,9 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { DeleteFileButton } from "@/components/knowledge/delete-file-button";
 import { UploadButton } from "@/components/knowledge/upload-button";
+import { DATA_KINDS, parseErrorKey } from "@/lib/files/constants";
+import { formatSize } from "@/lib/files/format-size";
 import type { DataFileItem } from "@/lib/knowledge/queries";
-
-const PARSE_ERRORS = ["no_text", "corrupt", "too_many_rows", "unsupported"];
-const KINDS = ["ad_platform", "analytics", "crm", "other"];
 
 type Column = NonNullable<DataFileItem["summary"]>["columns"][number];
 
@@ -28,9 +27,7 @@ export function DataFilesPanel({
   function status(f: DataFileItem): string {
     if (f.status === "parsed") return t("dataFiles.ready");
     if (f.status === "failed")
-      return t(
-        `parseErrors.${PARSE_ERRORS.includes(f.error ?? "") ? f.error : "corrupt"}`,
-      );
+      return t(`parseErrors.${parseErrorKey(f.error)}`);
     return t("dataFiles.pending");
   }
 
@@ -73,19 +70,32 @@ export function DataFilesPanel({
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="truncate text-sm font-medium">
-                    {f.fileName}
+                  <span
+                    className="truncate text-sm font-medium"
+                    title={f.fileName}
+                  >
+                    <bdi>{f.fileName}</bdi>
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    {KINDS.includes(f.kind) ? t(`kinds.${f.kind}`) : f.kind}
+                    {(DATA_KINDS as readonly string[]).includes(f.kind)
+                      ? t(`kinds.${f.kind}`)
+                      : f.kind}
                     {f.periodStart &&
                       f.periodEnd &&
                       ` · ${t("dataFiles.period", { start: f.periodStart, end: f.periodEnd })}`}
-                    {" · "}
+                    {` · ${formatSize(format, f.sizeBytes)} · `}
                     <span data-testid={`data-status-${f.fileName}`}>
                       {status(f)}
                     </span>
                   </span>
+                  {f.stale && (
+                    <span
+                      data-testid={`data-stale-${f.fileName}`}
+                      className="text-xs text-muted-foreground"
+                    >
+                      {t("dataFiles.stale")}
+                    </span>
+                  )}
                 </div>
                 {canEdit && (
                   <DeleteFileButton
