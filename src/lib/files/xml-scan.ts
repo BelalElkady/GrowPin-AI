@@ -78,23 +78,39 @@ function decodeEntity(xml: string, start: number, end: number): string {
 }
 
 /**
- * Decodes the five XML entities and numeric character references in `xml[start, end)`, stopping
- * once `maxChars` characters are produced. Work is bounded by the span; unknown entities are corrupt.
+ * Decodes `xml[start, end)` as XML text: the five XML entities and numeric character references
+ * (unless `cdata`), and line endings (CR LF and a lone CR become LF, as XML parsers do; a CR written
+ * as `&#13;` stays). Stops once `maxChars` characters are produced; a cut never leaves a lone high
+ * surrogate. Work is bounded by the span; unknown entities are corrupt.
  */
-export function decodeText(xml: string, start: number, end: number, maxChars = Infinity): string {
+export function decodeText(xml: string, start: number, end: number, maxChars = Infinity, cdata = false): string {
   const parts: string[] = [];
+  // One character beyond the cap is kept so `cut` can see a surrogate pair split at the cap.
+  const keep = maxChars + 1;
   let produced = 0;
   let seg = start;
   let i = start;
-  while (i < end && produced < maxChars) {
-    if (xml.charCodeAt(i) !== 38 /* & */) {
+  const flush = (to: number) => {
+    if (to > seg && produced < keep) {
+      parts.push(xml.slice(seg, Math.min(to, seg + (keep - produced))));
+      produced += to - seg;
+    }
+  };
+  while (i < end && produced < keep) {
+    const c = xml.charCodeAt(i);
+    if (c === 13 /* CR */) {
+      flush(i);
+      parts.push("\n");
+      produced++;
+      i += xml.charCodeAt(i + 1) === 10 && i + 1 < end ? 2 : 1;
+      seg = i;
+      continue;
+    }
+    if (c !== 38 /* & */ || cdata) {
       i++;
       continue;
     }
-    if (i > seg) {
-      parts.push(xml.slice(seg, Math.min(i, seg + (maxChars - produced))));
-      produced += i - seg;
-    }
+    flush(i);
     let semi = i + 1;
     const limit = Math.min(end, i + 12);
     while (semi < limit && xml.charCodeAt(semi) !== 59 /* ; */) semi++;
@@ -104,7 +120,7 @@ export function decodeText(xml: string, start: number, end: number, maxChars = I
     produced += ch.length;
     i = seg = semi + 1;
   }
-  if (produced < maxChars && end > seg) parts.push(xml.slice(seg, Math.min(end, seg + (maxChars - produced))));
+  flush(end);
   return cut(parts.length === 1 ? parts[0] : parts.join(""), maxChars);
 }
 

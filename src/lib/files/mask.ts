@@ -116,7 +116,17 @@ function isPersonalHeader(rawHeader: string): boolean {
   return isPersonName(tokens);
 }
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// RFC 5321 limits: an address has at most 254 characters, and a phone number is far shorter. Longer
+// values are rejected on length before anything else runs.
+export const MAX_EMAIL_CHARS = 254;
+export const MAX_PHONE_CHARS = 64;
+// Characters of sampled values that detectPersonalColumns may test in total. Past it, a column that
+// still needs a value test is masked (fail closed) instead of tested.
+export const DETECT_CHAR_BUDGET = 8 * 1024 * 1024;
+// A masked column's cells are compared with its header only up to this length (a cell this long
+// cannot fold to a header of at most MAX_EMAIL_CHARS characters short of extreme invisible padding).
+const MAX_LEAK_CELL_CHARS = 4 * MAX_EMAIL_CHARS;
+
 const PHONE = /^\+?[\d\s\-().]{8,20}$/;
 // Dates such as 2026-10-01 also satisfy the phone shape, so they are excluded explicitly.
 const DATE_LIKE = /^(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})$/;
@@ -125,11 +135,32 @@ const DATE_LIKE = /^(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})$/;
 const METRIC_LIKE = [/^[+-]?\d+\.\d+$/, /^-\d+$/, /^\(\d[\d,. ]*\)$/];
 const SPACE_GROUPED = /^\d{1,3}( \d{3})+$/;
 
-function isEmail(v: string): boolean {
-  return EMAIL.test(foldText(v).trim());
+// The characters JavaScript's \s matches.
+function isSpaceCode(c: number): boolean {
+  return (
+    (c >= 9 && c <= 13) || c === 32 || c === 0xa0 || c === 0x1680 || (c >= 0x2000 && c <= 0x200a) ||
+    c === 0x2028 || c === 0x2029 || c === 0x202f || c === 0x205f || c === 0x3000 || c === 0xfeff
+  );
 }
 
-function isPhone(raw: string): boolean {
+// The shape local@domain.tld (no whitespace, exactly one "@", a "." inside the domain with text on
+// both sides), checked in one pass: the same language as /^[^\s@]+@[^\s@]+\.[^\s@]+$/ without its
+// quadratic backtracking.
+function hasEmailShape(s: string): boolean {
+  const at = s.indexOf("@");
+  if (at <= 0 || s.indexOf("@", at + 1) !== -1) return false;
+  for (let i = 0; i < s.length; i++) if (isSpaceCode(s.charCodeAt(i))) return false;
+  const dot = s.indexOf(".", at + 2);
+  return dot !== -1 && dot < s.length - 1;
+}
+
+export function isEmail(v: string): boolean {
+  if (v.length > MAX_EMAIL_CHARS) return false;
+  return hasEmailShape(foldText(v).trim());
+}
+
+export function isPhone(raw: string): boolean {
+  if (raw.length > MAX_PHONE_CHARS) return false;
   const v = foldText(raw).trim();
   if (!PHONE.test(v) || DATE_LIKE.test(v)) return false;
   if (METRIC_LIKE.some((re) => re.test(v))) return false;
@@ -140,6 +171,7 @@ function isPhone(raw: string): boolean {
 
 export function detectPersonalColumns(table: Table): number[] {
   const personal: number[] = [];
+  let budget = DETECT_CHAR_BUDGET;
   table.headers.forEach((header, c) => {
     if (isPersonalHeader(header)) {
       personal.push(c);
@@ -152,7 +184,16 @@ export function detectPersonalColumns(table: Table): number[] {
       if (sample.length >= SAMPLE_VALUES) break;
     }
     if (sample.length === 0) return;
-    const hits = sample.filter((v) => isEmail(v) || isPhone(v)).length;
+    let hits = 0;
+    for (const v of sample) {
+      // Values over the email cap are rejected on length alone and cost nothing.
+      if (v.length <= MAX_EMAIL_CHARS) budget -= v.length;
+      if (budget < 0) {
+        personal.push(c);
+        return;
+      }
+      if (isEmail(v) || isPhone(v)) hits++;
+    }
     if (hits * 2 >= sample.length) personal.push(c);
   });
   return personal;
@@ -188,8 +229,15 @@ export function summariseTable(
   // column below), so such headers are replaced before they reach the summary or preview.
   const headers = table.headers.map((h, c) => {
     const v = h.trim();
-    const leaks =
-      isEmail(v) || isPhone(v) || (masked.has(c) && table.rows.some((r) => foldText(cell(r, c)).trim() === foldText(v)));
+    if (isEmail(v) || isPhone(v)) return `column_${c + 1}`;
+    if (!masked.has(c)) return h;
+    // Folded once; a header longer than an email is not a person's contact detail or name.
+    const folded = foldText(v);
+    if (folded.length > MAX_EMAIL_CHARS) return h;
+    const leaks = table.rows.some((r) => {
+      const x = cell(r, c);
+      return x.length <= MAX_LEAK_CELL_CHARS && foldText(x).trim() === folded;
+    });
     return leaks ? `column_${c + 1}` : h;
   });
 

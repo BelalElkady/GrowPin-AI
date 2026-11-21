@@ -2,7 +2,8 @@ import ExcelJS from "exceljs";
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
 import { firstSheetPath, parseDataFile } from "@/lib/files/parse-data";
-import { isDateFormat } from "@/lib/files/xlsx-reader";
+import { detectPersonalColumns, summariseTable } from "@/lib/files/mask";
+import { isDateFormat, serialToIsoDate } from "@/lib/files/xlsx-reader";
 import { makeXlsx } from "./fixtures/make-files";
 
 const enc = (s: string) => new TextEncoder().encode(s);
@@ -497,6 +498,75 @@ describe("parseDataFile xlsx", () => {
         error: "too_many_rows",
       });
     });
+  });
+
+  describe("text edge cases", () => {
+    const pair = "\u{1F600}"; // a surrogate pair
+    const straddle = "x".repeat(32_766) + pair + "tail"; // the pair straddles the 32,767-character cut
+    const cutTo = "x".repeat(32_766);
+    const sharedCell = (sst: string) => run(sheetXml(header + `<row><c r="A2" t="s"><v>0</v></c></row>`), { "xl/sharedStrings.xml": sst });
+    const value = (r: Awaited<ReturnType<typeof run>>) => (r.ok ? r.table.rows[0][0] : r);
+    const noLoneSurrogate = (s: unknown) => typeof s === "string" && !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(s);
+
+    it("never leaves a lone high surrogate at the cell cut", async () => {
+      const results = [
+        await sharedCell(`<sst ${NS}><si><t>${straddle}</t></si></sst>`),
+        await sharedCell(`<sst ${NS}><si><r><t>${"x".repeat(32_766)}</t></r><r><t>${pair}tail</t></r></si></sst>`),
+        await sharedCell(`<sst ${NS}><si><t><![CDATA[${straddle}]]></t></si></sst>`),
+        await run(sheetXml(header + `<row>${inline("A2", straddle)}</row>`)),
+        await run(sheetXml(header + `<row><c r="A2" t="str"><f>x</f><v>${straddle}</v></c></row>`)),
+      ];
+      for (const r of results) {
+        expect(value(r)).toBe(cutTo);
+        expect(noLoneSurrogate(value(r))).toBe(true);
+      }
+    });
+
+    it("keeps a whole surrogate pair that ends exactly at the cut", async () => {
+      const exact = "x".repeat(32_765) + pair;
+      expect(value(await run(sheetXml(header + `<row>${inline("A2", exact + "y")}</row>`)))).toBe(exact);
+    });
+
+    it("normalises raw CR LF and lone CR in text to LF but keeps &#13;", async () => {
+      const sst = `<sst ${NS}><si><t>s1\r\ns2</t></si><si><t><![CDATA[c1\r\nc2\rc3]]></t></si></sst>`;
+      const row =
+        `<row><c r="A2" t="inlineStr"><is><t>a\r\nb</t></is></c><c r="B2" t="inlineStr"><is><t>a\rb</t></is></c>` +
+        `<c r="C2" t="inlineStr"><is><t>a&#13;\nb</t></is></c><c r="D2" t="str"><v>x\r\ny</v></c>` +
+        `<c r="E2" t="s"><v>0</v></c><c r="F2" t="s"><v>1</v></c></row>`;
+      const head = `<row>${["a", "b", "c", "d", "e", "f"].map((h, i) => inline(`${colLetters(i + 1)}1`, h)).join("")}</row>`;
+      expect(await run(sheetXml(head + row), { "xl/sharedStrings.xml": sst })).toEqual({
+        ok: true,
+        table: { headers: ["a", "b", "c", "d", "e", "f"], rows: [["a\nb", "a\nb", "a\r\nb", "x\ny", "s1\ns2", "c1\nc2\nc3"]] },
+      });
+    });
+
+    it("bounds date serials in both date systems", () => {
+      expect(serialToIsoDate(2_958_465, false)).toBe("9999-12-31");
+      expect(serialToIsoDate(2_958_466, false)).toBe("2958466");
+      expect(serialToIsoDate(2_958_465.99999999, false)).not.toMatch(/^\+|^1\d{4}-/); // no "+010000-01"
+      expect(serialToIsoDate(2_957_003, true)).toBe("9999-12-31");
+      expect(serialToIsoDate(2_957_004, true)).toBe("2957004");
+      expect(serialToIsoDate(2_958_465, true)).toBe("2958465");
+      expect(serialToIsoDate(0, true)).toBe("1904-01-01");
+      expect(serialToIsoDate(-1, true)).toBe("-1");
+    });
+  });
+
+  describe("personal-data checks on hostile XLSX values", () => {
+    // "a@a.a. ... a.@" cut to 32,767 characters, referenced by 2,805 cells
+    const s = ("a@" + "a.".repeat(20_000) + "@").slice(0, 32_765) + "@";
+    it.each([["h"], ["Email"]])("detects and summarises 2,805 x 32K email-like cells quickly (header %s)", async (h) => {
+      const rows = `<row>${inline("A1", h)}</row>` + Array.from({ length: 2805 }, () => `<row><c t="s"><v>0</v></c></row>`).join("");
+      const r = await run(sheetXml(rows), { "xl/sharedStrings.xml": `<sst ${NS}><si><t>${s}</t></si></sst>` });
+      expect(r.ok && r.table.rows.length).toBe(2805);
+      if (!r.ok) return;
+      const t0 = Date.now();
+      const personal = detectPersonalColumns(r.table);
+      const { summary } = summariseTable(r.table, personal);
+      expect(Date.now() - t0).toBeLessThan(2000);
+      expect(personal).toEqual(h === "Email" ? [0] : []);
+      expect(summary.columns[0]).toMatchObject({ distinct: 1, masked: h === "Email" });
+    }, 30_000);
   });
 
   describe("workbook parts", () => {

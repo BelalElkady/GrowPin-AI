@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { detectPersonalColumns, summariseTable } from "@/lib/files/mask";
+import {
+  DETECT_CHAR_BUDGET,
+  detectPersonalColumns,
+  isEmail,
+  isPhone,
+  MAX_EMAIL_CHARS,
+  MAX_PHONE_CHARS,
+  summariseTable,
+} from "@/lib/files/mask";
+import { parseDataFile } from "@/lib/files/parse-data";
 
 const t = {
   headers: ["Campaign name", "Ad set name", "Impressions", "Email", "Phone", "الاسم", "Contact", "Spend", "Date"],
@@ -150,5 +159,86 @@ describe("metric words in brackets do not hide name columns", () => {
 
   it.each(["Campaign name (Name)", "Ad set name - Customer"])("keeps %j visible", (h) => {
     expect(detectOne(h, ["x"])).toEqual([]);
+  });
+});
+
+describe("hostile values stay linear", () => {
+  // "a@a.a.a. ... a.@": the shape that made /^[^\s@]+@[^\s@]+\.[^\s@]+$/ backtrack quadratically
+  const adversarial = (chars: number) => "a@" + "a.".repeat(Math.floor((chars - 3) / 2)) + "@";
+  const timed = (table: { headers: string[]; rows: string[][] }) => {
+    const t0 = Date.now();
+    const personal = detectPersonalColumns(table);
+    const out = summariseTable(table, personal);
+    return { ms: Date.now() - t0, personal, out };
+  };
+
+  it("checks a 262 KB email-like CSV cell quickly", async () => {
+    const r = await parseDataFile(new TextEncoder().encode("h\n" + adversarial(262_144)), "csv");
+    const { ms, personal } = timed(r.ok ? r.table : { headers: [], rows: [] });
+    expect(personal).toEqual([]);
+    expect(ms).toBeLessThan(2000);
+  });
+
+  it("checks a 25 MB email-like CSV cell quickly", async () => {
+    const cell = adversarial(25 * 1024 * 1024 - 10);
+    for (const h of ["h", "Email"]) {
+      const r = await parseDataFile(new TextEncoder().encode(`${h}\n${cell}`), "csv");
+      const { ms, personal, out } = timed(r.ok ? r.table : { headers: [], rows: [] });
+      expect(personal).toEqual(h === "Email" ? [0] : []); // "Email" is masked by its header
+      expect(out.preview[1][0]).toBe(h === "Email" ? "•••" : cell);
+      expect(ms).toBeLessThan(2000);
+    }
+  }, 30_000);
+
+  it("checks 200 sampled 254-character adversarial values quickly", () => {
+    const rows = Array.from({ length: 200 }, () => [adversarial(254)]);
+    const { ms, personal } = timed({ headers: ["h"], rows });
+    expect(personal).toEqual([]);
+    expect(ms).toBeLessThan(500);
+  });
+
+  it("masks the columns it can no longer afford to test (fail closed)", () => {
+    const long = "x".repeat(254);
+    const headers = Array.from({ length: 200 }, (_, i) => `note ${i}`);
+    const rows = Array.from({ length: 200 }, () => headers.map(() => long));
+    const t0 = Date.now();
+    const personal = detectPersonalColumns({ headers, rows });
+    expect(Date.now() - t0).toBeLessThan(2000);
+    // 8 MiB / (200 values x 254 chars) = 165 columns tested; the rest are masked
+    expect(personal[0]).toBe(Math.floor(DETECT_CHAR_BUDGET / (200 * 254)));
+    expect(personal.length).toBe(200 - personal[0]);
+  });
+});
+
+describe("email and phone length limits", () => {
+  const email = (len: number) => {
+    const domain = "@example.com";
+    return "a".repeat(len - domain.length) + domain;
+  };
+
+  it("accepts a 254-character email and rejects a 255-character one", () => {
+    expect(email(254)).toHaveLength(MAX_EMAIL_CHARS);
+    expect(isEmail(email(254))).toBe(true);
+    expect(isEmail(email(255))).toBe(false);
+  });
+
+  it("applies the email limit in column detection", () => {
+    expect(detectPersonalColumns({ headers: ["h"], rows: [[email(254)], [email(254)]] })).toEqual([0]);
+    expect(detectPersonalColumns({ headers: ["h"], rows: [[email(255)], [email(255)]] })).toEqual([]);
+  });
+
+  it("accepts a phone padded to 64 characters and rejects one padded to 65", () => {
+    const phone = "+20 100 123 4567";
+    expect(isPhone(phone.padStart(MAX_PHONE_CHARS))).toBe(true);
+    expect(isPhone(phone.padStart(MAX_PHONE_CHARS + 1))).toBe(false);
+    expect(isPhone(phone.padEnd(MAX_PHONE_CHARS))).toBe(true);
+    expect(isPhone(phone.padEnd(MAX_PHONE_CHARS + 1))).toBe(false);
+  });
+
+  it("keeps the email shape rules", () => {
+    for (const v of ["a@b.co", "a.b@c.d.e", "١@x.io", " a@b.co "]) expect(isEmail(v), v).toBe(true);
+    for (const v of ["a@b", "@b.co", "a@.co", "a@b.", "a@@b.co", "a@b@c.co", "a b@c.co", "a@b .co"]) {
+      expect(isEmail(v), v).toBe(false);
+    }
   });
 });

@@ -159,9 +159,7 @@ export function parseSharedStrings(xml: string): SharedStrings {
     },
     text(src, start, end, cdata) {
       if (!collecting || length >= MAX_CELL_CHARS) return;
-      const piece = cdata
-        ? cut(src.slice(start, Math.min(end, start + MAX_CELL_CHARS - length)), MAX_CELL_CHARS - length)
-        : decodeText(src, start, end, MAX_CELL_CHARS - length);
+      const piece = decodeText(src, start, end, MAX_CELL_CHARS - length, cdata);
       parts.push(piece);
       length += piece.length;
     },
@@ -280,19 +278,24 @@ function isNumberLiteral(s: string): boolean {
 }
 
 const MS_PER_DAY = 86_400_000;
-const LAST_EXCEL_SERIAL = 2_958_466; // 10000-01-01
+const LAST_SERIAL_1900 = 2_958_465; // 9999-12-31
+const DAYS_1900_TO_1904 = 1462;
+const YEAR_10000 = Date.UTC(10000, 0, 1);
 
 /** An Excel date serial as ISO YYYY-MM-DD (the time of day is dropped, as before). */
 export function serialToIsoDate(serial: number, date1904: boolean): string {
-  if (!Number.isFinite(serial) || serial < 0 || serial >= LAST_EXCEL_SERIAL) return String(serial);
-  let days = serial;
+  // The same day in the 1900 system, so one bound covers both systems.
+  const serial1900 = date1904 ? serial + DAYS_1900_TO_1904 : serial;
+  if (!Number.isFinite(serial) || serial < 0 || serial1900 >= LAST_SERIAL_1900 + 1) return String(serial);
+  let days = serial1900;
   if (!date1904) {
     // Excel counts the non-existent 1900-02-29 (serial 60); serials before it are one day later than
     // a plain epoch offset gives.
     if (serial >= 60 && serial < 61) return "1900-02-29";
     if (serial >= 1 && serial < 60) days += 1;
   }
-  const ms = Math.round((days - 25569 + (date1904 ? 1462 : 0)) * MS_PER_DAY);
+  const ms = Math.round((days - 25569) * MS_PER_DAY);
+  if (ms >= YEAR_10000) return String(serial); // a time of day rounding past 9999-12-31
   return new Date(ms).toISOString().slice(0, 10);
 }
 
@@ -327,7 +330,7 @@ export function readSheet(xml: string, ctx: SheetContext, builder: TableBuilder)
   const collect = (parts: string[], have: number, src: string, start: number, end: number, cdata: boolean): number => {
     if (have >= MAX_CELL_CHARS) return have;
     const room = MAX_CELL_CHARS - have;
-    const piece = cdata ? cut(src.slice(start, Math.min(end, start + room)), room) : decodeText(src, start, end, room);
+    const piece = decodeText(src, start, end, room, cdata);
     parts.push(piece);
     return have + piece.length;
   };
