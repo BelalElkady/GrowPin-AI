@@ -8,6 +8,9 @@ export type ErrorCode =
   | "invitation_email_mismatch"
   | "email_unconfirmed"
   | "last_owner"
+  | "file_too_large"
+  | "unsupported_type"
+  | "parse_failed"
   | "invalid_credentials"
   | "email_taken"
   | "weak_password"
@@ -27,6 +30,9 @@ const GP_CODES = new Set<string>([
   "invitation_email_mismatch",
   "email_unconfirmed",
   "last_owner",
+  "file_too_large",
+  "unsupported_type",
+  "parse_failed",
 ]);
 
 const AUTH_CODES: Record<string, ErrorCode> = {

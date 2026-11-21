@@ -1,5 +1,5 @@
 begin;
-select plan(22);
+select plan(84);
 
 -- Fixture (as postgres) ---------------------------------------------------
 create temp table fx as select
@@ -72,6 +72,163 @@ select tests.clear_authentication();
 select tests.authenticate_as(owner_a) from fx;
 select isnt_empty($$ select 1 from audit_events where action = 'fact.set' $$, 'fact.set is audited');
 select isnt_empty($$ select 1 from audit_events where action = 'fact.cleared' $$, 'fact.cleared is audited');
+select tests.clear_authentication();
+
+-- Client files: fixtures (as postgres) ------------------------------------
+insert into clients(id, agency_id, name, created_by)
+  select '00000000-0000-0000-0000-0000000ca002', agency_a, 'A2', owner_a from fx;
+insert into client_members(client_id, user_id, agency_id)
+  select '00000000-0000-0000-0000-0000000ca002', strat_a1, agency_a from fx;
+
+create temp table fp as select
+  agency_a || '/' || client_a1 || '/' || gen_random_uuid() || '.pdf' as pdf,
+  agency_a || '/' || client_a1 || '/' || gen_random_uuid() || '.pdf' as pdf2,
+  agency_a || '/' || client_a1 || '/' || gen_random_uuid() || '.pdf' as pdf_big,
+  agency_a || '/' || client_a1 || '/' || gen_random_uuid() || '.pdf' as pdf_missing,
+  agency_a || '/' || client_a1 || '/' || gen_random_uuid() || '.csv' as csv_doc,
+  agency_a || '/' || client_a1 || '/' || gen_random_uuid() || '.xlsx' as xlsx,
+  agency_a || '/' || client_a1 || '/' || gen_random_uuid() || '.xlsx' as xlsx2,
+  agency_a || '/' || client_a1 || '/' || gen_random_uuid() || '.xlsx' as xlsx_big,
+  agency_a || '/' || client_a1 || '/' || gen_random_uuid() || '.pdf' as pdf_data,
+  agency_a || '/' || client_a1 || '/' || gen_random_uuid() || '.pdf' as pdf_up,
+  agency_a || '/' || client_a1 || '/' || gen_random_uuid() || '.pdf' as pdf_up2,
+  agency_b || '/' || client_a1 || '/' || gen_random_uuid() || '.pdf' as pdf_wrong_agency,
+  agency_a || '/' || '00000000-0000-0000-0000-0000000ca002' || '/' || gen_random_uuid() || '.pdf' as pdf_a2,
+  agency_a || '/' || client_a1 || '/' || gen_random_uuid() || '.pdf' as pdf_new
+from fx;
+grant select on fp to authenticated, anon;
+
+insert into storage.objects (bucket_id, name, metadata)
+  select 'client-files', pdf, '{"size":1000,"mimetype":"application/pdf"}'::jsonb from fp union all
+  select 'client-files', pdf2, '{"size":1000,"mimetype":"application/pdf"}'::jsonb from fp union all
+  select 'client-files', pdf_big, '{"size":10485761,"mimetype":"application/pdf"}'::jsonb from fp union all
+  select 'client-files', csv_doc, '{"size":1000,"mimetype":"text/csv"}'::jsonb from fp union all
+  select 'client-files', xlsx, '{"size":1000,"mimetype":"application/vnd.ms-excel"}'::jsonb from fp union all
+  select 'client-files', xlsx2, '{"size":1000,"mimetype":"application/vnd.ms-excel"}'::jsonb from fp union all
+  select 'client-files', xlsx_big, '{"size":26214401,"mimetype":"application/vnd.ms-excel"}'::jsonb from fp union all
+  select 'client-files', pdf_data, '{"size":1000,"mimetype":"application/pdf"}'::jsonb from fp union all
+  select 'client-files', pdf_wrong_agency, '{"size":1000,"mimetype":"application/pdf"}'::jsonb from fp union all
+  select 'client-files', pdf_a2, '{"size":1000,"mimetype":"application/pdf"}'::jsonb from fp;
+insert into client_documents (id, agency_id, client_id, file_name, mime, size_bytes, storage_path, uploaded_by)
+  select '00000000-0000-0000-0000-00000000d0a2', agency_a, '00000000-0000-0000-0000-0000000ca002', 'a2.pdf', 'application/pdf', 1000, pdf_a2, strat_a1 from fx, fp;
+
+-- Path predicate ----------------------------------------------------------
+select tests.authenticate_as(strat_a1) from fx;
+select ok(client_file_allowed((select pdf_new from fp), true), 'assigned strategist may write a well-formed own-client path');
+select ok(not client_file_allowed((select pdf_wrong_agency from fp), true), 'agency/client mismatch is denied');
+select ok(not client_file_allowed('../' || (select client_a1 from fx) || '/x.pdf', false), 'malformed path is denied without error');
+select ok(not client_file_allowed('------------------------------------/------------------------------------/------------------------------------.pdf', false), 'uuid-shaped garbage is denied without error');
+select ok(not client_file_allowed(null, false) and not client_file_allowed((select pdf from fp), null), 'null inputs are denied');
+select ok(not client_file_allowed((select replace(pdf, '.pdf', '.exe') from fp), true), 'unsupported extension is denied');
+select tests.clear_authentication();
+
+select tests.authenticate_as(viewer_a) from fx;
+select ok(not client_file_allowed((select pdf from fp), true), 'viewer cannot write');
+select ok(client_file_allowed((select pdf from fp), false), 'viewer can read');
+select tests.clear_authentication();
+
+select tests.authenticate_as(strat_a2) from fx;
+select ok(not client_file_allowed((select pdf from fp), false), 'unassigned strategist cannot read');
+select throws_ok($$ insert into storage.objects (bucket_id, name) select 'client-files', pdf_up2 from fp $$, '42501', null, 'unassigned strategist cannot upload');
+select tests.clear_authentication();
+
+select tests.authenticate_as(owner_b) from fx;
+select is_empty($$ select 1 from storage.objects where bucket_id = 'client-files' $$, 'other agency sees no stored files');
+select throws_ok($$ select register_client_document((select client_a1 from fx), (select pdf from fp), 'x.pdf') $$, 'P0001', 'GP:not_allowed', 'other agency cannot register a document');
+select tests.clear_authentication();
+
+select tests.authenticate_as(viewer_a) from fx;
+select throws_ok($$ insert into storage.objects (bucket_id, name) select 'client-files', pdf_up2 from fp $$, '42501', null, 'viewer cannot upload');
+select isnt_empty($$ select 1 from storage.objects where bucket_id = 'client-files' $$, 'viewer reads stored files');
+select throws_ok($$ select register_client_document((select client_a1 from fx), (select pdf from fp), 'x.pdf') $$, 'P0001', 'GP:not_allowed', 'viewer cannot register a document');
+select tests.clear_authentication();
+
+select tests.authenticate_as(strat_a1) from fx;
+select lives_ok($$ insert into storage.objects (bucket_id, name, metadata) select 'client-files', pdf_up, '{"size":1000,"mimetype":"application/pdf"}'::jsonb from fp $$, 'assigned strategist uploads');
+select tests.clear_authentication();
+
+select tests.authenticate_anon();
+select throws_ok($$ select client_file_allowed('x', false) $$, '42501', null, 'anon cannot call the path predicate');
+select throws_ok($$ select 1 from public.client_documents $$, '42501', null, 'anon denied on client_documents');
+select throws_ok($$ select 1 from public.client_data_files $$, '42501', null, 'anon denied on client_data_files');
+select tests.clear_authentication();
+
+-- Documents ---------------------------------------------------------------
+select tests.authenticate_as(strat_a1) from fx;
+select lives_ok($$ select register_client_document((select client_a1 from fx), (select pdf from fp), 'تقرير.pdf') $$, 'editor registers a document');
+select results_eq($$ select parse_status, size_bytes, mime, file_name from client_documents where storage_path = (select pdf from fp) $$, $$ values ('pending'::text, 1000::bigint, 'application/pdf'::text, 'تقرير.pdf'::text) $$, 'registered document is pending with stored metadata');
+select throws_ok($$ select register_client_document((select client_a1 from fx), (select csv_doc from fp), 'x.csv') $$, 'P0001', 'GP:unsupported_type', 'a csv is not a document');
+select throws_ok($$ select register_client_document((select client_a1 from fx), (select pdf_big from fp), 'big.pdf') $$, 'P0001', 'GP:file_too_large', 'oversized document rejected');
+select throws_ok($$ select register_client_document((select client_a1 from fx), (select pdf_missing from fp), 'x.pdf') $$, 'P0001', 'GP:not_found', 'document without an object rejected');
+select throws_ok($$ select register_client_document((select client_a1 from fx), (select pdf_wrong_agency from fp), 'x.pdf') $$, 'P0001', 'GP:invalid_input', 'path of another agency rejected');
+select throws_ok($$ select register_client_document((select client_a1 from fx), (select pdf_a2 from fp), 'x.pdf') $$, 'P0001', 'GP:invalid_input', 'path of another client rejected');
+select throws_ok($$ select register_client_document((select client_a1 from fx), (select pdf from fp), 'again.pdf') $$, 'P0001', 'GP:invalid_input', 'same object cannot be registered twice');
+select lives_ok($$ select register_client_document((select client_a1 from fx), (select pdf2 from fp), 'second.pdf') $$, 'second document registered');
+select tests.clear_authentication();
+
+select tests.authenticate_as(strat_a2) from fx;
+select throws_ok($$ select finish_client_document((select id from client_documents where storage_path = (select pdf from fp)), 'x', 1) $$, 'P0001', 'GP:not_allowed', 'unassigned strategist cannot finish a document');
+select tests.clear_authentication();
+
+select tests.authenticate_as(strat_a1) from fx;
+select lives_ok($$ select finish_client_document((select id from client_documents where storage_path = (select pdf from fp)), 'hello', 1) $$, 'editor finishes a document');
+select results_eq($$ select parse_status, text_content, page_count from client_documents where storage_path = (select pdf from fp) $$, $$ values ('parsed'::text, 'hello'::text, 1) $$, 'finished document stores text');
+select throws_ok($$ select finish_client_document((select id from client_documents where storage_path = (select pdf from fp)), 'again', 1) $$, 'P0001', 'GP:invalid_input', 'a parsed document cannot be finished again');
+select throws_ok($$ select fail_client_document((select id from client_documents where storage_path = (select pdf2 from fp)), 'whatever') $$, 'P0001', 'GP:invalid_input', 'unknown parse error code rejected');
+select lives_ok($$ select fail_client_document((select id from client_documents where storage_path = (select pdf2 from fp)), 'no_text') $$, 'editor fails a document');
+select throws_ok($$ select fail_client_document((select id from client_documents where storage_path = (select pdf2 from fp)), 'corrupt') $$, 'P0001', 'GP:invalid_input', 'a failed document cannot fail again');
+select throws_ok($$ select finish_client_document(gen_random_uuid(), 'x', 1) $$, 'P0001', 'GP:not_allowed', 'unknown document id is rejected');
+select lives_ok($$ select set_client_fact((select client_a1 from fx), 'industry', '"Retail"', 'from_document', jsonb_build_object('document_id', (select id from client_documents where storage_path = (select pdf from fp)))) $$, 'fact can cite a document of the same client');
+select throws_ok($$ select set_client_fact((select client_a1 from fx), 'x', '"v"', 'from_document', '{"document_id":"00000000-0000-0000-0000-00000000d0a2"}') $$, 'P0001', 'GP:invalid_input', 'fact cannot cite a document of another client');
+select throws_ok($$ select set_client_fact((select client_a1 from fx), 'x', '"v"', 'from_document', '{"document_id":"nope"}') $$, 'P0001', 'GP:invalid_input', 'malformed document ref rejected');
+select throws_ok($$ select set_client_fact((select client_a1 from fx), 'x', '"v"', 'from_website', '{"snapshot_id":"00000000-0000-0000-0000-000000000001"}') $$, 'P0001', 'GP:invalid_input', 'from_website still rejected');
+select tests.clear_authentication();
+
+select tests.authenticate_as(owner_b) from fx;
+select is_empty($$ select 1 from client_documents $$, 'other agency sees no documents');
+select tests.clear_authentication();
+
+select tests.authenticate_as(viewer_a) from fx;
+select isnt_empty($$ select 1 from client_documents $$, 'viewer reads documents');
+select throws_ok($$ select delete_client_document((select id from client_documents where storage_path = (select pdf from fp))) $$, 'P0001', 'GP:not_allowed', 'viewer cannot delete a document');
+select tests.clear_authentication();
+
+select tests.authenticate_as(strat_a1) from fx;
+select results_eq($$ select delete_client_document((select id from client_documents where storage_path = (select pdf from fp))) $$, $$ select pdf from fp $$, 'delete returns the storage path');
+select results_eq($$ select source::text, source_ref from client_facts where field = 'industry' $$, $$ values ('outdated'::text, null::jsonb) $$, 'facts from a deleted document become outdated');
+select tests.clear_authentication();
+
+-- Data files --------------------------------------------------------------
+select tests.authenticate_as(strat_a1) from fx;
+select lives_ok($$ select register_client_data_file((select client_a1 from fx), (select xlsx from fp), 'ads.xlsx', 'ad_platform', '2026-01-01', '2026-01-31') $$, 'editor registers a data file');
+select throws_ok($$ select register_client_data_file((select client_a1 from fx), (select pdf_data from fp), 'x.pdf', 'crm') $$, 'P0001', 'GP:unsupported_type', 'a pdf is not a data file');
+select throws_ok($$ select register_client_data_file((select client_a1 from fx), (select xlsx_big from fp), 'big.xlsx', 'crm') $$, 'P0001', 'GP:file_too_large', 'oversized data file rejected');
+select throws_ok($$ select register_client_data_file((select client_a1 from fx), (select xlsx2 from fp), 'x.xlsx', 'bogus') $$, 'P0001', 'GP:invalid_input', 'unknown data kind rejected');
+select throws_ok($$ select register_client_data_file((select client_a1 from fx), (select xlsx2 from fp), 'x.xlsx', 'crm', '2026-02-01', '2026-01-01') $$, 'P0001', 'GP:invalid_input', 'inverted period rejected');
+select tests.clear_authentication();
+
+select tests.authenticate_as(viewer_a) from fx;
+select throws_ok($$ select register_client_data_file((select client_a1 from fx), (select xlsx2 from fp), 'x.xlsx', 'crm') $$, 'P0001', 'GP:not_allowed', 'viewer cannot register a data file');
+select tests.clear_authentication();
+
+select tests.authenticate_as(strat_a1) from fx;
+select lives_ok($$ select finish_client_data_file((select id from client_data_files where storage_path = (select xlsx from fp)), '{"rows":3}', array['email'], '[]') $$, 'editor finishes a data file');
+select throws_ok($$ select finish_client_data_file((select id from client_data_files where storage_path = (select xlsx from fp)), '{}', array[]::text[], '[]') $$, 'P0001', 'GP:invalid_input', 'a parsed data file cannot be finished again');
+select throws_ok($$ select fail_client_data_file((select id from client_data_files where storage_path = (select xlsx from fp)), 'corrupt') $$, 'P0001', 'GP:invalid_input', 'a parsed data file cannot fail');
+select lives_ok($$ select set_client_fact((select client_a1 from fx), 'budget', '"5000"', 'from_data_file', jsonb_build_object('data_file_id', (select id from client_data_files where storage_path = (select xlsx from fp)))) $$, 'fact can cite a data file of the same client');
+select results_eq($$ select delete_client_data_file((select id from client_data_files where storage_path = (select xlsx from fp))) $$, $$ select xlsx from fp $$, 'delete returns the data file path');
+select results_eq($$ select source::text, source_ref from client_facts where field = 'budget' $$, $$ values ('outdated'::text, null::jsonb) $$, 'facts from a deleted data file become outdated');
+select tests.clear_authentication();
+
+select tests.authenticate_as(owner_b) from fx;
+select is_empty($$ select 1 from client_data_files $$, 'other agency sees no data files');
+select tests.clear_authentication();
+
+select tests.authenticate_as(owner_a) from fx;
+select isnt_empty($$ select 1 from audit_events where action = 'document.uploaded' $$, 'document.uploaded is audited');
+select isnt_empty($$ select 1 from audit_events where action = 'data_file.uploaded' $$, 'data_file.uploaded is audited');
+select isnt_empty($$ select 1 from audit_events where action = 'document.deleted' $$, 'document.deleted is audited');
+select isnt_empty($$ select 1 from audit_events where action = 'data_file.deleted' $$, 'data_file.deleted is audited');
 select tests.clear_authentication();
 
 -- Anonymous ---------------------------------------------------------------

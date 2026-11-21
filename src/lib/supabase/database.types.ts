@@ -118,6 +118,146 @@ export type Database = {
         };
         Relationships: [];
       };
+      client_data_files: {
+        Row: {
+          agency_id: string;
+          client_id: string;
+          created_at: string;
+          file_name: string;
+          id: string;
+          kind: string;
+          masked_columns: string[] | null;
+          mime: string | null;
+          parse_error: string | null;
+          parse_status: string;
+          parsed_preview: Json | null;
+          period_end: string | null;
+          period_start: string | null;
+          size_bytes: number | null;
+          storage_path: string;
+          summary: Json | null;
+          uploaded_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          agency_id: string;
+          client_id: string;
+          created_at?: string;
+          file_name: string;
+          id?: string;
+          kind: string;
+          masked_columns?: string[] | null;
+          mime?: string | null;
+          parse_error?: string | null;
+          parse_status?: string;
+          parsed_preview?: Json | null;
+          period_end?: string | null;
+          period_start?: string | null;
+          size_bytes?: number | null;
+          storage_path: string;
+          summary?: Json | null;
+          uploaded_by?: string | null;
+        };
+        Update: {
+          agency_id?: string;
+          client_id?: string;
+          created_at?: string;
+          file_name?: string;
+          id?: string;
+          kind?: string;
+          masked_columns?: string[] | null;
+          mime?: string | null;
+          parse_error?: string | null;
+          parse_status?: string;
+          parsed_preview?: Json | null;
+          period_end?: string | null;
+          period_start?: string | null;
+          size_bytes?: number | null;
+          storage_path?: string;
+          summary?: Json | null;
+          uploaded_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "client_data_files_agency_id_fkey";
+            columns: ["agency_id"];
+            isOneToOne: false;
+            referencedRelation: "agencies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "client_data_files_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      client_documents: {
+        Row: {
+          agency_id: string;
+          client_id: string;
+          created_at: string;
+          file_name: string;
+          id: string;
+          mime: string | null;
+          page_count: number | null;
+          parse_error: string | null;
+          parse_status: string;
+          size_bytes: number | null;
+          storage_path: string;
+          text_content: string | null;
+          uploaded_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          agency_id: string;
+          client_id: string;
+          created_at?: string;
+          file_name: string;
+          id?: string;
+          mime?: string | null;
+          page_count?: number | null;
+          parse_error?: string | null;
+          parse_status?: string;
+          size_bytes?: number | null;
+          storage_path: string;
+          text_content?: string | null;
+          uploaded_by?: string | null;
+        };
+        Update: {
+          agency_id?: string;
+          client_id?: string;
+          created_at?: string;
+          file_name?: string;
+          id?: string;
+          mime?: string | null;
+          page_count?: number | null;
+          parse_error?: string | null;
+          parse_status?: string;
+          size_bytes?: number | null;
+          storage_path?: string;
+          text_content?: string | null;
+          uploaded_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "client_documents_agency_id_fkey";
+            columns: ["agency_id"];
+            isOneToOne: false;
+            referencedRelation: "agencies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "client_documents_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       client_facts: {
         Row: {
           agency_id: string;
@@ -439,10 +579,23 @@ export type Database = {
         Returns: undefined;
       };
       clear_client_fact: { Args: { _client: string; _field: string }; Returns: undefined };
+      client_file_allowed: { Args: { _name: string; _write: boolean }; Returns: boolean };
       create_agency: { Args: { _country?: string; _name: string }; Returns: string };
       create_client: {
         Args: { _agency: string; _name: string; _website?: string };
         Returns: string;
+      };
+      delete_client_data_file: { Args: { _id: string }; Returns: string };
+      delete_client_document: { Args: { _id: string }; Returns: string };
+      fail_client_data_file: { Args: { _error: string; _id: string }; Returns: undefined };
+      fail_client_document: { Args: { _error: string; _id: string }; Returns: undefined };
+      finish_client_data_file: {
+        Args: { _id: string; _masked: string[]; _preview: Json; _summary: Json };
+        Returns: undefined;
+      };
+      finish_client_document: {
+        Args: { _id: string; _pages: number; _text: string };
+        Returns: undefined;
       };
       invitation_preview: {
         Args: { _token: string };
@@ -462,6 +615,21 @@ export type Database = {
       is_agency_manager: { Args: { _agency: string }; Returns: boolean };
       is_agency_member: { Args: { _agency: string }; Returns: boolean };
       is_platform_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      register_client_data_file: {
+        Args: {
+          _client: string;
+          _file_name: string;
+          _kind: string;
+          _path: string;
+          _period_end?: string;
+          _period_start?: string;
+        };
+        Returns: string;
+      };
+      register_client_document: {
+        Args: { _client: string; _file_name: string; _path: string };
+        Returns: string;
+      };
       remove_member: { Args: { _agency: string; _user: string }; Returns: undefined };
       revoke_invitation: { Args: { _invitation: string }; Returns: undefined };
       set_client_fact: {

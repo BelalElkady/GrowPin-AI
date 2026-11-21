@@ -5,6 +5,9 @@ describe("toErrorCode", () => {
   it("parses GP codes from Postgres messages", () => {
     expect(toErrorCode({ message: "GP:last_owner" })).toBe("last_owner");
     expect(toErrorCode({ message: "GP:not_allowed" })).toBe("not_allowed");
+    expect(toErrorCode({ message: "GP:file_too_large" })).toBe("file_too_large");
+    expect(toErrorCode({ message: "GP:unsupported_type" })).toBe("unsupported_type");
+    expect(toErrorCode({ message: "GP:parse_failed" })).toBe("parse_failed");
   });
   it("maps Supabase auth codes", () => {
     expect(toErrorCode({ code: "invalid_credentials" })).toBe("invalid_credentials");

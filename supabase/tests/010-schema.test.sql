@@ -33,7 +33,7 @@ select results_eq($$ select table_name::text, privilege_type::text from informat
   where table_schema='public' and grantee='authenticated' and not (privilege_type='SELECT'
     or (privilege_type='UPDATE' and table_name in ('clients','profiles','user_preferences'))
     or (privilege_type='DELETE' and table_name='clients')) $$, $$ select null::text, null::text where false $$, 'authenticated has only the intended privileges');
-select is((select count(*)::int from information_schema.role_table_grants where table_schema='public' and grantee='authenticated' and privilege_type='SELECT'), 11, 'authenticated selects all 11 tables');
+select is((select count(*)::int from information_schema.role_table_grants where table_schema='public' and grantee='authenticated' and privilege_type='SELECT'), 13, 'authenticated selects all 13 tables');
 select ok((select count(*) > 0 from pg_class c join pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public' and c.relkind = 'S'), 'public schema has sequences to check');
 select is_empty($$ select c.relname, r.rolname, p.priv

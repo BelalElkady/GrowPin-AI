@@ -115,7 +115,7 @@ docs/superpowers/         design spec and implementation plans
 7. Platform admins get no access to agency client data; support access (`support_grants`) is read-only, time-limited (7 days at most) and revocable, with the table and RLS hook shipped now and the UI in milestone 7. Why: agency client data is confidential, even from us.
 8. Every user-visible string goes through next-intl, and `messages/en.json` and `messages/ar.json` have identical key sets. Why: no untranslated or missing text in either language.
 9. Styling uses logical direction utilities only (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`, `text-start`, `text-end`, `rounded-s`, `rounded-e`, `border-s`, `border-e`), never `ml-`, `mr-`, `pl-`, `pr-`, `left-`, `right-`, `text-left`, `text-right`, `rounded-l`, `rounded-r`, `border-l`, `border-r`. Why: physical classes break the RTL layout.
-10. Database errors raised by RPCs use the message format `GP:<code>`, with codes `not_authenticated`, `not_allowed`, `invalid_input`, `not_found`, `already_member`, `invitation_invalid`, `invitation_email_mismatch`, `email_unconfirmed`, `last_owner`. Why: the app maps stable codes to translated messages instead of parsing prose.
+10. Database errors raised by RPCs use the message format `GP:<code>`, with codes `not_authenticated`, `not_allowed`, `invalid_input`, `not_found`, `already_member`, `invitation_invalid`, `invitation_email_mismatch`, `email_unconfirmed`, `last_owner`, `file_too_large`, `unsupported_type`, `parse_failed`. Why: the app maps stable codes to translated messages instead of parsing prose.
 11. Node 22 or newer and npm. Why: the toolchain and CI target a single runtime.
 
 ## Hosted setup (owner steps)
