@@ -1,11 +1,11 @@
 import JSZip from "jszip";
 
 // Office files are zips, so a ~25 MB upload can inflate to gigabytes and OOM the function.
-// These helpers bound the inflated size before any parser (mammoth, exceljs) sees the archive.
+// These helpers bound the inflated size before any parser (mammoth, the XLSX reader) sees the archive.
 export const MAX_ENTRY_BYTES = 20 * 1024 * 1024;
 export const MAX_TOTAL_BYTES = 100 * 1024 * 1024;
-// exceljs expands sheet XML into cell objects (many times the XML size), so XLSX caps stay
-// small enough for a ~1 GB serverless function: 25 MB per entry, 60 MB for the whole archive.
+// XLSX: 25 MB per entry, 60 MB for the whole archive (declared sizes of every entry; only the parts
+// the reader needs are ever inflated).
 export const MAX_XLSX_ENTRY_BYTES = 25 * 1024 * 1024;
 export const MAX_XLSX_TOTAL_BYTES = 60 * 1024 * 1024;
 
@@ -65,31 +65,18 @@ export function readEntryCapped(
   });
 }
 
-export type RebuildOptions = {
-  caps?: ZipCaps;
-  // Chooses which entries are carried over (skipped entries are never inflated) and may add
-  // synthesised entries.
-  select?: (zip: JSZip) => Promise<{ keep: (name: string) => boolean; extra?: Record<string, Uint8Array> }>;
-  // Sees each verified entry, so callers can vet it before the parser starts; a returned array replaces the entry.
-  onEntry?: (name: string, raw: Uint8Array) => Uint8Array | void;
-};
-
-// Pre-scans declared sizes, streams every kept entry through the capped reader with a shared
-// budget, and returns a clean archive that is safe to hand to an unbounded parser.
-export async function rebuildVerifiedZip(bytes: Uint8Array, options: RebuildOptions = {}): Promise<Uint8Array> {
-  const caps = options.caps ?? DOCUMENT_CAPS;
+// Pre-scans declared sizes, streams every entry through the capped reader with a shared budget,
+// and returns a clean archive that is safe to hand to an unbounded parser.
+export async function rebuildVerifiedZip(bytes: Uint8Array, caps: ZipCaps = DOCUMENT_CAPS): Promise<Uint8Array> {
   const zip = await JSZip.loadAsync(bytes);
   assertDeclaredSizes(zip, caps);
-  const selection = options.select ? await options.select(zip) : { keep: () => true };
-  const keep = selection.keep;
   const verified = new JSZip();
-  for (const [name, raw] of Object.entries(selection.extra ?? {})) verified.file(name, raw);
   let remaining = caps.total;
   for (const [name, entry] of Object.entries(zip.files)) {
-    if (entry.dir || !keep(name)) continue;
+    if (entry.dir) continue;
     const raw = await readEntryCapped(zip, name, remaining, caps.entry);
     remaining -= raw.length;
-    verified.file(name, options.onEntry?.(name, raw) ?? raw);
+    verified.file(name, raw);
   }
   return verified.generateAsync({ type: "uint8array" });
 }
