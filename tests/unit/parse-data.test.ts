@@ -481,6 +481,14 @@ describe("parseDataFile xlsx", () => {
       expect(await run(xml, { "xl/sharedStrings.xml": sst })).toEqual({ ok: true, table: { headers: ["h"], rows: [["a"]] } });
     }, 30_000);
 
+    it("decides a long blank shared string once, not per referencing cell", async () => {
+      const sst = `<sst ${NS}><si><t xml:space="preserve">${" ".repeat(32_767)}</t></si><si><t>h</t></si></sst>`;
+      const blanks = `<row>${'<c t="s"><v>0</v></c>'.repeat(100)}</row>`.repeat(1000);
+      const xml = sheetXml(`${blanks}<row><c t="s"><v>1</v></c></row>${blanks}<row><c t="s"><v>1</v></c></row>`);
+      // 200,000 references to a 32,767-space string, before and after the header
+      expect(await run(xml, { "xl/sharedStrings.xml": sst }, 3000)).toEqual({ ok: true, table: { headers: ["h"], rows: [["h"]] } });
+    });
+
     it("caps the total text a table may repeat from one shared string", async () => {
       const sst = `<sst ${NS}><si><t>${"x".repeat(32_767)}</t></si></sst>`;
       const rows = Array.from({ length: 4000 }, (_, i) => `<row><c r="A${i + 2}" t="s"><v>0</v></c></row>`).join("");

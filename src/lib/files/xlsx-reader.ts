@@ -122,9 +122,15 @@ export async function locateParts(zip: JSZip): Promise<WorkbookParts | null> {
 // ---------------------------------------------------------------------------------------------
 // Shared strings
 
-/** Every <si> as one string: plain or rich-text runs joined once here, phonetic runs skipped. */
-export function parseSharedStrings(xml: string): string[] {
+export type SharedStrings = { strings: string[]; blank: boolean[] };
+
+/**
+ * Every <si> as one string: plain or rich-text runs joined once here, phonetic runs skipped. Whether
+ * each string is blank is also decided once here, so cells referencing it never rescan it.
+ */
+export function parseSharedStrings(xml: string): SharedStrings {
   const out: string[] = [];
+  const blank: boolean[] = [];
   const path: string[] = [];
   let parts: string[] = [];
   let length = 0;
@@ -148,6 +154,7 @@ export function parseSharedStrings(xml: string): string[] {
         total += s.length;
         if (total > MAX_SHARED_CHARS) corrupt();
         out.push(s);
+        blank.push(isBlank(s));
       }
     },
     text(src, start, end, cdata) {
@@ -159,7 +166,7 @@ export function parseSharedStrings(xml: string): string[] {
       length += piece.length;
     },
   });
-  return out;
+  return { strings: out, blank };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -289,7 +296,7 @@ export function serialToIsoDate(serial: number, date1904: boolean): string {
   return new Date(ms).toISOString().slice(0, 10);
 }
 
-export type SheetContext = { shared: readonly string[]; dateStyles: readonly boolean[]; date1904: boolean };
+export type SheetContext = { shared: SharedStrings; dateStyles: readonly boolean[]; date1904: boolean };
 
 /**
  * Streams the worksheet's rows into the builder. The header row is the first non-blank row and may
@@ -301,8 +308,9 @@ export function readSheet(xml: string, ctx: SheetContext, builder: TableBuilder)
   let cells = 0;
   // current row
   let nextCol = 1;
-  let headerCells: [number, string][] = [];
-  let row: string[] | null = null;
+  // [column, text] of the row's non-empty cells; a row array is only built for a row that is kept
+  let rowCells: [number, string][] = [];
+  let rowHasText = false;
   // current cell
   let col = 0;
   let skip = false;
@@ -314,6 +322,7 @@ export function readSheet(xml: string, ctx: SheetContext, builder: TableBuilder)
   let tParts: string[] = [];
   let vLength = 0;
   let tLength = 0;
+  let sharedIndex = -1;
 
   const collect = (parts: string[], have: number, src: string, start: number, end: number, cdata: boolean): number => {
     if (have >= MAX_CELL_CHARS) return have;
@@ -324,6 +333,7 @@ export function readSheet(xml: string, ctx: SheetContext, builder: TableBuilder)
   };
 
   const cellText = (): string => {
+    sharedIndex = -1;
     const v = vParts.length === 1 ? vParts[0] : vParts.join("");
     switch (type) {
       case "inlineStr":
@@ -331,8 +341,9 @@ export function readSheet(xml: string, ctx: SheetContext, builder: TableBuilder)
       case "s": {
         if (v === "") return "";
         const i = parseIndex(v.trim(), 10);
-        if (i === null || i >= ctx.shared.length) corrupt();
-        return ctx.shared[i as number];
+        if (i === null || i >= ctx.shared.strings.length) corrupt();
+        sharedIndex = i as number;
+        return ctx.shared.strings[sharedIndex];
       }
       case "str":
         return v;
@@ -376,8 +387,8 @@ export function readSheet(xml: string, ctx: SheetContext, builder: TableBuilder)
       if (depth === 2) {
         if (tag.local === "row") {
           nextCol = 1;
-          headerCells = [];
-          row = null;
+          rowCells = [];
+          rowHasText = false;
         }
         return;
       }
@@ -419,33 +430,33 @@ export function readSheet(xml: string, ctx: SheetContext, builder: TableBuilder)
       if (depth < 2 || !inSheetData()) return;
       if (depth === 2) {
         if (local !== "row") return;
-        if (builder.headers === null) {
-          if (headerCells.length > 0) {
-            let width = 0;
-            for (const [c] of headerCells) width = Math.max(width, c);
-            const header = new Array<string>(width).fill("");
-            for (const [c, text] of headerCells) header[c - 1] = text;
-            builder.push(header);
-          }
-        } else if (row !== null) {
-          builder.push(row);
+        if (rowHasText) {
+          // Header: as wide as its last non-blank cell (at most MAX_COLUMNS); data: the header width.
+          let width = builder.width;
+          if (builder.headers === null) for (const [c] of rowCells) width = Math.max(width, c);
+          const cellsOut = new Array<string>(width).fill("");
+          for (const [c, text] of rowCells) cellsOut[c - 1] = text;
+          builder.push(cellsOut);
         }
-        headerCells = [];
-        row = null;
+        rowCells = [];
+        rowHasText = false;
         return;
       }
       if (path[2] !== "row") return;
       if (depth === 3) {
         if (local !== "c" || skip) return;
         const text = cellText();
+        // A shared string's blankness was decided once; other text is physically in this cell.
+        const blank = sharedIndex >= 0 ? ctx.shared.blank[sharedIndex] : isBlank(text);
         if (builder.headers === null) {
-          if (isBlank(text)) return;
+          // Before the header: only non-blank cells matter, and none may lie beyond MAX_COLUMNS.
+          if (blank) return;
           if (col > MAX_COLUMNS) throw new ParseFailure("too_many_columns");
-          headerCells.push([col, text]);
-        } else if (text !== "") {
-          row ??= new Array<string>(builder.width).fill("");
-          row[col - 1] = text;
+        } else if (text === "") {
+          return;
         }
+        rowCells.push([col, text]);
+        if (!blank) rowHasText = true;
         return;
       }
       if (local === "v" && depth === 4) inV = false;
@@ -471,7 +482,7 @@ export async function readXlsx(zip: JSZip, builder: TableBuilder): Promise<void>
     budget -= raw.length;
     return decodeXml(raw);
   };
-  const shared = sharedStrings ? parseSharedStrings(await read(sharedStrings)) : [];
+  const shared = sharedStrings ? parseSharedStrings(await read(sharedStrings)) : { strings: [], blank: [] };
   const dateStyles = styles ? parseDateStyles(await read(styles)) : [];
   readSheet(await read(sheet), { shared, dateStyles, date1904 }, builder);
 }
