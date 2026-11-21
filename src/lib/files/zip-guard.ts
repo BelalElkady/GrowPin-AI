@@ -67,10 +67,11 @@ export function readEntryCapped(
 
 export type RebuildOptions = {
   caps?: ZipCaps;
-  // Chooses which entries are carried over (skipped entries are never inflated).
-  select?: (zip: JSZip) => Promise<(name: string) => boolean>;
-  // Sees each verified entry, so callers can run cheap pre-checks before the parser starts.
-  onEntry?: (name: string, raw: Uint8Array) => void;
+  // Chooses which entries are carried over (skipped entries are never inflated) and may add
+  // synthesised entries.
+  select?: (zip: JSZip) => Promise<{ keep: (name: string) => boolean; extra?: Record<string, Uint8Array> }>;
+  // Sees each verified entry, so callers can vet it before the parser starts; a returned array replaces the entry.
+  onEntry?: (name: string, raw: Uint8Array) => Uint8Array | void;
 };
 
 // Pre-scans declared sizes, streams every kept entry through the capped reader with a shared
@@ -79,15 +80,16 @@ export async function rebuildVerifiedZip(bytes: Uint8Array, options: RebuildOpti
   const caps = options.caps ?? DOCUMENT_CAPS;
   const zip = await JSZip.loadAsync(bytes);
   assertDeclaredSizes(zip, caps);
-  const keep = options.select ? await options.select(zip) : () => true;
+  const selection = options.select ? await options.select(zip) : { keep: () => true };
+  const keep = selection.keep;
   const verified = new JSZip();
+  for (const [name, raw] of Object.entries(selection.extra ?? {})) verified.file(name, raw);
   let remaining = caps.total;
   for (const [name, entry] of Object.entries(zip.files)) {
     if (entry.dir || !keep(name)) continue;
     const raw = await readEntryCapped(zip, name, remaining, caps.entry);
     remaining -= raw.length;
-    options.onEntry?.(name, raw);
-    verified.file(name, raw);
+    verified.file(name, options.onEntry?.(name, raw) ?? raw);
   }
   return verified.generateAsync({ type: "uint8array" });
 }

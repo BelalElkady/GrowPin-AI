@@ -83,14 +83,26 @@ const METRIC_TOKENS = new Set(
 const WEAK_TOKENS = new Set(["tel", "mail"]);
 const CONTACT_SUFFIX = new Set(["e", "number", "no", "nr", "work", "home", "office", "primary", "secondary", "personal"]);
 
-function isPersonalHeader(header: string): boolean {
+const tokensOf = (h: string) => normaliseHeader(h).split(" ").filter((t) => t !== "");
+
+// "name" alone, or with person qualifiers only ("Full Name", "اسم العميل").
+function isPersonName(tokens: string[]): boolean {
+  return (
+    tokens.some((t) => NAME_TOKENS.has(t)) && tokens.every((t) => NAME_TOKENS.has(t) || NAME_QUALIFIERS.has(t))
+  );
+}
+
+function isPersonalHeader(rawHeader: string): boolean {
+  const header = rawHeader.slice(0, 200); // names beyond this are irrelevant; keeps the scans below cheap
   const norm = normaliseHeader(header);
   if (PERSONAL_HEADERS.has(norm)) return true;
-  const allTokens = norm.split(" ").filter((t) => t !== "");
-  if (allTokens.some((t) => METRIC_TOKENS.has(t))) return false;
-  // Bracketed text such as "(Arabic)" or "(EN)" is a language hint, not part of the meaning.
+  // Text before the first bracket or separator is the real label; "Customer Name (Campaign)" is a name column.
+  const label = header.split(/[([:|/]| [-–] /, 1)[0];
+  if (isPersonName(tokensOf(label))) return true;
+  // Bracketed text such as "(Arabic)" or "(Click to Call)" is a hint, not part of the meaning.
   const outside = normaliseHeader(header.replace(/\([^)]*\)|\[[^\]]*\]/g, " "));
   const tokens = (outside === "" ? norm : outside).split(" ").filter((t) => t !== "");
+  if (tokens.some((t) => METRIC_TOKENS.has(t))) return false;
   const isDigits = (t: string) => /^\d+$/.test(t);
   if (
     tokens.some(
@@ -101,11 +113,7 @@ function isPersonalHeader(header: string): boolean {
   ) {
     return true;
   }
-  // "name" alone or with person qualifiers only; "Campaign name" and "اسم الحملة" stay visible.
-  return (
-    tokens.some((t) => NAME_TOKENS.has(t)) &&
-    tokens.every((t) => NAME_TOKENS.has(t) || NAME_QUALIFIERS.has(t))
-  );
+  return isPersonName(tokens);
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

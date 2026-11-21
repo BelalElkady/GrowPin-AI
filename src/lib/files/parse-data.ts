@@ -1,8 +1,19 @@
 import ExcelJS from "exceljs";
-import JSZip from "jszip";
+import type JSZip from "jszip";
 import Papa from "papaparse";
 import type { Table } from "./mask";
-import { readEntryCapped, rebuildVerifiedZip, XLSX_CAPS } from "./zip-guard";
+import {
+  KEPT_PARTS,
+  SHEET_PATH,
+  locateFirstSheet,
+  MAX_CELLS,
+  MAX_COLUMNS,
+  MAX_ROWS,
+  minimalWorkbookParts,
+  vetSheetXml,
+} from "./xlsx-guard";
+import { ScanFailure } from "./xml-scan";
+import { rebuildVerifiedZip, XLSX_CAPS } from "./zip-guard";
 
 export type { Table } from "./mask";
 
@@ -10,10 +21,8 @@ export type { Table } from "./mask";
 export type DataParseError = "no_text" | "corrupt" | "too_many_rows" | "too_many_columns";
 export type DataParseResult = { ok: true; table: Table } | { ok: false; error: DataParseError };
 
-export const MAX_ROWS = 100_000;
-export const MAX_COLUMNS = 500;
-// rows x columns bound for the parsed table (and exceljs' cell objects); over it -> too_many_rows.
-export const MAX_CELLS = 2_000_000;
+// MAX_CELLS bounds rows x columns of the parsed table; over it -> too_many_rows.
+export { MAX_CELLS, MAX_COLUMNS, MAX_ROWS };
 
 class ParseFailure extends Error {
   constructor(readonly code: DataParseError) {
@@ -91,76 +100,10 @@ function cellText(v: ExcelJS.CellValue | undefined): string {
   return String(v);
 }
 
-const SHEET_PATH = /^xl\/worksheets\/[^/]+\.xml$/;
 
-// Attributes of one XML tag, parsed with a fixed linear pattern (never a pattern built from file content).
-function tagAttributes(tag: string): Map<string, string> {
-  const attrs = new Map<string, string>();
-  for (const m of tag.matchAll(/([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) attrs.set(m[1], m[2] ?? m[3] ?? "");
-  return attrs;
-}
-
-// Resolves a relationship Target (relative to xl/, or absolute) to a normalised zip path.
-function resolveTarget(target: string): string {
-  const parts: string[] = [];
-  const full = target.startsWith("/") ? target.slice(1) : `xl/${target}`;
-  for (const seg of full.split("/")) {
-    if (seg === "" || seg === ".") continue;
-    if (seg === "..") parts.pop();
-    else parts.push(seg);
-  }
-  return parts.join("/");
-}
-
-// Decides the first worksheet from workbook.xml order and its relationships, falling back to
-// the lowest-numbered sheet file when those cannot be read.
+/** The first worksheet's path inside the archive (workbook order, else the lowest-numbered sheet). */
 export async function firstSheetPath(zip: JSZip): Promise<string | null> {
-  const sheets = Object.keys(zip.files).filter((n) => SHEET_PATH.test(n));
-  try {
-    const text = async (name: string) =>
-      new TextDecoder().decode(await readEntryCapped(zip, name, 2 * 1024 * 1024, 2 * 1024 * 1024));
-    const sheetTag = /<sheet\b[^>]*>/.exec(await text("xl/workbook.xml"))?.[0];
-    const sheetAttrs = sheetTag ? tagAttributes(sheetTag) : new Map<string, string>();
-    const rid = [...sheetAttrs].find(([k]) => k.endsWith(":id"))?.[1];
-    if (rid !== undefined) {
-      for (const m of (await text("xl/_rels/workbook.xml.rels")).matchAll(/<Relationship\b[^>]*>/g)) {
-        const attrs = tagAttributes(m[0]);
-        const target = attrs.get("Target");
-        if (attrs.get("Id") === rid && target !== undefined) {
-          const path = resolveTarget(target);
-          if (sheets.includes(path)) return path;
-        }
-      }
-    }
-  } catch {
-    // fall through to the numbered fallback
-  }
-  const num = (n: string) => Number(/(\d+)\.xml$/.exec(n)?.[1] ?? Infinity);
-  return [...sheets].sort((a, b) => num(a) - num(b))[0] ?? null;
-}
-
-const isTagEnd = (code: number) => code === 32 || code === 9 || code === 10 || code === 13 || code === 62 || code === 47;
-
-// Scans the sheet XML without parsing it, so an oversized or too-wide sheet is rejected before
-// exceljs materialises it. Cell references are read from each <c r="..."> start tag.
-function scanSheet(raw: Uint8Array): void {
-  const xml = Buffer.from(raw.buffer, raw.byteOffset, raw.byteLength).toString("latin1");
-  let rows = 0;
-  for (let i = xml.indexOf("<row"); i !== -1; i = xml.indexOf("<row", i + 4)) {
-    if (isTagEnd(xml.charCodeAt(i + 4)) && ++rows > MAX_ROWS + 1) throw new ParseFailure("too_many_rows");
-  }
-  let cells = 0;
-  for (let i = xml.indexOf("<c"); i !== -1; i = xml.indexOf("<c", i + 2)) {
-    if (!isTagEnd(xml.charCodeAt(i + 2))) continue;
-    if (++cells > MAX_CELLS) throw new ParseFailure("too_many_rows");
-    const end = xml.indexOf(">", i);
-    const tag = xml.slice(i, end === -1 ? i + 200 : Math.min(end, i + 200));
-    const letters = /\sr\s*=\s*["']([A-Za-z]+)/.exec(tag)?.[1];
-    if (letters === undefined) continue;
-    let col = 0;
-    for (const ch of letters.toUpperCase()) col = col * 26 + (ch.charCodeAt(0) - 64);
-    if (letters.length > 4 || col > MAX_COLUMNS) throw new ParseFailure("too_many_columns");
-  }
+  return (await locateFirstSheet(zip))?.path ?? null;
 }
 
 async function parseXlsx(bytes: Uint8Array): Promise<DataParseResult> {
@@ -169,11 +112,16 @@ async function parseXlsx(bytes: Uint8Array): Promise<DataParseResult> {
   const rebuilt = await rebuildVerifiedZip(bytes, {
     caps: XLSX_CAPS,
     select: async (zip) => {
-      const first = await firstSheetPath(zip);
-      return (name) => !SHEET_PATH.test(name) || name === first;
+      const info = await locateFirstSheet(zip);
+      if (!info) throw new ScanFailure("corrupt");
+      const parts = minimalWorkbookParts(info);
+      return {
+        keep: (name) => name === info.path || KEPT_PARTS.has(name),
+        extra: { "xl/workbook.xml": parts.workbook, "xl/_rels/workbook.xml.rels": parts.rels },
+      };
     },
     onEntry: (name, raw) => {
-      if (SHEET_PATH.test(name)) scanSheet(raw);
+      if (SHEET_PATH.test(name)) return vetSheetXml(raw);
     },
   });
   const workbook = new ExcelJS.Workbook();
@@ -200,7 +148,7 @@ export async function parseDataFile(bytes: Uint8Array, ext: "csv" | "xlsx"): Pro
   try {
     return ext === "csv" ? parseCsv(bytes) : await parseXlsx(bytes);
   } catch (e) {
-    if (e instanceof ParseFailure) return { ok: false, error: e.code };
+    if (e instanceof ParseFailure || e instanceof ScanFailure) return { ok: false, error: e.code };
     return { ok: false, error: "corrupt" };
   }
 }

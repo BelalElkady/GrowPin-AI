@@ -139,3 +139,16 @@ describe("metric headers stay visible", () => {
     expect(detectOne(h, ["x"])).toEqual([0]);
   });
 });
+
+describe("metric words in brackets do not hide name columns", () => {
+  it.each([
+    "Customer Name (Campaign)", "Full Name (Click to Call)", "Lead Name - Campaign", "Name (Device owner)",
+    "اسم العميل (حملة)",
+  ])("masks %j", (h) => {
+    expect(detectOne(h, ["x"])).toEqual([0]);
+  });
+
+  it.each(["Campaign name (Name)", "Ad set name - Customer"])("keeps %j visible", (h) => {
+    expect(detectOne(h, ["x"])).toEqual([]);
+  });
+});

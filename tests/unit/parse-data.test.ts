@@ -14,7 +14,8 @@ const colLetters = (n: number) => {
   return s;
 };
 const inline = (ref: string, v: string) => `<c r="${ref}" t="inlineStr"><is><t>${v}</t></is></c>`;
-const sheetXml = (rows: string) => `<worksheet ${NS}><sheetData>${rows}</sheetData></worksheet>`;
+const sheetXml = (rows: string, before = "", after = "") =>
+  `<worksheet ${NS}>${before}<sheetData>${rows}</sheetData>${after}</worksheet>`;
 // A minimal XLSX zip built from raw XML, so layouts exceljs is slow to write can be tested.
 async function rawXlsx(
   sheets: Record<string, string>,
@@ -219,6 +220,103 @@ describe("parseDataFile xlsx", () => {
       expect(r.ok && r.table.headers.length).toBe(500);
       expect(r.ok && r.table.rows[0][499]).toBe("499");
       expect(colLetters(500)).toBe("SF");
+    });
+  });
+
+  describe("sheet XML vetting (tokenizer)", () => {
+    const header = `<row r="1">${inline("A1", "h")}</row>`;
+    const run = async (xml: string) => {
+      const bytes = await rawXlsx({ "sheet1.xml": xml });
+      const t0 = Date.now();
+      const r = await parseDataFile(bytes, "xlsx");
+      expect(Date.now() - t0).toBeLessThan(5000);
+      return r;
+    };
+    const cellForms: Record<string, (col: string, i: number) => string> = {
+      dollars: (col, i) => `<c r="$${col}$${i}" t="inlineStr"><is><t>y</t></is></c>`,
+      leadingSpace: (col, i) => `<c r=" ${col}${i}" t="inlineStr"><is><t>y</t></is></c>`,
+      entity: (col, i) => `<c r="&#${col.charCodeAt(0)};${col.slice(1)}${i}" t="inlineStr"><is><t>y</t></is></c>`,
+      spaces: (col, i) => `<c${" ".repeat(200)}r="${col}${i}" t="inlineStr"><is><t>y</t></is></c>`,
+      longAttr: (col, i) => `<c s="0" x="${"a".repeat(200)}" r="${col}${i}" t="inlineStr"><is><t>y</t></is></c>`,
+    };
+    const forms = Object.keys(cellForms);
+    it.each(forms.flatMap((f) => [[f, "ALL"], [f, "XFD"]]))(
+      "rejects the %s bypass at column %s on many rows",
+      async (form, col) => {
+        const rows = form === "spaces" || form === "longAttr" ? 20_000 : 100_000;
+        const parts = [header];
+        for (let i = 2; i <= rows + 1; i++) {
+          parts.push(`<row r="${i}">${inline(`A${i}`, "x")}${cellForms[form](col, i)}</row>`);
+        }
+        const r = await run(sheetXml(parts.join("")));
+        expect(r.ok).toBe(false);
+      },
+      60_000,
+    );
+
+    it("rejects 2M unterminated <c tags quickly", async () => {
+      expect(await run(sheetXml("<row r='1'>" + "<c ".repeat(2_000_000)))).toEqual({ ok: false, error: "corrupt" });
+    });
+
+    it("rejects cells without a strict reference", async () => {
+      expect(await run(sheetXml(`<row r="1"><c t="inlineStr"><is><t>y</t></is></c></row>`))).toEqual({
+        ok: false,
+        error: "corrupt",
+      });
+    });
+
+    it.each([
+      ["mergeCell", sheetXml(header, "", '<mergeCells count="1"><mergeCell ref="A1:SF100000"/></mergeCells>'), "corrupt"],
+      ["col", sheetXml(header, '<cols><col min="1" max="100000000" width="9"/></cols>'), "too_many_columns"],
+      [
+        "dataValidation",
+        sheetXml(header, "", '<dataValidations count="1"><dataValidation sqref="A1:XFD1048576" type="list"/></dataValidations>'),
+        "too_many_columns",
+      ],
+    ])("rejects an expanding %s range", async (_n, xml, error) => {
+      expect(await run(xml)).toEqual({ ok: false, error });
+    });
+
+    it("parses a legal sheet with a normal merged header range and single-quoted refs", async () => {
+      const xml = sheetXml(
+        `<row r='1'><c r='A1' t='inlineStr'><is><t>h</t></is></c></row><row r="2">${inline("A2", "v")}</row>`,
+        '<cols><col min="1" max="3" width="9"/></cols>',
+        '<mergeCells count="1"><mergeCell ref="A1:C1"/></mergeCells>',
+      );
+      // exceljs copies a merge master's value into the merged cells.
+      expect(await run(xml)).toMatchObject({ ok: true, table: { headers: ["h", "h", "h"], rows: [["v", "", ""]] } });
+    });
+
+    it("selects a later-numbered first sheet through a rewritten workbook and drops tables", async () => {
+      const sheet2 = sheetXml(
+        `<row r="1">${inline("A1", "RIGHT")}</row><row r="2">${inline("A2", "v")}</row>`,
+        "",
+        '<tableParts count="1"><tablePart r:id="rId1"/></tableParts>',
+      );
+      const zip = await JSZip.loadAsync(
+        await rawXlsx(
+          { "sheet1.xml": sheetXml(`<row r="1">${inline("A1", "WRONG")}</row>`), "sheet2.xml": sheet2 },
+          {
+            sheetTag: '<sheet name="S" sheetId="1" r:id="rId9"/>',
+            rels: '<Relationship Id="rId9" Type="x" Target="/xl/worksheets/sheet2.xml"/>',
+          },
+        ),
+      );
+      zip.file("xl/tables/table1.xml", '<table ref="A1:XFD1048576"/>');
+      const bytes = await zip.generateAsync({ type: "uint8array" });
+      expect(await parseDataFile(bytes, "xlsx")).toEqual({ ok: true, table: { headers: ["RIGHT"], rows: [["v"]] } });
+    });
+
+    it("is not slowed by a 300k-character attribute name on Relationship or sheet tags", async () => {
+      const check = async (opts: { sheetTag?: string; rels?: string }) => {
+        const zip = await JSZip.loadAsync(await rawXlsx({ "sheet1.xml": sheetXml(header) }, opts));
+        const t0 = Date.now();
+        const path = await firstSheetPath(zip);
+        expect(Date.now() - t0).toBeLessThan(1000);
+        expect(path).toBe("xl/worksheets/sheet1.xml");
+      };
+      await check({ rels: `<Relationship ${"a".repeat(300_000)}/>` });
+      await check({ sheetTag: `<sheet ${"a".repeat(300_000)}/>` });
     });
   });
 
