@@ -26,18 +26,34 @@ create function public.record_website_snapshot(
   _client uuid, _url text, _status text, _error text, _pages jsonb, _text text
 ) returns uuid
 language plpgsql security definer set search_path = '' as $$
-declare _agency uuid; _id uuid;
+declare _agency uuid; _id uuid; _page jsonb;
 begin
   if auth.uid() is null then raise exception 'GP:not_authenticated'; end if;
   if _client is null or not public.can_edit_client(_client) then raise exception 'GP:not_allowed'; end if;
-  if _url is null or char_length(_url) > 2048 or _url !~* '^https?://'
-     or _status is null or _status not in ('ok', 'failed')
-     or (_status = 'ok' and _error is not null)
-     or (_status = 'failed' and (_error is null
-          or _error not in ('blocked', 'unreachable', 'not_html', 'too_large', 'timeout', 'no_text')))
-     or (_pages is not null and (jsonb_typeof(_pages) <> 'array' or jsonb_array_length(_pages) > 20
-          or pg_column_size(_pages) > 65536)) then
+  if _url is null or char_length(_url) > 2048 or _url !~* '^https?://' or _url ~ '[[:cntrl:][:space:]]'
+     or _status is null or _status not in ('ok', 'failed') then
     raise exception 'GP:invalid_input';
+  end if;
+  if _status = 'ok' then
+    if _error is not null or _text is null or btrim(_text) = '' then raise exception 'GP:invalid_input'; end if;
+  else
+    if _error is null or _error not in ('blocked', 'unreachable', 'not_html', 'too_large', 'timeout', 'no_text')
+       or _text is not null or _pages is distinct from '[]'::jsonb then
+      raise exception 'GP:invalid_input';
+    end if;
+  end if;
+  if _pages is not null then
+    if jsonb_typeof(_pages) <> 'array' or jsonb_array_length(_pages) > 5 or pg_column_size(_pages) > 65536 then
+      raise exception 'GP:invalid_input';
+    end if;
+    for _page in select value from jsonb_array_elements(_pages) loop
+      if jsonb_typeof(_page) <> 'object'
+         or jsonb_typeof(_page -> 'url') is distinct from 'string'
+         or (_page ->> 'url') !~* '^https?://' or char_length(_page ->> 'url') > 2048
+         or (_page ? 'fetchedAt' and jsonb_typeof(_page -> 'fetchedAt') <> 'string') then
+        raise exception 'GP:invalid_input';
+      end if;
+    end loop;
   end if;
   select c.agency_id into _agency from public.clients c where c.id = _client;
   insert into public.website_snapshots (agency_id, client_id, url, status, error, pages, text_content, created_by)

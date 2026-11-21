@@ -1,5 +1,7 @@
 import { fetch as undiciFetch } from "undici";
-import { htmlToText, sameSiteLinks } from "./extract";
+import { cleanText } from "@/lib/clean-text";
+import { decodeBody } from "./charset";
+import { extractPage, MAX_URL_CHARS } from "./extract";
 import { GuardError, allowedAgent, checkedUrl, fetchAgent, isAllowedHost } from "./guard";
 
 export const MAX_PAGES = 5;
@@ -48,18 +50,6 @@ function classify(err: unknown, timedOut: boolean): ReadError {
   return "unreachable";
 }
 
-function decoderFor(contentType: string): TextDecoder {
-  const label = /charset\s*=\s*"?([\w.:-]+)"?/i.exec(contentType)?.[1];
-  if (label) {
-    try {
-      return new TextDecoder(label);
-    } catch {
-      // unknown charset: fall through to UTF-8
-    }
-  }
-  return new TextDecoder("utf-8");
-}
-
 // Reads at most MAX_BYTES of the (already decompressed) body, then cancels the stream.
 async function readCapped(res: Response, contentType: string): Promise<string> {
   const declared = Number(res.headers.get("content-length"));
@@ -87,7 +77,7 @@ async function readCapped(res: Response, contentType: string): Promise<string> {
     all.set(c, at);
     at += c.byteLength;
   }
-  return decoderFor(contentType).decode(all);
+  return decodeBody(all, contentType);
 }
 
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
@@ -155,12 +145,6 @@ function sameSite(a: URL, b: URL): boolean {
   return strip(a.hostname.toLowerCase()) === strip(b.hostname.toLowerCase());
 }
 
-function cutText(s: string, max: number): string {
-  if (s.length <= max) return s;
-  const code = s.charCodeAt(max - 1);
-  return s.slice(0, code >= 0xd800 && code <= 0xdbff ? max - 1 : max);
-}
-
 export async function readSite(start: string, deps: Deps = {}): Promise<ReadResult> {
   const fetchFn = deps.fetch ?? (undiciFetch as unknown as typeof fetch);
   const now = deps.now ?? (() => new Date());
@@ -177,18 +161,22 @@ export async function readSite(start: string, deps: Deps = {}): Promise<ReadResu
   const sections: string[] = [];
   const visited = new Set<string>([first.href]);
 
-  const record = (url: URL, html: string) => {
-    pages.push({ url: url.href, fetchedAt: now().toISOString() });
-    let extracted = { title: "", text: "" };
+  // Each page is tokenized exactly once: text and same-site links come from the same pass.
+  const record = (url: URL, html: string): URL[] => {
+    pages.push({ url: cleanText(url.href, MAX_URL_CHARS), fetchedAt: now().toISOString() });
+    let extracted: { title: string; text: string; links: URL[] };
     try {
-      extracted = htmlToText(html);
+      extracted = extractPage(html, url);
     } catch {
-      // unparseable markup counts as a page without text
+      extracted = { title: "", text: "", links: [] }; // an unreadable page counts as a page without text
     }
-    if (extracted.text) {
-      const heading = [extracted.title, `(${url.href})`].filter(Boolean).join(" ");
-      sections.push(`# ${heading}\n${extracted.text}`);
+    const text = cleanText(extracted.text, MAX_TEXT_CHARS);
+    if (text.trim() !== "") {
+      const heading = [cleanText(extracted.title, 300), `(${url.href})`].filter(Boolean).join(" ");
+      sections.push(`# ${heading}
+${text}`);
     }
+    return extracted.links;
   };
 
   let home: { url: URL; html: string };
@@ -198,14 +186,8 @@ export async function readSite(start: string, deps: Deps = {}): Promise<ReadResu
     return { ok: false, error: err instanceof ReadFailure ? err.reason : "unreachable" };
   }
   visited.add(home.url.href);
-  record(home.url, home.html);
+  const links = record(home.url, home.html);
 
-  let links: URL[] = [];
-  try {
-    links = sameSiteLinks(home.html, home.url);
-  } catch {
-    links = [];
-  }
   let attempts = 1;
   for (const link of links) {
     if (attempts >= MAX_PAGES) break;
@@ -222,7 +204,7 @@ export async function readSite(start: string, deps: Deps = {}): Promise<ReadResu
     }
   }
 
-  const text = cutText(sections.join("\n\n"), MAX_TEXT_CHARS);
-  if (!text) return { ok: false, error: "no_text" };
+  const text = cleanText(sections.join("\n\n"), MAX_TEXT_CHARS);
+  if (text.trim() === "") return { ok: false, error: "no_text" };
   return { ok: true, pages, text };
 }

@@ -12,6 +12,7 @@ import { MAX_BYTES, readSite } from "@/lib/website/read-site";
 let server: Server;
 let port = 0;
 const hits: { url: string; headers: IncomingMessage["headers"] }[] = [];
+let endlessSocket: import("node:net").Socket | null = null;
 const sockets = new Set<import("node:net").Socket>();
 
 const HTML = { "content-type": "text/html; charset=utf-8" };
@@ -35,6 +36,7 @@ function handler(req: IncomingMessage, res: ServerResponse) {
       res.writeHead(200, { "content-type": "application/json" }).end("{}");
       return;
     case "/endless": {
+      endlessSocket = req.socket;
       res.writeHead(200, HTML);
       const chunk = Buffer.alloc(64 * 1024, "a");
       const timer = setInterval(() => {
@@ -139,16 +141,13 @@ describe("readSite against a real local server", () => {
 
   it("aborts a body that never stops past the byte cap", async () => {
     allow();
-    const closed = new Promise<void>((resolve) => {
-      const check = setInterval(() => {
-        if (sockets.size === 0) {
-          clearInterval(check);
-          resolve();
-        }
-      }, 20);
-    });
+    endlessSocket = null;
     expect(await readSite(`${base()}/endless`)).toEqual({ ok: false, error: "too_large" });
-    await Promise.race([closed, new Promise((r) => setTimeout(r, 2000))]);
+    // The client must have dropped the connection, not just stopped reading.
+    const socket = endlessSocket as import("node:net").Socket | null;
+    expect(socket).not.toBeNull();
+    for (let i = 0; i < 100 && !socket?.destroyed; i++) await new Promise((r) => setTimeout(r, 20));
+    expect(socket?.destroyed).toBe(true);
   });
 
   it("applies the cap to the decompressed stream (small gzip body, huge inflation)", async () => {

@@ -1,4 +1,5 @@
 import type { Json } from "@/lib/supabase/database.types";
+import { cleanText } from "@/lib/clean-text";
 import { type StoredError } from "./constants";
 import { classifyUpload } from "./limits";
 import { detectPersonalColumns, summariseTable } from "./mask";
@@ -33,10 +34,7 @@ export async function processDocumentBytes(
     );
     if (!parsed.ok) return { kind: "fail", code: parsed.error };
     // Postgres text cannot hold NUL, and lone surrogates do not survive JSON.
-    const text = parsed.text
-      .replace(/\u0000/g, "")
-      .slice(0, MAX_TEXT_CHARS)
-      .toWellFormed();
+    const text = cleanText(parsed.text, MAX_TEXT_CHARS);
     if (text.trim() === "") return { kind: "fail", code: "no_text" };
     return { kind: "finish", text, pages: parsed.pages };
   } catch {

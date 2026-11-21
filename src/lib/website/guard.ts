@@ -7,6 +7,8 @@ import { Agent } from "undici";
 // literals) and guardedLookup() vets every address the socket is actually about to connect to,
 // which closes DNS rebinding (there is no separate resolve-then-fetch step).
 
+const MAX_URL_CHARS = 2048;
+
 export class GuardError extends Error {
   readonly code = "blocked" as const;
   // The message is deliberately generic: it must never carry an address or hostname back to a user.
@@ -68,12 +70,15 @@ function bareHost(url: URL): string {
 }
 
 export function checkedUrl(raw: string, base?: URL): URL {
+  // The database bounds a stored url at 2048 characters, so longer ones are refused up front.
+  if (raw.length > MAX_URL_CHARS) throw new GuardError();
   let url: URL;
   try {
     url = new URL(raw, base);
   } catch {
     throw new GuardError();
   }
+  if (url.href.length > MAX_URL_CHARS) throw new GuardError();
   if (url.protocol !== "http:" && url.protocol !== "https:") throw new GuardError();
   if (url.username || url.password) throw new GuardError();
   if (!url.hostname) throw new GuardError();

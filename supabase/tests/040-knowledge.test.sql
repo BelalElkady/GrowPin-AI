@@ -1,5 +1,5 @@
 begin;
-select plan(113);
+select plan(127);
 
 -- Fixture (as postgres) ---------------------------------------------------
 create temp table fx as select
@@ -244,6 +244,20 @@ select throws_ok($$ select record_website_snapshot((select client_a1 from fx), '
 select throws_ok($$ select record_website_snapshot((select client_a1 from fx), 'https://nile.example/', 'ok', 'blocked', '[]', 'x') $$, 'P0001', 'GP:invalid_input', 'ok snapshot cannot carry an error');
 select throws_ok($$ select record_website_snapshot((select client_a1 from fx), 'ftp://nile.example/', 'ok', null, '[]', 'x') $$, 'P0001', 'GP:invalid_input', 'non-http url rejected');
 select throws_ok($$ select record_website_snapshot((select client_a1 from fx), 'https://nile.example/', 'ok', null, '{}', 'x') $$, 'P0001', 'GP:invalid_input', 'pages must be an array');
+select throws_ok($$ select record_website_snapshot((select client_a1 from fx), 'https://nile.example/', 'failed', 'timeout', '[]', 'leftover text') $$, 'P0001', 'GP:invalid_input', 'failed snapshot cannot carry text');
+select throws_ok($$ select record_website_snapshot((select client_a1 from fx), 'https://nile.example/', 'failed', 'timeout', '[{"url":"https://nile.example/"}]', null) $$, 'P0001', 'GP:invalid_input', 'failed snapshot cannot carry pages');
+select throws_ok($$ select record_website_snapshot((select client_a1 from fx), 'https://nile.example/', 'ok', null, '[]', '   ') $$, 'P0001', 'GP:invalid_input', 'ok snapshot needs non-blank text');
+select throws_ok($$ select record_website_snapshot((select client_a1 from fx), 'https://nile.example/', 'ok', null, '[]', null) $$, 'P0001', 'GP:invalid_input', 'ok snapshot needs text');
+select throws_ok($$ select record_website_snapshot((select client_a1 from fx), 'https://nile.example/a b', 'ok', null, '[]', 'x') $$, 'P0001', 'GP:invalid_input', 'url with whitespace rejected');
+select throws_ok($$ select record_website_snapshot((select client_a1 from fx), 'https://nile.example/' || chr(10) || 'x', 'ok', null, '[]', 'x') $$, 'P0001', 'GP:invalid_input', 'url with a control character rejected');
+select throws_ok($$ select record_website_snapshot((select client_a1 from fx), 'https://nile.example/', 'ok', null, '[{"url":"https://a.example/"},{"url":"https://a.example/"},{"url":"https://a.example/"},{"url":"https://a.example/"},{"url":"https://a.example/"},{"url":"https://a.example/"}]', 'x') $$, 'P0001', 'GP:invalid_input', 'more than 5 pages rejected');
+select throws_ok($$ select record_website_snapshot((select client_a1 from fx), 'https://nile.example/', 'ok', null, '["https://a.example/"]', 'x') $$, 'P0001', 'GP:invalid_input', 'a page must be an object');
+select throws_ok($$ select record_website_snapshot((select client_a1 from fx), 'https://nile.example/', 'ok', null, '[{"url":"ftp://a.example/"}]', 'x') $$, 'P0001', 'GP:invalid_input', 'a page url must be http(s)');
+select throws_ok($$ select record_website_snapshot((select client_a1 from fx), 'https://nile.example/', 'ok', null, '[{"url":5}]', 'x') $$, 'P0001', 'GP:invalid_input', 'a page url must be a string');
+select throws_ok($$ select record_website_snapshot((select client_a1 from fx), 'https://nile.example/', 'ok', null, jsonb_build_array(jsonb_build_object('url', 'https://a.example/' || repeat('a', 2040))), 'x') $$, 'P0001', 'GP:invalid_input', 'a page url over 2048 characters rejected');
+select throws_ok($$ select record_website_snapshot((select client_a1 from fx), 'https://nile.example/', 'ok', null, '[{"url":"https://a.example/","fetchedAt":5}]', 'x') $$, 'P0001', 'GP:invalid_input', 'fetchedAt must be a string');
+select lives_ok($$ select record_website_snapshot((select client_a1 from fx), 'https://nile.example/', 'ok', null, '[{"url":"https://a.example/","fetchedAt":"2026-11-21T00:00:00Z"},{"url":"https://a.example/b"},{"url":"https://a.example/c"},{"url":"https://a.example/d"},{"url":"https://a.example/e"}]', 'five pages') $$, 'five valid pages accepted');
+select lives_ok($$ select record_website_snapshot((select client_a1 from fx), 'https://nile.example/', 'failed', 'timeout', '[]', null) $$, 'valid failed snapshot accepted');
 select lives_ok($$ select record_website_snapshot((select client_a1 from fx), 'https://big.example/', 'ok', null, '[]', repeat('a', 600000)) $$, 'oversized text is accepted and truncated');
 select results_eq($$ select char_length(text_content) from website_snapshots where url = 'https://big.example/' $$, $$ values (500000) $$, 'snapshot text is capped at 500000 characters');
 select throws_ok($$ insert into website_snapshots (agency_id, client_id, url, status, created_by) select agency_a, client_a1, 'https://x.example/', 'ok', strat_a1 from fx $$, '42501', null, 'no direct snapshot insert');
