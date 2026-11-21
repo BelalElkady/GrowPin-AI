@@ -75,8 +75,20 @@ async function parsePdf(bytes: Uint8Array): Promise<{ text: string; pages: numbe
 }
 
 async function parseDocx(bytes: Uint8Array): Promise<{ text: string; pages: null }> {
-  assertDeclaredSizes(await JSZip.loadAsync(bytes));
-  const { value } = await mammoth.extractRawText({ buffer: Buffer.from(bytes) });
+  const zip = await JSZip.loadAsync(bytes);
+  assertDeclaredSizes(zip);
+  // Declared sizes can be forged and mammoth inflates without a limit, so rebuild the
+  // archive from entries verified through the capped stream and give mammoth only that.
+  const verified = new JSZip();
+  let remaining = MAX_TOTAL_BYTES;
+  for (const [name, entry] of Object.entries(zip.files)) {
+    if (entry.dir) continue;
+    const raw = await readEntryCapped(zip, name, remaining);
+    remaining -= raw.length;
+    verified.file(name, raw);
+  }
+  const rebuilt = await verified.generateAsync({ type: "uint8array" });
+  const { value } = await mammoth.extractRawText({ buffer: Buffer.from(rebuilt) });
   return { text: value, pages: null };
 }
 

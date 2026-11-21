@@ -69,8 +69,19 @@ describe("extractDocumentText", () => {
       expect(await extractDocumentText(bytes, "docx")).toEqual({ ok: false, error: "corrupt" });
     });
 
+    it("aborts a DOCX whose declared size is forged", async () => {
+      const bytes = await bomb("word/document.xml");
+      forgeSize(bytes);
+      expect(await extractDocumentText(bytes, "docx")).toEqual({ ok: false, error: "corrupt" });
+    });
+
     it("aborts a PPTX whose declared size is forged", async () => {
       const bytes = await bomb("ppt/slides/slide1.xml");
+      forgeSize(bytes);
+      expect(await extractDocumentText(bytes, "pptx")).toEqual({ ok: false, error: "corrupt" });
+    });
+
+    const forgeSize = (bytes: Uint8Array) => {
       const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
       let patched = 0;
       for (let i = 0; i + 28 < bytes.length; i++) {
@@ -80,7 +91,6 @@ describe("extractDocumentText", () => {
         }
       }
       expect(patched).toBe(1);
-      expect(await extractDocumentText(bytes, "pptx")).toEqual({ ok: false, error: "corrupt" });
-    });
+    };
   });
 });
