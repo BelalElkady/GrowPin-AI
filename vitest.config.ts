@@ -7,6 +7,8 @@ export default defineConfig({
   },
   test: {
     include: ["tests/unit/**/*.test.ts"],
+    // The default worker pools crash at startup on Windows + Node 22 ("reading 'config'").
+    pool: "vmThreads",
     server: { deps: { inline: ["next-intl"] } },
     passWithNoTests: true,
   },
