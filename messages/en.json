@@ -228,5 +228,70 @@
       "invite": "Invite your team",
       "client": "Add your first client"
     }
+  },
+  "knowledge": {
+    "fields": {
+      "company": {
+        "label": "Company",
+        "hint": "What the company does, in a few sentences."
+      },
+      "country": {
+        "label": "Country",
+        "hint": "Main country of operation."
+      },
+      "industry": {
+        "label": "Industry",
+        "hint": "The industry the client works in."
+      },
+      "sub_industry": {
+        "label": "Sub-industry",
+        "hint": "A narrower niche within the industry."
+      },
+      "business_model": {
+        "label": "Business model",
+        "hint": "How the client sells."
+      },
+      "products": {
+        "label": "Products and services",
+        "hint": "What the client sells, with prices if known."
+      },
+      "ideal_customers": {
+        "label": "Ideal customers",
+        "hint": "Who the client wants to reach."
+      },
+      "objectives": {
+        "label": "Objectives",
+        "hint": "What the client wants to achieve."
+      },
+      "budget": {
+        "label": "Budget",
+        "hint": "Marketing budget and its period."
+      },
+      "channels": {
+        "label": "Channels",
+        "hint": "Marketing channels in use."
+      },
+      "competitors": {
+        "label": "Competitors",
+        "hint": "Main competitors."
+      },
+      "sales_cycle": {
+        "label": "Sales cycle",
+        "hint": "How long a sale usually takes."
+      },
+      "sales_process": {
+        "label": "Sales process",
+        "hint": "How leads become customers."
+      }
+    },
+    "options": {
+      "business_model": {
+        "b2b": "Business to business",
+        "b2c": "Business to consumer",
+        "d2c": "Direct to consumer",
+        "marketplace": "Marketplace",
+        "hybrid": "Hybrid"
+      }
+    }
   }
 }
