@@ -11,6 +11,7 @@ export type ErrorCode =
   | "file_too_large"
   | "unsupported_type"
   | "parse_failed"
+  | "rate_limited"
   | "invalid_credentials"
   | "email_taken"
   | "weak_password"

@@ -195,7 +195,8 @@
     "unknown": "Something went wrong. Please try again.",
     "invalid_credentials": "The email or password is incorrect.",
     "email_taken": "An account with this email already exists.",
-    "weak_password": "Please choose a password with at least 8 characters."
+    "weak_password": "Please choose a password with at least 8 characters.",
+    "rate_limited": "Please wait a moment and try again."
   },
   "soon": {
     "title": "Coming soon",
@@ -323,7 +324,7 @@
       "missing": "Missing",
       "from_document": "From document",
       "from_data_file": "From data file",
-      "from_website": "From the website",
+      "from_website": "From website",
       "ai_suggestion": "AI suggestion"
     },
     "gaps": {
@@ -384,6 +385,24 @@
       "corrupt": "We could not read this file. It may be damaged.",
       "too_many_rows": "This file has too many rows.",
       "unsupported": "This file's layout or size is not supported."
+    },
+    "website": {
+      "title": "Website",
+      "urlLabel": "Website address",
+      "read": "Read now",
+      "reading": "Reading…",
+      "hint": "We read up to five pages of the site. Only public pages can be read.",
+      "empty": "No website read yet.",
+      "pagesTitle": "Pages read",
+      "wait": "Please wait a moment before reading again.",
+      "errors": {
+        "blocked": "This address cannot be read (not allowed).",
+        "unreachable": "We could not reach this website.",
+        "not_html": "This address does not lead to a web page.",
+        "too_large": "This page is too large to read.",
+        "timeout": "The website took too long to respond.",
+        "no_text": "We could not find any text on this website."
+      }
     }
   }
 }

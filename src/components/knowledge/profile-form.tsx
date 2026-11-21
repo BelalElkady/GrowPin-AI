@@ -15,8 +15,10 @@ import type {
   DataFileItem,
   DocumentItem,
   KnowledgeFact,
+  SnapshotRef,
 } from "@/lib/knowledge/queries";
 import type { FactSource } from "@/lib/knowledge/sources";
+import { hostnameOf } from "@/lib/website/hostname";
 import { COUNTRY_CODES, validateFactValue } from "@/lib/knowledge/values";
 
 const PERIODS = ["month", "quarter", "year", "total"] as const;
@@ -42,7 +44,11 @@ function toDraft(field: FieldDef, fact: KnowledgeFact | undefined): Draft {
     currency: "EGP",
     period: "month",
     source: fact?.source ?? "client_provided",
-    ref: fact?.sourceRef?.document_id ?? fact?.sourceRef?.data_file_id ?? "",
+    ref:
+      fact?.sourceRef?.document_id ??
+      fact?.sourceRef?.data_file_id ??
+      fact?.sourceRef?.snapshot_id ??
+      "",
   };
   const v = fact?.value;
   if (v === null || v === undefined) return d;
@@ -110,6 +116,7 @@ function FieldRow({
   canEdit,
   documents,
   dataFiles,
+  snapshots,
 }: {
   clientId: string;
   field: FieldDef;
@@ -117,6 +124,7 @@ function FieldRow({
   canEdit: boolean;
   documents: DocumentItem[];
   dataFiles: DataFileItem[];
+  snapshots: SnapshotRef[];
 }) {
   const t = useTranslations("knowledge");
   const te = useTranslations("errors");
@@ -139,13 +147,21 @@ function FieldRow({
   const countryName = new Intl.DisplayNames([locale], { type: "region" });
 
   // Parsed files of this client can be cited; the one already cited stays listed.
-  const items = (
-    draft.source === "from_document"
-      ? documents
-      : draft.source === "from_data_file"
-        ? dataFiles
-        : []
-  ).filter((i) => i.status === "parsed" || i.id === draft.ref);
+  // Website snapshots come latest first and are labelled by host only.
+  const items: { id: string; label: string }[] =
+    draft.source === "from_website"
+      ? snapshots.map((s) => ({
+          id: s.id,
+          label: `${t("sources.from_website")} · ${hostnameOf(s.url)}`,
+        }))
+      : (draft.source === "from_document"
+          ? documents
+          : draft.source === "from_data_file"
+            ? dataFiles
+            : []
+        )
+          .filter((i) => i.status === "parsed" || i.id === draft.ref)
+          .map((i) => ({ id: i.id, label: i.fileName }));
   const fileSources: FactSource[] = [
     ...(documents.some((d) => d.status === "parsed")
       ? (["from_document"] as const)
@@ -153,21 +169,24 @@ function FieldRow({
     ...(dataFiles.some((d) => d.status === "parsed")
       ? (["from_data_file"] as const)
       : []),
+    ...(snapshots.length > 0 ? (["from_website"] as const) : []),
   ];
   const isFileSource =
-    draft.source === "from_document" || draft.source === "from_data_file";
+    draft.source === "from_document" ||
+    draft.source === "from_data_file" ||
+    draft.source === "from_website";
 
   function changeSource(source: FactSource) {
-    const pool =
-      source === "from_document"
-        ? documents
-        : source === "from_data_file"
-          ? dataFiles
-          : [];
-    const ref =
-      source === draft.source
-        ? draft.ref
-        : (pool.find((i) => i.status === "parsed")?.id ?? "");
+    const first =
+      source === "from_website"
+        ? snapshots[0]?.id
+        : (source === "from_document"
+            ? documents
+            : source === "from_data_file"
+              ? dataFiles
+              : []
+          ).find((i) => i.status === "parsed")?.id;
+    const ref = source === draft.source ? draft.ref : (first ?? "");
     edit({ source, ref });
   }
 
@@ -204,7 +223,9 @@ function FieldRow({
           ? { document_id: draft.ref }
           : draft.source === "from_data_file"
             ? { data_file_id: draft.ref }
-            : null,
+            : draft.source === "from_website"
+              ? { snapshot_id: draft.ref }
+              : null,
       );
       if (res.ok) setSaved(true);
       else fail(res.error);
@@ -331,13 +352,18 @@ function FieldRow({
       />
     );
 
-  const citedId = fact?.sourceRef?.document_id ?? fact?.sourceRef?.data_file_id;
+  const citedId =
+    fact?.sourceRef?.document_id ??
+    fact?.sourceRef?.data_file_id ??
+    fact?.sourceRef?.snapshot_id;
   const citedName =
     fact?.source === "from_document"
       ? documents.find((d) => d.id === citedId)?.fileName
       : fact?.source === "from_data_file"
         ? dataFiles.find((d) => d.id === citedId)?.fileName
-        : undefined;
+        : fact?.source === "from_website"
+          ? hostnameOf(snapshots.find((s) => s.id === citedId)?.url ?? "")
+          : undefined;
 
   const sourceLine = fact && (
     <p
@@ -411,7 +437,7 @@ function FieldRow({
               )}
               {items.map((i) => (
                 <option key={i.id} value={i.id}>
-                  {i.fileName}
+                  {i.label}
                 </option>
               ))}
             </select>
@@ -467,12 +493,14 @@ export function ProfileForm({
   canEdit,
   documents,
   dataFiles,
+  snapshots,
 }: {
   clientId: string;
   facts: KnowledgeFact[];
   canEdit: boolean;
   documents: DocumentItem[];
   dataFiles: DataFileItem[];
+  snapshots: SnapshotRef[];
 }) {
   return (
     <div className="flex max-w-2xl flex-col gap-6" data-testid="profile-form">
@@ -485,6 +513,7 @@ export function ProfileForm({
           canEdit={canEdit}
           documents={documents}
           dataFiles={dataFiles}
+          snapshots={snapshots}
         />
       ))}
     </div>

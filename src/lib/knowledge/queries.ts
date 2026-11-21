@@ -48,6 +48,23 @@ export type WebsiteItem = {
   fetchedAt: string;
 };
 
+// An ok snapshot a fact can cite.
+export type SnapshotRef = { id: string; url: string; fetchedAt: string };
+
+// Snapshot pages are attacker-shaped data (RLS lets editors write through an RPC), so only
+// well-formed entries survive.
+function asPages(v: unknown): WebsiteItem["pages"] {
+  if (!Array.isArray(v)) return [];
+  const out: WebsiteItem["pages"] = [];
+  for (const p of v) {
+    if (!p || typeof p !== "object") continue;
+    const { url, fetchedAt } = p as Record<string, unknown>;
+    if (typeof url === "string")
+      out.push({ url, fetchedAt: typeof fetchedAt === "string" ? fetchedAt : "" });
+  }
+  return out;
+}
+
 function asRef(v: unknown): Record<string, string> | null {
   return v && typeof v === "object" && !Array.isArray(v)
     ? (v as Record<string, string>)
@@ -110,8 +127,15 @@ export async function getClientKnowledge(clientId: string): Promise<{
   documents: DocumentItem[];
   dataFiles: DataFileItem[];
   website: WebsiteItem | null;
+  snapshots: SnapshotRef[];
 }> {
-  const empty = { facts: [], documents: [], dataFiles: [], website: null };
+  const empty = {
+    facts: [],
+    documents: [],
+    dataFiles: [],
+    website: null,
+    snapshots: [],
+  };
   if (!isUuid(clientId)) return empty;
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase
@@ -128,7 +152,7 @@ export async function getClientKnowledge(clientId: string): Promise<{
       .in("id", ids);
     for (const p of profiles ?? []) names.set(p.id, p.full_name ?? "");
   }
-  const [docs, files] = await Promise.all([
+  const [docs, files, snaps] = await Promise.all([
     supabase
       .from("client_documents")
       .select(
@@ -143,9 +167,31 @@ export async function getClientKnowledge(clientId: string): Promise<{
       )
       .eq("client_id", clientId)
       .order("created_at", { ascending: false }),
+    // The page text is never selected: the panel needs only the outcome and the page list.
+    supabase
+      .from("website_snapshots")
+      .select("id, url, status, error, pages, fetched_at")
+      .eq("client_id", clientId)
+      .order("fetched_at", { ascending: false })
+      .limit(20),
   ]);
+  const snapRows = snaps.data ?? [];
+  const latest = snapRows[0];
   return {
     ...empty,
+    website: latest
+      ? {
+          id: latest.id,
+          url: latest.url,
+          status: latest.status === "ok" ? "ok" : "failed",
+          error: latest.error,
+          pages: asPages(latest.pages),
+          fetchedAt: latest.fetched_at,
+        }
+      : null,
+    snapshots: snapRows
+      .filter((r) => r.status === "ok")
+      .map((r) => ({ id: r.id, url: r.url, fetchedAt: r.fetched_at })),
     documents: (docs.data ?? []).map(
       (d): DocumentItem => ({
         id: d.id,

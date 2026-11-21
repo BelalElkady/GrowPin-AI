@@ -6,6 +6,7 @@ import { DataFilesPanel } from "@/components/knowledge/data-files-panel";
 import { DocumentsPanel } from "@/components/knowledge/documents-panel";
 import { GapsCard } from "@/components/knowledge/gaps-card";
 import { ProfileForm } from "@/components/knowledge/profile-form";
+import { WebsitePanel } from "@/components/knowledge/website-panel";
 import { Panel } from "@/components/clients/panel";
 import { WebsiteLink } from "@/components/clients/website-link";
 import { canWrite, isManager } from "@/lib/agency/permissions";
@@ -15,6 +16,9 @@ import { resolveLocale } from "@/lib/auth/resolve-locale";
 import { getClient } from "@/lib/clients/queries";
 import { computeGaps } from "@/lib/knowledge/gaps";
 import { getClientKnowledge } from "@/lib/knowledge/queries";
+
+// A website read can take up to about 30 s; the platform default would cut the action short.
+export const maxDuration = 60;
 
 export default async function ClientPage({
   params,
@@ -120,6 +124,17 @@ export default async function ClientPage({
           canEdit={canWrite(membership.role)}
           documents={knowledge.documents}
           dataFiles={knowledge.dataFiles}
+          snapshots={knowledge.snapshots}
+        />
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">{tk("website.title")}</h2>
+        <WebsitePanel
+          clientId={client.id}
+          initialUrl={client.website}
+          website={knowledge.website}
+          canEdit={canWrite(membership.role)}
         />
       </section>
 
