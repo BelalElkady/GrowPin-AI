@@ -41,6 +41,10 @@ test("client profile: facts with sources, gaps and read-only view", async ({
 
   await expect(owner.getByTestId("gaps-card")).toBeVisible();
   await expect(owner.getByTestId("gaps-count")).toHaveText("6");
+  // The provenance select has an accessible name
+  await expect(
+    owner.getByRole("combobox", { name: "Source", exact: true }).first(),
+  ).toBeVisible();
 
   // Fill a required field: the gap disappears
   await saveField(owner, "industry", "Food delivery", "client_provided");

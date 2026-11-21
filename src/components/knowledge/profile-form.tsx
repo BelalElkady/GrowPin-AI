@@ -308,6 +308,9 @@ function FieldRow({
       {control}
       <div className="flex flex-wrap items-center gap-2">
         <div className="w-56">
+          <Label htmlFor={`${id}-source`} className="sr-only">
+            {t("profile.source")}
+          </Label>
           <SourceSelect
             id={`${id}-source`}
             testId={`profile-source-${key}`}

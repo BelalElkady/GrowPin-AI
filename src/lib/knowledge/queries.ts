@@ -1,6 +1,7 @@
 import { isUuid } from "@/lib/agency/queries";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { computeGaps, type FactRow } from "./gaps";
+import { countGapsChunked } from "./gap-counts";
+import type { FactRow } from "./gaps";
 import type { FactSource } from "./sources";
 
 export type KnowledgeFact = FactRow & {
@@ -89,20 +90,18 @@ export async function getClientKnowledge(clientId: string): Promise<{
 export async function gapCountsFor(
   clientIds: string[],
 ): Promise<Map<string, number>> {
-  const out = new Map<string, number>();
-  if (clientIds.length === 0) return out;
+  if (clientIds.length === 0) return new Map();
   const supabase = await createSupabaseServerClient();
-  const { data } = await supabase
-    .from("client_facts")
-    .select("client_id, field, value, source")
-    .in("client_id", clientIds);
-  const byClient = new Map<string, FactRow[]>();
-  for (const r of data ?? []) {
-    const list = byClient.get(r.client_id) ?? [];
-    list.push({ field: r.field, value: r.value, source: r.source as FactSource });
-    byClient.set(r.client_id, list);
-  }
-  for (const id of clientIds)
-    out.set(id, computeGaps(byClient.get(id) ?? []).length);
-  return out;
+  return countGapsChunked(clientIds, async (ids) => {
+    const { data } = await supabase
+      .from("client_facts")
+      .select("client_id, field, value, source")
+      .in("client_id", ids);
+    return (data ?? []).map((r) => ({
+      client_id: r.client_id,
+      field: r.field,
+      value: r.value,
+      source: r.source as FactSource,
+    }));
+  });
 }
