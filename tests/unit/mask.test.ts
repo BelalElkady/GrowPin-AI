@@ -242,3 +242,67 @@ describe("email and phone length limits", () => {
     }
   });
 });
+
+describe("phone, birth-date and identity headers (Excel-numeric values)", () => {
+  // Excel stores 01012345678 as 1012345678 and international numbers as 201012345678: only the header can tell.
+  const numeric = [["1012345678"], ["201123456789"]];
+  const masked = (h: string, rows: string[][] = numeric) => detectPersonalColumns({ headers: [h], rows }).length === 1;
+
+  it.each([
+    "رقم التليفون", "التليفون", "تليفون", "تلفون", "رقم تليفون", "Cell", "Cell Phone", "Cell No", "Cell #", "Contact Number",
+    "Contact No.", "Contact 2", "WhatsApp No.", "Tel.", "Phone No", "Mobile #",
+  ])("masks %s", (h) => {
+    expect(masked(h)).toBe(true);
+  });
+
+  it.each(["Date of Birth", "DOB", "D.O.B.", "Birth Date", "Birthday", "تاريخ الميلاد", "الميلاد"])("masks %s", (h) => {
+    expect(masked(h, [["1990-05-01"], ["1985-02-11"]])).toBe(true);
+  });
+
+  it.each(["National ID", "National ID Number", "National Number", "ID Number", "SSN", "Passport No", "الرقم القومي", "الرقم القومى", "رقم قومي", "رقم الهوية", "الهوية"])(
+    "masks %s",
+    (h) => {
+      expect(masked(h, [["29801011234567"], ["29001011234567"]])).toBe(true);
+    },
+  );
+
+  it.each([
+    "Number of Clicks", "Order Number", "Account No", "Invoice No", "Cell Phone Impressions", "Phone Calls", "Email Opens",
+    "Mobile Users", "Campaign name", "Ad set name", "Campaign ID", "Ad ID", "National Sales", "Contact Type", "Cell Line",
+    "Birthday Campaign", "Birth Rate", "Customer Phone Count", "الهوية البصرية", "عدد النقرات",
+  ])("leaves %s visible", (h) => {
+    expect(masked(h)).toBe(false);
+  });
+});
+
+describe("preview scrub", () => {
+  it("hides a cell that is itself an email or phone, even in a column that is not masked", () => {
+    const table = {
+      headers: ["Notes", "Spend", "Date", "Ref"],
+      rows: [
+        ["a@x.com", "1234567.89", "2026-10-01", "01012345678"],
+        ["call me", "0.0123456789", "01/10/2026", "R-2"],
+        ["vip", "12,345,678", "2026-10-02", "R-3"],
+        ["ok", "-12345678", "2026-10-03", "1012345678"],
+      ],
+    };
+    const personal = detectPersonalColumns(table);
+    expect(personal).toEqual([]); // under half of each column looks personal
+    const { preview, summary } = summariseTable(table, personal);
+    expect(preview.slice(1)).toEqual([
+      ["•••", "1234567.89", "2026-10-01", "•••"],
+      ["call me", "0.0123456789", "01/10/2026", "R-2"],
+      ["vip", "12,345,678", "2026-10-02", "R-3"],
+      ["ok", "-12345678", "2026-10-03", "1012345678"],
+    ]);
+    expect(summary.columns.map((c) => c.masked)).toEqual([false, false, false, false]);
+  });
+
+  it("stays linear on long cells", () => {
+    const long = "a".repeat(5_000_000) + "@x.com";
+    const t0 = performance.now();
+    const { preview } = summariseTable({ headers: ["Notes"], rows: [[long]] }, []);
+    expect(performance.now() - t0).toBeLessThan(500);
+    expect(preview[1][0]).toBe(long); // over the email length limit: not an address
+  });
+});

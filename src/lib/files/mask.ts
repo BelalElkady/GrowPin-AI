@@ -45,11 +45,18 @@ const PERSONAL_HEADERS = new Set(
     "email", "e-mail", "email address",
     "phone", "phone number", "phone 1", "phone 2", "mobile", "mobile number", "mobile no", "mobile no.",
     "telephone", "tel", "whatsapp", "whatsapp number",
+    "cell", "cell phone", "cellphone", "contact number", "contact no",
+    "date of birth", "birth date", "birthdate", "birthday", "dob", "d.o.b.",
+    "national id", "national id number", "national number", "id number", "ssn", "social security number",
+    "passport", "passport number",
     "address", "street", "street address",
     "الاسم", "اسم", "الاسم الكامل", "الاسم بالكامل", "اسم العميل", "الإسم", "إسم", "الأسم",
     "البريد الإلكتروني", "البريد", "الايميل", "ايميل",
     "الهاتف", "هاتف", "رقم الهاتف", "الجوال", "جوال", "رقم الجوال", "موبايل", "الموبايل", "رقم الموبايل",
+    "تليفون", "التليفون", "رقم التليفون", "رقم تليفون", "تلفون", "التلفون", "رقم التلفون",
     "واتساب",
+    "تاريخ الميلاد", "الميلاد", "تاريخ الولادة",
+    "الرقم القومي", "رقم قومي", "رقم الهوية", "الهوية", "رقم البطاقة", "البطاقة الشخصية", "جواز السفر", "رقم جواز السفر",
     "العنوان", "عنوان",
   ].map(normaliseHeader),
 );
@@ -58,7 +65,10 @@ const PERSONAL_TOKENS = new Set(
   [
     "email", "e-mail", "phone", "mobile", "telephone", "whatsapp",
     "ايميل", "بريد", "البريد", "جوال", "الجوال", "هاتف", "الهاتف", "موبايل", "الموبايل", "واتساب", "الواتساب",
+    "تليفون", "التليفون", "تلفون", "التلفون",
     "address",
+    // dates of birth and identity documents
+    "birth", "birthday", "birthdate", "dob", "ssn", "passport", "الميلاد", "الولادة",
   ].map(normaliseHeader),
 );
 const NAME_TOKENS = new Set(["name", "اسم", "الاسم"].map(normaliseHeader));
@@ -79,9 +89,17 @@ const METRIC_TOKENS = new Set(
     "نقرات", "مكالمات", "ظهور", "مرات", "تثبيتات", "عدد", "معدل", "تكلفة", "ايرادات", "حملة", "جهاز",
   ].map(normaliseHeader),
 );
-// "tel" and "mail" are common word fragments ("Tel Aviv"), so they count only next to these.
-const WEAK_TOKENS = new Set(["tel", "mail"]);
+// "tel" and "mail" are common word fragments ("Tel Aviv"), and "cell" and "contact" are ordinary
+// words ("Cell Line", "Contact Type"), so they count only next to these ("Cell No", "Contact Number").
+const WEAK_TOKENS = new Set(["tel", "mail", "cell", "contact"]);
 const CONTACT_SUFFIX = new Set(["e", "number", "no", "nr", "work", "home", "office", "primary", "secondary", "personal"]);
+
+// A national or identity number: "National ID", "National Number", "الرقم القومي", "رقم الهوية".
+// Neither word alone is personal ("National Sales", "Campaign ID", "الهوية البصرية").
+const NATIONAL = new Set(["national", "قومي", "القومي", "هوية", "الهوية"].map(normaliseHeader));
+const NUMBER_WORDS = new Set(["id", "number", "no", "nr", "رقم", "الرقم"].map(normaliseHeader));
+const isIdentityNumber = (tokens: string[]) =>
+  tokens.some((t) => NATIONAL.has(t)) && tokens.some((t) => NUMBER_WORDS.has(t));
 
 const tokensOf = (h: string) => normaliseHeader(h).split(" ").filter((t) => t !== "");
 
@@ -104,6 +122,7 @@ function isPersonalHeader(rawHeader: string): boolean {
   const tokens = (outside === "" ? norm : outside).split(" ").filter((t) => t !== "");
   if (tokens.some((t) => METRIC_TOKENS.has(t))) return false;
   const isDigits = (t: string) => /^\d+$/.test(t);
+  if (isIdentityNumber(tokens)) return true;
   if (
     tokens.some(
       (t) =>
@@ -263,7 +282,12 @@ export function summariseTable(
     headers,
     ...table.rows
       .slice(0, PREVIEW_ROWS)
-      .map((r) => headers.map((_, c) => (masked.has(c) ? MASK : cell(r, c)))),
+      // A cell that is itself an email or phone number is hidden even in a column that is not masked
+      // (the value rules are linear, length-capped and leave dates and ordinary numbers alone).
+      .map((r) => headers.map((_, c) => {
+        const v = cell(r, c);
+        return masked.has(c) || isEmail(v) || isPhone(v) ? MASK : v;
+      })),
   ];
   return { summary: { rowCount: table.rows.length, columns }, preview };
 }
