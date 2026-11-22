@@ -64,8 +64,10 @@ Local email confirmations are **off** so sign-up works instantly. Production mus
 | `npm run e2e:confirm` | Email-confirmation e2e: restarts the local stack with confirmations **on**, runs `e2e/confirm/`, then restarts it with the committed config (confirmations off) |
 | `npm run check` | lint + typecheck + unit tests |
 | `npm run db:types` | Regenerate `src/lib/supabase/database.types.ts` from the local database |
+| `npm run worker:dev` | Run the Trigger.dev worker locally against your dev Trigger.dev project (`npx trigger.dev@latest dev`) |
+| `npm run job:local -- run <runId>` | Run a deliverable run (or `digest <digestId>`) in-process against the **local** Supabase; needs `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` from `npx supabase status`, and refuses any non-local URL |
 
-E2E tests run against a production build: Playwright runs `npm run build && npm run start` itself, because the dev server compiles on demand and made parallel specs flaky. The e2e app server is started with `WEBSITE_FETCH_ALLOW_HOSTS=127.0.0.1:3999` (the fixture site in `e2e/fixtures/site-server.mjs`, a second Playwright `webServer`). It is server-only, set only in `playwright.config.ts`, and ignored on Vercel; never set it on a production host. If you reuse a running server, start it with the same variable or `e2e/knowledge-website.spec.ts` will fail.
+E2E tests run against a production build: Playwright runs `npm run build && npm run start` itself, because the dev server compiles on demand and made parallel specs flaky. The e2e app server is started with `WEBSITE_FETCH_ALLOW_HOSTS=127.0.0.1:3999` (the fixture site in `e2e/fixtures/site-server.mjs`, a second Playwright `webServer`). It is server-only, set only in `playwright.config.ts`, and ignored on Vercel; never set it on a production host. If you reuse a running server, start it with the same variable or `e2e/knowledge-website.spec.ts` will fail. It also gets `AI_FAKE_TRANSPORT=1` (canned model output) and `JOBS_DISPATCH=off`: runs are not sent to Trigger.dev, and `e2e/runs.spec.ts` drives them with the local runner (`runLocalJob` in `e2e/helpers.ts`). Because `.env.local` may point at the hosted project, run e2e with the local values: `NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:55321 NEXT_PUBLIC_SUPABASE_ANON_KEY=<local anon key> NEXT_PUBLIC_SITE_URL=http://localhost:3000 npm run e2e`.
 
 To run against an already-running server, start one on http://localhost:3000 (for example `npm run build && npm run start`) before `npm run e2e`; it is reused unless `CI` is set. Stop any dev server on port 3000 first, or it will be reused instead.
 
@@ -90,7 +92,8 @@ supabase/
   migrations/             schema, access helpers, RLS policies, RPCs
   templates/              auth email templates (sign-up confirmation)
   tests/                  pgTAP tests
-scripts/                  e2e-confirm.mjs (confirmations-on e2e runner)
+scripts/                  e2e-confirm.mjs (confirmations-on e2e runner), run-local-job.ts (local worker)
+trigger.config.ts         Trigger.dev worker config
 src/
   proxy.ts                next-intl routing + Supabase session refresh
   i18n/                   routing, request config, navigation helpers
@@ -101,7 +104,11 @@ src/
   components/             ui (shadcn), app-shell, auth, agency, team,
                           clients, settings, theme and locale controls
   lib/                    supabase clients, auth, agency, team, clients,
-                          prefs, email, i18n helpers
+                          prefs, email, i18n helpers, ai (model calls),
+                          admin, runs, jobs (dispatch to the worker)
+  worker/                 background worker: core/ (run workflow, steps, plan,
+                          context, digests), store/ (service-role database
+                          access), tasks/ (Trigger.dev tasks), env.ts
 e2e/                      Playwright specs and helpers (confirm/: confirmations-on spec;
                           fixtures/: local site served for the website-reading spec)
 docs/superpowers/         design spec and implementation plans
@@ -114,7 +121,7 @@ docs/superpowers/         design spec and implementation plans
 3. Agency roles are exactly `owner`, `admin`, `strategist`, `viewer`; invitations can grant `admin`, `strategist` or `viewer` (never `owner`); only owners invite or manage admins; an agency always keeps at least one owner. Why: ownership can never be handed out by accident or lost.
 4. Invitations expire after 7 days, and accepting one requires a confirmed email equal to the invited email (case- and whitespace-insensitive). Why: a leaked link is useless to anyone else.
 5. RLS is enabled on every `public` table, `anon` has no table access, and tables changed by RPCs have no direct write policies. Why: the database enforces access even if app code has a bug.
-6. No service-role key in app code in this milestone; secrets stay server-only and only `NEXT_PUBLIC_*` values may reach the browser (BRD BR-04). Why: a leaked bundle must not grant database-wide power.
+6. No service-role key in web app code. `SUPABASE_SERVICE_ROLE_KEY` may be read only in `src/worker/env.ts` and `scripts/`. It is set only in the Trigger.dev environment (and locally for scripts), never on Vercel. Code in `src/app`, `src/components` and `src/lib` may import from `src/worker` only with `import type` (enforced by `tests/unit/service-key-boundary.test.ts`). Other secrets stay server-only and only `NEXT_PUBLIC_*` values may reach the browser (BRD BR-04). Why: a leaked bundle must not grant database-wide power.
 7. Platform admins get no access to agency client data; support access (`support_grants`) is read-only, time-limited (7 days at most) and revocable, with the table and RLS hook shipped now and the UI in milestone 7. Why: agency client data is confidential, even from us.
 8. Every user-visible string goes through next-intl, and `messages/en.json` and `messages/ar.json` have identical key sets. Why: no untranslated or missing text in either language.
 9. Styling uses logical direction utilities only (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`, `text-start`, `text-end`, `rounded-s`, `rounded-e`, `border-s`, `border-e`), never `ml-`, `mr-`, `pl-`, `pr-`, `left-`, `right-`, `text-left`, `text-right`, `rounded-l`, `rounded-r`, `border-l`, `border-r`. Why: physical classes break the RTL layout.
@@ -125,10 +132,18 @@ docs/superpowers/         design spec and implementation plans
 14. Server-side fetches of user-entered URLs go through `src/lib/website/guard.ts`; `WEBSITE_FETCH_ALLOW_HOSTS` is for e2e only and is ignored **only** when `VERCEL` is set, so it must never be set on any production host (self-hosted production included). Why: a URL field must not reach internal services.
 15. Model calls go only through `src/lib/ai/`; `OPENROUTER_API_KEY` is server-only and read only in `src/lib/ai/env.ts`; `AI_FAKE_TRANSPORT` is for e2e only and is ignored when `VERCEL` is set. Why: one audited path for AI cost and keys.
 16. Agents, prompt versions and AI call records are readable and writable only by platform admins (admin-only RPCs). Why: prompts are GrowPin's product and never reach agency browsers.
+17. Background work goes through `src/lib/jobs/dispatch.ts` to Trigger.dev tasks in `src/worker/tasks`. `JOBS_DISPATCH=off` is for e2e only and is ignored when `VERCEL` is set. The local runner refuses non-local databases. Why: runs survive a closed tab, and tests never reach production.
 
 ## Hosted setup (owner steps)
 
 - AI agents (M3a): set `OPENROUTER_API_KEY` on Vercel (use a key with a spending limit), then make yourself a platform admin in the Supabase SQL editor: `insert into platform_admins (user_id) select id from auth.users where email = '<your email>';`. The admin panel is at `/en/admin`.
+- Background worker (M3b: deliverable runs and AI file summaries):
+  1. Create a Trigger.dev project in an EU region, and put its project ref into `TRIGGER_PROJECT_REF` (in `.env.local`, for deploys).
+  2. In Trigger.dev **Prod**, set the environment variables `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `OPENROUTER_API_KEY`. The service-role key goes here and nowhere else (rule 6).
+  3. On Vercel, set `TRIGGER_SECRET_KEY` (the Prod secret key from Trigger.dev) and redeploy.
+  4. Deploy the worker with `npx trigger.dev@latest deploy --env prod`.
+  5. Push the migration with `npx supabase db push`.
+  Without `TRIGGER_SECRET_KEY`, runs stay "Queued" and file summaries stay "pending"; nothing else breaks.
 
 1. **Supabase project.** Create a project in an EU region (`eu-central-1`).
 2. **Push the schema.**
