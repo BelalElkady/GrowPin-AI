@@ -15,7 +15,9 @@
     "e2e": "playwright test",
     "e2e:confirm": "node scripts/e2e-confirm.mjs",
     "check": "npm run lint && npm run typecheck && npm run test",
-    "db:types": "supabase gen types typescript --local > src/lib/supabase/database.types.ts"
+    "db:types": "supabase gen types typescript --local > src/lib/supabase/database.types.ts",
+    "worker:dev": "npx trigger.dev@latest dev",
+    "job:local": "tsx scripts/run-local-job.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
