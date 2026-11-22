@@ -104,9 +104,9 @@ export async function advanceRun(deps: Deps, runId: string): Promise<AdvanceStat
       await store.updateRun(runId, { status: "waiting_for_input", questions: plan.questions });
     const w = await deps.waitForAnswers(runId);
     if (w === "pending") return WAITING;
-    if (w === "timeout") return end({ status: "cancelled", error_code: "no_answer" });
     if (!(await reread())) return DONE;
-    if (!run!.answers) return WAITING;
+    // A timeout only cancels when no answer was saved (the wake-up itself may have been lost).
+    if (!run!.answers) return w === "timeout" ? end({ status: "cancelled", error_code: "no_answer" }) : WAITING;
   }
   const ctx = context + answersBlock(run!);
 

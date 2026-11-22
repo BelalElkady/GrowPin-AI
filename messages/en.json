@@ -494,6 +494,119 @@
         "invalid_output": "The answer did not match the required format.",
         "bad_request": "The provider rejected the request (check the model ID)."
       }
+    },
+    "nav": {
+      "label": "Admin sections",
+      "agents": "Agents",
+      "deliverables": "Deliverables"
+    },
+    "deliverables": {
+      "title": "Deliverable types",
+      "intro": "Choose which specialists the Director must include for each deliverable, and which deliverables agencies can run.",
+      "active": "Available to agencies",
+      "coreAgents": "Core specialists",
+      "inactive": "inactive",
+      "save": "Save",
+      "saved": "Deliverable type saved."
+    }
+  },
+  "runs": {
+    "status": {
+      "draft": "Draft",
+      "queued": "Queued",
+      "running": "Running",
+      "waiting_for_input": "Waiting for input",
+      "needs_revision": "Needs revision",
+      "blocked": "Blocked",
+      "failed": "Failed",
+      "cancelled": "Cancelled",
+      "completed": "Completed"
+    },
+    "stepStatus": {
+      "queued": "Queued",
+      "running": "Running",
+      "completed": "Completed",
+      "failed": "Failed",
+      "incomplete": "Incomplete",
+      "skipped": "Skipped",
+      "blocked": "Blocked",
+      "cancelled": "Cancelled"
+    },
+    "verdict": {
+      "pass": "Pass",
+      "needs_revision": "Needs revision",
+      "blocked": "Blocked"
+    },
+    "languages": {
+      "en": "English",
+      "ar": "Arabic"
+    },
+    "agents": {
+      "strategy": "Strategy",
+      "paid_media": "Paid Media",
+      "crm_automation": "CRM & Automation",
+      "commercial": "Commercial",
+      "seo": "SEO",
+      "content_social": "Content & Social",
+      "b2b_sales": "B2B Sales",
+      "analytics": "Analytics",
+      "cro": "Conversion (CRO)",
+      "creative": "Creative"
+    },
+    "start": {
+      "open": "Run a deliverable",
+      "title": "Run a deliverable",
+      "description": "The AI team works in the background. You can close this tab; the run page shows its progress.",
+      "type": "Deliverable",
+      "language": "Output language",
+      "brief": "Brief",
+      "briefHint": "Goals, constraints, timing, anything the team should know.",
+      "requested": "Specialists to include (optional)",
+      "requestedHint": "The Director always includes the deliverable's core specialists and any you tick here.",
+      "submit": "Start run",
+      "starting": "Starting…"
+    },
+    "client": {
+      "title": "Runs",
+      "empty": "No runs yet."
+    },
+    "detail": {
+      "notFoundTitle": "Run not found",
+      "notFoundBody": "This run does not exist or you do not have access to it.",
+      "backToClients": "Back to clients",
+      "cost": "Cost so far: {cost}",
+      "queuedNote": "Waiting for a worker to pick this run up.",
+      "error": "Error: {code}",
+      "errors": {
+        "no_answer": "Cancelled: the questions were not answered within 7 days.",
+        "cost_ceiling": "Stopped: the run reached its cost limit.",
+        "invalid_plan": "Failed: the Director did not produce a valid plan after 3 attempts.",
+        "credits": "Failed: the AI provider account is out of credits.",
+        "not_configured": "Failed: the AI service is not configured.",
+        "upstream": "Failed: the AI provider did not respond in time."
+      },
+      "cancel": "Cancel run",
+      "brief": "Brief",
+      "questions": "Questions from the Director",
+      "submitAnswers": "Send answers",
+      "noAnswer": "Not answered",
+      "plan": "Plan",
+      "steps": {
+        "title": "Steps",
+        "plan": "Director: plan",
+        "consolidate": "Director: consolidation",
+        "qa": "QA review",
+        "consolidate_r1": "Director: revision",
+        "qa_r1": "QA review of the revision"
+      },
+      "noSteps": "No steps have run yet.",
+      "attempts": "{count, plural, one {# attempt} other {# attempts}}",
+      "tokens": "{in} in / {out} out tokens",
+      "output": "Output",
+      "qa": "QA review",
+      "revised": "after one automatic revision",
+      "result": "Result",
+      "data": "Structured data"
     }
   }
 }

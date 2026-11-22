@@ -123,6 +123,16 @@ describe("advanceRun", () => {
     expect(h.layers).toEqual([]);
   });
 
+  it("continues instead of cancelling when the wait times out but the answers were saved", async () => {
+    const h = harness({ replies: { director_plan: okJson({ ...GOOD_PLAN, questions: ["Q?"] }) } });
+    h.deps.waitForAnswers = async () => {
+      h.f.answer("run-1", ["Saved, but the wake-up was lost"]);
+      return "timeout";
+    };
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "done" });
+    expect(h.run().status).toBe("completed");
+  });
+
   it("fails with invalid_plan after three bad plans and runs no specialist", async () => {
     const bad = okJson({ ...GOOD_PLAN, steps: [step("growth_hacker")] });
     const h = harness({ replies: { director_plan: bad } });

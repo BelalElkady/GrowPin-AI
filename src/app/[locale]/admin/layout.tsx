@@ -27,6 +27,14 @@ export default async function AdminLayout({
           <Link href="/admin" className="font-bold">
             {t("title")}
           </Link>
+          <nav className="flex items-center gap-3 text-sm" aria-label={t("nav.label")}>
+            <Link href="/admin" data-testid="admin-nav-agents" className="underline-offset-4 hover:underline">
+              {t("nav.agents")}
+            </Link>
+            <Link href="/admin/deliverables" data-testid="admin-nav-deliverables" className="underline-offset-4 hover:underline">
+              {t("nav.deliverables")}
+            </Link>
+          </nav>
           <Link
             href="/app"
             className="text-sm text-muted-foreground underline underline-offset-4"

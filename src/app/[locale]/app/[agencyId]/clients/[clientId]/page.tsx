@@ -8,6 +8,9 @@ import { GapsCard } from "@/components/knowledge/gaps-card";
 import { ProfileForm } from "@/components/knowledge/profile-form";
 import { WebsitePanel } from "@/components/knowledge/website-panel";
 import { Panel } from "@/components/clients/panel";
+import { RunStatusBadge } from "@/components/runs/run-status-badge";
+import { StartRunDialog } from "@/components/runs/start-run-dialog";
+import { Link } from "@/i18n/navigation";
 import { WebsiteLink } from "@/components/clients/website-link";
 import { canWrite, isManager } from "@/lib/agency/permissions";
 import { getMembership } from "@/lib/agency/queries";
@@ -16,6 +19,7 @@ import { resolveLocale } from "@/lib/auth/resolve-locale";
 import { getClient } from "@/lib/clients/queries";
 import { computeGaps } from "@/lib/knowledge/gaps";
 import { getClientKnowledge } from "@/lib/knowledge/queries";
+import { listClientRuns, listDeliverableTypes } from "@/lib/runs/queries";
 
 // A website read can take up to about 30 s; the platform default would cut the action short.
 export const maxDuration = 60;
@@ -34,12 +38,19 @@ export default async function ClientPage({
   );
   const membership = await getMembership(agencyId);
   if (!membership) return null;
-  const [t, tk, client, knowledge] = await Promise.all([
+  const [t, tk, tr, client, knowledge, runs, types] = await Promise.all([
     getTranslations("clients"),
     getTranslations("knowledge"),
+    getTranslations("runs"),
     getClient(clientId),
     getClientKnowledge(clientId),
+    listClientRuns(clientId),
+    listDeliverableTypes(),
   ]);
+  const typeName = (key: string) => {
+    const d = types.find((x) => x.key === key);
+    return d ? (locale === "ar" ? d.nameAr : d.nameEn) : key;
+  };
 
   // A client of another agency is treated as not found.
   if (!client || client.agencyId !== agencyId)
@@ -75,6 +86,10 @@ export default async function ClientPage({
             <WebsiteLink website={client.website} />
           </div>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+        {canWrite(membership.role) && types.length > 0 && (
+          <StartRunDialog agencyId={agencyId} clientId={client.id} types={types} />
+        )}
         {manager && (
           <AssignMembersDialog
             clientId={client.id}
@@ -82,7 +97,33 @@ export default async function ClientPage({
             assigned={client.members.map((m) => m.userId)}
           />
         )}
+        </div>
       </div>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">{tr("client.title")}</h2>
+        {runs.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{tr("client.empty")}</p>
+        ) : (
+          <ul className="flex flex-col gap-2" data-testid="client-runs">
+            {runs.map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3">
+                <Link
+                  href={`/app/${agencyId}/runs/${r.id}`}
+                  data-testid={`run-link-${r.id}`}
+                  className="text-sm font-medium underline-offset-4 hover:underline"
+                >
+                  {typeName(r.typeKey)}
+                </Link>
+                <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <RunStatusBadge status={r.status} />
+                  {new Date(r.createdAt).toISOString().slice(0, 10)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">{t("members")}</h2>

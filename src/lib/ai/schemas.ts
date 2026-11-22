@@ -150,6 +150,19 @@ export function jsonSchemaFor(kind: AgentKind): { name: string; schema: object }
   };
 }
 
+const FAKE_SPECIALISTS = [
+  "strategy",
+  "paid_media",
+  "crm_automation",
+  "commercial",
+  "seo",
+  "content_social",
+  "b2b_sales",
+  "analytics",
+  "cro",
+  "creative",
+];
+
 const EMPTY_DATA = { metrics: [], charts: [], roadmap: [], calendar: [], risks: [], assumptions: [], data_gaps: [] };
 
 // Small valid output per kind. The literal FAKE-MODEL-OUTPUT lets e2e find it.
@@ -161,7 +174,8 @@ export function cannedOutput(kind: AgentKind): unknown {
         gaps: [],
         assumptions: [],
         questions: [],
-        steps: [{ agent: "strategy", task: "Plan the strategy", depends_on: [], rationale: "Core agent" }],
+        // Every specialist, independent, so the plan validates for every deliverable type.
+        steps: FAKE_SPECIALISTS.map((agent) => ({ agent, task: `Cover ${agent}`, depends_on: [], rationale: "Fake plan" })),
         omissions: [],
       };
     case "qa":

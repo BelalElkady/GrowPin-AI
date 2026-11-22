@@ -28,14 +28,18 @@ export const httpTransport: Transport = async (body, { apiKey, signal }) => {
   return { status: res.status, json };
 };
 
+// E2E only: canned valid output per kind. A planner whose input contains ASK-QUESTION also asks
+// one clarification question, so e2e can exercise the waiting state.
 export const fakeTransport: Transport = async (body) => {
-  const name =
-    (body as { response_format?: { json_schema?: { name?: string } } }).response_format?.json_schema
-      ?.name ?? "";
+  const b = body as { response_format?: { json_schema?: { name?: string } }; messages?: { content?: string }[] };
+  const kind = kindFromSchemaName(b.response_format?.json_schema?.name ?? "");
+  let out: unknown = kind ? cannedOutput(kind) : {};
+  if (kind === "planner" && b.messages?.some((m) => m.content?.includes("ASK-QUESTION")))
+    out = { ...(out as object), questions: ["FAKE-QUESTION: What is the monthly budget?"] };
   return {
     status: 200,
     json: {
-      choices: [{ message: { content: JSON.stringify(kindFromSchemaName(name) ? cannedOutput(kindFromSchemaName(name)!) : {}) }, finish_reason: "stop" }],
+      choices: [{ message: { content: JSON.stringify(out) }, finish_reason: "stop" }],
       usage: { prompt_tokens: 100, completion_tokens: 50, cost: 0.0001 },
     },
   };

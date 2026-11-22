@@ -1,3 +1,4 @@
+import { execFileSync, execSync } from "node:child_process";
 import { expect, type Page } from "@playwright/test";
 
 export function uniqueEmail(prefix: string): string {
@@ -89,10 +90,33 @@ export async function createClient(
 
 // Test only: makes an existing user a platform admin on the LOCAL stack (the local Postgres container), as the service role has no grant on platform_admins. Never imported by src/.
 export async function grantPlatformAdmin(email: string): Promise<void> {
-  const { execFileSync } = await import("node:child_process");
   if (!/^[a-z0-9._-]+@example\.com$/.test(email)) throw new Error("refusing a non-test email");
   const sql = `insert into public.platform_admins (user_id) select id from auth.users where email = '${email}'`;
   execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-c", sql], {
     encoding: "utf8",
   });
+}
+
+let localServiceKey: string | null = null;
+
+// Test only: runs a job with the local runner (scripts/run-local-job.ts) against the LOCAL stack
+// and the fake model, and returns the state it printed ("done", "waiting", ...).
+export function runLocalJob(kind: "run" | "digest", id: string): string {
+  if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("bad id");
+  if (!localServiceKey) {
+    const status = execSync("npx supabase status -o env", { encoding: "utf8" });
+    localServiceKey = /^SERVICE_ROLE_KEY="?([^"\r\n]+)"?/m.exec(status)?.[1] ?? null;
+    if (!localServiceKey) throw new Error("no local service role key");
+  }
+  const out = execFileSync(process.execPath, ["node_modules/tsx/dist/cli.mjs", "scripts/run-local-job.ts", kind, id], {
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      SUPABASE_URL: "http://127.0.0.1:55321",
+      SUPABASE_SERVICE_ROLE_KEY: localServiceKey,
+      AI_FAKE_TRANSPORT: "1",
+      VERCEL: "",
+    },
+  });
+  return out.trim().split("\n").pop()!.trim();
 }

@@ -176,3 +176,31 @@ export async function testAgentAction(
     data: { outcome, text, parsed, issues, usage, latencyMs: result.latencyMs, model: agent.data.model },
   };
 }
+
+export async function updateDeliverableTypeAction(
+  rawLocale: Locale,
+  key: string,
+  coreAgents: unknown,
+  active: unknown,
+): Promise<ActionResult> {
+  const locale = resolveLocale(rawLocale);
+  if (
+    typeof key !== "string" ||
+    !KEY.test(key) ||
+    !Array.isArray(coreAgents) ||
+    coreAgents.length > 10 ||
+    !coreAgents.every((a) => typeof a === "string" && KEY.test(a)) ||
+    typeof active !== "boolean"
+  )
+    return { ok: false, error: "invalid_input" };
+  const supabase = await session();
+  if (!supabase) return { ok: false, error: "not_authenticated" };
+  const { error } = await supabase.rpc("admin_update_deliverable_type", {
+    _key: key,
+    _core_agents: coreAgents as string[],
+    _active: active,
+  });
+  if (error) return { ok: false, error: toErrorCode(error) };
+  revalidatePath(`/${locale}/admin/deliverables`);
+  return { ok: true, data: undefined };
+}

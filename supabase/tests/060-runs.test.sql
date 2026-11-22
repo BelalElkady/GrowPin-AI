@@ -63,7 +63,8 @@ select throws_ok($$ select * from private.run_waits $$, '42501', null, 'authenti
 select tests.clear_authentication();
 
 create temp table rx as
-  select (select id from runs where type_key = 'lead_gen_90') as run1, (select id from runs where type_key = 'paid_ads') as run2;
+  select (select id from runs where client_id = '00000000-0000-0000-0000-0000000ca001' and type_key = 'lead_gen_90') as run1,
+         (select id from runs where client_id = '00000000-0000-0000-0000-0000000ca001' and type_key = 'paid_ads') as run2;
 grant select on rx to authenticated, service_role;
 
 select tests.authenticate_as(viewer_a) from fx;
@@ -98,67 +99,67 @@ select results_eq($$ select status::text, attempt, claimed from worker_claim_ste
   $$ values ('running'::text, 1, true) $$, 'first claim runs attempt 1');
 select results_eq($$ select status::text, attempt, claimed from worker_claim_step((select run1 from rx), 'plan', 'director_plan', '{}', null) $$,
   $$ values ('running'::text, 1, false) $$, 'a running step is not claimed again');
-select lives_ok($$ select worker_finish_step((select id from run_steps where step_key = 'plan'), 'incomplete', null, null, 'invalid_output',
+select lives_ok($$ select worker_finish_step((select id from run_steps where run_id = (select run1 from rx) and step_key = 'plan'), 'incomplete', null, null, 'invalid_output',
   'director_plan', 1, 'm/x', 10, 5, 0.01, 100, 'invalid_output') $$, 'finish attempt 1 as incomplete');
 select results_eq($$ select status::text, attempt from worker_claim_step((select run1 from rx), 'plan', 'director_plan', '{}', null) $$,
   $$ values ('running'::text, 2) $$, 'an incomplete step is claimed again as attempt 2');
-select lives_ok($$ select worker_finish_step((select id from run_steps where step_key = 'plan'), 'failed', null, null, 'upstream',
+select lives_ok($$ select worker_finish_step((select id from run_steps where run_id = (select run1 from rx) and step_key = 'plan'), 'failed', null, null, 'upstream',
   'director_plan', 1, 'm/x', 10, 5, 0.01, 100, 'upstream') $$, 'finish attempt 2 as failed with a retryable error');
 select results_eq($$ select status::text, attempt from worker_claim_step((select run1 from rx), 'plan', 'director_plan', '{}', null) $$,
   $$ values ('running'::text, 3) $$, 'a retryable failure is claimed again as attempt 3');
-select lives_ok($$ select worker_finish_step((select id from run_steps where step_key = 'plan'), 'incomplete', null, null, 'truncated',
+select lives_ok($$ select worker_finish_step((select id from run_steps where run_id = (select run1 from rx) and step_key = 'plan'), 'incomplete', null, null, 'truncated',
   'director_plan', 1, 'm/x', 10, 5, 0.01, 100, 'truncated') $$, 'finish attempt 3 as incomplete');
 select results_eq($$ select status::text, attempt from worker_claim_step((select run1 from rx), 'plan', 'director_plan', '{}', null) $$,
   $$ values ('incomplete'::text, 3) $$, 'after three attempts the claim returns the step unchanged');
-select results_eq($$ select data from run_steps where step_key = 'plan' $$, $$ values (null::jsonb) $$, 'no data stored for failed attempts without data');
+select results_eq($$ select data from run_steps where run_id = (select run1 from rx) and step_key = 'plan' $$, $$ values (null::jsonb) $$, 'no data stored for failed attempts without data');
 select tests.clear_authentication();
 -- A worker that died mid-attempt: the stale running step is taken over, or timed out at attempt 3.
 select tests.authenticate_service();
 select results_eq($$ select status::text, attempt, claimed from worker_claim_step((select run1 from rx), 'spec:analytics', 'analytics', '{}', null) $$,
   $$ values ('running'::text, 1, true) $$, 'claim spec:analytics');
 select tests.clear_authentication();
-update run_steps set started_at = now() - interval '11 minutes' where step_key = 'spec:analytics';
+update run_steps set started_at = now() - interval '11 minutes' where run_id = (select run1 from rx) and step_key = 'spec:analytics';
 select tests.authenticate_service();
 select results_eq($$ select status::text, attempt, claimed from worker_claim_step((select run1 from rx), 'spec:analytics', 'analytics', '{}', null) $$,
   $$ values ('running'::text, 2, true) $$, 'a stale running step is taken over as the next attempt');
 select tests.clear_authentication();
-update run_steps set started_at = now() - interval '11 minutes', attempt = 3 where step_key = 'spec:analytics';
+update run_steps set started_at = now() - interval '11 minutes', attempt = 3 where run_id = (select run1 from rx) and step_key = 'spec:analytics';
 select tests.authenticate_service();
 select results_eq($$ select status::text, attempt, claimed from worker_claim_step((select run1 from rx), 'spec:analytics', 'analytics', '{}', null) $$,
   $$ values ('failed'::text, 3, false) $$, 'a stale third attempt fails with timeout');
-select results_eq($$ select error_code from run_steps where step_key = 'spec:analytics' $$, $$ values ('timeout'::text) $$, 'timeout recorded');
-select results_eq($$ select tokens_in, tokens_out, cost_usd from run_steps where step_key = 'plan' $$,
+select results_eq($$ select error_code from run_steps where run_id = (select run1 from rx) and step_key = 'spec:analytics' $$, $$ values ('timeout'::text) $$, 'timeout recorded');
+select results_eq($$ select tokens_in, tokens_out, cost_usd from run_steps where run_id = (select run1 from rx) and step_key = 'plan' $$,
   $$ values (30, 15, 0.03::numeric) $$, 'step adds tokens and cost across attempts');
 select results_eq($$ select count(*)::int, count(*) filter (where purpose = 'run_step' and step_id is not null and agency_id is not null)::int
   from ai_calls where run_id = (select run1 from rx) $$, $$ values (3, 3) $$, 'one ai_call per finish, linked to run, step and agency');
 
 select results_eq($$ select status::text, attempt from worker_claim_step((select run1 from rx), 'spec:strategy', 'strategy', '{}', 'Do strategy') $$,
   $$ values ('running'::text, 1) $$, 'a specialist step is created on claim');
-select results_eq($$ select task, agent_key from run_steps where step_key = 'spec:strategy' $$, $$ values ('Do strategy'::text, 'strategy'::text) $$, 'claim stores task and agent');
-select lives_ok($$ select worker_finish_step((select id from run_steps where step_key = 'spec:strategy'), 'failed', null, null, 'credits',
+select results_eq($$ select task, agent_key from run_steps where run_id = (select run1 from rx) and step_key = 'spec:strategy' $$, $$ values ('Do strategy'::text, 'strategy'::text) $$, 'claim stores task and agent');
+select lives_ok($$ select worker_finish_step((select id from run_steps where run_id = (select run1 from rx) and step_key = 'spec:strategy'), 'failed', null, null, 'credits',
   'strategy', 1, 'm/x', 1, 1, 0.001, 10, 'credits') $$, 'finish a step failed with a final error');
 select results_eq($$ select status::text, attempt from worker_claim_step((select run1 from rx), 'spec:strategy', 'strategy', '{}', 'Do strategy') $$,
   $$ values ('failed'::text, 1) $$, 'a step failed with a final error is not claimed again');
 
 select results_eq($$ select status::text, attempt from worker_claim_step((select run1 from rx), 'spec:seo', 'seo', '{}', 'Do seo') $$,
   $$ values ('running'::text, 1) $$, 'claim spec:seo');
-select throws_ok($$ select worker_finish_step((select id from run_steps where step_key = 'spec:seo'), 'completed', 'n', '{}', null,
+select throws_ok($$ select worker_finish_step((select id from run_steps where run_id = (select run1 from rx) and step_key = 'spec:seo'), 'completed', 'n', '{}', null,
   'seo', 1, 'm/x', 1, 1, 0.001, 10, 'BAD OUTCOME') $$, 'P0001', 'GP:invalid_input', 'a finish whose ai_call is invalid raises');
-select results_eq($$ select status::text from run_steps where step_key = 'spec:seo' $$, $$ values ('running'::text) $$, 'and leaves the step untouched (atomic)');
+select results_eq($$ select status::text from run_steps where run_id = (select run1 from rx) and step_key = 'spec:seo' $$, $$ values ('running'::text) $$, 'and leaves the step untouched (atomic)');
 select results_eq($$ select count(*)::int from ai_calls where run_id = (select run1 from rx) $$, $$ values (4) $$, 'and writes no ai_call');
-select lives_ok($$ select worker_finish_step((select id from run_steps where step_key = 'spec:seo'), 'completed', 'Narr', '{"a":1}', null,
+select lives_ok($$ select worker_finish_step((select id from run_steps where run_id = (select run1 from rx) and step_key = 'spec:seo'), 'completed', 'Narr', '{"a":1}', null,
   'seo', 2, 'm/x', 7, 8, 0.002, 10, 'ok') $$, 'finish spec:seo completed');
-select results_eq($$ select status::text, narrative, data, prompt_version, model, finished_at is not null from run_steps where step_key = 'spec:seo' $$,
+select results_eq($$ select status::text, narrative, data, prompt_version, model, finished_at is not null from run_steps where run_id = (select run1 from rx) and step_key = 'spec:seo' $$,
   $$ values ('completed'::text, 'Narr'::text, '{"a":1}'::jsonb, 2, 'm/x'::text, true) $$, 'completed step stores output and version');
 select results_eq($$ select status::text, attempt from worker_claim_step((select run1 from rx), 'spec:seo', 'seo', '{}', 'Do seo') $$,
   $$ values ('completed'::text, 1) $$, 'a completed step is returned unchanged');
-select throws_ok($$ select worker_finish_step((select id from run_steps where step_key = 'spec:seo'), 'completed', 'Again', '{}', null,
+select throws_ok($$ select worker_finish_step((select id from run_steps where run_id = (select run1 from rx) and step_key = 'spec:seo'), 'completed', 'Again', '{}', null,
   'seo', 2, 'm/x', 1, 1, 0.001, 10, 'ok') $$, 'P0001', 'GP:invalid_input', 'a completed step cannot be finished again');
-select results_eq($$ select narrative from run_steps where step_key = 'spec:seo' $$, $$ values ('Narr'::text) $$, 'the stored output is kept');
+select results_eq($$ select narrative from run_steps where run_id = (select run1 from rx) and step_key = 'spec:seo' $$, $$ values ('Narr'::text) $$, 'the stored output is kept');
 select results_eq($$ select status::text from worker_claim_step((select run1 from rx), 'spec:cro', 'cro', '{}', 'Do cro') $$, $$ values ('running'::text) $$, 'claim spec:cro');
-select lives_ok($$ select worker_finish_step((select id from run_steps where step_key = 'spec:cro'), 'failed', null, null, 'cost_ceiling',
+select lives_ok($$ select worker_finish_step((select id from run_steps where run_id = (select run1 from rx) and step_key = 'spec:cro'), 'failed', null, null, 'cost_ceiling',
   'cro', null, null, 0, 0, 0, 0, 'cost_ceiling') $$, 'finishing without a model call');
-select results_eq($$ select status::text, error_code from run_steps where step_key = 'spec:cro' $$, $$ values ('failed'::text, 'cost_ceiling'::text) $$, 'step failed with cost_ceiling');
+select results_eq($$ select status::text, error_code from run_steps where run_id = (select run1 from rx) and step_key = 'spec:cro' $$, $$ values ('failed'::text, 'cost_ceiling'::text) $$, 'step failed with cost_ceiling');
 select results_eq($$ select count(*)::int from ai_calls where run_id = (select run1 from rx) $$, $$ values (5) $$, 'a finish without a model writes no ai_call');
 
 -- Worker: run updates -------------------------------------------------------
@@ -198,9 +199,9 @@ select results_eq($$ select status::text, finished_at is not null from runs wher
 select throws_ok($$ select cancel_run((select run1 from rx)) $$, 'P0001', 'GP:invalid_input', 'a cancelled run cannot be cancelled again');
 select tests.clear_authentication();
 select tests.authenticate_service();
-select lives_ok($$ select worker_finish_step((select id from run_steps where step_key = 'consolidate'), 'completed', 'late', '{}', null,
+select lives_ok($$ select worker_finish_step((select id from run_steps where run_id = (select run1 from rx) and step_key = 'consolidate'), 'completed', 'late', '{}', null,
   'director_consolidate', 1, 'm/x', 2, 2, 0.004, 10, 'ok') $$, 'an in-flight call finishing after a cancel is still billed');
-select results_eq($$ select status::text, narrative, cost_usd from run_steps where step_key = 'consolidate' $$,
+select results_eq($$ select status::text, narrative, cost_usd from run_steps where run_id = (select run1 from rx) and step_key = 'consolidate' $$,
   $$ values ('cancelled'::text, null::text, 0.004::numeric) $$, 'the cancelled step keeps its status but records the cost');
 select throws_ok($$ select * from worker_claim_step((select run1 from rx), 'qa', 'qa_reviewer', '{}', null) $$, 'P0001', 'GP:invalid_input', 'no claim on a cancelled run');
 select tests.clear_authentication();
@@ -210,7 +211,7 @@ select isnt_empty($$ select 1 from audit_events where action = 'run.cancelled' $
 select tests.authenticate_as(strat_a1) from fx;
 select start_run((select client_a1 from fx), 'custom', 'en', 'Ask', '{}');
 select tests.clear_authentication();
-create temp table wx as select id as run3 from runs where type_key = 'custom';
+create temp table wx as select id as run3 from runs where client_id = '00000000-0000-0000-0000-0000000ca001' and type_key = 'custom';
 grant select on wx to authenticated, service_role;
 select tests.authenticate_service();
 select lives_ok($$ select worker_update_run((select run3 from wx), '{"status":"waiting_for_input","questions":["Budget?"]}') $$, 'worker sets waiting_for_input');
