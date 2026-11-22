@@ -403,6 +403,13 @@
         "timeout": "The website took too long to respond.",
         "no_text": "We could not find any text on this website."
       }
+    },
+    "digest": {
+      "pending": "AI summary pending",
+      "ok": "AI summary ready",
+      "failed": "AI summary failed",
+      "retry": "Retry AI summary",
+      "request": "Create AI summary"
     }
   },
   "admin": {

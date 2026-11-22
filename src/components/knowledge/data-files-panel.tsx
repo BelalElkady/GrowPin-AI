@@ -2,6 +2,7 @@
 
 import { useFormatter, useTranslations } from "next-intl";
 import { DeleteFileButton } from "@/components/knowledge/delete-file-button";
+import { DigestChip } from "@/components/knowledge/digest-chip";
 import { UploadButton } from "@/components/knowledge/upload-button";
 import { DATA_KINDS, parseErrorKey } from "@/lib/files/constants";
 import { formatSize } from "@/lib/files/format-size";
@@ -95,6 +96,15 @@ export function DataFilesPanel({
                     >
                       {t("dataFiles.stale")}
                     </span>
+                  )}
+                  {f.status === "parsed" && (
+                    <DigestChip
+                      kind="data"
+                      id={f.id}
+                      status={f.digest}
+                      canEdit={canEdit}
+                      testId={`data-digest-${f.fileName}`}
+                    />
                   )}
                 </div>
                 {canEdit && (

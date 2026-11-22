@@ -21,7 +21,11 @@ export type DocumentItem = {
   createdAt: string;
   // Still pending long after upload: probably stuck, so the panel offers a retry hint.
   stale: boolean;
+  digest: DigestStatus;
 };
+
+// The AI digest of a parsed file; null when none was requested.
+export type DigestStatus = "pending" | "ok" | "failed" | null;
 
 export type DataFileItem = {
   id: string;
@@ -37,6 +41,7 @@ export type DataFileItem = {
   preview: string[][] | null;
   createdAt: string;
   stale: boolean;
+  digest: DigestStatus;
 };
 
 export type WebsiteItem = {
@@ -156,7 +161,7 @@ export async function getClientKnowledge(clientId: string): Promise<{
     .filter((r) => r.source === "from_website")
     .map((r) => asRef(r.source_ref)?.snapshot_id)
     .filter((v): v is string => typeof v === "string" && isUuid(v));
-  const [docs, files, latestSnap, okSnaps, citedSnaps] = await Promise.all([
+  const [docs, files, latestSnap, okSnaps, citedSnaps, digestRows] = await Promise.all([
     supabase
       .from("client_documents")
       .select(
@@ -195,7 +200,12 @@ export async function getClientKnowledge(clientId: string): Promise<{
           .eq("client_id", clientId)
           .in("id", citedIds)
       : Promise.resolve({ data: [] as { id: string; url: string; fetched_at: string }[] }),
+    supabase.from("digests").select("document_id, data_file_id, status").eq("client_id", clientId),
   ]);
+  const digestOf = (key: "document_id" | "data_file_id", id: string): DigestStatus => {
+    const st = (digestRows.data ?? []).find((g) => g[key] === id)?.status;
+    return st === "ok" || st === "failed" || st === "pending" ? st : null;
+  };
   const latest = (latestSnap.data ?? [])[0];
   const snapshots = [...(okSnaps.data ?? [])];
   for (const c of citedSnaps.data ?? [])
@@ -223,6 +233,7 @@ export async function getClientKnowledge(clientId: string): Promise<{
         pageCount: d.page_count,
         createdAt: d.created_at,
         stale: isStale(d.parse_status, d.created_at),
+        digest: digestOf("document_id", d.id),
       }),
     ),
     dataFiles: (files.data ?? []).map(
@@ -240,6 +251,7 @@ export async function getClientKnowledge(clientId: string): Promise<{
         preview: asPreview(f.parsed_preview),
         createdAt: f.created_at,
         stale: isStale(f.parse_status, f.created_at),
+        digest: digestOf("data_file_id", f.id),
       }),
     ),
     facts: rows.map((r) => ({

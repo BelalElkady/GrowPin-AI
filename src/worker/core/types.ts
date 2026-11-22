@@ -81,7 +81,8 @@ export type DigestSource = {
 };
 
 export type DigestRecord = {
-  status: "ok" | "failed";
+  /** "pending" logs a failed attempt that the host will retry. */
+  status: "ok" | "failed" | "pending";
   facts: DigestFact[] | null;
   language: OutputLanguage | null;
   model: string | null;

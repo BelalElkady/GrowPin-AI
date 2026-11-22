@@ -5,6 +5,7 @@ import type { Locale } from "@/i18n/routing";
 import { isUuid } from "@/lib/agency/queries";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
 import { type ActionResult, toErrorCode } from "@/lib/errors";
+import { dispatchDigest } from "@/lib/jobs/dispatch";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { DATA_KINDS } from "./constants";
 import { type UploadKind, classifyUpload } from "./limits";
@@ -35,6 +36,20 @@ async function discardUnregistered(supabase: Supabase, path: string) {
   if (d.error || f.error) return;
   if ((d.data?.length ?? 0) + (f.data?.length ?? 0) > 0) return;
   await supabase.storage.from(BUCKET).remove([path]);
+}
+
+// Queues an AI digest of a parsed file. Never fails the upload: a digest that cannot be
+// requested or dispatched stays pending (or absent) and can be retried from the file list.
+async function queueDigest(supabase: Supabase, kind: "document" | "data_file", id: string) {
+  try {
+    const { data: digestId, error } = await supabase.rpc("request_digest", { _kind: kind, _id: id });
+    if (error || !digestId) return { ok: false as const, error: toErrorCode(error) };
+    const sent = await dispatchDigest(digestId);
+    if (!sent.ok) console.error("digest dispatch failed", sent.error);
+    return { ok: true as const };
+  } catch {
+    return { ok: false as const, error: "unknown" as const };
+  }
 }
 
 // A failed download (or a throw while reading it) gives null, which processes as corrupt.
@@ -106,7 +121,7 @@ export async function processDocumentAction(
       _error: outcome.code,
     });
     if (res.error) return { ok: false, error: toErrorCode(res.error) };
-  }
+  } else await queueDigest(supabase, "document", id);
   revalidatePath(`/${locale}/app`, "layout");
   return { ok: true, data: { id } };
 }
@@ -180,7 +195,7 @@ export async function processDataFileAction(
       _error: outcome.code,
     });
     if (res.error) return { ok: false, error: toErrorCode(res.error) };
-  }
+  } else await queueDigest(supabase, "data_file", id);
   revalidatePath(`/${locale}/app`, "layout");
   return { ok: true, data: { id } };
 }
@@ -204,6 +219,23 @@ export async function deleteFileAction(
   const removed = await supabase.storage.from(BUCKET).remove([path]);
   // The row is gone either way; a leftover object is reported, not hidden.
   if (removed.error) console.error("client file object not removed", path);
+  revalidatePath(`/${locale}/app`, "layout");
+  return { ok: true, data: undefined };
+}
+
+export async function retryDigestAction(
+  rawLocale: Locale,
+  kind: "document" | "data",
+  id: string,
+): Promise<ActionResult> {
+  const locale = resolveLocale(rawLocale);
+  if (!isUuid(id) || (kind !== "document" && kind !== "data"))
+    return { ok: false, error: "invalid_input" };
+  const supabase = await createSupabaseServerClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return { ok: false, error: "not_authenticated" };
+  const res = await queueDigest(supabase, kind === "document" ? "document" : "data_file", id);
+  if (!res.ok) return res;
   revalidatePath(`/${locale}/app`, "layout");
   return { ok: true, data: undefined };
 }

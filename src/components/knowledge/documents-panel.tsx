@@ -2,6 +2,7 @@
 
 import { useFormatter, useTranslations } from "next-intl";
 import { DeleteFileButton } from "@/components/knowledge/delete-file-button";
+import { DigestChip } from "@/components/knowledge/digest-chip";
 import { UploadButton } from "@/components/knowledge/upload-button";
 import { parseErrorKey } from "@/lib/files/constants";
 import { formatSize } from "@/lib/files/format-size";
@@ -65,6 +66,15 @@ export function DocumentsPanel({
                   >
                     {t("documents.stale")}
                   </span>
+                )}
+                {d.status === "parsed" && (
+                  <DigestChip
+                    kind="document"
+                    id={d.id}
+                    status={d.digest}
+                    canEdit={canEdit}
+                    testId={`doc-digest-${d.fileName}`}
+                  />
                 )}
               </div>
               {canEdit && (
