@@ -4,7 +4,7 @@
 create type public.agent_kind as enum ('planner', 'specialist', 'consolidator', 'qa', 'digest');
 
 create table public.agents (
-  key text primary key check (key ~ '^[a-z_]{1,40}$'),
+  key text primary key check (key ~ '^[a-z][a-z0-9_]{0,39}$'),
   kind public.agent_kind not null,
   name_en text not null,
   name_ar text not null,

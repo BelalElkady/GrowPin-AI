@@ -1,5 +1,17 @@
 begin;
-select plan(30);
+select plan(36);
+
+-- Seeded registry (as postgres, before fixtures add test agents) -----------------
+select results_eq($$ select count(*)::int from agents $$, $$ values (14) $$, 'seeded 14 agents');
+select results_eq($$ select kind::text, count(*)::int from agents group by kind order by kind::text $$,
+  $$ values ('consolidator', 1), ('digest', 1), ('planner', 1), ('qa', 1), ('specialist', 10) $$, 'kinds');
+select set_eq($$ select key from agents $$, $$ values ('director_plan'), ('director_consolidate'), ('qa_reviewer'), ('digest'),
+  ('strategy'), ('paid_media'), ('crm_automation'), ('commercial'), ('seo'), ('content_social'), ('b2b_sales'),
+  ('analytics'), ('cro'), ('creative') $$, 'exact key set');
+select is_empty($$ select key from agents a where active_version is null or not exists
+  (select 1 from prompt_versions p where p.agent_key = a.key and p.version = a.active_version) $$, 'every agent has its active version');
+select is_empty($$ select key from agents where name_ar = name_en or name_ar !~ '[؀-ۿ]' $$, 'Arabic names are Arabic');
+select is_empty($$ select agent_key from prompt_versions where length(body) < 1500 $$, 'prompts are substantial');
 
 create temp table fx as select
   tests.create_user('admin@x.com') as admin,
