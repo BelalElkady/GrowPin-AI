@@ -49,7 +49,11 @@ export default async function AgentPage({
           active: agent.active,
         }}
       />
-      <PromptEditor agentKey={agent.key} initialBody={active?.body ?? ""} />
+      <PromptEditor
+        key={agent.active_version ?? 0}
+        agentKey={agent.key}
+        initialBody={active?.body ?? ""}
+      />
       <TestPanel
         agentKey={agent.key}
         versions={versions.map((v) => v.version)}

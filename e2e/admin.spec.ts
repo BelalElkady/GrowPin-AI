@@ -54,6 +54,8 @@ test("an admin saves and activates a new prompt version, then rolls back to vers
   await expect(rows).toHaveCount(before + 1);
   await page.getByTestId("version-activate-1").click();
   await expect(page.getByTestId("version-active-1")).toBeVisible();
+  // The editor follows the rollback: it no longer shows the edited text.
+  await expect(page.getByTestId("prompt-body")).not.toHaveValue("Edited CRO prompt body for the e2e test.");
   await expect(rows).toHaveCount(before + 1);
 });
 

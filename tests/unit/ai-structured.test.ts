@@ -64,4 +64,26 @@ describe("structured output", () => {
     const content = (res.json as { choices: { message: { content: string } }[] }).choices[0].message.content;
     expect(content).toContain("FAKE-MODEL-OUTPUT");
   });
+
+  it("parses a whole-text JSON object whose narrative contains a code fence", () => {
+    const fence = "```";
+    const out = { narrative: ["UTM example:", fence, "utm_source=meta", fence, "Done."].join("\n"), data: {} };
+    expect(parseStructured("specialist", JSON.stringify(out)).ok).toBe(true);
+  });
+
+  it("the wire schema contains no keywords the providers reject, but keeps a field named format", () => {
+    const banned = new Set(["$schema", "minLength", "maxLength", "minimum", "maximum", "multipleOf", "pattern", "format"]);
+    const bad: string[] = [];
+    const walk = (node: unknown, path: string, isPropertyMap: boolean) => {
+      if (Array.isArray(node)) return node.forEach((n, i) => walk(n, `${path}[${i}]`, false));
+      if (!node || typeof node !== "object") return;
+      for (const [k, v] of Object.entries(node)) {
+        if (!isPropertyMap && banned.has(k)) bad.push(`${path}.${k}`);
+        walk(v, `${path}.${k}`, !isPropertyMap && k === "properties");
+      }
+    };
+    for (const kind of AGENT_KINDS) walk(jsonSchemaFor(kind).schema, kind, false);
+    expect(bad).toEqual([]);
+    expect(JSON.stringify(jsonSchemaFor("specialist").schema)).toContain('"format":{"type":"string"}');
+  });
 });

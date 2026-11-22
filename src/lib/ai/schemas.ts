@@ -127,8 +127,27 @@ export function outputSchemaFor(kind: AgentKind): z.ZodType {
   return SCHEMAS[kind];
 }
 
+// Providers' strict structured-output modes reject these keywords (Anthropic returns 400). Zod
+// still enforces them when the answer is parsed; only the schema sent on the wire is trimmed.
+const UNSUPPORTED = new Set(["$schema", "minLength", "maxLength", "minimum", "maximum", "multipleOf", "pattern", "format"]);
+
+// `properties` maps field names (a field may be called "format"), so its keys are never filtered.
+function sanitize(node: unknown, isPropertyMap = false): unknown {
+  if (Array.isArray(node)) return node.map((n) => sanitize(n));
+  if (node && typeof node === "object")
+    return Object.fromEntries(
+      Object.entries(node as Record<string, unknown>)
+        .filter(([k]) => isPropertyMap || !UNSUPPORTED.has(k))
+        .map(([k, v]) => [k, sanitize(v, !isPropertyMap && k === "properties")]),
+    );
+  return node;
+}
+
 export function jsonSchemaFor(kind: AgentKind): { name: string; schema: object } {
-  return { name: `growpin_${kind}`, schema: z.toJSONSchema(SCHEMAS[kind], { io: "output" }) };
+  return {
+    name: `growpin_${kind}`,
+    schema: sanitize(z.toJSONSchema(SCHEMAS[kind], { io: "output" })) as object,
+  };
 }
 
 const EMPTY_DATA = { metrics: [], charts: [], roadmap: [], calendar: [], risks: [], assumptions: [], data_gaps: [] };

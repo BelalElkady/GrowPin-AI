@@ -3,6 +3,17 @@ import { outputSchemaFor, type AgentKind } from "./schemas";
 export type Parsed = { ok: true; data: unknown } | { ok: false; error: "invalid_output"; issues: string[] };
 
 function candidate(text: string): string | null {
+  // A strict-mode answer is the JSON object itself: try that first, so a code fence inside a
+  // Markdown narrative cannot be mistaken for the wrapper.
+  const whole = text.trim();
+  if (whole.startsWith("{") && whole.endsWith("}")) {
+    try {
+      JSON.parse(whole);
+      return whole;
+    } catch {
+      // fall through to the tolerant extraction
+    }
+  }
   const fence = /```(?:json)?\s*([\s\S]*?)```/i.exec(text);
   if (fence) return fence[1].trim();
   const a = text.indexOf("{");
