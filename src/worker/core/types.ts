@@ -1,0 +1,145 @@
+import type { OutputLanguage } from "@/lib/ai/contract";
+import type { callModel } from "@/lib/ai/openrouter";
+import type { AgentKind } from "@/lib/ai/schemas";
+import type { Database, Json } from "@/lib/supabase/database.types";
+import type { StepError } from "./limits";
+
+export type RunRow = Database["public"]["Tables"]["runs"]["Row"];
+export type StepRow = Database["public"]["Tables"]["run_steps"]["Row"];
+export type RunPatch = Partial<
+  Pick<
+    RunRow,
+    | "status"
+    | "context_snapshot"
+    | "plan"
+    | "questions"
+    | "result"
+    | "qa_verdict"
+    | "revision_count"
+    | "error_code"
+    | "started_at"
+    | "finished_at"
+  >
+>;
+
+export type DigestFact = {
+  text: string;
+  source: { page: number | null; sheet: string | null; column: string | null; url: string | null };
+};
+
+export type ClientKnowledge = {
+  facts: { field: string; value: unknown; source: string }[];
+  documents: { id: string; fileName: string; text: string | null; digest: DigestFact[] | null }[];
+  dataFiles: {
+    id: string;
+    fileName: string;
+    kind: string;
+    periodStart: string | null;
+    periodEnd: string | null;
+    summary: Json | null;
+    preview: Json | null;
+    digest: DigestFact[] | null;
+  }[];
+  website: { url: string; fetchedAt: string; text: string } | null;
+};
+
+export type AgentConfig = {
+  key: string;
+  kind: AgentKind;
+  model: string;
+  maxTokens: number;
+  temperature: number;
+  active: boolean;
+  body: string;
+  version: number;
+};
+
+export type DeliverableType = { key: string; nameEn: string; coreAgents: string[]; active: boolean };
+
+export type StepOutcome = {
+  status: "completed" | "failed" | "incomplete";
+  narrative: string | null;
+  data: unknown;
+  error: StepError | null;
+  agentKey: string;
+  version: number | null;
+  model: string | null; // null when no model call was made
+  tokensIn: number;
+  tokensOut: number;
+  costUsd: number | null;
+  latencyMs: number;
+  outcome: string;
+};
+
+export type DigestSource = {
+  digestId: string;
+  kind: "document" | "data_file";
+  fileName: string;
+  text: string | null;
+  summary: Json | null;
+  preview: Json | null;
+};
+
+export type DigestRecord = {
+  status: "ok" | "failed";
+  facts: DigestFact[] | null;
+  language: OutputLanguage | null;
+  model: string | null;
+  error: string | null;
+  tokensIn: number;
+  tokensOut: number;
+  costUsd: number | null;
+  latencyMs: number;
+};
+
+export interface RunStore {
+  getRun(id: string): Promise<RunRow | null>;
+  loadKnowledge(clientId: string): Promise<ClientKnowledge>;
+  /** The agent with its active prompt version, or null when unknown or without one. */
+  getAgent(key: string): Promise<AgentConfig | null>;
+  /** Keys of the active specialist agents. */
+  listSpecialists(): Promise<string[]>;
+  getDeliverableType(key: string): Promise<DeliverableType | null>;
+  /** Null when the run is cancelled or finished, so no step may start. */
+  claimStep(runId: string, stepKey: string, agentKey: string, dependsOn: string[], task: string | null): Promise<StepRow | null>;
+  finishStep(stepId: string, outcome: StepOutcome): Promise<void>;
+  updateRun(runId: string, patch: RunPatch): Promise<void>;
+  setWait(runId: string, tokenId: string): Promise<void>;
+  runCost(runId: string): Promise<number>;
+  listSteps(runId: string): Promise<StepRow[]>;
+  getDigestSource(digestId: string): Promise<DigestSource | null>;
+  recordDigest(digestId: string, rec: DigestRecord): Promise<void>;
+}
+
+export type PlanCheck = { specialists: string[]; core: string[]; requested: string[] };
+
+export type StepSpec = {
+  runId: string;
+  stepKey: string;
+  agentKey: string;
+  task: string | null;
+  dependsOn: string[];
+  userMessage: string;
+  kind: AgentKind;
+  language: OutputLanguage;
+  /** Planner steps only: the rules the plan must satisfy. */
+  planCheck?: PlanCheck;
+};
+
+export type StepResult =
+  | { status: "completed"; narrative: string | null; data: unknown }
+  | { status: "retry"; error: StepError }
+  | { status: "failed"; error: StepError }
+  | { status: "busy" };
+
+export interface StepRunner {
+  runSpecialists(specs: StepSpec[]): Promise<StepResult[]>;
+}
+
+export type Deps = {
+  store: RunStore;
+  callModel: typeof callModel;
+  runner: StepRunner;
+  /** "pending" means the host resumes the run later (the local runner). */
+  waitForAnswers(runId: string): Promise<"answered" | "timeout" | "pending">;
+};

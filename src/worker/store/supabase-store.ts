@@ -1,0 +1,233 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { AgentKind } from "@/lib/ai/schemas";
+import type { Database, Json } from "@/lib/supabase/database.types";
+import type { ClientKnowledge, DigestFact, RunStore, StepRow } from "../core/types";
+import type { WorkerEnv } from "../env";
+
+type Db = SupabaseClient<Database>;
+
+function fail(where: string, error: { message: string }): never {
+  throw new Error(`worker store ${where}: ${error.message}`);
+}
+
+const factsOf = (v: unknown): DigestFact[] | null => (Array.isArray(v) ? (v as DigestFact[]) : null);
+
+// RunStore over Postgres with the service role. Reads use the service role's select grants;
+// every write goes through a worker_* RPC.
+export function createSupabaseStore(env: WorkerEnv): RunStore {
+  const db: Db = createClient<Database>(env.supabaseUrl, env.serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  return {
+    async getRun(id) {
+      const { data, error } = await db.from("runs").select("*").eq("id", id).maybeSingle();
+      if (error) fail("getRun", error);
+      return data;
+    },
+
+    async loadKnowledge(clientId): Promise<ClientKnowledge> {
+      const [f, d, df, dg, w] = await Promise.all([
+        db.from("client_facts").select("field, value, source").eq("client_id", clientId),
+        db
+          .from("client_documents")
+          .select("id, file_name, text_content")
+          .eq("client_id", clientId)
+          .eq("parse_status", "parsed")
+          .order("created_at"),
+        db
+          .from("client_data_files")
+          .select("id, file_name, kind, period_start, period_end, summary, parsed_preview")
+          .eq("client_id", clientId)
+          .eq("parse_status", "parsed")
+          .order("created_at"),
+        db.from("digests").select("document_id, data_file_id, facts").eq("client_id", clientId).eq("status", "ok"),
+        db
+          .from("website_snapshots")
+          .select("url, fetched_at, text_content")
+          .eq("client_id", clientId)
+          .eq("status", "ok")
+          .order("fetched_at", { ascending: false })
+          .limit(1),
+      ]);
+      if (f.error) fail("loadKnowledge.facts", f.error);
+      if (d.error) fail("loadKnowledge.documents", d.error);
+      if (df.error) fail("loadKnowledge.dataFiles", df.error);
+      if (dg.error) fail("loadKnowledge.digests", dg.error);
+      if (w.error) fail("loadKnowledge.website", w.error);
+      const digests = dg.data ?? [];
+      const site = w.data?.[0];
+      return {
+        facts: (f.data ?? []).map((r) => ({ field: r.field, value: r.value, source: r.source })),
+        documents: (d.data ?? []).map((r) => ({
+          id: r.id,
+          fileName: r.file_name,
+          text: r.text_content,
+          digest: factsOf(digests.find((g) => g.document_id === r.id)?.facts),
+        })),
+        dataFiles: (df.data ?? []).map((r) => ({
+          id: r.id,
+          fileName: r.file_name,
+          kind: r.kind,
+          periodStart: r.period_start,
+          periodEnd: r.period_end,
+          summary: r.summary,
+          preview: r.parsed_preview,
+          digest: factsOf(digests.find((g) => g.data_file_id === r.id)?.facts),
+        })),
+        website: site?.text_content ? { url: site.url, fetchedAt: site.fetched_at, text: site.text_content } : null,
+      };
+    },
+
+    async getAgent(key) {
+      const { data: a, error } = await db.from("agents").select("*").eq("key", key).maybeSingle();
+      if (error) fail("getAgent", error);
+      if (!a || a.active_version == null) return null;
+      const { data: v, error: e2 } = await db
+        .from("prompt_versions")
+        .select("body, version")
+        .eq("agent_key", key)
+        .eq("version", a.active_version)
+        .maybeSingle();
+      if (e2) fail("getAgent.version", e2);
+      if (!v) return null;
+      return {
+        key: a.key,
+        kind: a.kind as AgentKind,
+        model: a.model,
+        maxTokens: a.max_tokens,
+        temperature: Number(a.temperature),
+        active: a.active,
+        body: v.body,
+        version: v.version,
+      };
+    },
+
+    async listSpecialists() {
+      const { data, error } = await db
+        .from("agents")
+        .select("key")
+        .eq("kind", "specialist")
+        .eq("active", true)
+        .order("sort_order");
+      if (error) fail("listSpecialists", error);
+      return (data ?? []).map((r) => r.key);
+    },
+
+    async getDeliverableType(key) {
+      const { data, error } = await db.from("deliverable_types").select("*").eq("key", key).maybeSingle();
+      if (error) fail("getDeliverableType", error);
+      return data ? { key: data.key, nameEn: data.name_en, coreAgents: data.core_agents, active: data.active } : null;
+    },
+
+    async claimStep(runId, stepKey, agentKey, dependsOn, task): Promise<StepRow | null> {
+      const { data, error } = await db.rpc("worker_claim_step", {
+        _run: runId,
+        _step_key: stepKey,
+        _agent: agentKey,
+        _depends: dependsOn,
+        _task: task as string,
+      });
+      if (error) {
+        // The run was cancelled or finished: no step may start.
+        if (error.message.includes("GP:invalid_input")) return null;
+        fail("claimStep", error);
+      }
+      const id = data?.[0]?.step_id;
+      if (!id) fail("claimStep", { message: "no step returned" });
+      const { data: row, error: e2 } = await db.from("run_steps").select("*").eq("id", id).single();
+      if (e2) fail("claimStep.read", e2);
+      return row;
+    },
+
+    async finishStep(stepId, o) {
+      const { error } = await db.rpc("worker_finish_step", {
+        _step: stepId,
+        _status: o.status,
+        _narrative: o.narrative as string,
+        _data: (o.data ?? null) as Json,
+        _error: o.error as string,
+        _agent: o.agentKey,
+        _version: o.version as number,
+        _model: o.model as string,
+        _tokens_in: o.tokensIn,
+        _tokens_out: o.tokensOut,
+        _cost: o.costUsd as number,
+        _latency: o.latencyMs,
+        _outcome: o.outcome,
+      });
+      if (error) fail("finishStep", error);
+    },
+
+    async updateRun(runId, patch) {
+      const { error } = await db.rpc("worker_update_run", { _run: runId, _patch: patch as Json });
+      if (error) fail("updateRun", error);
+    },
+
+    async setWait(runId, tokenId) {
+      const { error } = await db.rpc("worker_set_wait", { _run: runId, _token: tokenId });
+      if (error) fail("setWait", error);
+    },
+
+    async runCost(runId) {
+      const { data, error } = await db.from("ai_calls").select("cost_usd").eq("run_id", runId);
+      if (error) fail("runCost", error);
+      return (data ?? []).reduce((s, r) => s + Number(r.cost_usd ?? 0), 0);
+    },
+
+    async listSteps(runId) {
+      const { data, error } = await db.from("run_steps").select("*").eq("run_id", runId).order("started_at");
+      if (error) fail("listSteps", error);
+      return data ?? [];
+    },
+
+    async getDigestSource(digestId) {
+      const { data: g, error } = await db
+        .from("digests")
+        .select("id, document_id, data_file_id")
+        .eq("id", digestId)
+        .maybeSingle();
+      if (error) fail("getDigestSource", error);
+      if (!g) return null;
+      if (g.document_id) {
+        const { data: doc, error: e2 } = await db
+          .from("client_documents")
+          .select("file_name, text_content")
+          .eq("id", g.document_id)
+          .single();
+        if (e2) fail("getDigestSource.document", e2);
+        return { digestId, kind: "document", fileName: doc.file_name, text: doc.text_content, summary: null, preview: null };
+      }
+      const { data: file, error: e3 } = await db
+        .from("client_data_files")
+        .select("file_name, summary, parsed_preview")
+        .eq("id", g.data_file_id as string)
+        .single();
+      if (e3) fail("getDigestSource.dataFile", e3);
+      return {
+        digestId,
+        kind: "data_file",
+        fileName: file.file_name,
+        text: null,
+        summary: file.summary,
+        preview: file.parsed_preview,
+      };
+    },
+
+    async recordDigest(digestId, r) {
+      const { error } = await db.rpc("worker_record_digest", {
+        _digest: digestId,
+        _status: r.status,
+        _facts: r.facts as unknown as Json,
+        _language: r.language as string,
+        _model: r.model as string,
+        _error: r.error as string,
+        _tokens_in: r.tokensIn,
+        _tokens_out: r.tokensOut,
+        _cost: r.costUsd as number,
+        _latency: r.latencyMs,
+      });
+      if (error) fail("recordDigest", error);
+    },
+  };
+}

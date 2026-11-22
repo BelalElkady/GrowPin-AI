@@ -1,0 +1,32 @@
+import type { AiErrorCode } from "@/lib/ai/errors";
+
+// Keep MAX_STEP_ATTEMPTS, DEFAULT_RUN_COST_CEILING_USD and RETRYABLE in step with
+// supabase/migrations/20261123000100_runs.sql.
+export const MAX_STEP_ATTEMPTS = 3;
+export const DEFAULT_RUN_COST_CEILING_USD = 2;
+export const CONTEXT_CHAR_BUDGET = 60_000;
+export const DIGEST_SOURCE_CHAR_BUDGET = 40_000;
+export const CLARIFICATION_TIMEOUT = "7d";
+// Long Arabic outputs of 8,000+ tokens can take minutes; the worker is not bound by a web
+// request's time limit, so it gives the model far longer than the admin test panel does.
+export const MODEL_TIMEOUT_MS = 300_000;
+
+export type StepError = AiErrorCode | "invalid_plan" | "cost_ceiling";
+
+export const RETRYABLE: ReadonlySet<StepError> = new Set<StepError>([
+  "rate_limited",
+  "upstream",
+  "network",
+  "timeout",
+  "truncated",
+  "invalid_output",
+  "invalid_plan",
+]);
+
+export const FINAL: ReadonlySet<StepError> = new Set<StepError>([
+  "not_configured",
+  "credits",
+  "refused",
+  "bad_request",
+  "cost_ceiling",
+]);
