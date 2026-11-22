@@ -95,7 +95,7 @@ try {
       parts.push(text);
       page.cleanup();
     }
-    done({ ok: true, text: parts.join("\\n"), pages, maxRssKb: process.resourceUsage().maxRSS });
+    done({ ok: true, text: parts.join("\\n"), pages });
   }
 } catch (e) {
   done({ ok: false, error: e && e.message === "time" ? "unsupported" : "corrupt" });
@@ -174,11 +174,4 @@ export async function extractPdfText(bytes: Uint8Array, budgetMs = PDF_TIME_BUDG
   if (!scanned.ok) return { ok: false, error: "unsupported" };
   const r = await runReader(scanned.bytes, budgetMs);
   return r.ok ? { ok: true, text: r.text, pages: r.pages } : { ok: false, error: r.error };
-}
-
-/** For probes: the same as extractPdfText, with the reader's peak memory when it finished. */
-export async function extractPdfTextMeasured(bytes: Uint8Array, budgetMs = PDF_TIME_BUDGET_MS) {
-  const scanned = scanPdf(bytes);
-  if (!scanned.ok) return { ok: false as const, error: "unsupported" as const, reason: scanned.reason };
-  return runReader(scanned.bytes, budgetMs);
 }
