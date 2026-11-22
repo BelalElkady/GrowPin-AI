@@ -100,8 +100,17 @@ export interface RunStore {
   /** Keys of the active specialist agents. */
   listSpecialists(): Promise<string[]>;
   getDeliverableType(key: string): Promise<DeliverableType | null>;
-  /** Null when the run is cancelled or finished, so no step may start. */
-  claimStep(runId: string, stepKey: string, agentKey: string, dependsOn: string[], task: string | null): Promise<StepRow | null>;
+  /**
+   * `claimed` is true only when this call started a new attempt. Null when the run is
+   * cancelled or finished, so no step may start.
+   */
+  claimStep(
+    runId: string,
+    stepKey: string,
+    agentKey: string,
+    dependsOn: string[],
+    task: string | null,
+  ): Promise<{ step: StepRow; claimed: boolean } | null>;
   finishStep(stepId: string, outcome: StepOutcome): Promise<void>;
   updateRun(runId: string, patch: RunPatch): Promise<void>;
   setWait(runId: string, tokenId: string): Promise<void>;

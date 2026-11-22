@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { AgentKind } from "@/lib/ai/schemas";
 import type { Database, Json } from "@/lib/supabase/database.types";
-import type { ClientKnowledge, DigestFact, RunStore, StepRow } from "../core/types";
+import type { ClientKnowledge, DigestFact, RunStore } from "../core/types";
 import type { WorkerEnv } from "../env";
 
 type Db = SupabaseClient<Database>;
@@ -120,7 +120,7 @@ export function createSupabaseStore(env: WorkerEnv): RunStore {
       return data ? { key: data.key, nameEn: data.name_en, coreAgents: data.core_agents, active: data.active } : null;
     },
 
-    async claimStep(runId, stepKey, agentKey, dependsOn, task): Promise<StepRow | null> {
+    async claimStep(runId, stepKey, agentKey, dependsOn, task) {
       const { data, error } = await db.rpc("worker_claim_step", {
         _run: runId,
         _step_key: stepKey,
@@ -133,11 +133,11 @@ export function createSupabaseStore(env: WorkerEnv): RunStore {
         if (error.message.includes("GP:invalid_input")) return null;
         fail("claimStep", error);
       }
-      const id = data?.[0]?.step_id;
-      if (!id) fail("claimStep", { message: "no step returned" });
-      const { data: row, error: e2 } = await db.from("run_steps").select("*").eq("id", id).single();
+      const claim = data?.[0];
+      if (!claim) fail("claimStep", { message: "no step returned" });
+      const { data: row, error: e2 } = await db.from("run_steps").select("*").eq("id", claim.step_id).single();
       if (e2) fail("claimStep.read", e2);
-      return row;
+      return { step: row, claimed: claim.claimed };
     },
 
     async finishStep(stepId, o) {

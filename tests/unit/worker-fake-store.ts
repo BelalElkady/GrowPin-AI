@@ -1,5 +1,6 @@
 // Test helper (not a test): an in-memory RunStore that follows the same claim, finish and
 // status rules as the worker RPCs in supabase/migrations/20261123000100_runs.sql.
+import type { ModelRequest, ModelResult, callModel } from "@/lib/ai/openrouter";
 import type { AgentKind } from "@/lib/ai/schemas";
 import { RETRYABLE, type StepError } from "@/worker/core/limits";
 import type {
@@ -156,12 +157,14 @@ export function createFakeStore(seed: {
         steps.set(s.id, s);
       }
       const retryable = s.status === "failed" && RETRYABLE.has(s.error_code as StepError);
+      let claimed = false;
       if (s.attempt < 3 && (s.status === "queued" || s.status === "incomplete" || retryable)) {
         s.status = "running";
         s.attempt += 1;
         s.error_code = null;
+        claimed = true;
       }
-      return { ...s };
+      return { step: { ...s }, claimed };
     },
     async finishStep(stepId, o) {
       const s = steps.get(stepId);
@@ -177,7 +180,10 @@ export function createFakeStore(seed: {
           s.narrative = o.narrative;
           s.data = o.data as StepRow["data"];
           s.error_code = null;
-        } else s.error_code = o.error;
+        } else {
+          s.error_code = o.error;
+          if (o.data != null) s.data = o.data as StepRow["data"];
+        }
         s.prompt_version = o.version ?? s.prompt_version;
         s.model = o.model ?? s.model;
         s.tokens_in += o.tokensIn;
@@ -240,4 +246,33 @@ export function createFakeStore(seed: {
   }
 
   return { store, runs, steps, calls, digests, finishes, waits, cancel, answer };
+}
+
+export type ModelReply = ModelResult | ((req: ModelRequest) => ModelResult);
+
+export const okJson = (data: unknown, costUsd = 0.01): ModelResult => ({
+  ok: true,
+  text: JSON.stringify(data),
+  usage: { tokensIn: 100, tokensOut: 50, costUsd },
+  latencyMs: 5,
+});
+
+export const modelError = (error: Extract<ModelResult, { ok: false }>["error"], costUsd: number | null = null): ModelResult => ({
+  ok: false,
+  error,
+  usage: costUsd == null ? null : { tokensIn: 100, tokensOut: 50, costUsd },
+  latencyMs: 5,
+});
+
+/** A callModel that answers from a script; a function reply sees the request. */
+export function scriptedModel(replies: ModelReply[] | ((req: ModelRequest) => ModelResult)) {
+  const requests: ModelRequest[] = [];
+  const queue = Array.isArray(replies) ? [...replies] : null;
+  const fn = (async (req: ModelRequest) => {
+    requests.push(req);
+    const r = queue ? queue.shift() : (replies as (req: ModelRequest) => ModelResult);
+    if (!r) throw new Error("scriptedModel: no reply left");
+    return typeof r === "function" ? r(req) : r;
+  }) as typeof callModel;
+  return { fn, requests };
 }

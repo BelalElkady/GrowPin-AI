@@ -1,5 +1,5 @@
 begin;
-select plan(109);
+select plan(114);
 
 -- Fixture (as postgres) ---------------------------------------------------
 create temp table fx as select
@@ -94,10 +94,10 @@ select tests.authenticate_service();
 select isnt_empty($$ select 1 from runs $$, 'service reads runs');
 select throws_ok($$ insert into run_steps(run_id, agency_id, client_id, step_key) select run1, agency_a, client_a1, 'x' from rx, fx $$, '42501', null, 'service cannot insert steps directly');
 select throws_ok($$ update runs set status = 'failed' $$, '42501', null, 'service cannot update runs directly');
-select results_eq($$ select status::text, attempt from worker_claim_step((select run1 from rx), 'plan', 'director_plan', '{}', null) $$,
-  $$ values ('running'::text, 1) $$, 'first claim runs attempt 1');
-select results_eq($$ select status::text, attempt from worker_claim_step((select run1 from rx), 'plan', 'director_plan', '{}', null) $$,
-  $$ values ('running'::text, 1) $$, 'a running step is not claimed again');
+select results_eq($$ select status::text, attempt, claimed from worker_claim_step((select run1 from rx), 'plan', 'director_plan', '{}', null) $$,
+  $$ values ('running'::text, 1, true) $$, 'first claim runs attempt 1');
+select results_eq($$ select status::text, attempt, claimed from worker_claim_step((select run1 from rx), 'plan', 'director_plan', '{}', null) $$,
+  $$ values ('running'::text, 1, false) $$, 'a running step is not claimed again');
 select lives_ok($$ select worker_finish_step((select id from run_steps where step_key = 'plan'), 'incomplete', null, null, 'invalid_output',
   'director_plan', 1, 'm/x', 10, 5, 0.01, 100, 'invalid_output') $$, 'finish attempt 1 as incomplete');
 select results_eq($$ select status::text, attempt from worker_claim_step((select run1 from rx), 'plan', 'director_plan', '{}', null) $$,
@@ -110,6 +110,23 @@ select lives_ok($$ select worker_finish_step((select id from run_steps where ste
   'director_plan', 1, 'm/x', 10, 5, 0.01, 100, 'truncated') $$, 'finish attempt 3 as incomplete');
 select results_eq($$ select status::text, attempt from worker_claim_step((select run1 from rx), 'plan', 'director_plan', '{}', null) $$,
   $$ values ('incomplete'::text, 3) $$, 'after three attempts the claim returns the step unchanged');
+select results_eq($$ select data from run_steps where step_key = 'plan' $$, $$ values (null::jsonb) $$, 'no data stored for failed attempts without data');
+select tests.clear_authentication();
+-- A worker that died mid-attempt: the stale running step is taken over, or timed out at attempt 3.
+select tests.authenticate_service();
+select results_eq($$ select status::text, attempt, claimed from worker_claim_step((select run1 from rx), 'spec:analytics', 'analytics', '{}', null) $$,
+  $$ values ('running'::text, 1, true) $$, 'claim spec:analytics');
+select tests.clear_authentication();
+update run_steps set started_at = now() - interval '11 minutes' where step_key = 'spec:analytics';
+select tests.authenticate_service();
+select results_eq($$ select status::text, attempt, claimed from worker_claim_step((select run1 from rx), 'spec:analytics', 'analytics', '{}', null) $$,
+  $$ values ('running'::text, 2, true) $$, 'a stale running step is taken over as the next attempt');
+select tests.clear_authentication();
+update run_steps set started_at = now() - interval '11 minutes', attempt = 3 where step_key = 'spec:analytics';
+select tests.authenticate_service();
+select results_eq($$ select status::text, attempt, claimed from worker_claim_step((select run1 from rx), 'spec:analytics', 'analytics', '{}', null) $$,
+  $$ values ('failed'::text, 3, false) $$, 'a stale third attempt fails with timeout');
+select results_eq($$ select error_code from run_steps where step_key = 'spec:analytics' $$, $$ values ('timeout'::text) $$, 'timeout recorded');
 select results_eq($$ select tokens_in, tokens_out, cost_usd from run_steps where step_key = 'plan' $$,
   $$ values (30, 15, 0.03::numeric) $$, 'step adds tokens and cost across attempts');
 select results_eq($$ select count(*)::int, count(*) filter (where purpose = 'run_step' and step_id is not null and agency_id is not null)::int

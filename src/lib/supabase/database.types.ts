@@ -634,7 +634,7 @@ isOneToOne: false
                            },
 "worker_claim_step":
 { Args: { "_agent": string,"_depends": (string)[],"_run": string,"_step_key": string,"_task": string }; Returns: {
-              "attempt": number,"status": Database["public"]['Enums']["step_status"],"step_id": string
+              "attempt": number,"claimed": boolean,"status": Database["public"]['Enums']["step_status"],"step_id": string
             }[]
                            },
 "worker_finish_step":

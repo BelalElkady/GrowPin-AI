@@ -288,13 +288,14 @@ grant execute on function
 to authenticated;
 
 -- Worker RPCs (service role only) -----------------------------------------------
--- Claim a step for one attempt. Returns the row; the caller owns the attempt only when the
--- returned status is 'running' and the attempt number went up. A completed step comes back
--- unchanged, so its output is reused and never billed again.
+-- Claim a step for one attempt. `claimed` is true only when this call started a new attempt;
+-- the caller then owns it. A completed step comes back unchanged, so its output is reused and
+-- never billed again. A step left running by a worker that died (no finish for 10 minutes) is
+-- taken over as a new attempt, or failed with `timeout` once its 3 attempts are used.
 create function public.worker_claim_step(_run uuid, _step_key text, _agent text, _depends text[], _task text)
-returns table (step_id uuid, status public.step_status, attempt int)
+returns table (step_id uuid, status public.step_status, attempt int, claimed boolean)
 language plpgsql security definer set search_path = '' as $$
-declare _r record; _s record;
+declare _r record; _s record; _claimed boolean := false;
 begin
   select r.agency_id, r.client_id, r.status into _r from public.runs r where r.id = _run;
   if not found then raise exception 'GP:not_found'; end if;
@@ -302,8 +303,17 @@ begin
   insert into public.run_steps (run_id, agency_id, client_id, step_key, agent_key, depends_on, task)
   values (_run, _r.agency_id, _r.client_id, _step_key, _agent, coalesce(_depends, '{}'), _task)
   on conflict (run_id, step_key) do nothing;
-  select s.id, s.status, s.attempt, s.error_code into _s
+  select s.id, s.status, s.attempt, s.error_code, s.started_at into _s
     from public.run_steps s where s.run_id = _run and s.step_key = _step_key for update;
+  if _s.status = 'running' and _s.started_at < now() - interval '10 minutes' then
+    if _s.attempt >= 3 then
+      update public.run_steps s set status = 'failed', error_code = 'timeout', finished_at = now()
+       where s.id = _s.id
+      returning s.status into _s.status;
+    else
+      _s.status := 'queued';
+    end if;
+  end if;
   if _s.attempt < 3 and (_s.status in ('queued', 'incomplete')
        or (_s.status = 'failed' and _s.error_code = any (private.retryable_errors()))) then
     update public.run_steps s
@@ -312,8 +322,9 @@ begin
            depends_on = coalesce(_depends, s.depends_on)
      where s.id = _s.id
     returning s.status, s.attempt into _s.status, _s.attempt;
+    _claimed := true;
   end if;
-  return query select _s.id, _s.status, _s.attempt;
+  return query select _s.id, _s.status, _s.attempt, _claimed;
 exception when check_violation then
   raise exception 'GP:invalid_input';
 end $$;
@@ -344,7 +355,7 @@ begin
     update public.run_steps s
        set status = _status,
            narrative = case when _status = 'completed' then _narrative else s.narrative end,
-           data = case when _status = 'completed' then _data else s.data end,
+           data = case when _status = 'completed' then _data else coalesce(_data, s.data) end,
            error_code = case when _status = 'completed' then null else _error end,
            agent_key = coalesce(_agent, s.agent_key), prompt_version = coalesce(_version, s.prompt_version),
            model = coalesce(_model, s.model),
