@@ -5,6 +5,7 @@ import { firstSheetPath, parseDataFile } from "@/lib/files/parse-data";
 import { detectPersonalColumns, summariseTable } from "@/lib/files/mask";
 import { isDateFormat, serialToIsoDate } from "@/lib/files/xlsx-reader";
 import { makeXlsx } from "./fixtures/make-files";
+import { MAX_XLSX_ENTRY_BYTES } from "@/lib/files/zip-guard";
 
 const enc = (s: string) => new TextEncoder().encode(s);
 
@@ -198,7 +199,7 @@ describe("parseDataFile xlsx", () => {
   it("fails cleanly when several sheets are huge", async () => {
     const bytes = await padSheets(["A", "B", "C", "D"], 38 * 1024 * 1024, [1, 2, 3, 4]);
     const t0 = Date.now();
-    expect(await parseDataFile(bytes, "xlsx")).toEqual({ ok: false, error: "corrupt" });
+    expect(await parseDataFile(bytes, "xlsx")).toEqual({ ok: false, error: "too_many_rows" }); // the first sheet is over the size cap
     expect(Date.now() - t0).toBeLessThan(10_000);
   });
 
@@ -668,10 +669,29 @@ describe("parseDataFile xlsx", () => {
       return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
     };
 
+    // Over the size cap, the worksheet is reported as too large (too_many_rows) without inflating it:
+    // a bomb and a genuinely huge sheet cannot be told apart, and neither is read.
     it("rejects a high-ratio XLSX before inflating", async () => {
       const bytes = await bomb();
       expect(bytes.length).toBeLessThan(200_000);
+      expect(await parseDataFile(bytes, "xlsx")).toEqual({ ok: false, error: "too_many_rows" });
+    });
+
+    it("keeps an over-cap part that is not the worksheet corrupt", async () => {
+      const zip = await JSZip.loadAsync(await rawXlsx({ "sheet1.xml": sheetXml("") }));
+      zip.file("xl/media/huge.bin", new Uint8Array(50 * 1024 * 1024), { compression: "DEFLATE" });
+      const bytes = await zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
       expect(await parseDataFile(bytes, "xlsx")).toEqual({ ok: false, error: "corrupt" });
+    });
+
+    it("reports an honest worksheet over the entry cap (~52,000 rows x 20 columns) as too many rows", async () => {
+      const row = (r: number) =>
+        `<row r="${r}">${Array.from({ length: 20 }, (_, c) => `<c r="${colLetters(c + 1)}${r}"><v>${c}</v></c>`).join("")}</row>`;
+      const rows: string[] = [];
+      for (let r = 1; r <= 52_000; r++) rows.push(row(r));
+      const xml = sheetXml(rows.join(""));
+      expect(xml.length).toBeGreaterThan(MAX_XLSX_ENTRY_BYTES);
+      expect(await parseDataFile(await rawXlsx({ "sheet1.xml": xml }), "xlsx")).toEqual({ ok: false, error: "too_many_rows" });
     });
 
     it("aborts an XLSX whose declared size is forged", async () => {
@@ -685,7 +705,7 @@ describe("parseDataFile xlsx", () => {
         }
       }
       expect(patched).toBe(1);
-      expect(await parseDataFile(bytes, "xlsx")).toEqual({ ok: false, error: "corrupt" });
+      expect(await parseDataFile(bytes, "xlsx")).toEqual({ ok: false, error: "too_many_rows" });
     });
   });
 });

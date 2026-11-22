@@ -26,6 +26,13 @@ type StreamableEntry = { internalStream(type: "uint8array"): EntryStream };
 
 type SizedEntry = { _data?: { uncompressedSize?: unknown } };
 
+/** An entry over its size cap (declared or while inflating): a size problem, not damage. */
+export class EntryTooLarge extends Error {
+  constructor(readonly entry: string) {
+    super("entry too large");
+  }
+}
+
 // Rejects zip bombs from the declared sizes, before anything is inflated.
 export function assertDeclaredSizes(zip: JSZip, caps: ZipCaps = DOCUMENT_CAPS): void {
   let total = 0;
@@ -33,7 +40,7 @@ export function assertDeclaredSizes(zip: JSZip, caps: ZipCaps = DOCUMENT_CAPS): 
     if (entry.dir) continue;
     const size = (entry as unknown as SizedEntry)._data?.uncompressedSize;
     if (typeof size !== "number" || !Number.isFinite(size) || size < 0) throw new Error("unknown size");
-    if (size > caps.entry) throw new Error("entry too large");
+    if (size > caps.entry) throw new EntryTooLarge(entry.name);
     total += size;
     if (total > caps.total) throw new Error("archive too large");
   }
@@ -55,7 +62,7 @@ export function readEntryCapped(
         seen += chunk.length;
         if (seen > Math.min(entryCap, budget)) {
           stream.pause();
-          reject(new Error("inflated entry too large"));
+          reject(new EntryTooLarge(name));
           return;
         }
         chunks.push(chunk);

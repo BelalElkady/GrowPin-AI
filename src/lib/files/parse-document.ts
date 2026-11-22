@@ -1,3 +1,4 @@
+import { decodeWithBom } from "@/lib/website/charset";
 import { docxText, pptxText, TooManySlides } from "./ooxml-text";
 import { extractPdfText } from "./parse-pdf";
 
@@ -5,9 +6,9 @@ export type ParseResult =
   | { ok: true; text: string; pages: number | null }
   | { ok: false; error: "no_text" | "corrupt" | "unsupported" };
 
+// A byte-order mark picks UTF-8 or UTF-16 (Notepad's "Unicode" is UTF-16LE); without one, UTF-8.
 function parseTxt(bytes: Uint8Array): { text: string; pages: null } {
-  // ignoreBOM: false (default) makes the decoder strip a leading BOM.
-  return { text: new TextDecoder("utf-8", { fatal: false }).decode(bytes), pages: null };
+  return { text: decodeWithBom(bytes) ?? new TextDecoder("utf-8", { fatal: false }).decode(bytes), pages: null };
 }
 
 export async function extractDocumentText(

@@ -2,7 +2,7 @@ import JSZip from "jszip";
 import Papa from "papaparse";
 import { ParseFailure, TableBuilder, type DataParseError as TableParseError, type DataParseResult } from "./table";
 import { locateParts, readXlsx } from "./xlsx-reader";
-import { assertDeclaredSizes, XLSX_CAPS } from "./zip-guard";
+import { assertDeclaredSizes, EntryTooLarge, XLSX_CAPS } from "./zip-guard";
 
 export type { Table } from "./mask";
 export type { DataParseResult };
@@ -40,10 +40,19 @@ export async function firstSheetPath(zip: JSZip): Promise<string | null> {
 
 async function parseXlsx(bytes: Uint8Array): Promise<DataParseResult> {
   const zip = await JSZip.loadAsync(bytes);
-  assertDeclaredSizes(zip, XLSX_CAPS);
-  const builder = new TableBuilder();
-  await readXlsx(zip, builder);
-  return builder.result();
+  try {
+    assertDeclaredSizes(zip, XLSX_CAPS);
+    const builder = new TableBuilder();
+    await readXlsx(zip, builder);
+    return builder.result();
+  } catch (e) {
+    // A worksheet over the size cap is a sheet with more rows than we read, not a damaged file
+    // (~45,000 rows x 20 columns already reach it). Any other over-cap part stays corrupt.
+    if (e instanceof EntryTooLarge && e.entry === (await firstSheetPath(zip).catch(() => null))) {
+      throw new ParseFailure("too_many_rows");
+    }
+    throw e;
+  }
 }
 
 export async function parseDataFile(bytes: Uint8Array, ext: "csv" | "xlsx"): Promise<DataParseResult> {

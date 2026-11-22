@@ -34,6 +34,17 @@ describe("extractDocumentText", () => {
     });
   });
 
+  it("decodes UTF-16 TXT (Notepad's Unicode) by its byte-order mark, and BOM-less text as UTF-8", async () => {
+    const text = "مرحبا\r\nBrand notes";
+    const le = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, "utf16le")]);
+    const be = Buffer.from(le);
+    be.swap16(); // FE FF and big-endian code units
+    for (const bytes of [le, be]) {
+      expect(await extractDocumentText(new Uint8Array(bytes), "txt")).toEqual({ ok: true, text, pages: null });
+    }
+    expect(await extractDocumentText(new TextEncoder().encode(text), "txt")).toEqual({ ok: true, text, pages: null });
+  });
+
   it("maps whitespace-only content to no_text", async () => {
     expect(await extractDocumentText(await makePdf([]), "pdf")).toEqual({ ok: false, error: "no_text" });
     expect(await extractDocumentText(new TextEncoder().encode("  \n "), "txt")).toEqual({

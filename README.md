@@ -130,7 +130,7 @@ docs/superpowers/         design spec and implementation plans
 2. **Push the schema.**
    ```bash
    npx supabase link --project-ref <ref>
-   npx supabase db push
+   npx supabase db push --remote
    ```
    - The private `client-files` Storage bucket (client documents and data files) is created by the migrations: there is no dashboard step for it.
    - The three Milestone 2 migrations (`20261121000100`, `20261121000200`, `20261121000300`) must be pushed with `npx supabase db push --remote` before the client knowledge base UI works on a hosted project (the CLI asks for confirmation on production). This is an owner step.

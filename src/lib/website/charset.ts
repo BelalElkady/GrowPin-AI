@@ -41,7 +41,8 @@ function sniffMetaLabel(head: string): string | null {
   }
 }
 
-export function decodeBody(bytes: Uint8Array, contentType: string): string {
+/** Decodes bytes that start with a UTF-8, UTF-16LE or UTF-16BE byte-order mark (without it); null without one. */
+export function decodeWithBom(bytes: Uint8Array): string | null {
   if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
     return new TextDecoder("utf-8").decode(bytes.subarray(3));
   }
@@ -51,6 +52,12 @@ export function decodeBody(bytes: Uint8Array, contentType: string): string {
   if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
     return new TextDecoder("utf-16be").decode(bytes.subarray(2));
   }
+  return null;
+}
+
+export function decodeBody(bytes: Uint8Array, contentType: string): string {
+  const withBom = decodeWithBom(bytes);
+  if (withBom !== null) return withBom;
   const header = /charset\s*=\s*"?([\w.:-]+)"?/i.exec(contentType)?.[1];
   const fromHeader = header ? decoderOrNull(header) : null;
   if (fromHeader) return fromHeader.decode(bytes);

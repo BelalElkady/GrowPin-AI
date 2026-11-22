@@ -123,6 +123,8 @@ export function WebsitePanel({
                     {format.dateTime(new Date(p.fetchedAt), {
                       dateStyle: "medium",
                       timeStyle: "short",
+                      // Server (UTC) and browser render the same text: no hydration mismatch.
+                      timeZone: "UTC",
                     })}
                   </span>
                 )}
