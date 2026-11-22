@@ -1,7 +1,8 @@
 import JSZip from "jszip";
 
 // Office files are zips, so a ~25 MB upload can inflate to gigabytes and OOM the function.
-// These helpers bound the inflated size before any parser (mammoth, the XLSX reader) sees the archive.
+// These helpers bound the inflated size before the readers (ooxml-text.ts, xlsx-reader.ts) see a part:
+// declared sizes are checked first, and each part the readers need is inflated through a capped stream.
 export const MAX_ENTRY_BYTES = 20 * 1024 * 1024;
 export const MAX_TOTAL_BYTES = 100 * 1024 * 1024;
 // XLSX: 25 MB per entry, 60 MB for the whole archive (declared sizes of every entry; only the parts
@@ -63,20 +64,4 @@ export function readEntryCapped(
       .on("end", () => resolve(Buffer.concat(chunks)));
     stream.resume();
   });
-}
-
-// Pre-scans declared sizes, streams every entry through the capped reader with a shared budget,
-// and returns a clean archive that is safe to hand to an unbounded parser.
-export async function rebuildVerifiedZip(bytes: Uint8Array, caps: ZipCaps = DOCUMENT_CAPS): Promise<Uint8Array> {
-  const zip = await JSZip.loadAsync(bytes);
-  assertDeclaredSizes(zip, caps);
-  const verified = new JSZip();
-  let remaining = caps.total;
-  for (const [name, entry] of Object.entries(zip.files)) {
-    if (entry.dir) continue;
-    const raw = await readEntryCapped(zip, name, remaining, caps.entry);
-    remaining -= raw.length;
-    verified.file(name, raw);
-  }
-  return verified.generateAsync({ type: "uint8array" });
 }

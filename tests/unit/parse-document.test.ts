@@ -64,7 +64,7 @@ describe("extractDocumentText", () => {
       expect(await extractDocumentText(bytes, "pptx")).toEqual({ ok: false, error: "corrupt" });
     });
 
-    it("rejects a high-ratio DOCX before mammoth runs", async () => {
+    it("rejects a high-ratio DOCX before its XML is read", async () => {
       const bytes = await bomb("word/document.xml");
       expect(await extractDocumentText(bytes, "docx")).toEqual({ ok: false, error: "corrupt" });
     });
