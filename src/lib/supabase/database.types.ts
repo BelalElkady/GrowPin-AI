@@ -73,14 +73,14 @@ isOneToOne: false
                   ]
                 },"ai_calls": {
                   Row: {
-                    "agency_id": string | null,"agent_key": string | null,"client_id": string | null,"cost_usd": number | null,"created_at": string,"created_by": string | null,"id": string,"latency_ms": number,"model": string,"outcome": string,"prompt_version": number | null,"purpose": string,"tokens_in": number,"tokens_out": number
+                    "agency_id": string | null,"agent_key": string | null,"client_id": string | null,"cost_usd": number | null,"created_at": string,"created_by": string | null,"id": string,"latency_ms": number,"model": string,"outcome": string,"prompt_version": number | null,"purpose": string,"run_id": string | null,"step_id": string | null,"tokens_in": number,"tokens_out": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "agency_id"?: string | null,"agent_key"?: string | null,"client_id"?: string | null,"cost_usd"?: number | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"latency_ms"?: number,"model": string,"outcome": string,"prompt_version"?: number | null,"purpose": string,"tokens_in"?: number,"tokens_out"?: number
+                    "agency_id"?: string | null,"agent_key"?: string | null,"client_id"?: string | null,"cost_usd"?: number | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"latency_ms"?: number,"model": string,"outcome": string,"prompt_version"?: number | null,"purpose": string,"run_id"?: string | null,"step_id"?: string | null,"tokens_in"?: number,"tokens_out"?: number
                   }
                   Update: {
-                    "agency_id"?: string | null,"agent_key"?: string | null,"client_id"?: string | null,"cost_usd"?: number | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"latency_ms"?: number,"model"?: string,"outcome"?: string,"prompt_version"?: number | null,"purpose"?: string,"tokens_in"?: number,"tokens_out"?: number
+                    "agency_id"?: string | null,"agent_key"?: string | null,"client_id"?: string | null,"cost_usd"?: number | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"latency_ms"?: number,"model"?: string,"outcome"?: string,"prompt_version"?: number | null,"purpose"?: string,"run_id"?: string | null,"step_id"?: string | null,"tokens_in"?: number,"tokens_out"?: number
                   }
                   Relationships: [
                     {
@@ -94,6 +94,18 @@ isOneToOne: false
       columns: ["client_id"]
 isOneToOne: false
       referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_calls_run_id_fkey"
+      columns: ["run_id"]
+isOneToOne: false
+      referencedRelation: "runs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_calls_step_id_fkey"
+      columns: ["step_id"]
+isOneToOne: false
+      referencedRelation: "run_steps"
       referencedColumns: ["id"]
     }
                   ]
@@ -235,6 +247,58 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"deliverable_types": {
+                  Row: {
+                    "active": boolean,"core_agents": (string)[],"expected_parts": (string)[],"key": string,"layout_key": string,"name_ar": string,"name_en": string,"sort_order": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"core_agents"?: (string)[],"expected_parts"?: (string)[],"key": string,"layout_key": string,"name_ar": string,"name_en": string,"sort_order"?: number,"updated_at"?: string
+                  }
+                  Update: {
+                    "active"?: boolean,"core_agents"?: (string)[],"expected_parts"?: (string)[],"key"?: string,"layout_key"?: string,"name_ar"?: string,"name_en"?: string,"sort_order"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"digests": {
+                  Row: {
+                    "agency_id": string,"client_id": string,"data_file_id": string | null,"document_id": string | null,"error_code": string | null,"facts": Json | null,"id": string,"language": string | null,"model": string | null,"status": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agency_id": string,"client_id": string,"data_file_id"?: string | null,"document_id"?: string | null,"error_code"?: string | null,"facts"?: Json | null,"id"?: string,"language"?: string | null,"model"?: string | null,"status"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "agency_id"?: string,"client_id"?: string,"data_file_id"?: string | null,"document_id"?: string | null,"error_code"?: string | null,"facts"?: Json | null,"id"?: string,"language"?: string | null,"model"?: string | null,"status"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "digests_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "digests_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "digests_data_file_id_fkey"
+      columns: ["data_file_id"]
+isOneToOne: true
+      referencedRelation: "client_data_files"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "digests_document_id_fkey"
+      columns: ["document_id"]
+isOneToOne: true
+      referencedRelation: "client_documents"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"invitations": {
                   Row: {
                     "accepted_at": string | null,"accepted_by": string | null,"agency_id": string,"created_at": string,"created_by": string,"email": string,"expires_at": string,"id": string,"revoked_at": string | null,"role": string,"token": string
@@ -300,6 +364,70 @@ isOneToOne: false
       columns: ["agent_key"]
 isOneToOne: false
       referencedRelation: "agents"
+      referencedColumns: ["key"]
+    }
+                  ]
+                },"run_steps": {
+                  Row: {
+                    "agency_id": string,"agent_key": string | null,"attempt": number,"client_id": string,"cost_usd": number,"data": Json | null,"depends_on": (string)[],"error_code": string | null,"finished_at": string | null,"id": string,"model": string | null,"narrative": string | null,"prompt_version": number | null,"run_id": string,"skip_reason": string | null,"started_at": string | null,"status": Database["public"]['Enums']["step_status"],"step_key": string,"task": string | null,"tokens_in": number,"tokens_out": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agency_id": string,"agent_key"?: string | null,"attempt"?: number,"client_id": string,"cost_usd"?: number,"data"?: Json | null,"depends_on"?: (string)[],"error_code"?: string | null,"finished_at"?: string | null,"id"?: string,"model"?: string | null,"narrative"?: string | null,"prompt_version"?: number | null,"run_id": string,"skip_reason"?: string | null,"started_at"?: string | null,"status"?: Database["public"]['Enums']["step_status"],"step_key": string,"task"?: string | null,"tokens_in"?: number,"tokens_out"?: number
+                  }
+                  Update: {
+                    "agency_id"?: string,"agent_key"?: string | null,"attempt"?: number,"client_id"?: string,"cost_usd"?: number,"data"?: Json | null,"depends_on"?: (string)[],"error_code"?: string | null,"finished_at"?: string | null,"id"?: string,"model"?: string | null,"narrative"?: string | null,"prompt_version"?: number | null,"run_id"?: string,"skip_reason"?: string | null,"started_at"?: string | null,"status"?: Database["public"]['Enums']["step_status"],"step_key"?: string,"task"?: string | null,"tokens_in"?: number,"tokens_out"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "run_steps_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "run_steps_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "run_steps_run_id_fkey"
+      columns: ["run_id"]
+isOneToOne: false
+      referencedRelation: "runs"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"runs": {
+                  Row: {
+                    "agency_id": string,"answers": Json | null,"brief": string,"client_id": string,"context_snapshot": Json | null,"cost_ceiling_usd": number,"created_at": string,"created_by": string | null,"error_code": string | null,"finished_at": string | null,"id": string,"language": string,"plan": Json | null,"qa_verdict": Database["public"]['Enums']["qa_verdict"] | null,"questions": Json | null,"requested_agents": (string)[],"result": Json | null,"revision_count": number,"started_at": string | null,"status": Database["public"]['Enums']["run_status"],"type_key": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agency_id": string,"answers"?: Json | null,"brief"?: string,"client_id": string,"context_snapshot"?: Json | null,"cost_ceiling_usd": number,"created_at"?: string,"created_by"?: string | null,"error_code"?: string | null,"finished_at"?: string | null,"id"?: string,"language": string,"plan"?: Json | null,"qa_verdict"?: Database["public"]['Enums']["qa_verdict"] | null,"questions"?: Json | null,"requested_agents"?: (string)[],"result"?: Json | null,"revision_count"?: number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["run_status"],"type_key": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "agency_id"?: string,"answers"?: Json | null,"brief"?: string,"client_id"?: string,"context_snapshot"?: Json | null,"cost_ceiling_usd"?: number,"created_at"?: string,"created_by"?: string | null,"error_code"?: string | null,"finished_at"?: string | null,"id"?: string,"language"?: string,"plan"?: Json | null,"qa_verdict"?: Database["public"]['Enums']["qa_verdict"] | null,"questions"?: Json | null,"requested_agents"?: (string)[],"result"?: Json | null,"revision_count"?: number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["run_status"],"type_key"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "runs_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "runs_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "runs_type_key_fkey"
+      columns: ["type_key"]
+isOneToOne: false
+      referencedRelation: "deliverable_types"
       referencedColumns: ["key"]
     }
                   ]
@@ -396,6 +524,9 @@ isOneToOne: false
 "admin_update_agent":
 { Args: { "_active": boolean,"_key": string,"_max_tokens": number,"_model": string,"_temperature": number }; Returns: undefined
                            },
+"admin_update_deliverable_type":
+{ Args: { "_active": boolean,"_core_agents": (string)[],"_key": string }; Returns: undefined
+                           },
 "agency_role":
 { Args: { "_agency": string }; Returns: string
                            },
@@ -403,6 +534,9 @@ isOneToOne: false
 { Args: { "_agency": string }; Returns: {
               "email": string,"full_name": string,"joined_at": string,"role": string,"user_id": string
             }[]
+                           },
+"answer_run":
+{ Args: { "_answers": Json,"_run": string }; Returns: string
                            },
 "can_access_client":
 { Args: { "_client": string }; Returns: boolean
@@ -412,6 +546,9 @@ isOneToOne: false
                            },
 "can_write_in_agency":
 { Args: { "_agency": string }; Returns: boolean
+                           },
+"cancel_run":
+{ Args: { "_run": string }; Returns: string
                            },
 "change_member_role":
 { Args: { "_agency": string,"_role": string,"_user": string }; Returns: undefined
@@ -477,6 +614,9 @@ isOneToOne: false
 "remove_member":
 { Args: { "_agency": string,"_user": string }; Returns: undefined
                            },
+"request_digest":
+{ Args: { "_id": string,"_kind": string }; Returns: string
+                           },
 "revoke_invitation":
 { Args: { "_invitation": string }; Returns: undefined
                            },
@@ -486,12 +626,32 @@ isOneToOne: false
 "set_client_members":
 { Args: { "_client": string,"_user_ids": (string)[] }; Returns: undefined
                            },
+"start_run":
+{ Args: { "_brief": string,"_client": string,"_language": string,"_requested": (string)[],"_type": string }; Returns: string
+                           },
 "update_agency":
 { Args: { "_agency": string,"_country": string,"_name": string }; Returns: undefined
+                           },
+"worker_claim_step":
+{ Args: { "_agent": string,"_depends": (string)[],"_run": string,"_step_key": string,"_task": string }; Returns: {
+              "attempt": number,"status": Database["public"]['Enums']["step_status"],"step_id": string
+            }[]
+                           },
+"worker_finish_step":
+{ Args: { "_agent": string,"_cost": number,"_data": Json,"_error": string,"_latency": number,"_model": string,"_narrative": string,"_outcome": string,"_status": Database["public"]['Enums']["step_status"],"_step": string,"_tokens_in": number,"_tokens_out": number,"_version": number }; Returns: undefined
+                           },
+"worker_record_digest":
+{ Args: { "_cost": number,"_digest": string,"_error": string,"_facts": Json,"_language": string,"_latency": number,"_model": string,"_status": string,"_tokens_in": number,"_tokens_out": number }; Returns: undefined
+                           },
+"worker_set_wait":
+{ Args: { "_run": string,"_token": string }; Returns: undefined
+                           },
+"worker_update_run":
+{ Args: { "_patch": Json,"_run": string }; Returns: undefined
                            }
           }
           Enums: {
-            "agent_kind": "planner"|"specialist"|"consolidator"|"qa"|"digest","fact_source": "verified"|"client_provided"|"from_document"|"from_data_file"|"from_website"|"assumption"|"ai_suggestion"|"missing"|"outdated"
+            "agent_kind": "planner"|"specialist"|"consolidator"|"qa"|"digest","fact_source": "verified"|"client_provided"|"from_document"|"from_data_file"|"from_website"|"assumption"|"ai_suggestion"|"missing"|"outdated","qa_verdict": "pass"|"needs_revision"|"blocked","run_status": "draft"|"queued"|"running"|"waiting_for_input"|"needs_revision"|"blocked"|"failed"|"cancelled"|"completed","step_status": "queued"|"running"|"completed"|"failed"|"incomplete"|"skipped"|"blocked"|"cancelled"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -611,7 +771,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "agent_kind": ["planner", "specialist", "consolidator", "qa", "digest"],"fact_source": ["verified", "client_provided", "from_document", "from_data_file", "from_website", "assumption", "ai_suggestion", "missing", "outdated"]
+            "agent_kind": ["planner", "specialist", "consolidator", "qa", "digest"],"fact_source": ["verified", "client_provided", "from_document", "from_data_file", "from_website", "assumption", "ai_suggestion", "missing", "outdated"],"qa_verdict": ["pass", "needs_revision", "blocked"],"run_status": ["draft", "queued", "running", "waiting_for_input", "needs_revision", "blocked", "failed", "cancelled", "completed"],"step_status": ["queued", "running", "completed", "failed", "incomplete", "skipped", "blocked", "cancelled"]
           }
         }
 } as const
