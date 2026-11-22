@@ -66,3 +66,23 @@ test("the admin panel renders in Arabic with dir=rtl and translated headings", a
   await page.goto("/ar/admin/agents/strategy");
   await expect(page.getByTestId("agent-title")).toHaveText("الاستراتيجية");
 });
+
+test("an admin runs a test for the strategy agent and sees FAKE-MODEL-OUTPUT, tokens and cost", async ({ page }) => {
+  const email = await newUser(page, "admin");
+  await grantPlatformAdmin(email);
+  await page.goto("/en/admin/agents/strategy");
+  await page.getByTestId("test-run").click();
+  await expect(page.getByTestId("test-outcome")).toContainText("Succeeded");
+  await expect(page.getByTestId("test-text")).toContainText("FAKE-MODEL-OUTPUT");
+  await expect(page.getByTestId("test-tokens")).toHaveText("100 / 50");
+  await expect(page.getByTestId("test-cost")).toHaveText("0.0001");
+});
+
+test("the test panel works in Arabic", async ({ page }) => {
+  const email = await newUser(page, "admin");
+  await grantPlatformAdmin(email);
+  await page.goto("/ar/admin/agents/qa_reviewer");
+  await page.getByTestId("test-run").click();
+  await expect(page.getByTestId("test-outcome")).toContainText("نجح");
+  await expect(page.getByTestId("test-text")).toContainText("FAKE-MODEL-OUTPUT");
+});

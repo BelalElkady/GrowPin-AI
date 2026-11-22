@@ -3,6 +3,12 @@
 import { revalidatePath } from "next/cache";
 import type { Locale } from "@/i18n/routing";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
+import { buildSystemPrompt, type OutputLanguage } from "@/lib/ai/contract";
+import type { AiErrorCode } from "@/lib/ai/errors";
+import { callModel, type ModelUsage } from "@/lib/ai/openrouter";
+import { sampleInput } from "@/lib/ai/sample-input";
+import { jsonSchemaFor } from "@/lib/ai/schemas";
+import { parseStructured } from "@/lib/ai/structured";
 import { type ActionResult, toErrorCode } from "@/lib/errors";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { agentSettingsSchema, promptSchema } from "./validate";
@@ -79,4 +85,94 @@ export async function activatePromptAction(
   if (error) return { ok: false, error: toErrorCode(error) };
   refresh(locale, key);
   return { ok: true, data: undefined };
+}
+
+export type TestOutcome = {
+  outcome: "ok" | AiErrorCode;
+  text: string | null;
+  parsed: unknown | null;
+  issues: string[];
+  usage: ModelUsage | null;
+  latencyMs: number;
+  model: string;
+};
+
+// Runs one agent version against the fictional sample client. Platform admins only; touches no
+// client data. The call is always recorded, whatever the outcome.
+export async function testAgentAction(
+  rawLocale: Locale,
+  key: string,
+  version: number,
+  language: OutputLanguage,
+): Promise<ActionResult<TestOutcome>> {
+  resolveLocale(rawLocale);
+  if (
+    typeof key !== "string" ||
+    !KEY.test(key) ||
+    !Number.isInteger(version) ||
+    version < 1 ||
+    (language !== "en" && language !== "ar")
+  )
+    return { ok: false, error: "invalid_input" };
+  const supabase = await session();
+  if (!supabase) return { ok: false, error: "not_authenticated" };
+  const admin = await supabase.rpc("is_platform_admin");
+  if (admin.error || admin.data !== true) return { ok: false, error: "not_allowed" };
+
+  const agent = await supabase.from("agents").select("*").eq("key", key).maybeSingle();
+  if (!agent.data) return { ok: false, error: "not_found" };
+  const pv = await supabase
+    .from("prompt_versions")
+    .select("body")
+    .eq("agent_key", key)
+    .eq("version", version)
+    .maybeSingle();
+  if (!pv.data) return { ok: false, error: "not_found" };
+
+  const kind = agent.data.kind;
+  const result = await callModel({
+    model: agent.data.model,
+    system: buildSystemPrompt({ body: pv.data.body, kind, language }),
+    user: sampleInput(kind, language),
+    maxTokens: agent.data.max_tokens,
+    temperature: Number(agent.data.temperature),
+    jsonSchema: jsonSchemaFor(kind),
+  });
+
+  let outcome: TestOutcome["outcome"];
+  let text: string | null = null;
+  let parsed: unknown = null;
+  let issues: string[] = [];
+  if (result.ok) {
+    text = result.text;
+    const p = parseStructured(kind, result.text);
+    if (p.ok) {
+      outcome = "ok";
+      parsed = p.data;
+    } else {
+      outcome = "invalid_output";
+      issues = p.issues;
+    }
+  } else {
+    outcome = result.error;
+  }
+  const usage = result.usage;
+
+  const rec = await supabase.rpc("admin_record_test_call", {
+    _agent: key,
+    _version: version,
+    _model: agent.data.model,
+    _tokens_in: usage?.tokensIn ?? 0,
+    _tokens_out: usage?.tokensOut ?? 0,
+    _cost: usage?.costUsd ?? (null as unknown as number),
+    _latency: result.latencyMs,
+    _outcome: outcome,
+  });
+  // Never log the text or the prompt: only the agent key and outcome.
+  if (rec.error) console.error("admin test call not recorded", { agent: key, outcome });
+
+  return {
+    ok: true,
+    data: { outcome, text, parsed, issues, usage, latencyMs: result.latencyMs, model: agent.data.model },
+  };
 }

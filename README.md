@@ -123,8 +123,12 @@ docs/superpowers/         design spec and implementation plans
 12. Every client fact carries a source label; `from_document`, `from_data_file` and `from_website` need a reference to an item of the same client, and deleting that item marks the fact `outdated`. Why: a report must never cite a source that does not exist.
 13. Personal-data columns in data files are masked before anything derived from the file is stored; only the private original keeps raw values. Why: CRM exports hold personal data the deliverables do not need.
 14. Server-side fetches of user-entered URLs go through `src/lib/website/guard.ts`; `WEBSITE_FETCH_ALLOW_HOSTS` is for e2e only and is ignored **only** when `VERCEL` is set, so it must never be set on any production host (self-hosted production included). Why: a URL field must not reach internal services.
+15. Model calls go only through `src/lib/ai/`; `OPENROUTER_API_KEY` is server-only and read only in `src/lib/ai/env.ts`; `AI_FAKE_TRANSPORT` is for e2e only and is ignored when `VERCEL` is set. Why: one audited path for AI cost and keys.
+16. Agents, prompt versions and AI call records are readable and writable only by platform admins (admin-only RPCs). Why: prompts are GrowPin's product and never reach agency browsers.
 
 ## Hosted setup (owner steps)
+
+- AI agents (M3a): set `OPENROUTER_API_KEY` on Vercel (use a key with a spending limit), then make yourself a platform admin in the Supabase SQL editor: `insert into platform_admins (user_id) select id from auth.users where email = '<your email>';`. The admin panel is at `/en/admin`.
 
 1. **Supabase project.** Create a project in an EU region (`eu-central-1`).
 2. **Push the schema.**

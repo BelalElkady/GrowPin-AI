@@ -2,10 +2,14 @@ import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { AgentSettingsForm } from "@/components/admin/agent-settings-form";
 import { PromptEditor } from "@/components/admin/prompt-editor";
+import { TestPanel } from "@/components/admin/test-panel";
 import { VersionHistory } from "@/components/admin/version-history";
 import { Link } from "@/i18n/navigation";
 import { getAgentDetail } from "@/lib/admin/queries";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
+
+// A model test can take up to about a minute.
+export const maxDuration = 60;
 
 export default async function AgentPage({
   params,
@@ -46,6 +50,11 @@ export default async function AgentPage({
         }}
       />
       <PromptEditor agentKey={agent.key} initialBody={active?.body ?? ""} />
+      <TestPanel
+        agentKey={agent.key}
+        versions={versions.map((v) => v.version)}
+        activeVersion={agent.active_version}
+      />
       <VersionHistory
         agentKey={agent.key}
         versions={versions}
