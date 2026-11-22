@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { createLimiter } from "./limiter";
 import { scanPdf } from "./pdf-scan";
 
 // Bounds for reading a PDF, on top of the stream budget in pdf-scan.ts.
@@ -16,6 +17,13 @@ export const MAX_PDF_CHARS = 1_200_000;
 // checked against READER_BUFFERS_MB of live buffers (the reader stops with `unsupported` past it).
 export const READER_HEAP_MB = 128;
 export const READER_BUFFERS_MB = 160;
+// At most this many reader processes run at once in one server process (each can use up to ~340 MB:
+// 10 hostile files at once measured 2.9 GB). Others wait their turn; a file that cannot get a slot
+// within READER_QUEUE_WAIT_MS, or arrives when READER_QUEUE_MAX files already wait, ends `unsupported`.
+export const MAX_CONCURRENT_READERS = 2;
+export const READER_QUEUE_MAX = 20;
+export const READER_QUEUE_WAIT_MS = 25_000;
+export const pdfReaders = createLimiter(MAX_CONCURRENT_READERS, READER_QUEUE_MAX);
 // Extra wall-clock time for the reader process to start and load pdf.js.
 const STARTUP_MS = 5_000;
 // The reader's JSON answer: the text (at most MAX_PDF_CHARS UTF-16 units) plus a little framing.
@@ -89,7 +97,7 @@ try {
           text += item.str + (item.hasEOL ? "\\n" : "");
           chars += Math.max(1, item.str.length);
         }
-        if (chars >= Number(maxChars)) { await reader.cancel(); break; }
+        if (chars >= Number(maxChars)) { try { await reader.cancel(new Error("enough")); } catch {} break; }
         if (Date.now() > deadline) throw new Error("time");
       }
       parts.push(text);
@@ -172,6 +180,8 @@ function runReader(bytes: Uint8Array, budgetMs: number): Promise<PdfText & { max
 export async function extractPdfText(bytes: Uint8Array, budgetMs = PDF_TIME_BUDGET_MS): Promise<PdfText> {
   const scanned = scanPdf(bytes);
   if (!scanned.ok) return { ok: false, error: "unsupported" };
-  const r = await runReader(scanned.bytes, budgetMs);
+  const slot = await pdfReaders.run(() => runReader(scanned.bytes, budgetMs), READER_QUEUE_WAIT_MS);
+  if (!slot.ran) return { ok: false, error: "unsupported" };
+  const r = slot.value;
   return r.ok ? { ok: true, text: r.text, pages: r.pages } : { ok: false, error: r.error };
 }

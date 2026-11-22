@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import zlib from "node:zlib";
 
 const L = (s: string) => Buffer.from(s, "latin1");
-type Part = string | Buffer;
+export type Part = string | Buffer;
 
 /** A classic PDF: objects 1..n in order, an xref table and a trailer. */
 export function buildPdf(objs: Part[], trailerExtra = "", tail: Part = ""): Buffer {
