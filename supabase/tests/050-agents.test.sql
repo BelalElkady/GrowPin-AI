@@ -11,7 +11,7 @@ select set_eq($$ select key from agents $$, $$ values ('director_plan'), ('direc
 select is_empty($$ select key from agents a where active_version is null or not exists
   (select 1 from prompt_versions p where p.agent_key = a.key and p.version = a.active_version) $$, 'every agent has its active version');
 select is_empty($$ select key from agents where name_ar = name_en or name_ar !~ '[؀-ۿ]' $$, 'Arabic names are Arabic');
-select is_empty($$ select agent_key from prompt_versions where length(body) < 1500 $$, 'prompts are substantial');
+select is_empty($$ select agent_key from prompt_versions where version = 1 and length(body) < 1500 $$, 'starting prompts are substantial');
 
 create temp table fx as select
   tests.create_user('admin@x.com') as admin,
@@ -66,7 +66,7 @@ select throws_ok($$ select admin_record_test_call('test_spec', 1, 'a/b', 1, 1, 0
 select tests.clear_authentication();
 
 select isnt_empty($$ select 1 from audit_events where action in ('prompt.saved', 'prompt.activated', 'agent.updated') and agency_id is null $$, 'admin changes are audited');
-select results_eq($$ select count(*)::int from audit_events where action = 'prompt.saved' $$, $$ values (2) $$, 'two saves audited');
+select results_eq($$ select count(*)::int from audit_events where action = 'prompt.saved' and metadata->>'agent' = 'test_spec' $$, $$ values (2) $$, 'two saves audited');
 
 select * from finish();
 rollback;

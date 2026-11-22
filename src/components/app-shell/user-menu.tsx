@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOutIcon } from "lucide-react";
+import { LogOutIcon, ShieldIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useTransition } from "react";
 import { LocaleSwitch } from "@/components/locale-switch";
@@ -15,10 +15,19 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { signOut } from "@/lib/auth/actions";
 
-export function UserMenu({ name, email }: { name: string; email: string }) {
+export function UserMenu({
+  name,
+  email,
+  isPlatformAdmin = false,
+}: {
+  name: string;
+  email: string;
+  isPlatformAdmin?: boolean;
+}) {
   const t = useTranslations();
   const locale = useLocale() as Locale;
   const [, startTransition] = useTransition();
@@ -52,6 +61,14 @@ export function UserMenu({ name, email }: { name: string; email: string }) {
           <LocaleSwitch persist />
         </div>
         <DropdownMenuSeparator />
+        {isPlatformAdmin && (
+          <DropdownMenuItem asChild data-testid="admin-link">
+            <Link href="/admin">
+              <ShieldIcon aria-hidden />
+              {t("admin.menuLink")}
+            </Link>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem
           data-testid="sign-out"
           onSelect={() => startTransition(() => signOut(locale))}

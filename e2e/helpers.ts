@@ -86,3 +86,13 @@ export async function createClient(
   await expect(page.getByTestId("client-name")).toHaveText(name);
   return page.url();
 }
+
+// Test only: makes an existing user a platform admin on the LOCAL stack (the local Postgres container), as the service role has no grant on platform_admins. Never imported by src/.
+export async function grantPlatformAdmin(email: string): Promise<void> {
+  const { execFileSync } = await import("node:child_process");
+  if (!/^[a-z0-9._-]+@example\.com$/.test(email)) throw new Error("refusing a non-test email");
+  const sql = `insert into public.platform_admins (user_id) select id from auth.users where email = '${email}'`;
+  execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-c", sql], {
+    encoding: "utf8",
+  });
+}

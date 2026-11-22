@@ -404,5 +404,89 @@
         "no_text": "We could not find any text on this website."
       }
     }
+  },
+  "admin": {
+    "title": "Platform admin",
+    "backToApp": "Back to the app",
+    "menuLink": "Platform admin",
+    "kinds": {
+      "planner": "Planner",
+      "specialist": "Specialist",
+      "consolidator": "Consolidator",
+      "qa": "QA",
+      "digest": "Digest"
+    },
+    "agents": {
+      "title": "Agents",
+      "intro": "The AI agents agencies run. Changes apply to the next run.",
+      "back": "All agents",
+      "name": "Agent",
+      "kind": "Kind",
+      "model": "Model",
+      "maxTokens": "Max tokens",
+      "status": "Status",
+      "version": "Active version",
+      "active": "Active",
+      "inactive": "Inactive"
+    },
+    "settings": {
+      "title": "Settings",
+      "model": "OpenRouter model",
+      "modelHint": "Any OpenRouter model ID, for example anthropic/claude-sonnet-5.5.",
+      "maxTokens": "Max output tokens",
+      "temperature": "Temperature (0 to 2)",
+      "active": "Active",
+      "alwaysOn": "always on",
+      "save": "Save settings",
+      "saved": "Settings saved."
+    },
+    "prompt": {
+      "title": "Prompt",
+      "hint": "The role's instructions. The JSON output format and the output-language rule are added automatically, so you cannot break them here. Saving creates a new version; earlier versions are kept.",
+      "note": "Note about this change (optional)",
+      "saveNew": "Save as new version",
+      "saveActivate": "Save and activate",
+      "saved": "Saved as version {version}."
+    },
+    "history": {
+      "title": "Versions",
+      "version": "Version {version}",
+      "activeBadge": "Active",
+      "view": "View text",
+      "activate": "Activate",
+      "rollback": "Roll back to this version",
+      "activated": "Version {version} is now active."
+    },
+    "test": {
+      "title": "Test this agent",
+      "hint": "Runs the chosen version against a fictional sample client. Nothing from any real client is used. The call is billed to your OpenRouter account.",
+      "version": "Version",
+      "language": "Output language",
+      "run": "Run test",
+      "running": "Running...",
+      "outcome": "Result",
+      "ok": "Succeeded",
+      "tokens": "Tokens in / out",
+      "cost": "Cost (USD)",
+      "costUnknown": "not reported",
+      "latency": "Time",
+      "model": "Model",
+      "text": "Output",
+      "json": "Validated data",
+      "issues": "Validation problems",
+      "raw": "Raw output",
+      "errors": {
+        "not_configured": "The OpenRouter key is not set or was rejected. Set OPENROUTER_API_KEY on the server.",
+        "rate_limited": "The model provider is rate limiting. Try again shortly.",
+        "credits": "The OpenRouter account is out of credits.",
+        "refused": "The provider refused this request.",
+        "upstream": "The model provider had an error. Try again.",
+        "network": "Could not reach the model provider.",
+        "timeout": "The model took too long to answer.",
+        "truncated": "The answer was cut off at the token limit. Raise max tokens.",
+        "invalid_output": "The answer did not match the required format.",
+        "bad_request": "The provider rejected the request (check the model ID)."
+      }
+    }
   }
 }

@@ -1,0 +1,56 @@
+import { notFound } from "next/navigation";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { AgentSettingsForm } from "@/components/admin/agent-settings-form";
+import { PromptEditor } from "@/components/admin/prompt-editor";
+import { VersionHistory } from "@/components/admin/version-history";
+import { Link } from "@/i18n/navigation";
+import { getAgentDetail } from "@/lib/admin/queries";
+import { resolveLocale } from "@/lib/auth/resolve-locale";
+
+export default async function AgentPage({
+  params,
+}: {
+  params: Promise<{ locale: string; key: string }>;
+}) {
+  const { locale: rawLocale, key } = await params;
+  const locale = resolveLocale(rawLocale);
+  setRequestLocale(locale);
+  const [t, detail] = await Promise.all([getTranslations("admin"), getAgentDetail(key)]);
+  if (!detail) notFound();
+  const { agent, versions } = detail;
+  const active = versions.find((v) => v.version === agent.active_version);
+  return (
+    <div className="flex flex-col gap-8">
+      <div>
+        <Link
+          href="/admin"
+          className="text-sm text-muted-foreground underline underline-offset-4"
+        >
+          {t("agents.back")}
+        </Link>
+        <h1 data-testid="agent-title" className="mt-2 text-2xl font-bold">
+          {locale === "ar" ? agent.name_ar : agent.name_en}
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          {locale === "ar" ? agent.description_ar : agent.description_en}
+        </p>
+      </div>
+      <AgentSettingsForm
+        agentKey={agent.key}
+        isSpecialist={agent.kind === "specialist"}
+        initial={{
+          model: agent.model,
+          maxTokens: agent.max_tokens,
+          temperature: Number(agent.temperature),
+          active: agent.active,
+        }}
+      />
+      <PromptEditor agentKey={agent.key} initialBody={active?.body ?? ""} />
+      <VersionHistory
+        agentKey={agent.key}
+        versions={versions}
+        activeVersion={agent.active_version}
+      />
+    </div>
+  );
+}

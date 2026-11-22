@@ -58,6 +58,7 @@ type ShellProps = {
   agencies: { id: string; name: string }[];
   userName: string;
   userEmail: string;
+  isPlatformAdmin?: boolean;
 };
 
 function SidebarContent({
@@ -65,6 +66,7 @@ function SidebarContent({
   agencies,
   userName,
   userEmail,
+  isPlatformAdmin,
   onNavigate,
 }: ShellProps & { onNavigate?: () => void }) {
   const t = useTranslations();
@@ -106,7 +108,7 @@ function SidebarContent({
           );
         })}
       </nav>
-      <UserMenu name={userName} email={userEmail} />
+      <UserMenu name={userName} email={userEmail} isPlatformAdmin={isPlatformAdmin} />
     </div>
   );
 }
