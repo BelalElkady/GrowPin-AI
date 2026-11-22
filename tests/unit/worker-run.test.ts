@@ -1,0 +1,222 @@
+import { describe, expect, it } from "vitest";
+import type { ModelRequest, ModelResult } from "@/lib/ai/openrouter";
+import { cannedOutput } from "@/lib/ai/schemas";
+import { advanceRun } from "@/worker/core/run";
+import { executeStep } from "@/worker/core/step";
+import type { Deps, RunRow, StepSpec } from "@/worker/core/types";
+import { createFakeStore, makeRun, modelError, okJson, scriptedModel } from "./worker-fake-store";
+
+const agentOf = (req: ModelRequest) => /^PROMPT-([a-z0-9_]+)/.exec(req.system)?.[1] ?? "?";
+const step = (agent: string, depends_on: string[] = []) => ({ agent, task: `Do ${agent}`, depends_on, rationale: "r" });
+const GOOD_PLAN = {
+  ...(cannedOutput("planner") as object),
+  objective: "Win leads",
+  steps: [step("strategy"), step("paid_media", ["strategy"]), step("crm_automation", ["strategy"]), step("commercial", ["paid_media", "crm_automation"])],
+};
+const qa = (verdict: "pass" | "needs_revision" | "blocked") => ({
+  ...(cannedOutput("qa") as object),
+  verdict,
+  issues: verdict === "pass" ? [] : [{ severity: "major", location: "roadmap", problem: "QA-ISSUE-TEXT", fix: "Fix it" }],
+});
+const spec = (agent: string) => ({ ...(cannedOutput("specialist") as object), narrative: `NARR-${agent}` });
+
+type Overrides = Partial<Record<string, ModelResult | ((req: ModelRequest, n: number) => ModelResult)>>;
+
+function harness(o: { run?: Partial<RunRow>; replies?: Overrides; wait?: () => "answered" | "timeout" | "pending" } = {}) {
+  const f = createFakeStore({ runs: [makeRun(o.run)] });
+  const counts: Record<string, number> = {};
+  const model = scriptedModel((req) => {
+    const a = agentOf(req);
+    counts[a] = (counts[a] ?? 0) + 1;
+    const r = o.replies?.[a];
+    if (r) return typeof r === "function" ? r(req, counts[a]) : r;
+    if (a === "director_plan") return okJson(GOOD_PLAN);
+    if (a === "qa_reviewer") return okJson(qa("pass"));
+    if (a === "director_consolidate") return okJson({ ...spec(a), narrative: "CONSOLIDATED" });
+    return okJson(spec(a));
+  });
+  const layers: string[][] = [];
+  const deps: Deps = {
+    store: f.store,
+    callModel: model.fn,
+    runner: {
+      async runSpecialists(specs: StepSpec[]) {
+        layers.push(specs.map((s) => s.agentKey).sort());
+        return Promise.all(specs.map((s) => executeStep(deps, s)));
+      },
+    },
+    waitForAnswers: async () => (o.wait ? o.wait() : "pending"),
+  };
+  const order = () => model.requests.map(agentOf);
+  return { f, deps, model, layers, order, run: () => f.runs.get("run-1")! };
+}
+
+describe("advanceRun", () => {
+  it("runs plan, parallel specialists, consolidation and QA to completed", async () => {
+    const h = harness();
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "done" });
+    expect(h.layers).toEqual([["strategy"], ["crm_automation", "paid_media"], ["commercial"]]);
+    const order = h.order();
+    expect(order[0]).toBe("director_plan");
+    expect(order.slice(-2)).toEqual(["director_consolidate", "qa_reviewer"]);
+    const run = h.run();
+    expect(run).toMatchObject({ status: "completed", qa_verdict: "pass", revision_count: 0 });
+    expect(run.started_at).not.toBeNull();
+    expect(run.finished_at).not.toBeNull();
+    expect(run.context_snapshot).toMatchObject({ version: 1, brief: "Grow leads" });
+    expect(run.result).toMatchObject({
+      narrative: "CONSOLIDATED",
+      appendix: [
+        { agent: "strategy", step_key: "spec:strategy" },
+        { agent: "paid_media", step_key: "spec:paid_media" },
+        { agent: "crm_automation", step_key: "spec:crm_automation" },
+        { agent: "commercial", step_key: "spec:commercial" },
+      ],
+    });
+    // Dependencies' outputs reach the dependent specialist; every specialist sees the context.
+    const commercial = h.model.requests.find((r) => agentOf(r) === "commercial")!;
+    expect(commercial.user).toContain("NARR-paid_media");
+    expect(commercial.user).toContain("Do commercial");
+    expect(commercial.user).toContain("CLIENT PROFILE");
+    const plan = h.model.requests[0];
+    expect(plan.user).toContain("AVAILABLE AGENTS");
+    expect(plan.user).toContain("crm_automation");
+    expect(plan.user).toContain("DELIVERABLE TYPE");
+    const consolidate = h.model.requests.find((r) => agentOf(r) === "director_consolidate")!;
+    for (const a of ["strategy", "paid_media", "crm_automation", "commercial"]) expect(consolidate.user).toContain(`NARR-${a}`);
+    const review = h.model.requests.find((r) => agentOf(r) === "qa_reviewer")!;
+    expect(review.user).toContain("CONSOLIDATED");
+  });
+
+  it("pauses as waiting_for_input when the plan has questions, and resumes after answers", async () => {
+    let wait: "pending" | "answered" = "pending";
+    const h = harness({ replies: { director_plan: okJson({ ...GOOD_PLAN, questions: ["What is the monthly budget?"] }) }, wait: () => wait });
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "waiting" });
+    expect(h.run()).toMatchObject({ status: "waiting_for_input", questions: ["What is the monthly budget?"] });
+    expect(h.layers).toEqual([]);
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "waiting" }); // still no answer: no new calls
+    expect(h.order()).toEqual(["director_plan"]);
+    h.f.answer("run-1", ["About 5,000 USD"]);
+    wait = "answered";
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "done" });
+    expect(h.run().status).toBe("completed");
+    expect(h.order().filter((a) => a === "director_plan")).toHaveLength(1);
+    const strategy = h.model.requests.find((r) => agentOf(r) === "strategy")!;
+    expect(strategy.user).toContain("CLIENT ANSWERS");
+    expect(strategy.user).toContain("About 5,000 USD");
+  });
+
+  it("resumes in the same call when the host's wait returns answered", async () => {
+    const h = harness({ replies: { director_plan: okJson({ ...GOOD_PLAN, questions: ["Q?"] }) } });
+    h.deps.waitForAnswers = async () => {
+      h.f.answer("run-1", ["A!"]);
+      return "answered";
+    };
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "done" });
+    expect(h.run().status).toBe("completed");
+  });
+
+  it("cancels with no_answer when the wait times out", async () => {
+    const h = harness({ replies: { director_plan: okJson({ ...GOOD_PLAN, questions: ["Q?"] }) }, wait: () => "timeout" });
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "done" });
+    expect(h.run()).toMatchObject({ status: "cancelled", error_code: "no_answer" });
+    expect(h.layers).toEqual([]);
+  });
+
+  it("fails with invalid_plan after three bad plans and runs no specialist", async () => {
+    const bad = okJson({ ...GOOD_PLAN, steps: [step("growth_hacker")] });
+    const h = harness({ replies: { director_plan: bad } });
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "retry_later" });
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "retry_later" });
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "done" });
+    expect(h.run()).toMatchObject({ status: "failed", error_code: "invalid_plan" });
+    expect(h.layers).toEqual([]);
+    expect(h.order()).toEqual(["director_plan", "director_plan", "director_plan"]);
+  });
+
+  it("fails the run when a specialist fails finally, keeping completed steps' outputs", async () => {
+    const h = harness({ replies: { paid_media: modelError("credits") } });
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "done" });
+    expect(h.run()).toMatchObject({ status: "failed", error_code: "credits" });
+    const strategy = [...h.f.steps.values()].find((s) => s.step_key === "spec:strategy")!;
+    expect(strategy).toMatchObject({ status: "completed", narrative: "NARR-strategy" });
+    expect(h.order()).not.toContain("commercial");
+    expect(h.order()).not.toContain("director_consolidate");
+  });
+
+  it("asks the host to retry later when a specialist needs another attempt", async () => {
+    const h = harness({ replies: { strategy: (_r, n) => (n === 1 ? modelError("timeout") : okJson(spec("strategy"))) } });
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "retry_later" });
+    expect(h.run().status).toBe("running");
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "done" });
+    expect(h.run().status).toBe("completed");
+    expect(h.order().filter((a) => a === "director_plan")).toHaveLength(1);
+  });
+
+  it("does one automatic revision on needs_revision and ends needs_revision if QA still disagrees", async () => {
+    const h = harness({ replies: { qa_reviewer: okJson(qa("needs_revision")) } });
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "done" });
+    expect(h.run()).toMatchObject({ status: "needs_revision", qa_verdict: "needs_revision", revision_count: 1 });
+    expect(h.order().filter((a) => a === "director_consolidate")).toHaveLength(2);
+    expect(h.order().filter((a) => a === "qa_reviewer")).toHaveLength(2);
+    const second = h.model.requests.filter((r) => agentOf(r) === "director_consolidate")[1];
+    expect(second.user).toContain("QA-ISSUE-TEXT");
+    const keys = [...h.f.steps.values()].map((s) => s.step_key);
+    expect(keys).toEqual(expect.arrayContaining(["consolidate", "qa", "consolidate_r1", "qa_r1"]));
+  });
+
+  it("completes when the revised deliverable passes QA", async () => {
+    const h = harness({ replies: { qa_reviewer: (_r, n) => okJson(qa(n === 1 ? "needs_revision" : "pass")) } });
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "done" });
+    expect(h.run()).toMatchObject({ status: "completed", qa_verdict: "pass", revision_count: 1 });
+  });
+
+  it("ends blocked on a blocked verdict and never completed", async () => {
+    const h = harness({ replies: { qa_reviewer: okJson(qa("blocked")) } });
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "done" });
+    expect(h.run()).toMatchObject({ status: "blocked", qa_verdict: "blocked" });
+    expect(h.order().filter((a) => a === "qa_reviewer")).toHaveLength(1);
+  });
+
+  it("stops between stages when the run was cancelled", async () => {
+    const h = harness({
+      replies: {
+        strategy: () => {
+          h.f.cancel("run-1");
+          return okJson(spec("strategy"));
+        },
+      },
+    });
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "done" });
+    expect(h.run().status).toBe("cancelled");
+    expect(h.order()).toEqual(["director_plan", "strategy"]);
+  });
+
+  it("fails with cost_ceiling when the ceiling is reached mid-run", async () => {
+    const h = harness({ run: { cost_ceiling_usd: 0.025 } });
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "done" });
+    expect(h.run()).toMatchObject({ status: "failed", error_code: "cost_ceiling" });
+    expect(h.order()).not.toContain("commercial");
+    const commercial = [...h.f.steps.values()].find((s) => s.step_key === "spec:commercial")!;
+    expect(commercial).toMatchObject({ status: "failed", error_code: "cost_ceiling" });
+  });
+
+  it("is idempotent: advancing a completed run changes nothing and calls no model", async () => {
+    const h = harness();
+    await advanceRun(h.deps, "run-1");
+    const calls = h.model.requests.length;
+    const before = JSON.stringify(h.run());
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "done" });
+    expect(h.model.requests.length).toBe(calls);
+    expect(JSON.stringify(h.run())).toBe(before);
+  });
+
+  it("re-running an interrupted run reuses every completed step without new calls", async () => {
+    const h = harness({ replies: { director_consolidate: (_r, n) => (n === 1 ? modelError("upstream") : okJson({ ...spec("c"), narrative: "CONSOLIDATED" })) } });
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "retry_later" });
+    const specialistCalls = h.order().filter((a) => !a.startsWith("director") && a !== "qa_reviewer").length;
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "done" });
+    expect(h.order().filter((a) => !a.startsWith("director") && a !== "qa_reviewer").length).toBe(specialistCalls);
+    expect(h.run().status).toBe("completed");
+  });
+});
