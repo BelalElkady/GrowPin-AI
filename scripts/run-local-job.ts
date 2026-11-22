@@ -5,7 +5,7 @@
 import { pathToFileURL } from "node:url";
 import { callModel } from "@/lib/ai/openrouter";
 import { digestSource } from "@/worker/core/digest";
-import { advanceRun } from "@/worker/core/run";
+import { driveRun } from "@/worker/core/host";
 import { executeStep } from "@/worker/core/step";
 import type { Deps } from "@/worker/core/types";
 import { readWorkerEnv } from "@/worker/env";
@@ -43,8 +43,7 @@ async function main(): Promise<string> {
     // No durable wait here: the run stays waiting_for_input and is resumed by running again.
     waitForAnswers: async (runId) => ((await store.getRun(runId))?.answers ? "answered" : "pending"),
   };
-  let state = "retry_later";
-  for (let i = 0; i < 10 && state === "retry_later"; i++) state = (await advanceRun(deps, id)).state;
+  const { state } = await driveRun(deps, id, { pause: async () => {}, finalAttempt: true });
   return state;
 }
 

@@ -92,15 +92,20 @@ export function buildSnapshot(k: ClientKnowledge, brief: string, typeKey: string
   return fitBudget(snap);
 }
 
-// Cut long document texts and the website text by the same proportion so the whole context
-// fits the budget.
+// Cut the long parts (document texts, data-file summaries and previews, website text) by the
+// same proportion so the whole context fits the budget. Profile, digests and brief are kept.
 function fitBudget(s: Snapshot): Snapshot {
   if (renderContext(s, Infinity).length <= CONTEXT_CHAR_BUDGET) return s;
-  const longs = [...s.documents.filter((d) => d.text != null).map((d) => d.text!.length), s.website?.text.length ?? 0];
+  const longs = [
+    ...s.documents.map((d) => d.text?.length ?? 0),
+    ...s.dataFiles.flatMap((f) => [f.summary.length, f.preview.length]),
+    s.website?.text.length ?? 0,
+  ];
   const total = longs.reduce((a, b) => a + b, 0);
   const emptied: Snapshot = {
     ...s,
     documents: s.documents.map((d) => (d.text != null ? { ...d, text: "" } : d)),
+    dataFiles: s.dataFiles.map((f) => ({ ...f, summary: "", preview: "" })),
     website: s.website ? { ...s.website, text: "" } : null,
   };
   const pieces = longs.filter((n) => n > 0).length;
@@ -113,13 +118,17 @@ function fitBudget(s: Snapshot): Snapshot {
   return {
     ...s,
     documents: s.documents.map((d) => (d.text != null ? { ...d, text: cut(d.text) } : d)),
+    dataFiles: s.dataFiles.map((f) => ({ ...f, summary: cut(f.summary), preview: cut(f.preview) })),
     website: s.website ? { ...s.website, text: cut(s.website.text) } : null,
   };
 }
 
 export function renderContext(s: Snapshot, budget = CONTEXT_CHAR_BUDGET): string {
   const out: string[] = [];
-  out.push("CLIENT PROFILE");
+  // The brief and requested agents come first so no cut can ever drop them.
+  out.push("BRIEF", s.brief || "(no brief was given)");
+  out.push("", "REQUESTED AGENTS", s.requested.length ? s.requested.join(", ") : "none");
+  out.push("", "CLIENT PROFILE");
   for (const f of s.facts) out.push(`- ${f.label}: ${f.value} [${f.source}]`);
   for (const m of s.missing) out.push(`- ${m}: [missing]`);
   if (!s.facts.length && !s.missing.length) out.push("No profile facts were provided.");
@@ -144,7 +153,5 @@ export function renderContext(s: Snapshot, budget = CONTEXT_CHAR_BUDGET): string
   if (!s.website) out.push("No website was provided.");
   else out.push(`${s.website.url} (fetched ${s.website.fetchedAt.slice(0, 10)})`, s.website.text);
 
-  out.push("", "BRIEF", s.brief || "(no brief was given)");
-  out.push("", "REQUESTED AGENTS", s.requested.length ? s.requested.join(", ") : "none");
   return clip(out.join("\n"), budget);
 }

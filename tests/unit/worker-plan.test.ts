@@ -43,6 +43,15 @@ describe("validatePlan", () => {
     expect(r.reasons.join(" ")).toContain(mention);
   });
 
+  it("rejects a plan with more than 10 questions or an over-long task", () => {
+    const many = { ...plan(good), questions: Array.from({ length: 11 }, (_, i) => `Q${i}?`) };
+    expect(validatePlan(many, opts)).toMatchObject({ ok: false });
+    const long = plan([...good.slice(0, 3), { ...step("commercial", ["paid_media"]), task: "t".repeat(4001) }]);
+    expect(validatePlan(long, opts)).toMatchObject({ ok: false });
+    const longQ = { ...plan(good), questions: ["q".repeat(1001)] };
+    expect(validatePlan(longQ, opts)).toMatchObject({ ok: false });
+  });
+
   it("accepts a core agent that is omitted with a reason", () => {
     const r = validatePlan(plan(good.slice(0, 3), [{ agent: "commercial", reason: "The client has no sales team yet" }]), opts);
     expect(r.ok).toBe(true);

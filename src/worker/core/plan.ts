@@ -5,6 +5,11 @@ import type { PlanCheck } from "./types";
 export type PlanInput = z.infer<typeof plannerOutput>;
 export type PlanStep = PlanInput["steps"][number];
 
+// Bounds that keep a plan storable and answerable (run_steps.task and the answer form).
+export const MAX_PLAN_QUESTIONS = 10;
+export const MAX_QUESTION_CHARS = 1_000;
+export const MAX_TASK_CHARS = 4_000;
+
 export type PlanValidation = { ok: true; steps: PlanStep[] } | { ok: false; reasons: string[] };
 
 // Kahn's algorithm: each layer holds the steps whose dependencies are all in earlier layers.
@@ -32,6 +37,10 @@ export function validatePlan(plan: PlanInput, o: PlanCheck): PlanValidation {
   const reasons: string[] = [];
   const steps = plan.steps;
   if (!steps.length) reasons.push("the plan has no steps");
+
+  if (plan.questions.length > MAX_PLAN_QUESTIONS) reasons.push(`more than ${MAX_PLAN_QUESTIONS} questions`);
+  if (plan.questions.some((q) => q.length > MAX_QUESTION_CHARS)) reasons.push("a question is too long");
+  for (const s of steps) if (s.task.length > MAX_TASK_CHARS) reasons.push(`the task for ${s.agent} is too long`);
 
   const agents = steps.map((s) => s.agent);
   const specialists = new Set(o.specialists);

@@ -170,10 +170,11 @@ export function createFakeStore(seed: {
       const s = steps.get(stepId);
       if (!s) throw new Error("GP:not_found");
       finishes.push({ stepId, outcome: o });
-      if (s.status === "cancelled") {
+      if (s.status !== "running") {
+        // Cancelled or reclaimed meanwhile: state unchanged, the call is still billed.
+        s.tokens_in += o.tokensIn;
+        s.tokens_out += o.tokensOut;
         s.cost_usd += o.costUsd ?? 0;
-      } else if (s.status !== "running") {
-        throw new Error("GP:invalid_input");
       } else {
         s.status = o.status;
         if (o.status === "completed") {

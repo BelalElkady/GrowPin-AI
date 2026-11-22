@@ -11,6 +11,13 @@ export const CLARIFICATION_TIMEOUT = "7d";
 // request's time limit, so it gives the model far longer than the admin test panel does.
 export const MODEL_TIMEOUT_MS = 300_000;
 
+// A step left running with no finish for this long is taken over (worker_claim_step, keep in step).
+export const STALE_STEP_MINUTES = 10;
+// While a run asks to retry later, the host pauses this long between passes, at most
+// MAX_PAUSES times: long enough for a stale step to be reclaimed and its call to time out.
+export const PAUSE_SECONDS = 30;
+export const MAX_PAUSES = 40;
+
 export type StepError = AiErrorCode | "invalid_plan" | "cost_ceiling";
 
 export const RETRYABLE: ReadonlySet<StepError> = new Set<StepError>([

@@ -196,7 +196,8 @@
     "invalid_credentials": "The email or password is incorrect.",
     "email_taken": "An account with this email already exists.",
     "weak_password": "Please choose a password with at least 8 characters.",
-    "rate_limited": "Please wait a moment and try again."
+    "rate_limited": "Please wait a moment and try again.",
+    "jobs_unavailable": "Background runs are not available right now. Please try again later."
   },
   "soon": {
     "title": "Coming soon",
@@ -583,7 +584,9 @@
         "invalid_plan": "Failed: the Director did not produce a valid plan after 3 attempts.",
         "credits": "Failed: the AI provider account is out of credits.",
         "not_configured": "Failed: the AI service is not configured.",
-        "upstream": "Failed: the AI provider did not respond in time."
+        "upstream": "Failed: the AI provider did not respond in time.",
+        "stalled": "Failed: the run stopped making progress.",
+        "worker_error": "Failed: the worker hit an unexpected error."
       },
       "cancel": "Cancel run",
       "brief": "Brief",

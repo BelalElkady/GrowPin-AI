@@ -1,20 +1,23 @@
 import { task, wait } from "@trigger.dev/sdk";
-import { CLARIFICATION_TIMEOUT } from "../core/limits";
-import { advanceRun } from "../core/run";
+import { driveRun } from "../core/host";
+import { CLARIFICATION_TIMEOUT, PAUSE_SECONDS } from "../core/limits";
 import type { Deps, StepResult } from "../core/types";
 import { callModel, workerStore } from "./deps";
 import { runStep } from "./run-step";
 
-const MAX_PAUSES = 10;
+const ATTEMPTS = 3;
 const FINISHED = new Set(["needs_revision", "blocked", "failed", "cancelled", "completed"]);
 
 // One job per run (dispatched with idempotencyKey = runId and concurrencyKey = agencyId).
 // It re-reads everything from the database and trusts nothing in its payload but the id.
+// advanceRun is idempotent, so a retried attempt resumes where the last one stopped; the last
+// attempt never leaves the run open (driveRun).
 export const runDeliverable = task({
   id: "run-deliverable",
   concurrency: { perKey: 2 },
   maxDuration: 3600,
-  run: async ({ runId }: { runId: string }) => {
+  retry: { maxAttempts: ATTEMPTS, factor: 2, minTimeoutInMs: 10_000, maxTimeoutInMs: 60_000 },
+  run: async ({ runId }: { runId: string }, { ctx }) => {
     const store = workerStore();
     const deps: Deps = {
       store,
@@ -44,15 +47,9 @@ export const runDeliverable = task({
         return r.ok ? "answered" : "timeout";
       },
     };
-
-    for (let i = 0; i <= MAX_PAUSES; i++) {
-      const { state } = await advanceRun(deps, runId);
-      if (state !== "retry_later") return { state };
-      if (i < MAX_PAUSES) await wait.for({ seconds: 30 });
-    }
-    const run = await store.getRun(runId);
-    if (run && !FINISHED.has(run.status))
-      await store.updateRun(runId, { status: "failed", error_code: "upstream", finished_at: new Date().toISOString() });
-    return { state: "done" as const };
+    return driveRun(deps, runId, {
+      pause: () => wait.for({ seconds: PAUSE_SECONDS }),
+      finalAttempt: ctx.attempt.number >= ATTEMPTS,
+    });
   },
 });

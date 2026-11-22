@@ -16,7 +16,8 @@ async function session() {
 }
 
 // Starts a run under the user's session (the RPC checks the right to edit the client), then
-// hands it to the worker. A failed hand-off leaves the run queued; the run page says so.
+// hands it to the worker. If the worker cannot take it, the run is cancelled at once rather than
+// left queued with nobody to pick it up.
 export async function startRunAction(
   rawLocale: Locale,
   clientId: string,
@@ -36,11 +37,13 @@ export async function startRunAction(
   });
   if (error || !runId) return { ok: false, error: toErrorCode(error) };
   const { data: client } = await supabase.from("clients").select("agency_id").eq("id", clientId).maybeSingle();
-  if (client) {
-    const sent = await dispatchRun(runId, client.agency_id);
-    if (!sent.ok) console.error("run dispatch failed", sent.error);
-  }
+  const sent = client ? await dispatchRun(runId, client.agency_id) : { ok: false as const, error: "dispatch_failed" as const };
   revalidatePath(`/${locale}/app`, "layout");
+  if (!sent.ok) {
+    console.error("run dispatch failed", sent.error);
+    await supabase.rpc("cancel_run", { _run: runId });
+    return { ok: false, error: "jobs_unavailable" };
+  }
   return { ok: true, data: { runId } };
 }
 

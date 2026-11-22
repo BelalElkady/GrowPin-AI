@@ -1,6 +1,7 @@
 import { isUuid } from "@/lib/agency/queries";
 import type { DataSummary } from "@/lib/files/mask";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { digestCanRetry } from "./digest-stale";
 import { countGapsChunked } from "./gap-counts";
 import type { FactRow } from "./gaps";
 import type { FactSource } from "./sources";
@@ -22,6 +23,8 @@ export type DocumentItem = {
   // Still pending long after upload: probably stuck, so the panel offers a retry hint.
   stale: boolean;
   digest: DigestStatus;
+  // Failed, never requested, or pending for too long: editors may request it again.
+  digestRetry: boolean;
 };
 
 // The AI digest of a parsed file; null when none was requested.
@@ -42,6 +45,7 @@ export type DataFileItem = {
   createdAt: string;
   stale: boolean;
   digest: DigestStatus;
+  digestRetry: boolean;
 };
 
 export type WebsiteItem = {
@@ -200,12 +204,16 @@ export async function getClientKnowledge(clientId: string): Promise<{
           .eq("client_id", clientId)
           .in("id", citedIds)
       : Promise.resolve({ data: [] as { id: string; url: string; fetched_at: string }[] }),
-    supabase.from("digests").select("document_id, data_file_id, status").eq("client_id", clientId),
+    supabase.from("digests").select("document_id, data_file_id, status, updated_at").eq("client_id", clientId),
   ]);
+  const digestRow = (key: "document_id" | "data_file_id", id: string) =>
+    (digestRows.data ?? []).find((g) => g[key] === id);
   const digestOf = (key: "document_id" | "data_file_id", id: string): DigestStatus => {
-    const st = (digestRows.data ?? []).find((g) => g[key] === id)?.status;
+    const st = digestRow(key, id)?.status;
     return st === "ok" || st === "failed" || st === "pending" ? st : null;
   };
+  const retryOf = (key: "document_id" | "data_file_id", id: string) =>
+    digestCanRetry(digestOf(key, id), digestRow(key, id)?.updated_at ?? null);
   const latest = (latestSnap.data ?? [])[0];
   const snapshots = [...(okSnaps.data ?? [])];
   for (const c of citedSnaps.data ?? [])
@@ -234,6 +242,7 @@ export async function getClientKnowledge(clientId: string): Promise<{
         createdAt: d.created_at,
         stale: isStale(d.parse_status, d.created_at),
         digest: digestOf("document_id", d.id),
+        digestRetry: retryOf("document_id", d.id),
       }),
     ),
     dataFiles: (files.data ?? []).map(
@@ -252,6 +261,7 @@ export async function getClientKnowledge(clientId: string): Promise<{
         createdAt: f.created_at,
         stale: isStale(f.parse_status, f.created_at),
         digest: digestOf("data_file_id", f.id),
+        digestRetry: retryOf("data_file_id", f.id),
       }),
     ),
     facts: rows.map((r) => ({

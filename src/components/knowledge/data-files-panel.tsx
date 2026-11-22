@@ -102,6 +102,7 @@ export function DataFilesPanel({
                       kind="data"
                       id={f.id}
                       status={f.digest}
+                    canRetry={f.digestRetry}
                       canEdit={canEdit}
                       testId={`data-digest-${f.fileName}`}
                     />

@@ -114,6 +114,24 @@ describe("context snapshot", () => {
     expect(text).toContain("Brief");
   });
 
+  it("keeps the brief and requested agents when many wide data files fill the budget", () => {
+    const wide = Array.from({ length: 12 }, (_, i) => ({
+      id: `f${i}`,
+      fileName: `export-${i}.csv`,
+      kind: "crm",
+      periodStart: null,
+      periodEnd: null,
+      summary: { rowCount: 9, columns: Array.from({ length: 200 }, (_, c) => ({ name: `column_${c}_xxxxxxxx`, type: "text", masked: false, distinct: c })) },
+      preview: Array.from({ length: 21 }, () => Array.from({ length: 60 }, () => "cell-value-xx")),
+      digest: null,
+    }));
+    const text = renderContext(buildSnapshot(k({ dataFiles: wide }), "BRIEF-MUST-SURVIVE", "custom", ["seo"]));
+    expect(text.length).toBeLessThanOrEqual(CONTEXT_CHAR_BUDGET);
+    expect(text).toContain("BRIEF-MUST-SURVIVE");
+    expect(text).toContain("REQUESTED AGENTS\nseo");
+    expect(text).toContain("export-11.csv");
+  });
+
   it("lists the brief and the requested agents", () => {
     const text = renderContext(buildSnapshot(EMPTY_KNOWLEDGE, "Launch in Riyadh", "custom", ["seo", "cro"]));
     expect(text).toContain("Launch in Riyadh");

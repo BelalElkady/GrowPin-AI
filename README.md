@@ -143,7 +143,7 @@ docs/superpowers/         design spec and implementation plans
   3. On Vercel, set `TRIGGER_SECRET_KEY` (the Prod secret key from Trigger.dev) and redeploy.
   4. Deploy the worker with `npx trigger.dev@latest deploy --env prod`.
   5. Push the migration with `npx supabase db push`.
-  Without `TRIGGER_SECRET_KEY`, runs stay "Queued" and file summaries stay "pending"; nothing else breaks.
+  Without `TRIGGER_SECRET_KEY`, starting a run shows "Background runs are not available right now" (the run is cancelled at once), and file summaries stay "pending" until an editor retries them after 15 minutes; nothing else breaks.
 
 1. **Supabase project.** Create a project in an EU region (`eu-central-1`).
 2. **Push the schema.**

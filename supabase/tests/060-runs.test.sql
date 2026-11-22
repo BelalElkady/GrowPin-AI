@@ -153,14 +153,15 @@ select results_eq($$ select status::text, narrative, data, prompt_version, model
   $$ values ('completed'::text, 'Narr'::text, '{"a":1}'::jsonb, 2, 'm/x'::text, true) $$, 'completed step stores output and version');
 select results_eq($$ select status::text, attempt from worker_claim_step((select run1 from rx), 'spec:seo', 'seo', '{}', 'Do seo') $$,
   $$ values ('completed'::text, 1) $$, 'a completed step is returned unchanged');
-select throws_ok($$ select worker_finish_step((select id from run_steps where run_id = (select run1 from rx) and step_key = 'spec:seo'), 'completed', 'Again', '{}', null,
-  'seo', 2, 'm/x', 1, 1, 0.001, 10, 'ok') $$, 'P0001', 'GP:invalid_input', 'a completed step cannot be finished again');
-select results_eq($$ select narrative from run_steps where run_id = (select run1 from rx) and step_key = 'spec:seo' $$, $$ values ('Narr'::text) $$, 'the stored output is kept');
+select lives_ok($$ select worker_finish_step((select id from run_steps where run_id = (select run1 from rx) and step_key = 'spec:seo'), 'completed', 'Again', '{}', null,
+  'seo', 2, 'm/x', 1, 1, 0.001, 10, 'ok') $$, 'a late finish on a completed step is accepted');
+select results_eq($$ select narrative, status::text, cost_usd from run_steps where run_id = (select run1 from rx) and step_key = 'spec:seo' $$,
+  $$ values ('Narr'::text, 'completed'::text, 0.003::numeric) $$, 'the stored output is kept, but the late call is billed to the step');
 select results_eq($$ select status::text from worker_claim_step((select run1 from rx), 'spec:cro', 'cro', '{}', 'Do cro') $$, $$ values ('running'::text) $$, 'claim spec:cro');
 select lives_ok($$ select worker_finish_step((select id from run_steps where run_id = (select run1 from rx) and step_key = 'spec:cro'), 'failed', null, null, 'cost_ceiling',
   'cro', null, null, 0, 0, 0, 0, 'cost_ceiling') $$, 'finishing without a model call');
 select results_eq($$ select status::text, error_code from run_steps where run_id = (select run1 from rx) and step_key = 'spec:cro' $$, $$ values ('failed'::text, 'cost_ceiling'::text) $$, 'step failed with cost_ceiling');
-select results_eq($$ select count(*)::int from ai_calls where run_id = (select run1 from rx) $$, $$ values (5) $$, 'a finish without a model writes no ai_call');
+select results_eq($$ select count(*)::int from ai_calls where run_id = (select run1 from rx) $$, $$ values (6) $$, 'a finish without a model writes no ai_call (the late finish wrote one)');
 
 -- Worker: run updates -------------------------------------------------------
 select throws_ok($$ select worker_update_run((select run1 from rx), '{"status":"completed","qa_verdict":"pass"}') $$, 'P0001', 'GP:invalid_input',
@@ -183,7 +184,7 @@ select lives_ok($$ select worker_update_run((select run2 from rx), '{"status":"c
   'a run with all steps completed and a QA pass completes');
 select throws_ok($$ select worker_update_run((select run2 from rx), '{"status":"running"}') $$, 'P0001', 'GP:invalid_input', 'a finished run never changes status again');
 select throws_ok($$ select * from worker_claim_step((select run2 from rx), 'extra', 'seo', '{}', null) $$, 'P0001', 'GP:invalid_input', 'no claim on a finished run');
-select results_eq($$ select coalesce(sum(cost_usd), 0) from ai_calls where run_id = (select run1 from rx) $$, $$ values (0.033::numeric) $$, 'run cost is the sum of its ai_calls');
+select results_eq($$ select coalesce(sum(cost_usd), 0) from ai_calls where run_id = (select run1 from rx) $$, $$ values (0.034::numeric) $$, 'run cost is the sum of its ai_calls');
 select tests.clear_authentication();
 
 -- Cancelling ----------------------------------------------------------------

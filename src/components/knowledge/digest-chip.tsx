@@ -13,12 +13,14 @@ export function DigestChip({
   kind,
   id,
   status,
+  canRetry,
   canEdit,
   testId,
 }: {
   kind: "document" | "data";
   id: string;
   status: DigestStatus;
+  canRetry: boolean;
   canEdit: boolean;
   testId: string;
 }) {
@@ -38,9 +40,9 @@ export function DigestChip({
   return (
     <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
       {status && <span data-testid={testId}>{t(status)}</span>}
-      {canEdit && (status === "failed" || status === null) && (
+      {canEdit && canRetry && (
         <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={retry} data-testid={`${testId}-retry`}>
-          {status === "failed" ? t("retry") : t("request")}
+          {status === null ? t("request") : t("retry")}
         </Button>
       )}
     </span>

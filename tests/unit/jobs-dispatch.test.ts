@@ -62,6 +62,16 @@ describe("dispatch", () => {
     expect(completeToken).toHaveBeenCalledWith("tok_1", { answered: true });
   });
 
+  it("retries completing a wait before giving up", async () => {
+    vi.stubEnv("TRIGGER_SECRET_KEY", "tr_dev_x");
+    completeToken.mockRejectedValueOnce(new Error("blip")).mockRejectedValueOnce(new Error("blip"));
+    expect(await completeWait("tok_2")).toEqual({ ok: true });
+    expect(completeToken).toHaveBeenCalledTimes(3);
+    completeToken.mockReset().mockRejectedValue(new Error("down"));
+    expect(await completeWait("tok_3")).toEqual({ ok: false, error: "dispatch_failed" });
+    expect(completeToken).toHaveBeenCalledTimes(3);
+  });
+
   it("reports dispatch_failed when Trigger throws, without leaking the error", async () => {
     vi.stubEnv("TRIGGER_SECRET_KEY", "tr_dev_secret");
     trigger.mockRejectedValue(new Error("boom tr_dev_secret"));

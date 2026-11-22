@@ -72,6 +72,7 @@ export function DocumentsPanel({
                     kind="document"
                     id={d.id}
                     status={d.digest}
+                    canRetry={d.digestRetry}
                     canEdit={canEdit}
                     testId={`doc-digest-${d.fileName}`}
                   />

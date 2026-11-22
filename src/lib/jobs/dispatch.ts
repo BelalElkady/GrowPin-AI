@@ -49,7 +49,17 @@ export async function dispatchDigest(digestId: string): Promise<DispatchResult> 
 
 /** Wakes a run that waits for clarification answers (or for its cancel). */
 export async function completeWait(tokenId: string): Promise<DispatchResult> {
-  return send(() => wait.completeToken(tokenId, { answered: true }));
+  // A lost wake-up would leave an answered run idle until its wait times out, so try 3 times.
+  return send(async () => {
+    for (let i = 1; ; i++) {
+      try {
+        return await wait.completeToken(tokenId, { answered: true });
+      } catch (e) {
+        if (i >= 3) throw e;
+        await new Promise((r) => setTimeout(r, 200 * i));
+      }
+    }
+  });
 }
 
 /** The worker checks for `cancelled` between stages, so 3b cancels without Trigger. */

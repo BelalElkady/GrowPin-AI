@@ -330,7 +330,8 @@ exception when check_violation then
 end $$;
 
 -- Finish one attempt: the step's output and its ai_call are written in one transaction.
--- A step cancelled while its call was in flight keeps its status but still records the cost.
+-- A finish that arrives after the step stopped running (cancelled, or reclaimed after a stall)
+-- changes nothing but the step's cost, and its ai_call is still recorded.
 create function public.worker_finish_step(
   _step uuid, _status public.step_status, _narrative text, _data jsonb, _error text,
   _agent text, _version int, _model text, _tokens_in int, _tokens_out int, _cost numeric,
@@ -346,11 +347,11 @@ begin
   end if;
   select s.id, s.run_id, s.agency_id, s.client_id, s.status into _s from public.run_steps s where s.id = _step for update;
   if not found then raise exception 'GP:not_found'; end if;
-  if _s.status = 'cancelled' then
+  if _s.status <> 'running' then
+    -- Cancelled meanwhile, or taken over after a stall: the step keeps its state, but the call
+    -- was made and paid for, so its cost is still recorded.
     update public.run_steps s set tokens_in = s.tokens_in + _ti, tokens_out = s.tokens_out + _to, cost_usd = s.cost_usd + _c
      where s.id = _step;
-  elsif _s.status <> 'running' then
-    raise exception 'GP:invalid_input';
   else
     update public.run_steps s
        set status = _status,
