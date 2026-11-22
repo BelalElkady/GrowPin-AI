@@ -1,0 +1,162 @@
+import { z } from "zod";
+
+export const AGENT_KINDS = ["planner", "specialist", "consolidator", "qa", "digest"] as const;
+export type AgentKind = (typeof AGENT_KINDS)[number];
+
+export const origin = z.enum(["client_data", "target", "assumption", "benchmark", "unknown"]);
+export const sourceRef = z.object({
+  kind: z.enum(["profile", "document", "data_file", "website", "none"]),
+  ref: z.string().nullable(),
+});
+
+export const metric = z
+  .object({
+    label: z.string().min(1),
+    value: z.number().nullable(),
+    unit: z.string().nullable(),
+    period: z.string().nullable(),
+    origin,
+    source: sourceRef,
+    rationale: z.string().nullable(),
+    needs: z.string().nullable(),
+  })
+  .refine((m) => m.origin !== "unknown" || !!m.needs, { message: "unknown origin needs `needs`", path: ["needs"] })
+  .refine((m) => !["target", "assumption", "benchmark"].includes(m.origin) || !!m.rationale, {
+    message: "target, assumption and benchmark need a rationale",
+    path: ["rationale"],
+  });
+
+export const chart = z.object({
+  type: z.enum(["funnel", "bar", "stacked_bar", "line", "donut", "table"]),
+  title: z.string().min(1),
+  series: z.array(
+    z.object({
+      name: z.string(),
+      origin,
+      points: z.array(z.object({ label: z.string(), value: z.number().nullable() })),
+    }),
+  ),
+});
+
+export const roadmapItem = z
+  .object({
+    workstream: z.string(),
+    item: z.string(),
+    start_week: z.number().int().min(1).max(52),
+    end_week: z.number().int().min(1).max(52),
+    owner: z.string(),
+    depends_on: z.string().nullable(),
+  })
+  .refine((r) => r.end_week >= r.start_week, { message: "end_week before start_week", path: ["end_week"] });
+
+export const calendarItem = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  channel: z.string(),
+  format: z.string(),
+  topic: z.string(),
+});
+
+const reportData = z.object({
+  metrics: z.array(metric).default([]),
+  charts: z.array(chart).default([]),
+  roadmap: z.array(roadmapItem).default([]),
+  calendar: z.array(calendarItem).default([]),
+  risks: z.array(z.string()).default([]),
+  assumptions: z.array(z.string()).default([]),
+  data_gaps: z.array(z.string()).default([]),
+});
+
+export const specialistOutput = z.object({ narrative: z.string().min(1), data: reportData });
+export const consolidatorOutput = specialistOutput;
+
+export const plannerOutput = z.object({
+  objective: z.string().min(1),
+  gaps: z.array(z.string()).default([]),
+  assumptions: z.array(z.string()).default([]),
+  questions: z.array(z.string()).default([]),
+  steps: z.array(
+    z.object({
+      agent: z.string(),
+      task: z.string(),
+      depends_on: z.array(z.string()).default([]),
+      rationale: z.string(),
+    }),
+  ),
+  omissions: z.array(z.object({ agent: z.string(), reason: z.string() })).default([]),
+});
+
+export const qaOutput = z.object({
+  verdict: z.enum(["pass", "needs_revision", "blocked"]),
+  summary: z.string().min(1),
+  issues: z.array(
+    z.object({
+      severity: z.enum(["critical", "major", "minor"]),
+      location: z.string(),
+      problem: z.string(),
+      fix: z.string(),
+    }),
+  ),
+  number_checks: z.array(
+    z.object({ label: z.string(), claimed_origin: z.string(), verified: z.boolean(), note: z.string() }),
+  ),
+});
+
+export const digestOutput = z.object({
+  facts: z.array(
+    z.object({
+      text: z.string().min(1),
+      source: z.object({
+        page: z.number().int().nullable(),
+        sheet: z.string().nullable(),
+        column: z.string().nullable(),
+        url: z.string().nullable(),
+      }),
+    }),
+  ),
+});
+
+const SCHEMAS: Record<AgentKind, z.ZodType> = {
+  planner: plannerOutput,
+  specialist: specialistOutput,
+  consolidator: consolidatorOutput,
+  qa: qaOutput,
+  digest: digestOutput,
+};
+
+export function outputSchemaFor(kind: AgentKind): z.ZodType {
+  return SCHEMAS[kind];
+}
+
+export function jsonSchemaFor(kind: AgentKind): { name: string; schema: object } {
+  return { name: `growpin_${kind}`, schema: z.toJSONSchema(SCHEMAS[kind], { io: "output" }) };
+}
+
+const EMPTY_DATA = { metrics: [], charts: [], roadmap: [], calendar: [], risks: [], assumptions: [], data_gaps: [] };
+
+// Small valid output per kind. The literal FAKE-MODEL-OUTPUT lets e2e find it.
+export function cannedOutput(kind: AgentKind): unknown {
+  switch (kind) {
+    case "planner":
+      return {
+        objective: "FAKE-MODEL-OUTPUT objective",
+        gaps: [],
+        assumptions: [],
+        questions: [],
+        steps: [{ agent: "strategy", task: "Plan the strategy", depends_on: [], rationale: "Core agent" }],
+        omissions: [],
+      };
+    case "qa":
+      return { verdict: "pass", summary: "FAKE-MODEL-OUTPUT summary", issues: [], number_checks: [] };
+    case "digest":
+      return {
+        facts: [{ text: "FAKE-MODEL-OUTPUT fact", source: { page: 1, sheet: null, column: null, url: null } }],
+      };
+    default:
+      return { narrative: "FAKE-MODEL-OUTPUT narrative", data: EMPTY_DATA };
+  }
+}
+
+export function kindFromSchemaName(name: string): AgentKind | null {
+  const k = name.replace(/^growpin_/, "");
+  return (AGENT_KINDS as readonly string[]).includes(k) ? (k as AgentKind) : null;
+}

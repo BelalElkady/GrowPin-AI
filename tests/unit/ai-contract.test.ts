@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import { buildSystemPrompt, LANGUAGE_RULE, OUTPUT_CONTRACT } from "@/lib/ai/contract";
+import { sampleInput } from "@/lib/ai/sample-input";
+import { AGENT_KINDS } from "@/lib/ai/schemas";
+
+describe("system prompt", () => {
+  it.each(AGENT_KINDS)("appends the %s contract even when the body is one word", (kind) => {
+    const p = buildSystemPrompt({ body: "Hi", kind, language: "en" });
+    expect(p.startsWith("Hi")).toBe(true);
+    expect(p).toContain(OUTPUT_CONTRACT[kind]);
+    expect(p).toContain(LANGUAGE_RULE.en);
+  });
+
+  it("keeps the contract and the Arabic rule for an Arabic body", () => {
+    const p = buildSystemPrompt({ body: "أنت خبير تسويق", kind: "specialist", language: "ar" });
+    expect(p).toContain(OUTPUT_CONTRACT.specialist);
+    expect(p).toContain(LANGUAGE_RULE.ar);
+  });
+
+  it("the en and ar rules differ and the ar rule names Modern Standard Arabic", () => {
+    expect(LANGUAGE_RULE.en).not.toBe(LANGUAGE_RULE.ar);
+    expect(LANGUAGE_RULE.ar).toContain("Modern Standard Arabic");
+  });
+});
+
+describe("sampleInput", () => {
+  const cases = AGENT_KINDS.flatMap((k) => (["en", "ar"] as const).map((l) => [k, l] as const));
+  it.each(cases)("sampleInput(%s, %s) is non-empty and uses the fictional client only", (kind, language) => {
+    const s = sampleInput(kind, language);
+    expect(s.length).toBeGreaterThan(200);
+    expect(s).toContain("Sahel Smile Dental");
+  });
+
+  it("the planner input lists the available agent keys", () => {
+    expect(sampleInput("planner", "en")).toContain("paid_media");
+  });
+});

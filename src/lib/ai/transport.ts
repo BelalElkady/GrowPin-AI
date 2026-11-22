@@ -1,4 +1,5 @@
 import type { AiEnv } from "./env";
+import { cannedOutput, kindFromSchemaName } from "./schemas";
 
 export type Transport = (
   body: unknown,
@@ -27,12 +28,6 @@ export const httpTransport: Transport = async (body, { apiKey, signal }) => {
   return { status: res.status, json };
 };
 
-// Canned output per schema name, installed by ./canned (kept out of this file to avoid a cycle).
-let canned: (name: string) => unknown = () => ({});
-export function setCannedOutput(fn: (name: string) => unknown) {
-  canned = fn;
-}
-
 export const fakeTransport: Transport = async (body) => {
   const name =
     (body as { response_format?: { json_schema?: { name?: string } } }).response_format?.json_schema
@@ -40,7 +35,7 @@ export const fakeTransport: Transport = async (body) => {
   return {
     status: 200,
     json: {
-      choices: [{ message: { content: JSON.stringify(canned(name)) }, finish_reason: "stop" }],
+      choices: [{ message: { content: JSON.stringify(kindFromSchemaName(name) ? cannedOutput(kindFromSchemaName(name)!) : {}) }, finish_reason: "stop" }],
       usage: { prompt_tokens: 100, completion_tokens: 50, cost: 0.0001 },
     },
   };
