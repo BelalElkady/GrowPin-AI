@@ -6,6 +6,11 @@ import { readPublicEnv } from "./src/lib/env";
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 const nextConfig: NextConfig = {
+  // PDFs are read by pdf.js in a separate Node process (src/lib/files/parse-pdf.ts), which loads
+  // this file at run time; nothing imports it, so the trace must include it explicitly.
+  outputFileTracingIncludes: {
+    "/**": ["./node_modules/unpdf/dist/pdfjs.mjs", "./node_modules/unpdf/package.json", "./node_modules/unpdf/dist/index.cjs"],
+  },
   turbopack: {
     rules: {
       "*.css": {

@@ -1,11 +1,11 @@
 import JSZip from "jszip";
 import mammoth from "mammoth";
-import { extractText } from "unpdf";
+import { extractPdfText } from "./parse-pdf";
 import { assertDeclaredSizes, MAX_TOTAL_BYTES, readEntryCapped, rebuildVerifiedZip } from "./zip-guard";
 
 export type ParseResult =
   | { ok: true; text: string; pages: number | null }
-  | { ok: false; error: "no_text" | "corrupt" };
+  | { ok: false; error: "no_text" | "corrupt" | "unsupported" };
 
 const MAX_SLIDES = 1000;
 
@@ -18,12 +18,6 @@ function decodeXml(s: string): string {
     .replace(/&#x([0-9a-f]+);/gi, (_, h: string) => String.fromCodePoint(parseInt(h, 16)))
     .replace(/&#(\d+);/g, (_, d: string) => String.fromCodePoint(parseInt(d, 10)))
     .replace(/&amp;/g, "&");
-}
-
-async function parsePdf(bytes: Uint8Array): Promise<{ text: string; pages: number }> {
-  // pdfjs may transfer the buffer to its worker, so hand it a copy.
-  const { totalPages, text } = await extractText(new Uint8Array(bytes), { mergePages: false });
-  return { text: text.join("\n"), pages: totalPages };
 }
 
 async function parseDocx(bytes: Uint8Array): Promise<{ text: string; pages: null }> {
@@ -64,10 +58,14 @@ export async function extractDocumentText(
   ext: "pdf" | "docx" | "pptx" | "txt",
 ): Promise<ParseResult> {
   try {
+    if (ext === "pdf") {
+      const pdf = await extractPdfText(bytes);
+      if (!pdf.ok) return pdf;
+      const text = pdf.text.trim();
+      return text === "" ? { ok: false, error: "no_text" } : { ok: true, text, pages: pdf.pages };
+    }
     const parsed =
-      ext === "pdf"
-        ? await parsePdf(bytes)
-        : ext === "docx"
+      ext === "docx"
           ? await parseDocx(bytes)
           : ext === "pptx"
             ? await parsePptx(bytes)
