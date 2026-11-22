@@ -152,7 +152,11 @@ export async function getClientKnowledge(clientId: string): Promise<{
       .in("id", ids);
     for (const p of profiles ?? []) names.set(p.id, p.full_name ?? "");
   }
-  const [docs, files, snaps] = await Promise.all([
+  const citedIds = rows
+    .filter((r) => r.source === "from_website")
+    .map((r) => asRef(r.source_ref)?.snapshot_id)
+    .filter((v): v is string => typeof v === "string" && isUuid(v));
+  const [docs, files, latestSnap, okSnaps, citedSnaps] = await Promise.all([
     supabase
       .from("client_documents")
       .select(
@@ -173,10 +177,29 @@ export async function getClientKnowledge(clientId: string): Promise<{
       .select("id, url, status, error, pages, fetched_at")
       .eq("client_id", clientId)
       .order("fetched_at", { ascending: false })
+      .limit(1),
+    // The picker lists ok reads only; the filter comes before the limit so recent failures
+    // cannot push ok reads out of it.
+    supabase
+      .from("website_snapshots")
+      .select("id, url, fetched_at")
+      .eq("client_id", clientId)
+      .eq("status", "ok")
+      .order("fetched_at", { ascending: false })
       .limit(20),
+    // A cited read older than the limit still resolves, so its label renders.
+    citedIds.length > 0
+      ? supabase
+          .from("website_snapshots")
+          .select("id, url, fetched_at")
+          .eq("client_id", clientId)
+          .in("id", citedIds)
+      : Promise.resolve({ data: [] as { id: string; url: string; fetched_at: string }[] }),
   ]);
-  const snapRows = snaps.data ?? [];
-  const latest = snapRows[0];
+  const latest = (latestSnap.data ?? [])[0];
+  const snapshots = [...(okSnaps.data ?? [])];
+  for (const c of citedSnaps.data ?? [])
+    if (!snapshots.some((s) => s.id === c.id)) snapshots.push(c);
   return {
     ...empty,
     website: latest
@@ -189,9 +212,7 @@ export async function getClientKnowledge(clientId: string): Promise<{
           fetchedAt: latest.fetched_at,
         }
       : null,
-    snapshots: snapRows
-      .filter((r) => r.status === "ok")
-      .map((r) => ({ id: r.id, url: r.url, fetchedAt: r.fetched_at })),
+    snapshots: snapshots.map((r) => ({ id: r.id, url: r.url, fetchedAt: r.fetched_at })),
     documents: (docs.data ?? []).map(
       (d): DocumentItem => ({
         id: d.id,

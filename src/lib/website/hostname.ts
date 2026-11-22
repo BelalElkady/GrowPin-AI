@@ -6,3 +6,9 @@ export function hostnameOf(url: string): string {
     return "";
   }
 }
+
+// A source label with the host appended when there is one, never a dangling separator.
+export function labelWithHost(label: string, url: string): string {
+  const host = hostnameOf(url);
+  return host ? `${label} · ${host}` : label;
+}

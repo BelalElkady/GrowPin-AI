@@ -6,7 +6,7 @@ import { isUuid } from "@/lib/agency/queries";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
 import { type ActionResult, toErrorCode } from "@/lib/errors";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { cooldownMs, cooldownRemaining } from "./cooldown";
+import { READ_COOLDOWN_MS, cooldownRemaining } from "./cooldown";
 import { readSite } from "./read-site";
 
 const MAX_URL = 2048;
@@ -44,7 +44,13 @@ export async function readWebsiteAction(
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return { ok: false, error: "not_authenticated" };
 
-  // Rate limit first, before any network access. RLS limits the lookup to clients the caller sees.
+  // Authorize before anything else: only an editor of this client may trigger a fetch, so no
+  // other caller can use the reader as a request relay. The rate limit and the fetch come after.
+  const can = await supabase.rpc("can_edit_client", { _client: clientId });
+  if (can.error) return { ok: false, error: toErrorCode(can.error) };
+  if (can.data !== true) return { ok: false, error: "not_allowed" };
+
+  // Rate limit next, before any network access.
   const latest = await supabase
     .from("website_snapshots")
     .select("fetched_at")
@@ -56,7 +62,7 @@ export async function readWebsiteAction(
     cooldownRemaining(
       latest.data?.[0]?.fetched_at ?? null,
       Date.now(),
-      cooldownMs(),
+      READ_COOLDOWN_MS,
     ) > 0
   )
     return { ok: false, error: "rate_limited" };

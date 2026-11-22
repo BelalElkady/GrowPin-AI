@@ -3,7 +3,6 @@
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -54,10 +53,8 @@ export function WebsitePanel({
         res = { ok: false, error: "unknown" };
       }
       if (res.ok) router.refresh();
-      else {
-        setError(res.error);
-        toast.error(res.error === "rate_limited" ? t("wait") : te(res.error));
-      }
+      // Announced once, by the inline alert below; no toast, which would read the same twice.
+      else setError(res.error);
     });
   }
 
@@ -82,7 +79,10 @@ export function WebsitePanel({
               type="url"
               dir="ltr"
               value={url}
-              onChange={(e) => setUrl(e.target.value)}
+              onChange={(e) => {
+                setUrl(e.target.value);
+                setError(null);
+              }}
             />
             <Button
               type="button"

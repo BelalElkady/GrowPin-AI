@@ -18,7 +18,7 @@ import type {
   SnapshotRef,
 } from "@/lib/knowledge/queries";
 import type { FactSource } from "@/lib/knowledge/sources";
-import { hostnameOf } from "@/lib/website/hostname";
+import { hostnameOf, labelWithHost } from "@/lib/website/hostname";
 import { COUNTRY_CODES, validateFactValue } from "@/lib/knowledge/values";
 
 const PERIODS = ["month", "quarter", "year", "total"] as const;
@@ -152,7 +152,7 @@ function FieldRow({
     draft.source === "from_website"
       ? snapshots.map((s) => ({
           id: s.id,
-          label: `${t("sources.from_website")} · ${hostnameOf(s.url)}`,
+          label: labelWithHost(t("sources.from_website"), s.url),
         }))
       : (draft.source === "from_document"
           ? documents

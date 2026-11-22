@@ -65,7 +65,7 @@ Local email confirmations are **off** so sign-up works instantly. Production mus
 | `npm run check` | lint + typecheck + unit tests |
 | `npm run db:types` | Regenerate `src/lib/supabase/database.types.ts` from the local database |
 
-E2E tests run against a production build: Playwright runs `npm run build && npm run start` itself, because the dev server compiles on demand and made parallel specs flaky. The e2e app server is started with `WEBSITE_FETCH_ALLOW_HOSTS=127.0.0.1:3999` (the fixture site in `e2e/fixtures/site-server.mjs`, a second Playwright `webServer`) and `WEBSITE_READ_COOLDOWN_MS=3000` (instead of 30 s). Both are server-only, set only in `playwright.config.ts`, and ignored on Vercel; never set them on a production host. If you reuse a running server, start it with the same two variables or `e2e/knowledge-website.spec.ts` will fail.
+E2E tests run against a production build: Playwright runs `npm run build && npm run start` itself, because the dev server compiles on demand and made parallel specs flaky. The e2e app server is started with `WEBSITE_FETCH_ALLOW_HOSTS=127.0.0.1:3999` (the fixture site in `e2e/fixtures/site-server.mjs`, a second Playwright `webServer`). It is server-only, set only in `playwright.config.ts`, and ignored on Vercel; never set it on a production host. If you reuse a running server, start it with the same variable or `e2e/knowledge-website.spec.ts` will fail.
 
 To run against an already-running server, start one on http://localhost:3000 (for example `npm run build && npm run start`) before `npm run e2e`; it is reused unless `CI` is set. Stop any dev server on port 3000 first, or it will be reused instead.
 

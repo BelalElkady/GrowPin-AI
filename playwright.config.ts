@@ -29,11 +29,8 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       timeout: 240_000,
       // E2E only, and server-side only (never NEXT_PUBLIC_*): the app may fetch the fixture site on
-      // 127.0.0.1, and website reads may repeat after 3 s instead of 30 s. Both are ignored on Vercel.
-      env: {
-        WEBSITE_FETCH_ALLOW_HOSTS: "127.0.0.1:3999",
-        WEBSITE_READ_COOLDOWN_MS: "3000",
-      },
+      // 127.0.0.1. Ignored on Vercel.
+      env: { WEBSITE_FETCH_ALLOW_HOSTS: "127.0.0.1:3999" },
     },
   ],
 });
