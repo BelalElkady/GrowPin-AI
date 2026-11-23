@@ -149,6 +149,26 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"billing_events": {
+                  Row: {
+                    "agency_id": string | null,"event_id": string,"event_type": string,"id": string,"payload": NonNullable<Json>,"provider": string,"received_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agency_id"?: string | null,"event_id": string,"event_type": string,"id"?: string,"payload": NonNullable<Json>,"provider": string,"received_at"?: string
+                  }
+                  Update: {
+                    "agency_id"?: string | null,"event_id"?: string,"event_type"?: string,"id"?: string,"payload"?: NonNullable<Json>,"provider"?: string,"received_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "billing_events_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"brand_kits": {
                   Row: {
                     "accent_color": string,"agency_id": string,"contact_line": string,"display_name": string,"footer_text": string,"logo_dark": string | null,"logo_light": string | null,"primary_color": string,"updated_at": string,"updated_by": string | null
@@ -437,14 +457,14 @@ isOneToOne: false
                   ]
                 },"plans": {
                   Row: {
-                    "active": boolean,"active_clients": number,"concurrent_runs": number,"key": string,"name_ar": string,"name_en": string,"runs_per_month": number,"seats": number,"sort_order": number,"trial_days": number | null,"updated_at": string
+                    "active": boolean,"active_clients": number,"concurrent_runs": number,"key": string,"name_ar": string,"name_en": string,"price_egp": number | null,"price_usd": number | null,"runs_per_month": number,"seats": number,"sort_order": number,"trial_days": number | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"active_clients": number,"concurrent_runs": number,"key": string,"name_ar": string,"name_en": string,"runs_per_month": number,"seats": number,"sort_order"?: number,"trial_days"?: number | null,"updated_at"?: string
+                    "active"?: boolean,"active_clients": number,"concurrent_runs": number,"key": string,"name_ar": string,"name_en": string,"price_egp"?: number | null,"price_usd"?: number | null,"runs_per_month": number,"seats": number,"sort_order"?: number,"trial_days"?: number | null,"updated_at"?: string
                   }
                   Update: {
-                    "active"?: boolean,"active_clients"?: number,"concurrent_runs"?: number,"key"?: string,"name_ar"?: string,"name_en"?: string,"runs_per_month"?: number,"seats"?: number,"sort_order"?: number,"trial_days"?: number | null,"updated_at"?: string
+                    "active"?: boolean,"active_clients"?: number,"concurrent_runs"?: number,"key"?: string,"name_ar"?: string,"name_en"?: string,"price_egp"?: number | null,"price_usd"?: number | null,"runs_per_month"?: number,"seats"?: number,"sort_order"?: number,"trial_days"?: number | null,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -625,6 +645,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"subscriptions": {
+                  Row: {
+                    "agency_id": string,"cancel_at_period_end": boolean,"created_at": string,"current_period_end": string,"current_period_start": string | null,"grace_ends_at": string | null,"grant_id": string | null,"id": string,"plan_key": string,"provider": string,"provider_ref": string,"status": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agency_id": string,"cancel_at_period_end"?: boolean,"created_at"?: string,"current_period_end": string,"current_period_start"?: string | null,"grace_ends_at"?: string | null,"grant_id"?: string | null,"id"?: string,"plan_key": string,"provider": string,"provider_ref": string,"status": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "agency_id"?: string,"cancel_at_period_end"?: boolean,"created_at"?: string,"current_period_end"?: string,"current_period_start"?: string | null,"grace_ends_at"?: string | null,"grant_id"?: string | null,"id"?: string,"plan_key"?: string,"provider"?: string,"provider_ref"?: string,"status"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "subscriptions_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "subscriptions_grant_id_fkey"
+      columns: ["grant_id"]
+isOneToOne: false
+      referencedRelation: "agency_plan_grants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "subscriptions_plan_key_fkey"
+      columns: ["plan_key"]
+isOneToOne: false
+      referencedRelation: "plans"
+      referencedColumns: ["key"]
+    }
+                  ]
                 },"support_grants": {
                   Row: {
                     "agency_id": string,"client_id": string,"created_at": string,"expires_at": string,"granted_by": string,"grantee_id": string,"id": string,"revoked_at": string | null
@@ -717,6 +769,9 @@ isOneToOne: false
               "agency_id": string,"clients_used": number,"created_at": string,"grant_id": string,"name": string,"plan_key": string,"runs_limit": number,"runs_used": number,"seats_used": number,"source": string
             }[]
                            },
+"admin_margin_report":
+{ Args: { "_days": number }; Returns: Json
+                           },
 "admin_record_test_call":
 { Args: { "_agent": string,"_cost": number,"_latency": number,"_model": string,"_outcome": string,"_tokens_in": number,"_tokens_out": number,"_version": number }; Returns: string
                            },
@@ -731,6 +786,9 @@ isOneToOne: false
                            },
 "admin_save_prompt":
 { Args: { "_activate": boolean,"_body": string,"_key": string,"_note": string }; Returns: number
+                           },
+"admin_set_plan_prices":
+{ Args: { "_egp": number,"_key": string,"_usd": number }; Returns: undefined
                            },
 "admin_update_agent":
 { Args: { "_active": boolean,"_key": string,"_max_tokens": number,"_model": string,"_temperature": number }; Returns: undefined
@@ -875,6 +933,9 @@ isOneToOne: false
 "update_agency":
 { Args: { "_agency": string,"_country": string,"_name": string }; Returns: undefined
                            },
+"worker_apply_subscription":
+{ Args: { "_agency": string,"_cancel_at_period_end": boolean,"_grace_ends_at": string,"_period_end": string,"_period_start": string,"_plan": string,"_provider": string,"_ref": string,"_status": string }; Returns: string
+                           },
 "worker_claim_digest":
 { Args: { "_lease_seconds": number }; Returns: {
               "attempt": number,"digest_id": string,"lease_token": string
@@ -914,6 +975,9 @@ isOneToOne: false
                            },
 "worker_mark_notification_emailed":
 { Args: { "_id": string }; Returns: undefined
+                           },
+"worker_record_billing_event":
+{ Args: { "_agency": string,"_event_id": string,"_payload": Json,"_provider": string,"_type": string }; Returns: boolean
                            },
 "worker_record_digest":
 { Args: { "_cost": number,"_digest": string,"_error": string,"_facts": Json,"_language": string,"_latency": number,"_model": string,"_status": string,"_tokens_in": number,"_tokens_out": number }; Returns: undefined

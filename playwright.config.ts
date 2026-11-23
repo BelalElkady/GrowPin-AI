@@ -14,6 +14,9 @@ const confirmMode = process.env.E2E_CONFIRM === "1";
 export default defineConfig({
   testDir: confirmMode ? "e2e/confirm" : "e2e",
   testIgnore: confirmMode ? [] : ["confirm/**"],
+  // Waits for a page to settle get 15 s: the suite runs browsers, a worker and a database side by
+  // side, and the default 5 s is too tight on a busy machine (a slow redirect is not a failure).
+  expect: { timeout: 15_000 },
   use: { baseURL: "http://localhost:3000" },
   webServer: [
     {

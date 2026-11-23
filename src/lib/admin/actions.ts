@@ -11,7 +11,7 @@ import { jsonSchemaFor } from "@/lib/ai/schemas";
 import { parseStructured } from "@/lib/ai/structured";
 import { type ActionResult, toErrorCode } from "@/lib/errors";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { agentSettingsSchema, grantSchema, planSchema, promptSchema } from "./validate";
+import { agentSettingsSchema, grantSchema, planPricesSchema, planSchema, promptSchema } from "./validate";
 
 const KEY = /^[a-z][a-z0-9_]{0,39}$/;
 
@@ -253,5 +253,22 @@ export async function revokeGrantAction(rawLocale: Locale, grantId: string): Pro
   const { error } = await supabase.rpc("admin_revoke_grant", { _grant: grantId });
   if (error) return { ok: false, error: toErrorCode(error) };
   revalidatePath(`/${locale}/admin/agencies`);
+  return { ok: true, data: undefined };
+}
+
+export async function savePlanPricesAction(rawLocale: Locale, input: unknown): Promise<ActionResult> {
+  const locale = resolveLocale(rawLocale);
+  const parsed = planPricesSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid_input" };
+  const supabase = await session();
+  if (!supabase) return { ok: false, error: "not_authenticated" };
+  const { error } = await supabase.rpc("admin_set_plan_prices", {
+    _key: parsed.data.key,
+    _usd: parsed.data.usd as number,
+    _egp: parsed.data.egp as number,
+  });
+  if (error) return { ok: false, error: toErrorCode(error) };
+  revalidatePath(`/${locale}/admin/plans`);
+  revalidatePath(`/${locale}/app`, "layout");
   return { ok: true, data: undefined };
 }

@@ -532,7 +532,11 @@
       "seats": "Team seats",
       "concurrent": "Runs at once",
       "save": "Save",
-      "saved": "Plan saved."
+      "saved": "Plan saved.",
+      "priceUsd": "Price per month (USD)",
+      "priceEgp": "Price per month (EGP)",
+      "savePrices": "Save prices",
+      "pricesSaved": "Prices saved."
     },
     "agencies": {
       "title": "Agencies",
@@ -571,7 +575,17 @@
       "byStatus": "Runs by status",
       "byVerdict": "QA verdicts",
       "byModel": "Cost by model",
-      "byAgency": "Cost by agency"
+      "byAgency": "Cost by agency",
+      "margin": {
+        "title": "Cost and margin",
+        "note": "Revenue is estimated from list prices for agencies on a paid plan, prorated to the period. Trials and free pilots count as zero.",
+        "agency": "Agency",
+        "plan": "Plan",
+        "runs": "Runs",
+        "cost": "AI cost",
+        "revenue": "Est. revenue",
+        "margin": "Est. margin"
+      }
     }
   },
   "reports": {
@@ -790,7 +804,30 @@
     "clients": "Clients",
     "seats": "Team seats (members and pending invitations)",
     "concurrent": "Up to {count, plural, one {# run} other {# runs}} can work at the same time.",
-    "contact": "To change your plan, contact us. Online payment is coming later."
+    "contact": "To change your plan, contact us. Online payment is coming later.",
+    "subscription": {
+      "title": "Subscription",
+      "status": {
+        "trialing": "Trial subscription",
+        "active": "Active",
+        "canceling": "Active until the end of the paid period; it will not renew",
+        "past_due": "Payment failed",
+        "ended": "Ended"
+      },
+      "renews": "Renews on {date}.",
+      "endsOn": "Your plan stays until {date}.",
+      "pastDue": "We could not take your last payment. Your plan stays active until {date}; update your payment details before then.",
+      "ended": "Your subscription has ended. Contact us to continue."
+    },
+    "offers": {
+      "title": "Plans",
+      "current": "Your plan",
+      "perMonth": "/ month",
+      "runs": "{count, plural, one {# deliverable run per month} other {# deliverable runs per month}}",
+      "clients": "{count, plural, one {# active client} other {# active clients}}",
+      "seats": "{count, plural, one {# team seat} other {# team seats}}",
+      "contact": "To change your plan, contact us. Paying online is coming soon."
+    }
   },
   "notifications": {
     "open": "Notifications",

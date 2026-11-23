@@ -123,3 +123,20 @@ export function runLocalJob(kind: "run" | "digest" | "pdf", id: string): string 
   });
   return out.trim().split("\n").pop()!.trim();
 }
+
+// Test only: applies a provider-neutral subscription state on the LOCAL stack, the way the billing
+// worker will (as the database owner, because the service role is not available in the browser tests).
+export function applySubscriptionForTest(o: {
+  agencyId: string;
+  plan: string;
+  status: "active" | "past_due" | "canceled";
+  periodEndDays: number;
+  graceDays?: number;
+}): void {
+  if (!/^[0-9a-f-]{36}$/.test(o.agencyId) || !/^[a-z_]+$/.test(o.plan)) throw new Error("bad input");
+  const grace = o.graceDays == null ? "null" : `now() + interval '${Math.trunc(o.graceDays)} days'`;
+  const sql =
+    `select public.worker_apply_subscription('manual', 'e2e-' || '${o.agencyId}', '${o.agencyId}', '${o.plan}', '${o.status}', ` +
+    `now() - interval '20 days', now() + interval '${Math.trunc(o.periodEndDays)} days', false, ${grace})`;
+  execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-c", sql], { encoding: "utf8" });
+}

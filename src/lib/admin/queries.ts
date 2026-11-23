@@ -88,3 +88,18 @@ export async function getRunStats(days: 7 | 30 | 90): Promise<RunStats | null> {
   const { data, error } = await supabase.rpc("admin_run_stats", { _days: days });
   return error || !data ? null : (data as unknown as RunStats);
 }
+
+export type MarginReport = {
+  days: number;
+  cost: number;
+  revenue: number;
+  margin: number;
+  rows: { agency: string; plan: string; runs: number; cost: number; revenue: number; margin: number }[];
+};
+
+// Estimated from list prices until real payments are recorded; metadata only.
+export async function getMarginReport(days: 7 | 30 | 90): Promise<MarginReport | null> {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.rpc("admin_margin_report", { _days: days });
+  return error || !data ? null : (data as unknown as MarginReport);
+}
