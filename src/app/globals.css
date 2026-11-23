@@ -140,3 +140,19 @@ html[lang="ar"] {
     @apply font-sans;
   }
 }
+
+@media print {
+  figure,
+  details,
+  [data-testid="report-tile"],
+  [data-testid="report-roadmap"],
+  [data-testid="report-calendar"],
+  [data-testid="shared-limitations"] {
+    break-inside: avoid;
+  }
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+}

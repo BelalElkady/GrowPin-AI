@@ -8,7 +8,10 @@ import { digestSource } from "@/worker/core/digest";
 import { driveRun } from "@/worker/core/host";
 import { executeStep } from "@/worker/core/step";
 import type { Deps } from "@/worker/core/types";
-import { readWorkerEnv } from "@/worker/env";
+import { readPdfEnv, readWorkerEnv } from "@/worker/env";
+import { createChromiumRenderer } from "@/worker/pdf/chromium";
+import { runPdfExport } from "@/worker/pdf/job";
+import { createPdfStore } from "@/worker/pdf/store";
 import { createSupabaseStore } from "@/worker/store/supabase-store";
 
 export function assertLocalUrl(url: string): void {
@@ -24,11 +27,26 @@ export function assertLocalUrl(url: string): void {
 
 async function main(): Promise<string> {
   const [kind, id] = process.argv.slice(2);
-  if ((kind !== "run" && kind !== "digest") || !id)
-    throw new Error("Usage: run-local-job.ts run <runId> | digest <digestId>");
+  if ((kind !== "run" && kind !== "digest" && kind !== "pdf") || !id)
+    throw new Error("Usage: run-local-job.ts run <runId> | digest <digestId> | pdf <exportId>");
   const env = readWorkerEnv(process.env);
   assertLocalUrl(env.supabaseUrl);
   const store = createSupabaseStore(env);
+
+  if (kind === "pdf") {
+    const pdf = readPdfEnv(process.env);
+    if (!pdf) throw new Error("pdf needs CHROMIUM_PATH and PDF_BASE_URL");
+    const render = createChromiumRenderer({ executablePath: pdf.chromiumPath, allowedOrigins: pdf.allowedOrigins });
+    const pdfStore = createPdfStore(env);
+    // Works through the whole queue (earlier test exports may be ahead) and reports the best outcome.
+    const seen = new Set<string>();
+    for (;;) {
+      const r = await runPdfExport({ store: pdfStore, render, baseUrl: pdf.baseUrl });
+      if (r === "none") break;
+      seen.add(r);
+    }
+    return seen.has("ready") ? "ready" : seen.has("failed") ? "failed" : seen.has("retry") ? "retry" : "none";
+  }
 
   if (kind === "digest") {
     let r: "ok" | "failed" | "retry" = "retry";

@@ -20,3 +20,26 @@ export function readMailEnv(source: Record<string, string | undefined>): MailEnv
   const siteUrl = source.SITE_URL?.trim();
   return apiKey && from && siteUrl ? { apiKey, from, siteUrl } : null;
 }
+
+export type PdfEnv = { chromiumPath: string; baseUrl: string; allowedOrigins: string[] };
+
+// PDF export needs a Chromium binary and the address the website answers on from inside the
+// worker's network (PDF_BASE_URL, e.g. http://web:3000; falls back to SITE_URL). With either missing
+// the worker claims no exports. Pages may load only from that address and from the storage host.
+export function readPdfEnv(source: Record<string, string | undefined>): PdfEnv | null {
+  const chromiumPath = source.CHROMIUM_PATH?.trim();
+  const baseUrl = (source.PDF_BASE_URL ?? source.SITE_URL)?.trim();
+  if (!chromiumPath || !baseUrl) return null;
+  const supabase = (source.SUPABASE_URL ?? source.NEXT_PUBLIC_SUPABASE_URL)?.trim();
+  const origin = (u: string) => {
+    try {
+      return new URL(u).origin;
+    } catch {
+      return null;
+    }
+  };
+  const base = origin(baseUrl);
+  if (!base) return null;
+  const allowedOrigins = [base, ...(supabase && origin(supabase) ? [origin(supabase)!] : [])];
+  return { chromiumPath, baseUrl, allowedOrigins };
+}

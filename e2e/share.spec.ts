@@ -1,9 +1,11 @@
+import fs from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { extractPdfText } from "../src/lib/files/parse-pdf";
 import { createAgency, createClient, runLocalJob, signUp, uniqueEmail } from "./helpers";
 
 const password = "Passw0rd!x";
 
-async function setup(page: Page) {
+async function setup(page: Page, language: "en" | "ar" = "en") {
   await signUp(page, { name: "Share Owner", email: uniqueEmail("shareowner"), password });
   await page.waitForURL(/\/en\/app\/new-agency$/);
   const agencyId = await createAgency(page, { name: "Share Agency" });
@@ -12,6 +14,10 @@ async function setup(page: Page) {
   await page.getByTestId("run-open").click();
   await page.getByTestId("run-type").click();
   await page.getByTestId("run-type-option-lead_gen_90").click();
+  if (language === "ar") {
+    await page.getByTestId("run-language").click();
+    await page.getByTestId("run-language-option-ar").click();
+  }
   await page.locator("#runBrief").fill("Share me.");
   await page.getByTestId("run-start-submit").click();
   await page.waitForURL(/\/runs\/[0-9a-f-]{36}$/);
@@ -110,3 +116,36 @@ test("the original version with appendices, and an Arabic shared page", async ({
   await expect(visitor.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(visitor.getByTestId("shared-report")).toContainText("Nile Studio");
 });
+
+for (const language of ["en", "ar"] as const) {
+  test(`a PDF of the client view is made by the worker and downloaded (${language})`, async ({ browser }) => {
+    test.setTimeout(240_000);
+    const owner = await (await browser.newContext({ acceptDownloads: true })).newPage();
+    const { agencyId, runId } = await setup(owner, language);
+    await saveBrandKit(owner, agencyId);
+    await owner.goto(`/${language}/app/${agencyId}/runs/${runId}/report/share`);
+    await owner.getByTestId("pdf-create").click();
+    const row = owner.getByTestId("pdf-row").first();
+    await expect(row).toHaveAttribute("data-status", /queued|running/);
+    const exportId = (await row.getAttribute("data-export-id"))!;
+    expect(runLocalJob("pdf", exportId)).toBe("ready");
+    await owner.reload();
+    await expect(owner.getByTestId("pdf-row").first()).toHaveAttribute("data-status", "ready");
+    // The renderer's internal link is not listed as a share link.
+    await expect(owner.getByTestId("share-link-row")).toHaveCount(0);
+
+    const [download] = await Promise.all([owner.waitForEvent("download"), owner.getByTestId("pdf-download").click()]);
+    const path = await download.path();
+    const bytes = new Uint8Array(fs.readFileSync(path));
+    expect(bytes.length).toBeGreaterThan(5_000);
+    expect(String.fromCharCode(...bytes.slice(0, 5))).toBe("%PDF-");
+    const text = await extractPdfText(bytes);
+    expect(text.ok).toBe(true);
+    if (text.ok) {
+      expect(text.text).toContain("Nile Studio");
+      expect(text.text).toContain("FAKE-MODEL-OUTPUT narrative");
+      if (language === "ar") expect(text.text).toMatch(/[؀-ۿ]/);
+      for (const hidden of ["Edited by agency", "QA findings", "GrowPin"]) expect(text.text).not.toContain(hidden);
+    }
+  });
+}

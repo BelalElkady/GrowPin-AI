@@ -12,6 +12,8 @@ export type QueueWorkerOptions = {
   retryDelaySeconds: number;
   /** Sends run emails when set; without it nothing is claimed. */
   mailer?: Mailer;
+  /** Renders PDF exports one at a time when set; without it nothing is claimed. */
+  pdf?: { runOnce: () => Promise<string> };
   /** A send that takes longer counts as failed (default 15 s). */
   emailTimeoutMs?: number;
   /** One line per event; never receives model output, prompts or secrets. */

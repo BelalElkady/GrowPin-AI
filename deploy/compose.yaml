@@ -29,6 +29,9 @@ services:
     command: ["node", "worker.mjs"]
     # The only place the service-role key is given (README rule 6).
     env_file: worker.env
+    environment:
+      # The browser that makes PDFs opens the website over the private network, not the internet.
+      PDF_BASE_URL: http://web:3000
     restart: unless-stopped
     <<: *logging
     # On a deploy or restart, passes finish the stage they are in (at most one model call, 300 s)

@@ -1,5 +1,6 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Panel } from "@/components/clients/panel";
+import { PdfPanel } from "@/components/share/pdf-panel";
 import { ShareManager } from "@/components/share/share-manager";
 import { Link } from "@/i18n/navigation";
 import { canWrite } from "@/lib/agency/permissions";
@@ -8,6 +9,7 @@ import { requireUser } from "@/lib/auth/require-user";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
 import { getBrandKit } from "@/lib/brand/queries";
 import { listReportVersions } from "@/lib/reports/queries";
+import { listPdfExports } from "@/lib/pdf/queries";
 import { getRunDetail } from "@/lib/runs/queries";
 import { listShareLinks } from "@/lib/share/queries";
 
@@ -49,10 +51,11 @@ export default async function SharePage({
       />
     );
 
-  const [kit, versions, links] = await Promise.all([
+  const [kit, versions, links, exports] = await Promise.all([
     getBrandKit(agencyId),
     listReportVersions(run),
     listShareLinks(runId),
+    listPdfExports(runId),
   ]);
   if (!kit)
     return (
@@ -81,6 +84,7 @@ export default async function SharePage({
         qaVerdict={run.qaVerdict}
         links={links}
       />
+      <PdfPanel runId={run.id} versions={versions.map((v) => v.version)} qaVerdict={run.qaVerdict} exports={exports} />
     </div>
   );
 }

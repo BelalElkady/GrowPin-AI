@@ -1,5 +1,5 @@
 import { execFileSync, execSync } from "node:child_process";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, chromium } from "@playwright/test";
 
 export function uniqueEmail(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
@@ -101,7 +101,7 @@ let localServiceKey: string | null = null;
 
 // Test only: runs a job with the local runner (scripts/run-local-job.ts) against the LOCAL stack
 // and the fake model, and returns the state it printed ("done", "waiting", ...).
-export function runLocalJob(kind: "run" | "digest", id: string): string {
+export function runLocalJob(kind: "run" | "digest" | "pdf", id: string): string {
   if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("bad id");
   if (!localServiceKey) {
     const status = execSync("npx supabase status -o env", { encoding: "utf8" });
@@ -115,6 +115,9 @@ export function runLocalJob(kind: "run" | "digest", id: string): string {
       SUPABASE_URL: "http://127.0.0.1:55321",
       SUPABASE_SERVICE_ROLE_KEY: localServiceKey,
       AI_FAKE_TRANSPORT: "1",
+      // Only the pdf job uses these: the browser Playwright installed, and the e2e web server.
+      CHROMIUM_PATH: chromium.executablePath(),
+      PDF_BASE_URL: "http://localhost:3000",
       VERCEL: "",
     },
   });

@@ -35,6 +35,14 @@ describe("deployment configuration", () => {
     expect(read("deploy/web.env.example")).not.toMatch(/^SUPABASE_SERVICE_ROLE_KEY/m);
   });
 
+  it("renders client PDFs: Chromium in the image and the website address for the worker only", () => {
+    const dockerfile = read("Dockerfile");
+    expect(dockerfile).toMatch(/apt-get install[^\n]*chromium/);
+    expect(dockerfile).toMatch(/CHROMIUM_PATH=\/usr\/bin\/chromium/);
+    expect(service("worker")).toMatch(/PDF_BASE_URL:\s*http:\/\/web:3000/);
+    expect(service("web")).not.toContain("PDF_BASE_URL");
+  });
+
   it("pushes plain images, so keeping the last 5 versions keeps 5 rollbacks", () => {
     expect(workflow).toMatch(/provenance:\s*false/);
     expect(workflow).toMatch(/sbom:\s*false/);

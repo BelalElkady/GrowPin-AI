@@ -862,6 +862,19 @@
       "unavailableTitle": "This report is not available",
       "unavailableBody": "The link may have expired or been switched off. Ask the agency that sent it for a new one.",
       "appendices": "Detailed sections"
+    },
+    "pdf": {
+      "title": "PDF",
+      "intro": "A PDF of the client view, with your brand. It is made in the background and takes about a minute.",
+      "create": "Create PDF",
+      "download": "Download",
+      "failed": "The PDF could not be made. Try again.",
+      "status": {
+        "queued": "Waiting",
+        "running": "Being made",
+        "ready": "Ready",
+        "failed": "Failed"
+      }
     }
   }
 }

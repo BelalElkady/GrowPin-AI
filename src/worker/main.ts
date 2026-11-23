@@ -12,8 +12,11 @@ import {
   RETRY_DELAY_SECONDS,
 } from "./core/limits";
 import { createQueueWorker } from "./core/queue-worker";
-import { readMailEnv, readWorkerEnv } from "./env";
+import { readMailEnv, readPdfEnv, readWorkerEnv } from "./env";
 import { createResendMailer } from "./mail/resend";
+import { createChromiumRenderer } from "./pdf/chromium";
+import { runPdfExport } from "./pdf/job";
+import { createPdfStore } from "./pdf/store";
 import { createSupabaseStore } from "./store/supabase-store";
 
 function positiveInt(v: string | undefined, fallback: number): number {
@@ -26,12 +29,19 @@ const message = (e: unknown) => (e instanceof Error ? e.message : "error");
 
 const env = readWorkerEnv(process.env);
 const mail = readMailEnv(process.env);
+const pdfEnv = readPdfEnv(process.env);
+const pdfStore = pdfEnv ? createPdfStore(env) : null;
+const pdfRender = pdfEnv ? createChromiumRenderer({ executablePath: pdfEnv.chromiumPath, allowedOrigins: pdfEnv.allowedOrigins }) : null;
 const worker = createQueueWorker(
   { store: createSupabaseStore(env), callModel },
   {
     runConcurrency: positiveInt(process.env.WORKER_RUN_CONCURRENCY, DEFAULT_RUN_CONCURRENCY),
     digestConcurrency: positiveInt(process.env.WORKER_DIGEST_CONCURRENCY, DEFAULT_DIGEST_CONCURRENCY),
     mailer: mail ? createResendMailer(mail) : undefined,
+    pdf:
+      pdfEnv && pdfStore && pdfRender
+        ? { runOnce: () => runPdfExport({ store: pdfStore, render: pdfRender, baseUrl: pdfEnv.baseUrl, log }) }
+        : undefined,
     leaseSeconds: LEASE_SECONDS,
     renewEveryMs: RENEW_EVERY_MS,
     retryDelaySeconds: RETRY_DELAY_SECONDS,
@@ -46,6 +56,7 @@ const house = setInterval(housekeeping, HOUSEKEEPING_EVERY_MS);
 void housekeeping();
 void tick();
 log(mail ? "started (run emails on)" : "started (run emails off: set RESEND_API_KEY, EMAIL_FROM and SITE_URL)");
+log(pdfEnv ? "PDF export on" : "PDF export off: set CHROMIUM_PATH and PDF_BASE_URL (or SITE_URL)");
 
 let stopping = false;
 async function shutdown(signal: string) {
