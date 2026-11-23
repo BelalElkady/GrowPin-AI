@@ -180,7 +180,9 @@ docs/superpowers/         design spec and implementation plans
 
 ## Production on a VPS
 
-One VPS runs three containers from `deploy/compose.yaml`: the website, the background worker and Caddy (HTTPS). Every push to `main` runs `.github/workflows/deploy.yml`: tests, then one Docker image pushed to `ghcr.io/<owner>/growpin`, then migrations (once their secrets exist), then the deploy over SSH. Steps whose secrets are missing are skipped with a notice.
+One VPS runs three containers from `deploy/compose.yaml`: the website, the background worker and Caddy (HTTPS).
+
+**Order matters on the switch-over.** The new code needs the new database migrations, and the old Vercel app and any Trigger.dev worker do not understand them. So: push the migrations (`npx supabase db push --remote`, or add the migration secrets below) and switch the domain to the VPS in the same sitting, then retire Vercel and Trigger.dev (step 11). Every push to `main` runs `.github/workflows/deploy.yml`: tests, then one Docker image pushed to `ghcr.io/<owner>/growpin`, then migrations (once their secrets exist), then the deploy over SSH. Steps whose secrets are missing are skipped with a notice.
 
 Size: 2 vCPU, 4 GB RAM, 40 GB SSD, Ubuntu 24.04, in the EU near the Supabase project.
 
@@ -200,6 +202,9 @@ Size: 2 vCPU, 4 GB RAM, 40 GB SSD, Ubuntu 24.04, in the EU near the Supabase pro
 8. **Deploy.** Push to `main`, or run "Build and deploy" by hand in the Actions tab. The deploy also copies `compose.yaml`, `Caddyfile` and `deploy.sh` to the server. Caddy gets the certificate on the first request.
 9. **Smoke test.** Sign in, start a run on a test client and check it finishes; upload a document and check its AI summary turns ready. `docker compose logs -f worker` on the server shows the worker.
 10. **Roll back.** Run "Build and deploy" by hand with `image_tag` set to an earlier commit SHA (the last 5 images are kept). Migrations are not rolled back.
-11. **Retire Vercel.** Once the VPS serves the domain, disconnect or delete the Vercel project so it stops deploying.
+11. **Retire Vercel and Trigger.dev.** Once the VPS serves the domain:
+    - Disconnect or delete the Vercel project so it stops deploying, and remove its environment variables.
+    - If you created a Trigger.dev project, delete its environment variables (they include the service-role key) and the project.
+    - If the service-role key was ever stored outside `worker.env` (Trigger.dev, Vercel), rotate it in Supabase (Project Settings, API) and put the new one in `worker.env`.
 
 Operating notes are in `deploy/README.md`.

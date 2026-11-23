@@ -1,0 +1,46 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { MODEL_TIMEOUT_MS } from "@/worker/core/limits";
+
+const read = (p: string) => readFileSync(p, "utf8");
+const compose = read("deploy/compose.yaml");
+const workflow = read(".github/workflows/deploy.yml");
+const deploySh = read("deploy/deploy.sh");
+
+// The block of one service in compose.yaml (until the next top-level service key).
+function service(name: string): string {
+  const start = compose.indexOf(`\n  ${name}:\n`);
+  const rest = compose.slice(start + 1);
+  const next = rest.slice(1).search(/\n {2}[a-z_]+:\n|\nvolumes:/);
+  return next < 0 ? rest : rest.slice(0, next + 1);
+}
+
+describe("deployment configuration", () => {
+  it("gives the worker longer to stop than one model call takes", () => {
+    const m = /stop_grace_period:\s*(\d+)s/.exec(service("worker"));
+    expect(m).not.toBeNull();
+    expect(Number(m![1]) * 1000).toBeGreaterThan(MODEL_TIMEOUT_MS + 10_000);
+  });
+
+  it("rotates every container's logs", () => {
+    for (const s of ["web", "worker", "caddy"]) expect(service(s)).toMatch(/logging:|<<: \*logging/);
+    expect(compose).toMatch(/max-size:/);
+    expect(compose).toMatch(/max-file:/);
+  });
+
+  it("gives the service-role key only to the worker", () => {
+    expect(service("worker")).toContain("worker.env");
+    expect(service("web")).not.toContain("worker.env");
+    expect(service("caddy")).not.toContain("worker.env");
+    expect(read("deploy/web.env.example")).not.toMatch(/^SUPABASE_SERVICE_ROLE_KEY/m);
+  });
+
+  it("pushes plain images, so keeping the last 5 versions keeps 5 rollbacks", () => {
+    expect(workflow).toMatch(/provenance:\s*false/);
+    expect(workflow).toMatch(/sbom:\s*false/);
+  });
+
+  it("prunes unused images on the VPS, not only dangling ones", () => {
+    expect(deploySh).toMatch(/docker image prune -af --filter "until=\d+h"/);
+  });
+});

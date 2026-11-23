@@ -149,20 +149,73 @@ describe("queue worker", () => {
     expect(f.queue.get("g1")).toMatchObject({ status: "failed", attempts: 3 });
   });
 
-  it("stop() waits for in-flight passes and claims nothing new", async () => {
+  it("stop() halts passes at the next stage and gives the run back without counting a pause", async () => {
     const f = createFakeStore({ runs: [makeRun({ id: "r1" }), makeRun({ id: "r2", agency_id: "B" })] });
     const g = gate();
-    const w = createQueueWorker({ store: f.store, callModel: model(async (req) => (await g.p, canned(req))).fn }, { ...OPTS, runConcurrency: 1 });
+    const m = model(async (req) => (await g.p, canned(req)));
+    const w = createQueueWorker({ store: f.store, callModel: m.fn }, { ...OPTS, runConcurrency: 1 });
     await w.tick();
+    while (m.requests.length === 0) await new Promise((r) => setTimeout(r, 1)); // the plan call is running
     let stopped = false;
     const s = w.stop().then(() => (stopped = true));
     await new Promise((r) => setTimeout(r, 10));
-    expect(stopped).toBe(false);
+    expect(stopped).toBe(false); // the plan call is still in flight
     g.open();
     await s;
-    expect(f.runs.get("r1")!.status).toBe("completed");
+    expect(m.requests.map(agentOf)).toEqual(["director_plan"]); // no specialist started after stop
+    expect(f.runs.get("r1")).toMatchObject({ status: "running", lease_until: null, lease_token: null, not_before: null, pauses: 0 });
     await w.tick();
     await w.idle();
     expect(f.runs.get("r2")!.status).toBe("queued");
+  });
+
+  it("a lost lease stops the pass at the next stage and leaves the run to its new holder", async () => {
+    const f = createFakeStore();
+    const g = gate();
+    const m = model(async (req) => (await g.p, canned(req)));
+    const w = createQueueWorker({ store: f.store, callModel: m.fn }, { ...OPTS, renewEveryMs: 5 });
+    await w.tick();
+    f.advance(200_000); // the lease (120 s) expires while the plan call runs
+    await new Promise((r) => setTimeout(r, 20)); // a renewal reports the lease lost
+    await f.store.claimRun(120); // another worker takes the run
+    const holder = f.runs.get("run-1")!.lease_token;
+    g.open();
+    await w.idle();
+    expect(m.requests.map(agentOf)).toEqual(["director_plan"]);
+    expect(f.runs.get("run-1")).toMatchObject({ status: "running", lease_token: holder, pauses: 0, crashes: 0 });
+  });
+
+  it("a run claimed again while its own pass is alive adopts the new lease instead of starting a second pass", async () => {
+    const f = createFakeStore();
+    const g = gate();
+    const m = model(async (req) => (await g.p, canned(req)));
+    const w = createQueueWorker({ store: f.store, callModel: m.fn }, { ...OPTS, renewEveryMs: 5 });
+    await w.tick();
+    f.advance(200_000); // lease expired; this worker's next tick claims the same run
+    await w.tick();
+    await new Promise((r) => setTimeout(r, 20));
+    g.open();
+    await w.idle();
+    expect(m.requests.filter((r) => agentOf(r) === "director_plan")).toHaveLength(1);
+    expect(f.releases.filter((id) => id === "run-1")).toHaveLength(1); // one pass, one release
+    expect(f.runs.get("run-1")).toMatchObject({ status: "completed", lease_until: null });
+  });
+
+  it("renews a digest lease while its model call runs", async () => {
+    const f = createFakeStore({
+      runs: [],
+      digests: [{ digestId: "g1", kind: "document", fileName: "a.txt", text: "Founded in 2015.", summary: null, preview: null }],
+    });
+    const g = gate();
+    const w = createQueueWorker(
+      { store: f.store, callModel: model(async (req) => (await g.p, canned(req))).fn },
+      { ...OPTS, renewEveryMs: 5 },
+    );
+    await w.tick();
+    await new Promise((r) => setTimeout(r, 30));
+    g.open();
+    await w.idle();
+    expect(f.renewals.filter((id) => id === "g1").length).toBeGreaterThanOrEqual(2);
+    expect(f.queue.get("g1")).toMatchObject({ status: "ok", leaseUntil: null });
   });
 });

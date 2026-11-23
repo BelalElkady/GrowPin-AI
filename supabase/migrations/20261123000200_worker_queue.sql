@@ -3,6 +3,7 @@
 
 alter table public.runs
   add column lease_until timestamptz,
+  add column lease_token uuid,
   add column not_before timestamptz,
   add column pauses int not null default 0,
   add column crashes int not null default 0;
@@ -10,6 +11,7 @@ create index runs_queue_idx on public.runs (status, not_before);
 
 alter table public.digests
   add column lease_until timestamptz,
+  add column lease_token uuid,
   add column attempts int not null default 0;
 
 -- Wait tokens are gone.
@@ -72,8 +74,8 @@ begin
                 where jsonb_typeof(e) <> 'string' or char_length(e #>> '{}') > 2000) then
     raise exception 'GP:invalid_input';
   end if;
-  -- Back to running with no lease: the worker picks it up on its next poll.
-  update public.runs set answers = _answers, status = 'running', lease_until = null, not_before = null where id = _run;
+  -- Back to running: the worker picks it up on its next poll (a waiting run holds no lease).
+  update public.runs set answers = _answers, status = 'running', not_before = null where id = _run;
   perform private.log_audit(_r.agency_id, 'run.answered', 'run', _run::text, '{}'::jsonb);
 end $$;
 
@@ -99,23 +101,25 @@ begin
   if _kind = 'document' then
     insert into public.digests (agency_id, client_id, document_id) values (_agency, _client, _id)
     on conflict (document_id) do update
-      set status = 'pending', facts = null, error_code = null, attempts = 0, lease_until = null, updated_at = now()
+      set status = 'pending', facts = null, error_code = null, attempts = 0, lease_until = null, lease_token = null, updated_at = now()
     returning id into _digest;
   else
     insert into public.digests (agency_id, client_id, data_file_id) values (_agency, _client, _id)
     on conflict (data_file_id) do update
-      set status = 'pending', facts = null, error_code = null, attempts = 0, lease_until = null, updated_at = now()
+      set status = 'pending', facts = null, error_code = null, attempts = 0, lease_until = null, lease_token = null, updated_at = now()
     returning id into _digest;
   end if;
   return _digest;
 end $$;
 
 -- Queue RPCs (service role only) ------------------------------------------------------
--- Claims are serialised by one transaction-level advisory lock, so the per-agency limit
--- (at most 2 leased runs) holds even with concurrent claimers.
-create function public.worker_claim_run(_lease_seconds int) returns uuid
+-- Every claim hands out a lease token. Renewing and releasing need that token, so a pass that
+-- lost its lease (it expired and the run was claimed again) can never extend or clear the new
+-- holder's lease. Claims are serialised by one transaction-level advisory lock, so the
+-- per-agency limit (at most 2 leased runs) holds even with concurrent claimers.
+create function public.worker_claim_run(_lease_seconds int) returns table (run_id uuid, lease_token uuid)
 language plpgsql security definer set search_path = '' as $$
-declare _id uuid;
+declare _id uuid; _token uuid := gen_random_uuid();
 begin
   perform pg_advisory_xact_lock(727001);
   select r.id into _id from public.runs r
@@ -126,35 +130,40 @@ begin
    order by r.created_at, r.id
    limit 1
    for update skip locked;
-  if _id is null then return null; end if;
-  update public.runs set lease_until = now() + make_interval(secs => greatest(coalesce(_lease_seconds, 120), 10))
+  if _id is null then return; end if;
+  update public.runs
+     set lease_until = now() + make_interval(secs => greatest(coalesce(_lease_seconds, 120), 10)), lease_token = _token
    where id = _id;
-  return _id;
+  return query select _id, _token;
 end $$;
 
--- Extends a lease only while it is still held.
-create function public.worker_renew_run(_run uuid, _lease_seconds int) returns void
+-- Extends a lease only for its holder, and only while it is still held. False means the lease
+-- is lost: the caller must stop working on the run.
+create function public.worker_renew_run(_run uuid, _token uuid, _lease_seconds int) returns boolean
 language plpgsql security definer set search_path = '' as $$
 begin
   update public.runs set lease_until = now() + make_interval(secs => greatest(coalesce(_lease_seconds, 120), 10))
-   where id = _run and lease_until > now();
+   where id = _run and lease_token = _token and lease_until > now();
+  return found;
 end $$;
 
--- Gives a run back. A delay (retry later) makes it unclaimable until then and counts a pause;
--- a crashed pass counts a crash. 40 pauses or 3 crashes fail the run; the code is returned.
-create function public.worker_release_run(_run uuid, _delay_seconds int, _crashed boolean) returns text
+-- Gives a run back (only its holder can). A delay (retry later) makes it unclaimable until then
+-- and counts a pause; a crashed pass counts a crash. 40 pauses or 3 crashes fail the run; the
+-- code is returned. A release with a stale token changes nothing and returns null.
+create function public.worker_release_run(_run uuid, _token uuid, _delay_seconds int, _crashed boolean) returns text
 language plpgsql security definer set search_path = '' as $$
 declare _r record; _delay int := greatest(coalesce(_delay_seconds, 0), 0); _crash boolean := coalesce(_crashed, false);
   _code text;
 begin
   update public.runs r
      set lease_until = null,
+         lease_token = null,
          not_before = case when _delay > 0 then now() + make_interval(secs => _delay) else null end,
          pauses = r.pauses + case when _delay > 0 and not _crash then 1 else 0 end,
          crashes = r.crashes + case when _crash then 1 else 0 end
-   where r.id = _run
+   where r.id = _run and r.lease_token is not distinct from _token
   returning r.status, r.pauses, r.crashes into _r;
-  if not found then raise exception 'GP:not_found'; end if;
+  if not found then return null; end if;
   if private.run_is_finished(_r.status) then return null; end if;
   if _r.crashes >= 3 then
     _code := 'worker_error';
@@ -172,21 +181,24 @@ language plpgsql security definer set search_path = '' as $$
 declare _runs int; _digests int;
 begin
   with x as (
-    update public.runs set status = 'cancelled', error_code = 'no_answer', finished_at = now(), lease_until = null
+    update public.runs set status = 'cancelled', error_code = 'no_answer', finished_at = now(),
+           lease_until = null, lease_token = null
      where status = 'waiting_for_input' and updated_at < now() - interval '7 days'
     returning 1)
   select count(*) into _runs from x;
   with y as (
-    update public.digests set status = 'failed', error_code = 'worker_error', lease_until = null, updated_at = now()
+    update public.digests set status = 'failed', error_code = 'worker_error', lease_until = null, lease_token = null,
+           updated_at = now()
      where status = 'pending' and attempts >= 3 and (lease_until is null or lease_until < now())
     returning 1)
   select count(*) into _digests from y;
   return jsonb_build_object('expired_runs', _runs, 'failed_digests', _digests);
 end $$;
 
-create function public.worker_claim_digest(_lease_seconds int) returns table (digest_id uuid, attempt int)
+create function public.worker_claim_digest(_lease_seconds int)
+returns table (digest_id uuid, attempt int, lease_token uuid)
 language plpgsql security definer set search_path = '' as $$
-declare _id uuid; _a int;
+declare _id uuid; _a int; _token uuid := gen_random_uuid();
 begin
   perform pg_advisory_xact_lock(727001);
   select d.id into _id from public.digests d
@@ -196,35 +208,47 @@ begin
    for update skip locked;
   if _id is null then return; end if;
   update public.digests d
-     set lease_until = now() + make_interval(secs => greatest(coalesce(_lease_seconds, 120), 10)), attempts = d.attempts + 1
+     set lease_until = now() + make_interval(secs => greatest(coalesce(_lease_seconds, 120), 10)),
+         lease_token = _token, attempts = d.attempts + 1
    where d.id = _id
   returning d.attempts into _a;
-  return query select _id, _a;
+  return query select _id, _a, _token;
 end $$;
 
--- Gives a digest back; a delay keeps it unclaimable for that long (backoff before a retry).
-create function public.worker_release_digest(_digest uuid, _delay_seconds int) returns void
+create function public.worker_renew_digest(_digest uuid, _token uuid, _lease_seconds int) returns boolean
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.digests set lease_until = now() + make_interval(secs => greatest(coalesce(_lease_seconds, 120), 10))
+   where id = _digest and lease_token = _token and lease_until > now();
+  return found;
+end $$;
+
+-- Gives a digest back (only its holder can); a delay keeps it unclaimable for that long (backoff).
+create function public.worker_release_digest(_digest uuid, _token uuid, _delay_seconds int) returns void
 language plpgsql security definer set search_path = '' as $$
 declare _delay int := greatest(coalesce(_delay_seconds, 0), 0);
 begin
   update public.digests
-     set lease_until = case when _delay > 0 then now() + make_interval(secs => _delay) else null end
-   where id = _digest;
+     set lease_until = case when _delay > 0 then now() + make_interval(secs => _delay) else null end,
+         lease_token = null
+   where id = _digest and lease_token is not distinct from _token;
 end $$;
 
 revoke execute on function
   public.worker_claim_run(int),
-  public.worker_renew_run(uuid, int),
-  public.worker_release_run(uuid, int, boolean),
+  public.worker_renew_run(uuid, uuid, int),
+  public.worker_release_run(uuid, uuid, int, boolean),
   public.worker_housekeeping(),
   public.worker_claim_digest(int),
-  public.worker_release_digest(uuid, int)
+  public.worker_renew_digest(uuid, uuid, int),
+  public.worker_release_digest(uuid, uuid, int)
 from public, anon, authenticated;
 grant execute on function
   public.worker_claim_run(int),
-  public.worker_renew_run(uuid, int),
-  public.worker_release_run(uuid, int, boolean),
+  public.worker_renew_run(uuid, uuid, int),
+  public.worker_release_run(uuid, uuid, int, boolean),
   public.worker_housekeeping(),
   public.worker_claim_digest(int),
-  public.worker_release_digest(uuid, int)
+  public.worker_renew_digest(uuid, uuid, int),
+  public.worker_release_digest(uuid, uuid, int)
 to service_role;

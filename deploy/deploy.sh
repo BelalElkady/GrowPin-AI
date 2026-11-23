@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Deploys one image tag on the VPS. Run by the pipeline over SSH: /opt/growpin/deploy.sh <tag>
 # Pulls the image, restarts the stack, waits for the website to be healthy and prunes old images.
+# A restart lets the worker finish its current stage first, so a deploy can take up to ~6 minutes.
 set -euo pipefail
 
 TAG="${1:?usage: deploy.sh <image-tag>}"
@@ -25,7 +26,8 @@ for _ in $(seq 1 45); do
   status="$(docker inspect --format '{{.State.Health.Status}}' "$(docker compose ps -q web)" 2>/dev/null || echo starting)"
   if [ "$status" = "healthy" ]; then
     echo "Healthy: $TAG"
-    docker image prune -f >/dev/null
+    # Unused images older than a week go (rollbacks pull from GHCR again if needed).
+    docker image prune -af --filter "until=168h" >/dev/null
     exit 0
   fi
   sleep 2

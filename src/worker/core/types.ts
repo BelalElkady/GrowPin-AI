@@ -118,14 +118,19 @@ export interface RunStore {
   listSteps(runId: string): Promise<StepRow[]>;
   getDigestSource(digestId: string): Promise<DigestSource | null>;
   recordDigest(digestId: string, rec: DigestRecord): Promise<void>;
-  /** The job queue (worker_* RPCs): leases, delayed releases and housekeeping. */
-  claimRun(leaseSeconds: number): Promise<string | null>;
-  renewRun(runId: string, leaseSeconds: number): Promise<void>;
+  /**
+   * The job queue (worker_* RPCs). Every claim returns a lease token; renewing and releasing
+   * need it, so a pass that lost its lease can never touch the new holder's lease.
+   */
+  claimRun(leaseSeconds: number): Promise<{ runId: string; token: string } | null>;
+  /** False when the lease is lost: the pass must stop. */
+  renewRun(runId: string, token: string, leaseSeconds: number): Promise<boolean>;
   /** Returns "stalled" or "worker_error" when this release failed the run. */
-  releaseRun(runId: string, delaySeconds: number, crashed: boolean): Promise<string | null>;
+  releaseRun(runId: string, token: string, delaySeconds: number, crashed: boolean): Promise<string | null>;
   housekeeping(): Promise<{ expiredRuns: number; failedDigests: number }>;
-  claimDigest(leaseSeconds: number): Promise<{ digestId: string; attempt: number } | null>;
-  releaseDigest(digestId: string, delaySeconds: number): Promise<void>;
+  claimDigest(leaseSeconds: number): Promise<{ digestId: string; attempt: number; token: string } | null>;
+  renewDigest(digestId: string, token: string, leaseSeconds: number): Promise<boolean>;
+  releaseDigest(digestId: string, token: string, delaySeconds: number): Promise<void>;
 }
 
 export type PlanCheck = { specialists: string[]; core: string[]; requested: string[] };
@@ -159,4 +164,6 @@ export type Deps = {
   runner: StepRunner;
   /** "pending" means the host resumes the run later (the local runner). */
   waitForAnswers(runId: string): Promise<"answered" | "timeout" | "pending">;
+  /** True when the host is stopping or lost the run's lease: stop at the next stage. */
+  shouldStop?: () => boolean;
 };

@@ -19,5 +19,5 @@ Everyday commands, as `deploy` in `/opt/growpin`:
 docker compose ps                     # what is running
 docker compose logs -f worker         # follow the worker
 ./deploy.sh <tag>                     # deploy (or roll back to) a specific image tag
-docker compose restart worker         # restart the worker; in-flight runs are finished or released
+docker compose restart worker         # restart the worker; passes finish their current stage (up to ~5 min) and give runs back
 ```

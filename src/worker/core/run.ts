@@ -54,6 +54,8 @@ export async function advanceRun(deps: Deps, runId: string): Promise<AdvanceStat
     run = await store.getRun(runId);
     return !isOver(run);
   };
+  // The host is stopping or lost its lease: hand the run back at this stage boundary.
+  const halted = () => deps.shouldStop?.() ?? false;
   // Anything short of success: cancelled → done; final failure → fail the run; else later.
   const settle = async (results: StepResult[]): Promise<AdvanceState> => {
     if (!(await reread())) return DONE;
@@ -70,6 +72,7 @@ export async function advanceRun(deps: Deps, runId: string): Promise<AdvanceStat
     await store.updateRun(runId, { context_snapshot: snapshot as unknown as RunPatch["context_snapshot"] });
   }
   if (!(await reread())) return DONE;
+  if (halted()) return LATER;
   const context = renderContext(run!.context_snapshot as unknown as Snapshot);
   const base = { runId, language: run!.language as "en" | "ar", dependsOn: [] as string[], task: null };
 
@@ -113,6 +116,7 @@ export async function advanceRun(deps: Deps, runId: string): Promise<AdvanceStat
   // 4. Specialists, layer by layer; independent ones run in parallel.
   const outputs = new Map<string, Output>();
   for (const layer of layers(plan.steps)) {
+    if (halted()) return LATER;
     const specs: StepSpec[] = layer.map((s) => ({
       ...base,
       stepKey: `spec:${s.agent}`,
@@ -146,14 +150,17 @@ export async function advanceRun(deps: Deps, runId: string): Promise<AdvanceStat
   const review = async (stepKey: string, o: Output) =>
     executeStep(deps, { ...base, stepKey, agentKey: "qa_reviewer", kind: "qa", userMessage: ctx + section("CONSOLIDATED DELIVERABLE", outputBlock("deliverable", o)) });
 
+  if (halted()) return LATER;
   let c = await consolidate("consolidate", "");
   if (c.status !== "completed") return settle([c]);
+  if (halted()) return LATER;
   let q = await review("qa", c);
   if (q.status !== "completed") return settle([q]);
   let verdict = (q.data as QaData).verdict;
 
   if (verdict === "needs_revision") {
     if (!(await reread())) return DONE;
+    if (halted()) return LATER;
     if (run!.revision_count === 0) await store.updateRun(runId, { revision_count: 1 });
     const issues = (q.data as QaData).issues ?? [];
     const fixes = section(
@@ -163,6 +170,7 @@ export async function advanceRun(deps: Deps, runId: string): Promise<AdvanceStat
     const previous = section("YOUR PREVIOUS DRAFT", outputBlock("draft", c));
     c = await consolidate("consolidate_r1", previous + fixes);
     if (c.status !== "completed") return settle([c]);
+    if (halted()) return LATER;
     q = await review("qa_r1", c);
     if (q.status !== "completed") return settle([q]);
     verdict = (q.data as QaData).verdict;

@@ -15,36 +15,48 @@ export type QueueWorkerOptions = {
 
 const errorName = (e: unknown) => (e instanceof Error ? e.name : "error");
 
+// A run this process is working on, with the lease it currently holds.
+type Pass = { token: string; lost: boolean };
+
 /**
  * Takes runs and digests from the database queue and works on them. A run is held only while
  * a pass runs: "retry later" and crashes give it back with a delay, "waiting" and "done" give it
- * back at once. The database decides what may be claimed (leases, delays, 2 runs per agency).
+ * back at once. Leases are renewed while a pass runs; a pass that loses its lease stops at the
+ * next stage and leaves the run to its new holder. On stop, passes halt at the next stage and give
+ * their runs back. The database decides what may be claimed (leases, delays, 2 runs per agency).
  */
 export function createQueueWorker(base: Pick<Deps, "store" | "callModel">, o: QueueWorkerOptions) {
   const { store } = base;
   const log = o.log ?? (() => {});
   const inFlight = new Set<Promise<void>>();
-  let runs = 0;
+  const passes = new Map<string, Pass>();
   let digests = 0;
   let stopping = false;
   let ticking = false;
-
-  const deps: Deps = {
-    ...base,
-    runner: { runSpecialists: (specs) => Promise.all(specs.map((s) => executeStep(deps, s))) },
-    // Nothing waits in place: a run without answers is released and picked up again once answered.
-    waitForAnswers: async (id) => ((await store.getRun(id))?.answers ? "answered" : "pending"),
-  };
 
   function track(p: Promise<void>) {
     inFlight.add(p);
     void p.finally(() => inFlight.delete(p));
   }
 
-  async function runPass(id: string) {
-    runs++;
+  async function runPass(id: string, pass: Pass) {
+    const deps: Deps = {
+      ...base,
+      runner: { runSpecialists: (specs) => Promise.all(specs.map((s) => executeStep(deps, s))) },
+      // Nothing waits in place: a run without answers is released and picked up again once answered.
+      waitForAnswers: async (runId) => ((await store.getRun(runId))?.answers ? "answered" : "pending"),
+      shouldStop: () => stopping || pass.lost,
+    };
     const renew = setInterval(() => {
-      store.renewRun(id, o.leaseSeconds).catch((e) => log(`run ${id} lease renewal failed: ${errorName(e)}`));
+      store
+        .renewRun(id, pass.token, o.leaseSeconds)
+        .then((held) => {
+          if (!held && !pass.lost) {
+            pass.lost = true;
+            log(`run ${id} lease lost; stopping at the next stage`);
+          }
+        })
+        .catch((e) => log(`run ${id} lease renewal failed: ${errorName(e)}`));
     }, o.renewEveryMs);
     try {
       let delay = 0;
@@ -52,39 +64,56 @@ export function createQueueWorker(base: Pick<Deps, "store" | "callModel">, o: Qu
       let state = "crashed";
       try {
         state = (await advanceRun(deps, id)).state;
-        if (state === "retry_later") delay = o.retryDelaySeconds;
+        // A pass halted by a stop is not a pause: the run is given back at once.
+        if (state === "retry_later" && !stopping) delay = o.retryDelaySeconds;
       } catch (e) {
         crashed = true;
         delay = o.retryDelaySeconds;
         log(`run ${id} pass failed: ${errorName(e)}`);
       }
       clearInterval(renew);
-      const failed = await store.releaseRun(id, delay, crashed);
+      if (pass.lost) {
+        // Someone else holds the run now; the stale token could not release it anyway.
+        log(`run ${id} left to its new holder`);
+        return;
+      }
+      const failed = await store.releaseRun(id, pass.token, delay, crashed);
       log(`run ${id} ${failed ? `failed: ${failed}` : state}`);
     } catch (e) {
       log(`run ${id} release failed: ${errorName(e)}`);
     } finally {
       clearInterval(renew);
-      runs--;
+      passes.delete(id);
     }
   }
 
-  async function digestPass(id: string, attempt: number) {
+  async function digestPass(id: string, attempt: number, token: string) {
     digests++;
+    let lost = false;
+    const renew = setInterval(() => {
+      store
+        .renewDigest(id, token, o.leaseSeconds)
+        .then((held) => {
+          if (!held) lost = true;
+        })
+        .catch((e) => log(`digest ${id} lease renewal failed: ${errorName(e)}`));
+    }, o.renewEveryMs);
     try {
       let delay = 0;
       try {
-        const r = await digestSource(deps, id, attempt);
+        const r = await digestSource(base, id, attempt);
         if (r === "retry") delay = o.retryDelaySeconds;
         log(`digest ${id} attempt ${attempt}: ${r}`);
       } catch (e) {
         delay = o.retryDelaySeconds;
         log(`digest ${id} attempt ${attempt} failed: ${errorName(e)}`);
       }
-      await store.releaseDigest(id, delay);
+      clearInterval(renew);
+      if (!lost) await store.releaseDigest(id, token, delay);
     } catch (e) {
       log(`digest ${id} release failed: ${errorName(e)}`);
     } finally {
+      clearInterval(renew);
       digests--;
     }
   }
@@ -95,16 +124,26 @@ export function createQueueWorker(base: Pick<Deps, "store" | "callModel">, o: Qu
       if (stopping || ticking) return;
       ticking = true;
       try {
-        while (!stopping && runs < o.runConcurrency) {
-          const id = await store.claimRun(o.leaseSeconds);
-          if (!id) break;
-          log(`run ${id} claimed`);
-          track(runPass(id));
+        while (!stopping && passes.size < o.runConcurrency) {
+          const claim = await store.claimRun(o.leaseSeconds);
+          if (!claim) break;
+          const alive = passes.get(claim.runId);
+          if (alive) {
+            // Our own pass outlived its lease (a slow renewal); it takes the new lease and goes on.
+            alive.token = claim.token;
+            alive.lost = false;
+            log(`run ${claim.runId} lease renewed by a new claim`);
+            continue;
+          }
+          const pass: Pass = { token: claim.token, lost: false };
+          passes.set(claim.runId, pass);
+          log(`run ${claim.runId} claimed`);
+          track(runPass(claim.runId, pass));
         }
         while (!stopping && digests < o.digestConcurrency) {
           const d = await store.claimDigest(o.leaseSeconds);
           if (!d) break;
-          track(digestPass(d.digestId, d.attempt));
+          track(digestPass(d.digestId, d.attempt, d.token));
         }
       } finally {
         ticking = false;
@@ -119,7 +158,10 @@ export function createQueueWorker(base: Pick<Deps, "store" | "callModel">, o: Qu
       if (r.expiredRuns || r.failedDigests)
         log(`housekeeping: ${r.expiredRuns} unanswered runs cancelled, ${r.failedDigests} digests failed`);
     },
-    /** Stops claiming and waits for in-flight work to finish. */
+    /**
+     * Stops claiming. Passes finish the stage they are in (at most one round of model calls),
+     * then give their runs back without counting a pause.
+     */
     async stop() {
       stopping = true;
       while (ticking) await new Promise((r) => setTimeout(r, 10));

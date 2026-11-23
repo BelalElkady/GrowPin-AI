@@ -212,17 +212,20 @@ export function createSupabaseStore(env: WorkerEnv): RunStore {
     async claimRun(leaseSeconds) {
       const { data, error } = await db.rpc("worker_claim_run", { _lease_seconds: leaseSeconds });
       if (error) fail("claimRun", error);
-      return data ?? null;
+      const row = data?.[0];
+      return row ? { runId: row.run_id, token: row.lease_token } : null;
     },
 
-    async renewRun(runId, leaseSeconds) {
-      const { error } = await db.rpc("worker_renew_run", { _run: runId, _lease_seconds: leaseSeconds });
+    async renewRun(runId, token, leaseSeconds) {
+      const { data, error } = await db.rpc("worker_renew_run", { _run: runId, _token: token, _lease_seconds: leaseSeconds });
       if (error) fail("renewRun", error);
+      return data === true;
     },
 
-    async releaseRun(runId, delaySeconds, crashed) {
+    async releaseRun(runId, token, delaySeconds, crashed) {
       const { data, error } = await db.rpc("worker_release_run", {
         _run: runId,
+        _token: token,
         _delay_seconds: delaySeconds,
         _crashed: crashed,
       });
@@ -241,11 +244,25 @@ export function createSupabaseStore(env: WorkerEnv): RunStore {
       const { data, error } = await db.rpc("worker_claim_digest", { _lease_seconds: leaseSeconds });
       if (error) fail("claimDigest", error);
       const row = data?.[0];
-      return row ? { digestId: row.digest_id, attempt: row.attempt } : null;
+      return row ? { digestId: row.digest_id, attempt: row.attempt, token: row.lease_token } : null;
     },
 
-    async releaseDigest(digestId, delaySeconds) {
-      const { error } = await db.rpc("worker_release_digest", { _digest: digestId, _delay_seconds: delaySeconds });
+    async renewDigest(digestId, token, leaseSeconds) {
+      const { data, error } = await db.rpc("worker_renew_digest", {
+        _digest: digestId,
+        _token: token,
+        _lease_seconds: leaseSeconds,
+      });
+      if (error) fail("renewDigest", error);
+      return data === true;
+    },
+
+    async releaseDigest(digestId, token, delaySeconds) {
+      const { error } = await db.rpc("worker_release_digest", {
+        _digest: digestId,
+        _token: token,
+        _delay_seconds: delaySeconds,
+      });
       if (error) fail("releaseDigest", error);
     },
 

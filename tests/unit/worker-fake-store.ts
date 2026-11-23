@@ -77,6 +77,7 @@ export function makeRun(over: Partial<RunRow> = {}): RunRow {
     not_before: null,
     pauses: 0,
     crashes: 0,
+    lease_token: null,
     ...over,
   };
 }
@@ -99,10 +100,13 @@ export function createFakeStore(seed: {
   let nowMs = Date.parse("2026-11-23T12:00:00Z");
   const iso = (ms: number) => new Date(ms).toISOString();
   const held = (lease: string | null) => !!lease && Date.parse(lease) > nowMs;
-  const queue = new Map<string, { status: "pending" | "ok" | "failed"; attempts: number; leaseUntil: string | null }>(
-    (seed.digests ?? []).map((d) => [d.digestId, { status: "pending" as const, attempts: 0, leaseUntil: null }]),
-  );
+  const queue = new Map<
+    string,
+    { status: "pending" | "ok" | "failed"; attempts: number; leaseUntil: string | null; token: string | null }
+  >((seed.digests ?? []).map((d) => [d.digestId, { status: "pending" as const, attempts: 0, leaseUntil: null, token: null }]));
   const renewals: string[] = [];
+  const releases: string[] = [];
+  let tokens = 0;
 
   const agent = (key: string): AgentConfig | null => {
     const kind = KINDS[key];
@@ -249,17 +253,22 @@ export function createFakeStore(seed: {
         .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))[0];
       if (!cand) return null;
       cand.lease_until = iso(nowMs + leaseSeconds * 1000);
-      return cand.id;
+      cand.lease_token = `tok-${++tokens}`;
+      return { runId: cand.id, token: cand.lease_token };
     },
-    async renewRun(runId, leaseSeconds) {
+    async renewRun(runId, token, leaseSeconds) {
       renewals.push(runId);
       const r = runs.get(runId);
-      if (r && held(r.lease_until)) r.lease_until = iso(nowMs + leaseSeconds * 1000);
+      if (!r || r.lease_token !== token || !held(r.lease_until)) return false;
+      r.lease_until = iso(nowMs + leaseSeconds * 1000);
+      return true;
     },
-    async releaseRun(runId, delaySeconds, crashed) {
+    async releaseRun(runId, token, delaySeconds, crashed) {
       const r = runs.get(runId);
-      if (!r) throw new Error("GP:not_found");
+      if (!r || r.lease_token !== token) return null;
+      releases.push(runId);
       r.lease_until = null;
+      r.lease_token = null;
       r.not_before = delaySeconds > 0 ? iso(nowMs + delaySeconds * 1000) : null;
       if (crashed) r.crashes += 1;
       else if (delaySeconds > 0) r.pauses += 1;
@@ -283,11 +292,21 @@ export function createFakeStore(seed: {
       const q = queue.get(id)!;
       q.attempts += 1;
       q.leaseUntil = iso(nowMs + leaseSeconds * 1000);
-      return { digestId: id, attempt: q.attempts };
+      q.token = `tok-${++tokens}`;
+      return { digestId: id, attempt: q.attempts, token: q.token };
     },
-    async releaseDigest(digestId, delaySeconds) {
+    async renewDigest(digestId, token, leaseSeconds) {
+      renewals.push(digestId);
       const q = queue.get(digestId);
-      if (q) q.leaseUntil = delaySeconds > 0 ? iso(nowMs + delaySeconds * 1000) : null;
+      if (!q || q.token !== token || !held(q.leaseUntil)) return false;
+      q.leaseUntil = iso(nowMs + leaseSeconds * 1000);
+      return true;
+    },
+    async releaseDigest(digestId, token, delaySeconds) {
+      const q = queue.get(digestId);
+      if (!q || q.token !== token) return;
+      q.leaseUntil = delaySeconds > 0 ? iso(nowMs + delaySeconds * 1000) : null;
+      q.token = null;
     },
     async recordDigest(digestId, rec) {
       digests.set(digestId, rec);
@@ -316,7 +335,7 @@ export function createFakeStore(seed: {
     nowMs += ms;
   }
 
-  return { store, runs, steps, calls, digests, finishes, cancel, answer, advance, queue, renewals };
+  return { store, runs, steps, calls, digests, finishes, cancel, answer, advance, queue, renewals, releases };
 }
 
 export type ModelReply = ModelResult | ((req: ModelRequest) => ModelResult);

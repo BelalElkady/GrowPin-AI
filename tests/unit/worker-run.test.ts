@@ -188,6 +188,25 @@ describe("advanceRun", () => {
     expect(h.order().filter((a) => a === "qa_reviewer")).toHaveLength(1);
   });
 
+  it("returns retry_later at the next stage when the host asks it to stop", async () => {
+    const h = harness();
+    let stop = false;
+    h.deps.shouldStop = () => stop;
+    const original = h.deps.runner.runSpecialists;
+    let asked = false;
+    h.deps.runner.runSpecialists = async (specs) => {
+      if (!asked) stop = asked = true; // the host starts shutting down while the first layer runs
+      return original(specs);
+    };
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "retry_later" });
+    expect(h.layers).toEqual([["strategy"]]);
+    expect(h.run().status).toBe("running");
+    stop = false;
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "done" });
+    expect(h.run().status).toBe("completed");
+    expect(h.order().filter((a) => a === "strategy")).toHaveLength(1);
+  });
+
   it("stops between stages when the run was cancelled", async () => {
     const h = harness({
       replies: {

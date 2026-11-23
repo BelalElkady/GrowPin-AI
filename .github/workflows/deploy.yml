@@ -114,6 +114,10 @@ jobs:
             NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=${{ secrets.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED || 'false' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+          # One plain image per build: attestation manifests would count as extra GHCR versions
+          # and let the cleanup delete parts of images still needed for rollbacks.
+          provenance: false
+          sbom: false
 
   migrate:
     # Only after a fresh build (never on a rollback), and only once the Supabase secrets exist.
@@ -157,7 +161,7 @@ jobs:
       && (needs.build.result == 'success' || needs.build.result == 'skipped')
       && (needs.migrate.result == 'success' || needs.migrate.result == 'skipped') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
       VPS_HOST: ${{ secrets.VPS_HOST }}
       VPS_USER: ${{ secrets.VPS_USER }}
