@@ -1,6 +1,7 @@
 import dns from "node:dns";
 import ipaddr from "ipaddr.js";
 import { Agent } from "undici";
+import { isProductionHost } from "@/lib/env";
 
 // SSRF guard for the website reader. The server fetches user-entered URLs, so it must never reach
 // internal services. Two layers: checkedUrl() vets every URL (scheme, credentials, port, IP
@@ -18,11 +19,11 @@ export class GuardError extends Error {
   }
 }
 
-// Server-only test allowance for the e2e server on 127.0.0.1. Never honoured on Vercel, and read
+// Server-only test allowance for the e2e server on 127.0.0.1. Never honoured on a production host, and read
 // from a non-NEXT_PUBLIC variable so it can never reach the browser. An allowed host skips only the
 // address and port rules; every other rule still applies.
 export function allowHosts(): Set<string> {
-  if (process.env.VERCEL) return new Set();
+  if (isProductionHost()) return new Set();
   const raw = process.env.WEBSITE_FETCH_ALLOW_HOSTS;
   if (!raw) return new Set();
   return new Set(

@@ -133,6 +133,9 @@ describe("readAiEnv", () => {
     expect(readAiEnv({ AI_FAKE_TRANSPORT: "1" }).fake).toBe(true);
     expect(readAiEnv({ AI_FAKE_TRANSPORT: "true" }).fake).toBe(false);
   });
+  it("ignores AI_FAKE_TRANSPORT when GROWPIN_PRODUCTION is set", () => {
+    expect(readAiEnv({ AI_FAKE_TRANSPORT: "1", GROWPIN_PRODUCTION: "1" }).fake).toBe(false);
+  });
   it("ignores AI_FAKE_TRANSPORT when VERCEL is set", () => {
     expect(readAiEnv({ AI_FAKE_TRANSPORT: "1", VERCEL: "1" }).fake).toBe(false);
   });
