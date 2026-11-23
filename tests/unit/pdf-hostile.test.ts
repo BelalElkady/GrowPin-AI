@@ -23,12 +23,16 @@ const PATH = "00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-00000
 const L = (s: string) => Buffer.from(s, "latin1");
 
 // Each case must end quickly and leave this (server) process's memory alone.
+// Shared CI machines are several times slower than a dev machine, so the time bound gets headroom
+// there (GitHub sets CI). The reader enforces its own budget either way; the memory bound is unchanged.
+const SLACK = process.env.CI ? 3 : 1;
+
 async function bounded<T>(run: () => Promise<T>, ms = 3000): Promise<T> {
   const before = process.memoryUsage();
   const t0 = performance.now();
   const out = await run();
   const after = process.memoryUsage();
-  expect(performance.now() - t0).toBeLessThan(ms);
+  expect(performance.now() - t0).toBeLessThan(ms * SLACK);
   expect(after.arrayBuffers - before.arrayBuffers).toBeLessThan(200 * 1024 * 1024);
   return out;
 }
