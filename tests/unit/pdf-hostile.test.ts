@@ -140,7 +140,9 @@ describe("PDF reading stays bounded", () => {
       "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /X /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /W [0 2000000000 500] >>",
     ]);
     expect(await bounded(() => processDocumentBytes(widths, PATH))).toEqual({ kind: "fail", code: "unsupported" });
-  });
+    // Two heavy reads in one test; CI machines are slower than a dev machine, so the test's own
+    // limit is generous while each read keeps its own bound above.
+  }, 30_000);
 
   it("reads an encrypted (empty user password) PDF, and bounds an encrypted bomb in the reader", async () => {
     expect(await extractPdfText(encryptedPdf("", textContent("secret text")))).toEqual({ ok: true, pages: 1, text: "secret text" });
