@@ -56,7 +56,7 @@ export const calendarItem = z.object({
   topic: z.string(),
 });
 
-const reportData = z.object({
+export const reportData = z.object({
   metrics: z.array(metric).default([]),
   charts: z.array(chart).default([]),
   roadmap: z.array(roadmapItem).default([]),
@@ -165,6 +165,41 @@ const FAKE_SPECIALISTS = [
 
 const EMPTY_DATA = { metrics: [], charts: [], roadmap: [], calendar: [], risks: [], assumptions: [], data_gaps: [] };
 
+const none = { kind: "none", ref: null } as const;
+const FAKE_REPORT_DATA = {
+  metrics: [
+    { label: "Monthly leads now", value: 140, unit: null, period: "month", origin: "client_data", source: { kind: "profile", ref: "goals" }, rationale: null, needs: null },
+    { label: "90-day lead target", value: 320, unit: null, period: "month", origin: "target", source: none, rationale: "Doubling is realistic with paid search", needs: null },
+    { label: "Budget", value: 6000, unit: "USD", period: "month", origin: "assumption", source: none, rationale: "Typical for the segment", needs: null },
+    { label: "Cost per lead", value: null, unit: "USD", period: null, origin: "unknown", source: none, rationale: null, needs: "Ad account export" },
+  ],
+  charts: [
+    {
+      type: "funnel",
+      title: "Lead funnel",
+      series: [{ name: "Target", origin: "target", points: [{ label: "Visitors", value: 18000 }, { label: "Leads", value: 320 }, { label: "Booked", value: 110 }] }],
+    },
+    {
+      type: "bar",
+      title: "Budget split",
+      series: [{ name: "Share", origin: "assumption", points: [{ label: "Search", value: 40 }, { label: "Social", value: 30 }, { label: "SEO", value: 20 }] }],
+    },
+    {
+      type: "donut",
+      title: "Lead sources",
+      series: [{ name: "Share", origin: "client_data", points: [{ label: "Referral", value: 60 }, { label: "Walk-in", value: 40 }] }],
+    },
+  ],
+  roadmap: [
+    { workstream: "Tracking", item: "Fix call tracking", start_week: 1, end_week: 3, owner: "analytics", depends_on: null },
+    { workstream: "Paid", item: "Launch search ads", start_week: 3, end_week: 12, owner: "paid_media", depends_on: "Tracking" },
+  ],
+  calendar: [{ date: "2026-12-03", channel: "Instagram", format: "Reel", topic: "Implants explained" }],
+  risks: ["Ad costs may rise"],
+  assumptions: ["Budget stays flat"],
+  data_gaps: ["Cost per lead needs an ad account export"],
+};
+
 // Small valid output per kind. The literal FAKE-MODEL-OUTPUT lets e2e find it.
 export function cannedOutput(kind: AgentKind): unknown {
   switch (kind) {
@@ -184,6 +219,9 @@ export function cannedOutput(kind: AgentKind): unknown {
       return {
         facts: [{ text: "FAKE-MODEL-OUTPUT fact", source: { page: 1, sheet: null, column: null, url: null } }],
       };
+    case "consolidator":
+      // A small but complete report, so e2e can see tiles, charts, roadmap and calendar.
+      return { narrative: "FAKE-MODEL-OUTPUT narrative\n\n## Plan\n\n- **First** step\n- Second step", data: FAKE_REPORT_DATA };
     default:
       return { narrative: "FAKE-MODEL-OUTPUT narrative", data: EMPTY_DATA };
   }

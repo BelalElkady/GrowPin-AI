@@ -570,6 +570,50 @@
       "byAgency": "Cost by agency"
     }
   },
+  "reports": {
+    "notFoundTitle": "Report not found",
+    "notFoundBody": "This report does not exist or you do not have access to it.",
+    "backToRuns": "Back to runs",
+    "notReadyTitle": "No report yet",
+    "notReadyBody": "This run has not produced a report. Open the run to see where it stands.",
+    "backToRun": "Back to the run",
+    "qa": "QA",
+    "notPassed": "This report did not pass the quality check. Read the QA findings below before using it.",
+    "badSpec": "The report's figures could not be read, so no charts are shown. The text below is unchanged.",
+    "needs": "Needs: {what}",
+    "moreFigures": "More figures",
+    "chartNoData": "No values yet. The data needed for this chart is missing.",
+    "roadmap": "Roadmap",
+    "roadmapWeeks": "Weeks {start} to {end} · {owner}",
+    "weeksNote": "Columns are weeks from the start.",
+    "calendar": "Content calendar",
+    "narrative": "Summary",
+    "specialists": "Specialist sections",
+    "qaFindings": "QA findings",
+    "origin": {
+      "client_data": "From client data",
+      "target": "Target",
+      "assumption": "Assumption",
+      "benchmark": "Benchmark",
+      "unknown": "Unknown, needs data"
+    },
+    "sourceKinds": {
+      "profile": "Client profile",
+      "document": "Document",
+      "data_file": "Data file",
+      "website": "Website page"
+    },
+    "evidence": {
+      "title": "Evidence and limitations",
+      "figures": "Figures by origin",
+      "noFigures": "This report has no figures.",
+      "sources": "Sources used",
+      "noSources": "No figure points to a client source.",
+      "gaps": "Missing data",
+      "assumptions": "Assumptions",
+      "risks": "Risks"
+    }
+  },
   "runs": {
     "status": {
       "draft": "Draft",
@@ -668,6 +712,7 @@
       "qa": "QA review",
       "revised": "after one automatic revision",
       "result": "Result",
+      "openReport": "Open the report",
       "data": "Structured data"
     },
     "list": {

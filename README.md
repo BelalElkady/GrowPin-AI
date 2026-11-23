@@ -137,6 +137,7 @@ docs/superpowers/         design spec and implementation plans
 16. Agents, prompt versions and AI call records are readable and writable only by platform admins (admin-only RPCs). Why: prompts are GrowPin's product and never reach agency browsers.
 17. Background work goes through the database queue (leased `runs` and `digests`, `worker_*` RPCs) to the worker process (`src/worker/main.ts`). User actions only write rows; nothing calls the worker directly. The local runner refuses non-local databases. Why: runs survive a closed tab and a crashed worker, and tests never reach production.
 18. Plan limits (runs, clients, seats) are enforced by before-insert triggers on `runs`, `clients` and `invitations`, so no code path can skip them; they apply only when a user is signed in. Usage is counted from `runs.counts_toward_usage`, and a run that fails or is cancelled before any specialist completes is refunded. Platform-admin statistics are metadata only (names, counts, statuses, costs). Why: a limit must hold on the server, and the platform owner never reads client data.
+19. Report pages draw only a spec that passes the report schema (`src/lib/reports/model.ts`); a malformed spec shows no charts, never a guessed one. Every figure and series shows its origin tag, narratives render as React nodes (never injected HTML), and charts are plain SVG/HTML so they mirror in Arabic and follow both themes. Why: a chart must never show an invented number as a fact, and the same markup feeds the later PDF export.
 
 ## Hosted setup (owner steps)
 

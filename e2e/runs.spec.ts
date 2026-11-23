@@ -56,6 +56,41 @@ test("a strategist starts a lead_gen_90 run; the local worker completes it; step
   await expect(page.getByTestId(`run-link-${runId}`)).toBeVisible();
 });
 
+test("a finished run opens as a visual report in English and Arabic", async ({ page }) => {
+  test.setTimeout(120_000);
+  const { clientUrl } = await owner(page);
+  const runId = await startRun(page, clientUrl, { brief: "Report me." });
+  expect(runLocalJob("run", runId)).toBe("done");
+  await page.reload();
+  await page.getByTestId("run-open-report").click();
+  await expect(page).toHaveURL(/\/runs\/[0-9a-f-]{36}\/report$/);
+  await expect(page.getByTestId("report-tile")).toHaveCount(4);
+  await expect(page.getByTestId("report-chart")).toHaveCount(3);
+  await expect(page.getByTestId("report-roadmap-item")).toHaveCount(2);
+  await expect(page.getByTestId("report-calendar-item")).toHaveCount(1);
+  await expect(page.getByTestId("report-qa-verdict")).toContainText("Pass");
+  // A target is never presented as client data, and a missing figure says what it needs.
+  await expect(page.getByTestId("report-tiles").locator('[data-origin="target"]')).toHaveText("Target");
+  await expect(page.getByTestId("report-tiles")).toContainText("Needs: Ad account export");
+  await expect(page.getByTestId("report-gaps")).toContainText("ad account export");
+  await expect(page.getByTestId("report-narrative")).toContainText("FAKE-MODEL-OUTPUT narrative");
+  await expect(page.getByTestId("report-specialists").locator("details")).not.toHaveCount(0);
+
+  await page.goto(page.url().replace("/en/", "/ar/"));
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.getByTestId("report-tiles").locator('[data-origin="target"]')).toHaveText("هدف");
+  await expect(page.getByTestId("report-chart")).toHaveCount(3);
+});
+
+test("a report that does not exist, or has no result yet, says so", async ({ page }) => {
+  const { agencyId, clientUrl } = await owner(page);
+  const runId = await startRun(page, clientUrl, { brief: "Not done." });
+  await page.goto(`/en/app/${agencyId}/runs/${runId}/report`);
+  await expect(page.getByTestId("report-not-ready")).toBeVisible();
+  await page.goto(`/en/app/${agencyId}/runs/00000000-0000-4000-8000-000000000000/report`);
+  await expect(page.getByTestId("report-not-found")).toBeVisible();
+});
+
 test("a run with clarification questions waits, the strategist answers, and the worker completes it", async ({ page }) => {
   test.setTimeout(120_000);
   const { clientUrl } = await owner(page);

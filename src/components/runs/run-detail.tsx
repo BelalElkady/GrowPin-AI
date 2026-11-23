@@ -52,6 +52,15 @@ export function RunDetail({ run, agencyId, canEdit }: { run: Detail; agencyId: s
           )}
         </div>
         {canEdit && active && <CancelRunButton runId={run.id} />}
+        {run.result && (
+          <Link
+            href={`/app/${agencyId}/runs/${run.id}/report`}
+            className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"
+            data-testid="run-open-report"
+          >
+            {t("openReport")}
+          </Link>
+        )}
       </div>
 
       {run.brief && (
