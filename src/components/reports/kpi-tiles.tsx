@@ -15,17 +15,30 @@ export function MetricValue({ m }: { m: ReportMetric }) {
 
 function Why({ m }: { m: ReportMetric }) {
   const t = useTranslations("reports");
-  if (m.origin === "unknown" && m.needs) return <p className="text-xs text-muted-foreground">{t("needs", { what: m.needs })}</p>;
-  if (m.rationale) return <p className="text-xs text-muted-foreground">{m.rationale}</p>;
+  if (m.origin === "unknown" && m.needs)
+    return (
+      <p className="text-xs text-muted-foreground">
+        {t("needs", { what: m.needs })}
+      </p>
+    );
+  if (m.rationale)
+    return <p className="text-xs text-muted-foreground">{m.rationale}</p>;
   return null;
 }
 
 export function KpiTiles({ metrics }: { metrics: ReportMetric[] }) {
   if (!metrics.length) return null;
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="report-tiles">
+    <div
+      className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+      data-testid="report-tiles"
+    >
       {metrics.map((m, i) => (
-        <div key={i} className="flex flex-col gap-1 rounded-lg border bg-card p-3" data-testid="report-tile">
+        <div
+          key={i}
+          className="flex flex-col gap-1 rounded-lg border bg-card p-3"
+          data-testid="report-tile"
+        >
           <span className="text-xs uppercase tracking-wide text-muted-foreground">
             <bdi>{m.label}</bdi>
             {m.period ? ` · ${m.period}` : ""}

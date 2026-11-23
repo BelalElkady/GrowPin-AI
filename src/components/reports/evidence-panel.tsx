@@ -1,10 +1,30 @@
 import { useTranslations } from "next-intl";
-import { originCounts, sourcesUsed, type Origin, type ReportData } from "@/lib/reports/model";
+import {
+  originCounts,
+  sourcesUsed,
+  type Origin,
+  type ReportData,
+} from "@/lib/reports/model";
 import { OriginTag } from "./origin-tag";
 
-const ORIGINS: Origin[] = ["client_data", "target", "assumption", "benchmark", "unknown"];
+const ORIGINS: Origin[] = [
+  "client_data",
+  "target",
+  "assumption",
+  "benchmark",
+  "unknown",
+  "edited",
+];
 
-function List({ title, items, testId }: { title: string; items: string[]; testId: string }) {
+function List({
+  title,
+  items,
+  testId,
+}: {
+  title: string;
+  items: string[];
+  testId: string;
+}) {
   if (!items.length) return null;
   return (
     <div className="flex flex-col gap-1" data-testid={testId}>
@@ -27,8 +47,14 @@ export function EvidencePanel({ data }: { data: ReportData }) {
   const counts = originCounts(data);
   const sources = sourcesUsed(data);
   return (
-    <details className="rounded-lg border bg-card p-4" data-testid="report-evidence" open>
-      <summary className="cursor-pointer text-sm font-semibold">{t("title")}</summary>
+    <details
+      className="rounded-lg border bg-card p-4"
+      data-testid="report-evidence"
+      open
+    >
+      <summary className="cursor-pointer text-sm font-semibold">
+        {t("title")}
+      </summary>
       <div className="mt-3 flex flex-col gap-4">
         <div className="flex flex-col gap-1">
           <h3 className="text-sm font-semibold">{t("figures")}</h3>
@@ -39,7 +65,9 @@ export function EvidencePanel({ data }: { data: ReportData }) {
                 <span className="tabular-nums">{counts[o]}</span>
               </li>
             ))}
-            {data.metrics.length === 0 && <li className="text-muted-foreground">{t("noFigures")}</li>}
+            {data.metrics.length === 0 && (
+              <li className="text-muted-foreground">{t("noFigures")}</li>
+            )}
           </ul>
         </div>
         <div className="flex flex-col gap-1" data-testid="report-sources">
@@ -59,7 +87,11 @@ export function EvidencePanel({ data }: { data: ReportData }) {
           )}
         </div>
         <List title={t("gaps")} items={data.data_gaps} testId="report-gaps" />
-        <List title={t("assumptions")} items={data.assumptions} testId="report-assumptions" />
+        <List
+          title={t("assumptions")}
+          items={data.assumptions}
+          testId="report-assumptions"
+        />
         <List title={t("risks")} items={data.risks} testId="report-risks" />
       </div>
     </details>

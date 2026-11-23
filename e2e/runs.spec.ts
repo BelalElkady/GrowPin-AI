@@ -82,6 +82,62 @@ test("a finished run opens as a visual report in English and Arabic", async ({ p
   await expect(page.getByTestId("report-chart")).toHaveCount(3);
 });
 
+test("a strategist edits a report: the number is tagged edited, a new version is saved and version 1 stays readable", async ({ page }) => {
+  test.setTimeout(120_000);
+  const { agencyId, clientUrl } = await owner(page);
+  const runId = await startRun(page, clientUrl, { brief: "Edit me." });
+  expect(runLocalJob("run", runId)).toBe("done");
+  const report = `/en/app/${agencyId}/runs/${runId}/report`;
+  await page.goto(report);
+  await expect(page.getByTestId("report-version")).toHaveAttribute("data-version", "1");
+  await expect(page.getByTestId("report-edited-note")).toHaveCount(0);
+
+  await page.getByTestId("report-edit").click();
+  await page.getByTestId("edit-metric-value-0").fill("200");
+  await page.getByTestId("edit-narrative").fill("Rewritten by the agency.");
+  await page.getByTestId("edit-roadmap-item-0").fill("Fix tracking first");
+  await page.getByTestId("edit-save").click();
+
+  await expect(page).toHaveURL(new RegExp(`/runs/${runId}/report$`));
+  await expect(page.getByTestId("report-version")).toHaveAttribute("data-version", "2");
+  await expect(page.getByTestId("report-edited-note")).toBeVisible();
+  await expect(page.getByTestId("report-narrative")).toContainText("Rewritten by the agency.");
+  await expect(page.getByTestId("report-tiles").locator('[data-origin="edited"]')).toHaveCount(1);
+  await expect(page.getByTestId("report-tiles")).toContainText("200");
+  await expect(page.getByTestId("report-roadmap")).toContainText("Fix tracking first");
+
+  // Version 1 is untouched.
+  await page.getByTestId("report-version-link-1").click();
+  await expect(page.getByTestId("report-version")).toHaveAttribute("data-version", "1");
+  await expect(page.getByTestId("report-old-note")).toBeVisible();
+  await expect(page.getByTestId("report-tiles").locator('[data-origin="edited"]')).toHaveCount(0);
+  await expect(page.getByTestId("report-narrative")).toContainText("FAKE-MODEL-OUTPUT narrative");
+});
+
+test("saving from an out-of-date editor is refused instead of overwriting", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const first = await (await browser.newContext()).newPage();
+  const { agencyId, clientUrl } = await owner(first);
+  const runId = await startRun(first, clientUrl, { brief: "Conflict." });
+  expect(runLocalJob("run", runId)).toBe("done");
+  const edit = `/en/app/${agencyId}/runs/${runId}/report/edit`;
+  await first.goto(edit);
+  // A second editor session for the same user, opened before the first one saves.
+  const state = await first.context().storageState();
+  const second = await (await browser.newContext({ storageState: state })).newPage();
+  await second.goto(edit);
+
+  await first.getByTestId("edit-narrative").fill("First save.");
+  await first.getByTestId("edit-save").click();
+  await expect(first).toHaveURL(new RegExp(`/runs/${runId}/report$`));
+
+  await second.getByTestId("edit-narrative").fill("Second save.");
+  await second.getByTestId("edit-save").click();
+  await expect(second.getByTestId("edit-error")).toContainText("changed by someone else");
+  await first.reload();
+  await expect(first.getByTestId("report-narrative")).toContainText("First save.");
+});
+
 test("a report that does not exist, or has no result yet, says so", async ({ page }) => {
   const { agencyId, clientUrl } = await owner(page);
   const runId = await startRun(page, clientUrl, { brief: "Not done." });

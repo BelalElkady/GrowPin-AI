@@ -19,6 +19,7 @@ export type ErrorCode =
   | "trial_ended"
   | "limit_clients"
   | "limit_seats"
+  | "report_conflict"
   | "unknown";
 
 export type ActionResult<T = void> =
@@ -42,6 +43,7 @@ const GP_CODES = new Set<string>([
   "trial_ended",
   "limit_clients",
   "limit_seats",
+  "report_conflict",
 ]);
 
 const AUTH_CODES: Record<string, ErrorCode> = {

@@ -50,7 +50,7 @@ describe("parseReportData", () => {
   it("lists distinct sources and counts origins", () => {
     const d = parseReportData(fake())!;
     expect(sourcesUsed(d)).toEqual([{ kind: "profile", ref: "goals" }]);
-    expect(originCounts(d)).toEqual({ client_data: 1, target: 1, assumption: 1, benchmark: 0, unknown: 1 });
+    expect(originCounts(d)).toEqual({ client_data: 1, target: 1, assumption: 1, benchmark: 0, unknown: 1, edited: 0 });
   });
 });
 

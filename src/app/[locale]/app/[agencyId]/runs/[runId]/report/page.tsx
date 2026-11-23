@@ -4,20 +4,28 @@ import { ReportView } from "@/components/reports/report-view";
 import { getMembership } from "@/lib/agency/queries";
 import { requireUser } from "@/lib/auth/require-user";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
+import { canWrite } from "@/lib/agency/permissions";
+import { listReportVersions, pickVersion } from "@/lib/reports/queries";
 import { getRunDetail } from "@/lib/runs/queries";
 
 export default async function ReportPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string; agencyId: string; runId: string }>;
+  searchParams: Promise<{ v?: string | string[] }>;
 }) {
   const { locale: rawLocale, agencyId, runId } = await params;
+  const { v } = await searchParams;
   const locale = resolveLocale(rawLocale);
   setRequestLocale(locale);
   await requireUser(locale, `/app/${agencyId}/runs/${runId}/report`);
   const membership = await getMembership(agencyId);
   if (!membership) return null;
-  const [t, run] = await Promise.all([getTranslations("reports"), getRunDetail(runId)]);
+  const [t, run] = await Promise.all([
+    getTranslations("reports"),
+    getRunDetail(runId),
+  ]);
   // Same access as the run page: RLS hides runs of clients the user cannot see.
   if (!run || run.agencyId !== agencyId)
     return (
@@ -39,5 +47,14 @@ export default async function ReportPage({
         backLabel={t("backToRun")}
       />
     );
-  return <ReportView run={run} agencyId={agencyId} />;
+  const versions = await listReportVersions(run);
+  return (
+    <ReportView
+      run={run}
+      agencyId={agencyId}
+      version={pickVersion(versions, v)}
+      versions={versions}
+      canEdit={canWrite(membership.role)}
+    />
+  );
 }

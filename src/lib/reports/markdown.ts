@@ -33,7 +33,11 @@ export function parseMarkdown(src: string): MdBlock[] {
     } else if (h) {
       flushPara();
       flushList();
-      blocks.push({ type: "heading", level: Math.min(3, h[1].length) as 1 | 2 | 3, text: h[2].trim() });
+      blocks.push({
+        type: "heading",
+        level: Math.min(3, h[1].length) as 1 | 2 | 3,
+        text: h[2].trim(),
+      });
     } else if (b || n) {
       flushPara();
       const ordered = !b;
@@ -56,5 +60,7 @@ export type Inline = { text: string; bold: boolean };
 export function parseInline(text: string): Inline[] {
   const parts = text.split("**");
   if (parts.length % 2 === 0) return [{ text, bold: false }];
-  return parts.map((p, i) => ({ text: p, bold: i % 2 === 1 })).filter((p) => p.text.length > 0);
+  return parts
+    .map((p, i) => ({ text: p, bold: i % 2 === 1 }))
+    .filter((p) => p.text.length > 0);
 }

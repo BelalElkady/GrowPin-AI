@@ -439,6 +439,38 @@ isOneToOne: false
       referencedColumns: ["key"]
     }
                   ]
+                },"report_versions": {
+                  Row: {
+                    "agency_id": string,"client_id": string,"created_at": string,"data": NonNullable<Json>,"edited_by": string | null,"id": string,"narrative": string,"run_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agency_id": string,"client_id": string,"created_at"?: string,"data": NonNullable<Json>,"edited_by"?: string | null,"id"?: string,"narrative": string,"run_id": string,"version": number
+                  }
+                  Update: {
+                    "agency_id"?: string,"client_id"?: string,"created_at"?: string,"data"?: NonNullable<Json>,"edited_by"?: string | null,"id"?: string,"narrative"?: string,"run_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "report_versions_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "report_versions_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "report_versions_run_id_fkey"
+      columns: ["run_id"]
+isOneToOne: false
+      referencedRelation: "runs"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"run_steps": {
                   Row: {
                     "agency_id": string,"agent_key": string | null,"attempt": number,"client_id": string,"cost_usd": number,"data": Json | null,"depends_on": (string)[],"error_code": string | null,"finished_at": string | null,"id": string,"model": string | null,"narrative": string | null,"prompt_version": number | null,"run_id": string,"skip_reason": string | null,"started_at": string | null,"status": Database["public"]['Enums']["step_status"],"step_key": string,"task": string | null,"tokens_in": number,"tokens_out": number
@@ -716,6 +748,9 @@ isOneToOne: false
                            },
 "revoke_invitation":
 { Args: { "_invitation": string }; Returns: undefined
+                           },
+"save_report_version":
+{ Args: { "_base": number,"_data": Json,"_narrative": string,"_run": string }; Returns: number
                            },
 "set_client_fact":
 { Args: { "_client": string,"_field": string,"_source": Database["public"]['Enums']["fact_source"],"_source_ref"?: Json,"_value": Json }; Returns: undefined

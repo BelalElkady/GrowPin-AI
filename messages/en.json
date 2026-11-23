@@ -200,7 +200,8 @@
     "limit_runs": "Your plan has no runs left in this period. Contact us to change your plan.",
     "trial_ended": "Your free trial has ended, so new runs are paused. Contact us to continue with a plan.",
     "limit_clients": "Your plan has reached its client limit. Contact us to change your plan.",
-    "limit_seats": "Your plan has reached its team seat limit (members and pending invitations). Contact us to change your plan."
+    "limit_seats": "Your plan has reached its team seat limit (members and pending invitations). Contact us to change your plan.",
+    "report_conflict": "This report was changed by someone else while you were editing. Reload it and apply your changes again."
   },
   "soon": {
     "title": "Coming soon",
@@ -591,6 +592,7 @@
     "specialists": "Specialist sections",
     "qaFindings": "QA findings",
     "origin": {
+      "edited": "Edited by agency",
       "client_data": "From client data",
       "target": "Target",
       "assumption": "Assumption",
@@ -612,6 +614,32 @@
       "gaps": "Missing data",
       "assumptions": "Assumptions",
       "risks": "Risks"
+    },
+    "version": "Version {n}",
+    "versionOriginal": "Original",
+    "editedAfterQa": "Edited by the agency after the quality check. QA was not re-run on these changes.",
+    "oldVersion": "You are reading an earlier version.",
+    "backToReport": "Back to the report",
+    "edit": {
+      "open": "Edit report",
+      "title": "Edit report",
+      "note": "Changing a number marks it as edited by the agency. Saving creates a new version; earlier versions stay available.",
+      "narrative": "Summary text",
+      "figures": "Figures",
+      "label": "Label",
+      "value": "Value",
+      "unit": "Unit",
+      "chartTitle": "Chart title",
+      "seriesName": "Series name",
+      "roadmap": "Roadmap",
+      "workstream": "Workstream",
+      "item": "Item",
+      "startWeek": "Start week",
+      "endWeek": "End week",
+      "owner": "Owner",
+      "save": "Save as a new version",
+      "deniedTitle": "You cannot edit this report",
+      "deniedBody": "Only strategists, admins and owners can edit reports."
     }
   },
   "runs": {

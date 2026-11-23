@@ -1,5 +1,11 @@
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { barPercents, donutArcs, linePoints, lineRuns, sharePercents } from "@/lib/reports/geometry";
+import {
+  barPercents,
+  donutArcs,
+  linePoints,
+  lineRuns,
+  sharePercents,
+} from "@/lib/reports/geometry";
 import type { ReportChart } from "@/lib/reports/model";
 import { OriginTag } from "./origin-tag";
 
@@ -9,7 +15,8 @@ const color = (i: number) => `var(--chart-${(i % 5) + 1})`;
 
 function useNumber() {
   const format = useFormatter();
-  return (v: number | null) => (v == null ? "—" : format.number(v, { maximumFractionDigits: 2 }));
+  return (v: number | null) =>
+    v == null ? "—" : format.number(v, { maximumFractionDigits: 2 });
 }
 
 function Legend({ series }: { series: Series[] }) {
@@ -17,7 +24,10 @@ function Legend({ series }: { series: Series[] }) {
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
       {series.map((s, i) => (
         <li key={i} className="flex items-center gap-1.5">
-          <span className="inline-block size-2 rounded-full" style={{ background: color(i) }} />
+          <span
+            className="inline-block size-2 rounded-full"
+            style={{ background: color(i) }}
+          />
           <bdi>{s.name}</bdi>
           <OriginTag origin={s.origin} />
         </li>
@@ -29,18 +39,36 @@ function Legend({ series }: { series: Series[] }) {
 function Bars({ series, stacked }: { series: Series[]; stacked: boolean }) {
   const n = useNumber();
   const labels = series[0]?.points.map((p) => p.label) ?? [];
-  const totals = labels.map((_, i) => series.reduce((s, x) => s + (x.points[i]?.value ?? 0), 0));
+  const totals = labels.map((_, i) =>
+    series.reduce((s, x) => s + (x.points[i]?.value ?? 0), 0),
+  );
   const stackScale = barPercents(totals);
   return (
     <div className="flex flex-col gap-2">
       {labels.map((label, i) => (
-        <div key={i} className="grid grid-cols-[6rem_1fr] items-center gap-2 text-xs">
+        <div
+          key={i}
+          className="grid grid-cols-[6rem_1fr] items-center gap-2 text-xs"
+        >
           <bdi className="truncate">{label}</bdi>
           {stacked ? (
-            <div className="flex h-4 overflow-hidden rounded bg-muted" style={{ width: `${stackScale[i]}%` }}>
+            <div
+              className="flex h-4 overflow-hidden rounded bg-muted"
+              style={{ width: `${stackScale[i]}%` }}
+            >
               {series.map((s, si) => {
                 const v = s.points[i]?.value ?? 0;
-                return <div key={si} title={`${s.name}: ${n(v)}`} style={{ background: color(si), flexGrow: Math.max(0, v), flexBasis: 0 }} />;
+                return (
+                  <div
+                    key={si}
+                    title={`${s.name}: ${n(v)}`}
+                    style={{
+                      background: color(si),
+                      flexGrow: Math.max(0, v),
+                      flexBasis: 0,
+                    }}
+                  />
+                );
               })}
             </div>
           ) : (
@@ -50,10 +78,19 @@ function Bars({ series, stacked }: { series: Series[]; stacked: boolean }) {
                 const pct = barPercents(s.points.map((p) => p.value))[i] ?? 0;
                 return (
                   <div key={si} className="flex items-center gap-2">
-                    <div className="h-3 rounded bg-muted" style={{ width: "100%" }}>
-                      <div className="h-3 rounded" style={{ width: `${pct}%`, background: color(si) }} />
+                    <div
+                      className="h-3 rounded bg-muted"
+                      style={{ width: "100%" }}
+                    >
+                      <div
+                        className="h-3 rounded"
+                        style={{ width: `${pct}%`, background: color(si) }}
+                      />
                     </div>
-                    <span dir="ltr" className="w-14 shrink-0 text-end tabular-nums">
+                    <span
+                      dir="ltr"
+                      className="w-14 shrink-0 text-end tabular-nums"
+                    >
                       {n(v)}
                     </span>
                   </div>
@@ -77,7 +114,11 @@ function Funnel({ series }: { series: Series[] }) {
         <div
           key={i}
           className="flex h-7 items-center justify-center rounded px-2 text-xs font-medium text-primary-foreground"
-          style={{ width: `${Math.max(pct[i], 18)}%`, background: color(0), opacity: 1 - i * 0.15 }}
+          style={{
+            width: `${Math.max(pct[i], 18)}%`,
+            background: color(0),
+            opacity: 1 - i * 0.15,
+          }}
         >
           <bdi className="truncate">
             {p.label} <span dir="ltr">{n(p.value)}</span>
@@ -101,8 +142,20 @@ function Donut({ series }: { series: Series[] }) {
   const shares = sharePercents(s.points.map((p) => p.value));
   return (
     <div className="flex flex-wrap items-center gap-4">
-      <svg viewBox="0 0 100 100" className="size-28 shrink-0 -rotate-90" role="img" aria-label={s.name}>
-        <circle cx="50" cy="50" r={r} fill="none" stroke="var(--muted)" strokeWidth="14" />
+      <svg
+        viewBox="0 0 100 100"
+        className="size-28 shrink-0 -rotate-90"
+        role="img"
+        aria-label={s.name}
+      >
+        <circle
+          cx="50"
+          cy="50"
+          r={r}
+          fill="none"
+          stroke="var(--muted)"
+          strokeWidth="14"
+        />
         {arcs.map((a, i) => (
           <circle
             key={i}
@@ -120,7 +173,10 @@ function Donut({ series }: { series: Series[] }) {
       <ul className="flex flex-col gap-1 text-xs">
         {s.points.map((p, i) => (
           <li key={i} className="flex items-center gap-1.5">
-            <span className="inline-block size-2 rounded-full" style={{ background: color(i) }} />
+            <span
+              className="inline-block size-2 rounded-full"
+              style={{ background: color(i) }}
+            />
             <bdi>{p.label}</bdi>
             <span dir="ltr" className="tabular-nums">
               {n(p.value)} ({shares[i]}%)
@@ -137,7 +193,10 @@ function Line({ series }: { series: Series[] }) {
   const n = useNumber();
   const w = 300;
   const h = 100;
-  const max = Math.max(0, ...series.flatMap((s) => s.points.map((p) => p.value ?? 0)));
+  const max = Math.max(
+    0,
+    ...series.flatMap((s) => s.points.map((p) => p.value ?? 0)),
+  );
   const labels = series[0]?.points.map((p) => p.label) ?? [];
   return (
     <div className="flex flex-col gap-1">
@@ -154,9 +213,19 @@ function Line({ series }: { series: Series[] }) {
           return (
             <g key={si}>
               {lineRuns(pts).map((run, ri) => (
-                <polyline key={ri} points={run} fill="none" stroke={color(si)} strokeWidth="2.5" />
+                <polyline
+                  key={ri}
+                  points={run}
+                  fill="none"
+                  stroke={color(si)}
+                  strokeWidth="2.5"
+                />
               ))}
-              {pts.map((p, pi) => (p.y == null ? null : <circle key={pi} cx={p.x} cy={p.y} r="3" fill={color(si)} />))}
+              {pts.map((p, pi) =>
+                p.y == null ? null : (
+                  <circle key={pi} cx={p.x} cy={p.y} r="3" fill={color(si)} />
+                ),
+              )}
             </g>
           );
         })}
@@ -210,9 +279,15 @@ function DataTable({ series }: { series: Series[] }) {
 
 export function ChartCard({ chart }: { chart: ReportChart }) {
   const t = useTranslations("reports");
-  const empty = chart.series.every((s) => s.points.every((p) => p.value == null));
+  const empty = chart.series.every((s) =>
+    s.points.every((p) => p.value == null),
+  );
   return (
-    <figure className="flex flex-col gap-3 rounded-lg border bg-card p-4" data-testid="report-chart" data-chart-type={chart.type}>
+    <figure
+      className="flex flex-col gap-3 rounded-lg border bg-card p-4"
+      data-testid="report-chart"
+      data-chart-type={chart.type}
+    >
       <figcaption className="text-sm font-semibold">
         <bdi>{chart.title}</bdi>
       </figcaption>

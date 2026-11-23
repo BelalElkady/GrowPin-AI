@@ -5,11 +5,11 @@ import en from "../../messages/en.json";
 import ar from "../../messages/ar.json";
 
 describe("limit errors", () => {
-  it.each(["limit_runs", "trial_ended", "limit_clients", "limit_seats"])("maps GP:%s to its own code", (code) => {
+  it.each(["limit_runs", "trial_ended", "limit_clients", "limit_seats", "report_conflict"])("maps GP:%s to its own code", (code) => {
     expect(toErrorCode({ message: `GP:${code}` })).toBe(code);
   });
 
-  it.each(["limit_runs", "trial_ended", "limit_clients", "limit_seats"])("has an English and an Arabic message for %s", (code) => {
+  it.each(["limit_runs", "trial_ended", "limit_clients", "limit_seats", "report_conflict"])("has an English and an Arabic message for %s", (code) => {
     const e = en.errors as Record<string, string>;
     const a = ar.errors as Record<string, string>;
     expect(e[code]?.length).toBeGreaterThan(20);

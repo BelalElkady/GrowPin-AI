@@ -1,42 +1,73 @@
 import { z } from "zod";
 
-export const AGENT_KINDS = ["planner", "specialist", "consolidator", "qa", "digest"] as const;
+export const AGENT_KINDS = [
+  "planner",
+  "specialist",
+  "consolidator",
+  "qa",
+  "digest",
+] as const;
 export type AgentKind = (typeof AGENT_KINDS)[number];
 
-export const origin = z.enum(["client_data", "target", "assumption", "benchmark", "unknown"]);
+export const AGENT_ORIGINS = [
+  "client_data",
+  "target",
+  "assumption",
+  "benchmark",
+  "unknown",
+] as const;
+export const origin = z.enum(AGENT_ORIGINS);
+// An agency editing a figure marks it "edited"; agents can never claim it (spec 7.6).
+export const reportOrigin = z.enum([...AGENT_ORIGINS, "edited"]);
 export const sourceRef = z.object({
   kind: z.enum(["profile", "document", "data_file", "website", "none"]),
   ref: z.string().nullable(),
 });
 
-export const metric = z
-  .object({
-    label: z.string().min(1),
-    value: z.number().nullable(),
-    unit: z.string().nullable(),
-    period: z.string().nullable(),
-    origin,
-    source: sourceRef,
-    rationale: z.string().nullable(),
-    needs: z.string().nullable(),
-  })
-  .refine((m) => m.origin !== "unknown" || !!m.needs, { message: "unknown origin needs `needs`", path: ["needs"] })
-  .refine((m) => !["target", "assumption", "benchmark"].includes(m.origin) || !!m.rationale, {
-    message: "target, assumption and benchmark need a rationale",
-    path: ["rationale"],
+const buildMetric = (o: typeof origin | typeof reportOrigin) =>
+  z
+    .object({
+      label: z.string().min(1),
+      value: z.number().nullable(),
+      unit: z.string().nullable(),
+      period: z.string().nullable(),
+      origin: o,
+      source: sourceRef,
+      rationale: z.string().nullable(),
+      needs: z.string().nullable(),
+    })
+    .refine((m) => m.origin !== "unknown" || !!m.needs, {
+      message: "unknown origin needs `needs`",
+      path: ["needs"],
+    })
+    .refine(
+      (m) =>
+        !["target", "assumption", "benchmark"].includes(m.origin) ||
+        !!m.rationale,
+      {
+        message: "target, assumption and benchmark need a rationale",
+        path: ["rationale"],
+      },
+    );
+
+export const metric = buildMetric(origin);
+
+const buildChart = (o: typeof origin | typeof reportOrigin) =>
+  z.object({
+    type: z.enum(["funnel", "bar", "stacked_bar", "line", "donut", "table"]),
+    title: z.string().min(1),
+    series: z.array(
+      z.object({
+        name: z.string(),
+        origin: o,
+        points: z.array(
+          z.object({ label: z.string(), value: z.number().nullable() }),
+        ),
+      }),
+    ),
   });
 
-export const chart = z.object({
-  type: z.enum(["funnel", "bar", "stacked_bar", "line", "donut", "table"]),
-  title: z.string().min(1),
-  series: z.array(
-    z.object({
-      name: z.string(),
-      origin,
-      points: z.array(z.object({ label: z.string(), value: z.number().nullable() })),
-    }),
-  ),
-});
+export const chart = buildChart(origin);
 
 export const roadmapItem = z
   .object({
@@ -47,7 +78,10 @@ export const roadmapItem = z
     owner: z.string(),
     depends_on: z.string().nullable(),
   })
-  .refine((r) => r.end_week >= r.start_week, { message: "end_week before start_week", path: ["end_week"] });
+  .refine((r) => r.end_week >= r.start_week, {
+    message: "end_week before start_week",
+    path: ["end_week"],
+  });
 
 export const calendarItem = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -56,17 +90,25 @@ export const calendarItem = z.object({
   topic: z.string(),
 });
 
-export const reportData = z.object({
-  metrics: z.array(metric).default([]),
-  charts: z.array(chart).default([]),
-  roadmap: z.array(roadmapItem).default([]),
-  calendar: z.array(calendarItem).default([]),
-  risks: z.array(z.string()).default([]),
-  assumptions: z.array(z.string()).default([]),
-  data_gaps: z.array(z.string()).default([]),
-});
+const buildReportData = (o: typeof origin | typeof reportOrigin) =>
+  z.object({
+    metrics: z.array(buildMetric(o)).default([]),
+    charts: z.array(buildChart(o)).default([]),
+    roadmap: z.array(roadmapItem).default([]),
+    calendar: z.array(calendarItem).default([]),
+    risks: z.array(z.string()).default([]),
+    assumptions: z.array(z.string()).default([]),
+    data_gaps: z.array(z.string()).default([]),
+  });
 
-export const specialistOutput = z.object({ narrative: z.string().min(1), data: reportData });
+export const reportData = buildReportData(origin);
+// The shape of a saved report, including figures an agency has edited.
+export const editableReportData = buildReportData(reportOrigin);
+
+export const specialistOutput = z.object({
+  narrative: z.string().min(1),
+  data: reportData,
+});
 export const consolidatorOutput = specialistOutput;
 
 export const plannerOutput = z.object({
@@ -82,7 +124,9 @@ export const plannerOutput = z.object({
       rationale: z.string(),
     }),
   ),
-  omissions: z.array(z.object({ agent: z.string(), reason: z.string() })).default([]),
+  omissions: z
+    .array(z.object({ agent: z.string(), reason: z.string() }))
+    .default([]),
 });
 
 export const qaOutput = z.object({
@@ -97,7 +141,12 @@ export const qaOutput = z.object({
     }),
   ),
   number_checks: z.array(
-    z.object({ label: z.string(), claimed_origin: z.string(), verified: z.boolean(), note: z.string() }),
+    z.object({
+      label: z.string(),
+      claimed_origin: z.string(),
+      verified: z.boolean(),
+      note: z.string(),
+    }),
   ),
 });
 
@@ -129,7 +178,16 @@ export function outputSchemaFor(kind: AgentKind): z.ZodType {
 
 // Providers' strict structured-output modes reject these keywords (Anthropic returns 400). Zod
 // still enforces them when the answer is parsed; only the schema sent on the wire is trimmed.
-const UNSUPPORTED = new Set(["$schema", "minLength", "maxLength", "minimum", "maximum", "multipleOf", "pattern", "format"]);
+const UNSUPPORTED = new Set([
+  "$schema",
+  "minLength",
+  "maxLength",
+  "minimum",
+  "maximum",
+  "multipleOf",
+  "pattern",
+  "format",
+]);
 
 // `properties` maps field names (a field may be called "format"), so its keys are never filtered.
 function sanitize(node: unknown, isPropertyMap = false): unknown {
@@ -138,12 +196,18 @@ function sanitize(node: unknown, isPropertyMap = false): unknown {
     return Object.fromEntries(
       Object.entries(node as Record<string, unknown>)
         .filter(([k]) => isPropertyMap || !UNSUPPORTED.has(k))
-        .map(([k, v]) => [k, sanitize(v, !isPropertyMap && k === "properties")]),
+        .map(([k, v]) => [
+          k,
+          sanitize(v, !isPropertyMap && k === "properties"),
+        ]),
     );
   return node;
 }
 
-export function jsonSchemaFor(kind: AgentKind): { name: string; schema: object } {
+export function jsonSchemaFor(kind: AgentKind): {
+  name: string;
+  schema: object;
+} {
   return {
     name: `growpin_${kind}`,
     schema: sanitize(z.toJSONSchema(SCHEMAS[kind], { io: "output" })) as object,
@@ -163,38 +227,132 @@ const FAKE_SPECIALISTS = [
   "creative",
 ];
 
-const EMPTY_DATA = { metrics: [], charts: [], roadmap: [], calendar: [], risks: [], assumptions: [], data_gaps: [] };
+const EMPTY_DATA = {
+  metrics: [],
+  charts: [],
+  roadmap: [],
+  calendar: [],
+  risks: [],
+  assumptions: [],
+  data_gaps: [],
+};
 
 const none = { kind: "none", ref: null } as const;
 const FAKE_REPORT_DATA = {
   metrics: [
-    { label: "Monthly leads now", value: 140, unit: null, period: "month", origin: "client_data", source: { kind: "profile", ref: "goals" }, rationale: null, needs: null },
-    { label: "90-day lead target", value: 320, unit: null, period: "month", origin: "target", source: none, rationale: "Doubling is realistic with paid search", needs: null },
-    { label: "Budget", value: 6000, unit: "USD", period: "month", origin: "assumption", source: none, rationale: "Typical for the segment", needs: null },
-    { label: "Cost per lead", value: null, unit: "USD", period: null, origin: "unknown", source: none, rationale: null, needs: "Ad account export" },
+    {
+      label: "Monthly leads now",
+      value: 140,
+      unit: null,
+      period: "month",
+      origin: "client_data",
+      source: { kind: "profile", ref: "goals" },
+      rationale: null,
+      needs: null,
+    },
+    {
+      label: "90-day lead target",
+      value: 320,
+      unit: null,
+      period: "month",
+      origin: "target",
+      source: none,
+      rationale: "Doubling is realistic with paid search",
+      needs: null,
+    },
+    {
+      label: "Budget",
+      value: 6000,
+      unit: "USD",
+      period: "month",
+      origin: "assumption",
+      source: none,
+      rationale: "Typical for the segment",
+      needs: null,
+    },
+    {
+      label: "Cost per lead",
+      value: null,
+      unit: "USD",
+      period: null,
+      origin: "unknown",
+      source: none,
+      rationale: null,
+      needs: "Ad account export",
+    },
   ],
   charts: [
     {
       type: "funnel",
       title: "Lead funnel",
-      series: [{ name: "Target", origin: "target", points: [{ label: "Visitors", value: 18000 }, { label: "Leads", value: 320 }, { label: "Booked", value: 110 }] }],
+      series: [
+        {
+          name: "Target",
+          origin: "target",
+          points: [
+            { label: "Visitors", value: 18000 },
+            { label: "Leads", value: 320 },
+            { label: "Booked", value: 110 },
+          ],
+        },
+      ],
     },
     {
       type: "bar",
       title: "Budget split",
-      series: [{ name: "Share", origin: "assumption", points: [{ label: "Search", value: 40 }, { label: "Social", value: 30 }, { label: "SEO", value: 20 }] }],
+      series: [
+        {
+          name: "Share",
+          origin: "assumption",
+          points: [
+            { label: "Search", value: 40 },
+            { label: "Social", value: 30 },
+            { label: "SEO", value: 20 },
+          ],
+        },
+      ],
     },
     {
       type: "donut",
       title: "Lead sources",
-      series: [{ name: "Share", origin: "client_data", points: [{ label: "Referral", value: 60 }, { label: "Walk-in", value: 40 }] }],
+      series: [
+        {
+          name: "Share",
+          origin: "client_data",
+          points: [
+            { label: "Referral", value: 60 },
+            { label: "Walk-in", value: 40 },
+          ],
+        },
+      ],
     },
   ],
   roadmap: [
-    { workstream: "Tracking", item: "Fix call tracking", start_week: 1, end_week: 3, owner: "analytics", depends_on: null },
-    { workstream: "Paid", item: "Launch search ads", start_week: 3, end_week: 12, owner: "paid_media", depends_on: "Tracking" },
+    {
+      workstream: "Tracking",
+      item: "Fix call tracking",
+      start_week: 1,
+      end_week: 3,
+      owner: "analytics",
+      depends_on: null,
+    },
+    {
+      workstream: "Paid",
+      item: "Launch search ads",
+      start_week: 3,
+      end_week: 12,
+      owner: "paid_media",
+      depends_on: "Tracking",
+    },
   ],
-  calendar: [{ date: "2026-12-03", channel: "Instagram", format: "Reel", topic: "Implants explained" }],
+  calendar: [
+    {
+      date: "2026-12-03",
+      channel: "Instagram",
+      format: "Reel",
+      topic: "Implants explained",
+    },
+  ],
   risks: ["Ad costs may rise"],
   assumptions: ["Budget stays flat"],
   data_gaps: ["Cost per lead needs an ad account export"],
@@ -210,18 +368,37 @@ export function cannedOutput(kind: AgentKind): unknown {
         assumptions: [],
         questions: [],
         // Every specialist, independent, so the plan validates for every deliverable type.
-        steps: FAKE_SPECIALISTS.map((agent) => ({ agent, task: `Cover ${agent}`, depends_on: [], rationale: "Fake plan" })),
+        steps: FAKE_SPECIALISTS.map((agent) => ({
+          agent,
+          task: `Cover ${agent}`,
+          depends_on: [],
+          rationale: "Fake plan",
+        })),
         omissions: [],
       };
     case "qa":
-      return { verdict: "pass", summary: "FAKE-MODEL-OUTPUT summary", issues: [], number_checks: [] };
+      return {
+        verdict: "pass",
+        summary: "FAKE-MODEL-OUTPUT summary",
+        issues: [],
+        number_checks: [],
+      };
     case "digest":
       return {
-        facts: [{ text: "FAKE-MODEL-OUTPUT fact", source: { page: 1, sheet: null, column: null, url: null } }],
+        facts: [
+          {
+            text: "FAKE-MODEL-OUTPUT fact",
+            source: { page: 1, sheet: null, column: null, url: null },
+          },
+        ],
       };
     case "consolidator":
       // A small but complete report, so e2e can see tiles, charts, roadmap and calendar.
-      return { narrative: "FAKE-MODEL-OUTPUT narrative\n\n## Plan\n\n- **First** step\n- Second step", data: FAKE_REPORT_DATA };
+      return {
+        narrative:
+          "FAKE-MODEL-OUTPUT narrative\n\n## Plan\n\n- **First** step\n- Second step",
+        data: FAKE_REPORT_DATA,
+      };
     default:
       return { narrative: "FAKE-MODEL-OUTPUT narrative", data: EMPTY_DATA };
   }
@@ -229,5 +406,7 @@ export function cannedOutput(kind: AgentKind): unknown {
 
 export function kindFromSchemaName(name: string): AgentKind | null {
   const k = name.replace(/^growpin_/, "");
-  return (AGENT_KINDS as readonly string[]).includes(k) ? (k as AgentKind) : null;
+  return (AGENT_KINDS as readonly string[]).includes(k)
+    ? (k as AgentKind)
+    : null;
 }
