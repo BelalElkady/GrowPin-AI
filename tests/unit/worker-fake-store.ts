@@ -95,6 +95,14 @@ export function createFakeStore(seed: {
   const digests = new Map<string, DigestRecord>();
   const finishes: { stepId: string; outcome: StepOutcome }[] = [];
   let seq = 0;
+  // A controllable clock for leases and delays.
+  let nowMs = Date.parse("2026-11-23T12:00:00Z");
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const held = (lease: string | null) => !!lease && Date.parse(lease) > nowMs;
+  const queue = new Map<string, { status: "pending" | "ok" | "failed"; attempts: number; leaseUntil: string | null }>(
+    (seed.digests ?? []).map((d) => [d.digestId, { status: "pending" as const, attempts: 0, leaseUntil: null }]),
+  );
+  const renewals: string[] = [];
 
   const agent = (key: string): AgentConfig | null => {
     const kind = KINDS[key];
@@ -213,6 +221,10 @@ export function createFakeStore(seed: {
             throw new Error("GP:invalid_input");
         }
       }
+      if (patch.status && patch.status !== r.status) {
+        next.pauses = 0;
+        next.crashes = 0;
+      }
       runs.set(runId, next);
     },
     async runCost(runId) {
@@ -224,8 +236,63 @@ export function createFakeStore(seed: {
     async getDigestSource(digestId) {
       return seed.digests?.find((d) => d.digestId === digestId) ?? null;
     },
+    async claimRun(leaseSeconds) {
+      const all = [...runs.values()];
+      const cand = all
+        .filter(
+          (r) =>
+            (r.status === "queued" || r.status === "running") &&
+            !held(r.lease_until) &&
+            (!r.not_before || Date.parse(r.not_before) <= nowMs) &&
+            all.filter((o) => o.agency_id === r.agency_id && held(o.lease_until)).length < 2,
+        )
+        .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))[0];
+      if (!cand) return null;
+      cand.lease_until = iso(nowMs + leaseSeconds * 1000);
+      return cand.id;
+    },
+    async renewRun(runId, leaseSeconds) {
+      renewals.push(runId);
+      const r = runs.get(runId);
+      if (r && held(r.lease_until)) r.lease_until = iso(nowMs + leaseSeconds * 1000);
+    },
+    async releaseRun(runId, delaySeconds, crashed) {
+      const r = runs.get(runId);
+      if (!r) throw new Error("GP:not_found");
+      r.lease_until = null;
+      r.not_before = delaySeconds > 0 ? iso(nowMs + delaySeconds * 1000) : null;
+      if (crashed) r.crashes += 1;
+      else if (delaySeconds > 0) r.pauses += 1;
+      if (FINISHED.has(r.status)) return null;
+      const code = r.crashes >= 3 ? "worker_error" : r.pauses >= 40 ? "stalled" : null;
+      if (code) Object.assign(r, { status: "failed", error_code: code, pauses: 0, crashes: 0 });
+      return code;
+    },
+    async housekeeping() {
+      let failedDigests = 0;
+      for (const q of queue.values())
+        if (q.status === "pending" && q.attempts >= 3 && !held(q.leaseUntil)) {
+          q.status = "failed";
+          failedDigests++;
+        }
+      return { expiredRuns: 0, failedDigests };
+    },
+    async claimDigest(leaseSeconds) {
+      const id = [...queue.entries()].find(([, q]) => q.status === "pending" && q.attempts < 3 && !held(q.leaseUntil))?.[0];
+      if (!id) return null;
+      const q = queue.get(id)!;
+      q.attempts += 1;
+      q.leaseUntil = iso(nowMs + leaseSeconds * 1000);
+      return { digestId: id, attempt: q.attempts };
+    },
+    async releaseDigest(digestId, delaySeconds) {
+      const q = queue.get(digestId);
+      if (q) q.leaseUntil = delaySeconds > 0 ? iso(nowMs + delaySeconds * 1000) : null;
+    },
     async recordDigest(digestId, rec) {
       digests.set(digestId, rec);
+      const q = queue.get(digestId);
+      if (q) q.status = rec.status;
       if (rec.model) calls.push({ stepId: null, runId: null, purpose: "digest", model: rec.model, costUsd: rec.costUsd ?? 0 });
     },
   };
@@ -241,9 +308,15 @@ export function createFakeStore(seed: {
     const r = runs.get(runId)!;
     r.answers = answers;
     r.status = "running";
+    r.lease_until = null;
+    r.not_before = null;
+  }
+  /** Test-only: moves the clock forward. */
+  function advance(ms: number) {
+    nowMs += ms;
   }
 
-  return { store, runs, steps, calls, digests, finishes, cancel, answer };
+  return { store, runs, steps, calls, digests, finishes, cancel, answer, advance, queue, renewals };
 }
 
 export type ModelReply = ModelResult | ((req: ModelRequest) => ModelResult);

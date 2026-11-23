@@ -18,6 +18,15 @@ export const STALE_STEP_MINUTES = 10;
 export const PAUSE_SECONDS = 30;
 export const MAX_PAUSES = 40;
 
+// The worker process (src/worker/main.ts) and its database queue.
+export const LEASE_SECONDS = 120;
+export const RENEW_EVERY_MS = 30_000;
+export const POLL_MS = 2_000;
+export const RETRY_DELAY_SECONDS = 30;
+export const HOUSEKEEPING_EVERY_MS = 600_000;
+export const DEFAULT_RUN_CONCURRENCY = 4;
+export const DEFAULT_DIGEST_CONCURRENCY = 2;
+
 export type StepError = AiErrorCode | "invalid_plan" | "cost_ceiling";
 
 export const RETRYABLE: ReadonlySet<StepError> = new Set<StepError>([

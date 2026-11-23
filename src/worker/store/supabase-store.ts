@@ -209,6 +209,46 @@ export function createSupabaseStore(env: WorkerEnv): RunStore {
       };
     },
 
+    async claimRun(leaseSeconds) {
+      const { data, error } = await db.rpc("worker_claim_run", { _lease_seconds: leaseSeconds });
+      if (error) fail("claimRun", error);
+      return data ?? null;
+    },
+
+    async renewRun(runId, leaseSeconds) {
+      const { error } = await db.rpc("worker_renew_run", { _run: runId, _lease_seconds: leaseSeconds });
+      if (error) fail("renewRun", error);
+    },
+
+    async releaseRun(runId, delaySeconds, crashed) {
+      const { data, error } = await db.rpc("worker_release_run", {
+        _run: runId,
+        _delay_seconds: delaySeconds,
+        _crashed: crashed,
+      });
+      if (error) fail("releaseRun", error);
+      return data ?? null;
+    },
+
+    async housekeeping() {
+      const { data, error } = await db.rpc("worker_housekeeping");
+      if (error) fail("housekeeping", error);
+      const r = (data ?? {}) as { expired_runs?: number; failed_digests?: number };
+      return { expiredRuns: Number(r.expired_runs ?? 0), failedDigests: Number(r.failed_digests ?? 0) };
+    },
+
+    async claimDigest(leaseSeconds) {
+      const { data, error } = await db.rpc("worker_claim_digest", { _lease_seconds: leaseSeconds });
+      if (error) fail("claimDigest", error);
+      const row = data?.[0];
+      return row ? { digestId: row.digest_id, attempt: row.attempt } : null;
+    },
+
+    async releaseDigest(digestId, delaySeconds) {
+      const { error } = await db.rpc("worker_release_digest", { _digest: digestId, _delay_seconds: delaySeconds });
+      if (error) fail("releaseDigest", error);
+    },
+
     async recordDigest(digestId, r) {
       const { error } = await db.rpc("worker_record_digest", {
         _digest: digestId,

@@ -118,6 +118,14 @@ export interface RunStore {
   listSteps(runId: string): Promise<StepRow[]>;
   getDigestSource(digestId: string): Promise<DigestSource | null>;
   recordDigest(digestId: string, rec: DigestRecord): Promise<void>;
+  /** The job queue (worker_* RPCs): leases, delayed releases and housekeeping. */
+  claimRun(leaseSeconds: number): Promise<string | null>;
+  renewRun(runId: string, leaseSeconds: number): Promise<void>;
+  /** Returns "stalled" or "worker_error" when this release failed the run. */
+  releaseRun(runId: string, delaySeconds: number, crashed: boolean): Promise<string | null>;
+  housekeeping(): Promise<{ expiredRuns: number; failedDigests: number }>;
+  claimDigest(leaseSeconds: number): Promise<{ digestId: string; attempt: number } | null>;
+  releaseDigest(digestId: string, delaySeconds: number): Promise<void>;
 }
 
 export type PlanCheck = { specialists: string[]; core: string[]; requested: string[] };
