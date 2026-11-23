@@ -17,7 +17,8 @@
     "check": "npm run lint && npm run typecheck && npm run test",
     "db:types": "supabase gen types typescript --local > src/lib/supabase/database.types.ts",
     "job:local": "tsx scripts/run-local-job.ts",
-    "worker:local": "tsx src/worker/main.ts"
+    "worker:local": "tsx src/worker/main.ts",
+    "build:worker": "node scripts/build-worker.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
@@ -50,6 +51,7 @@
     "@types/papaparse": "^5.5.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "^0.28.2",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "exceljs": "^4.4.0",

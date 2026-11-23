@@ -6,6 +6,8 @@ import { readPublicEnv } from "./src/lib/env";
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 const nextConfig: NextConfig = {
+  // A self-contained server (server.js plus only the files it needs) for the Docker image.
+  output: "standalone",
   // PDFs are read by pdf.js in a separate Node process (src/lib/files/parse-pdf.ts), which loads
   // this file at run time; nothing imports it, so the trace must include it explicitly.
   outputFileTracingIncludes: {
