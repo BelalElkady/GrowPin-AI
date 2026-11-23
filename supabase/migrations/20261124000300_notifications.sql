@@ -21,11 +21,28 @@ alter table public.notifications enable row level security;
 create policy notifications_select on public.notifications for select to authenticated using (user_id = auth.uid());
 grant select on public.notifications to authenticated;
 
+-- Whether a user can still see a client: owners and admins see every client of their agency;
+-- strategists and viewers only the clients they are assigned to. (can_access_client reads
+-- auth.uid(), which is not the run's creator inside a trigger, so the rule is spelled out here.)
+create function private.user_can_see_client(_user uuid, _client uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.clients c
+      join public.agency_members m on m.agency_id = c.agency_id and m.user_id = _user
+     where c.id = _client
+       and (m.role in ('owner', 'admin')
+            or exists (select 1 from public.client_members cm where cm.client_id = c.id and cm.user_id = _user))
+  )
+$$;
+revoke execute on function private.user_can_see_client(uuid, uuid) from public, anon, authenticated;
+
 create function private.notify_run_event() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare _kind text;
 begin
   if new.status is not distinct from old.status or new.created_by is null then return new; end if;
+  -- Someone who lost access to the client must not learn its name or how its runs end.
+  if not private.user_can_see_client(new.created_by, new.client_id) then return new; end if;
   _kind := case new.status::text
     when 'waiting_for_input' then 'run_waiting'
     when 'completed' then 'run_completed'
@@ -65,6 +82,7 @@ begin
   with picked as (
     select n.id from public.notifications n
      where n.email_sent_at is null and n.email_attempts < 3 and n.created_at > now() - interval '2 days'
+       and private.user_can_see_client(n.user_id, n.client_id)
        and (n.email_last_attempt_at is null or n.email_last_attempt_at < now() - interval '1 minute')
      order by n.created_at
      limit greatest(least(coalesce(_limit, 5), 50), 1)

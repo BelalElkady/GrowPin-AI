@@ -48,6 +48,13 @@ describe("buildRunEmail", () => {
     expect(buildRunEmail(job({ kind }), SITE).subject).toContain(phrase);
   });
 
+  it("strips control characters from the subject, so a client name cannot add headers", () => {
+    const evil = "Evil" + String.fromCharCode(13, 10) + "Bcc: attacker@example.com" + String.fromCharCode(0);
+    const m = buildRunEmail(job({ clientName: evil }), SITE);
+    expect([...m.subject].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)).toBe(false);
+    expect(m.subject.length).toBeLessThanOrEqual(200);
+  });
+
   it("escapes client names in the html and never puts raw markup in it", () => {
     const m = buildRunEmail(job({ clientName: '<script>alert("x")</script> & Co' }), SITE);
     expect(m.html).not.toContain("<script>");
@@ -118,5 +125,38 @@ describe("queue worker emails", () => {
       f.advance(61_000);
     }
     expect(calls).toBe(3);
+  });
+
+  it("sends each email with an idempotency key, so Resend never delivers one twice", async () => {
+    const f = createFakeStore({ runs: [], emails: [job()] });
+    const keys: (string | undefined)[] = [];
+    const w = createQueueWorker(deps(f), { ...OPTS, mailer: { siteUrl: SITE, send: async (m) => (keys.push(m.idempotencyKey), true) } });
+    await w.tick();
+    await w.idle();
+    expect(keys).toEqual(["run-email/n1"]);
+  });
+
+  it("never runs two email batches at once", async () => {
+    const f = createFakeStore({ runs: [], emails: [job()] });
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    const w = createQueueWorker(deps(f), { ...OPTS, mailer: { siteUrl: SITE, send: async () => (await held, true) } });
+    await w.tick();
+    await w.tick();
+    await w.tick();
+    expect(f.emailClaims).toBe(1);
+    release();
+    await w.idle();
+    await w.tick();
+    await w.idle();
+    expect(f.emailClaims).toBe(2); // free again once the batch ended
+  });
+
+  it("gives up on a send that hangs, and stop() does not wait for it", async () => {
+    const f = createFakeStore({ runs: [], emails: [job()] });
+    const w = createQueueWorker(deps(f), { ...OPTS, emailTimeoutMs: 20, mailer: { siteUrl: SITE, send: () => new Promise<boolean>(() => {}) } });
+    await w.tick();
+    await w.stop();
+    expect(f.emailState.get("n1")).toMatchObject({ sent: false, attempts: 1 });
   });
 });

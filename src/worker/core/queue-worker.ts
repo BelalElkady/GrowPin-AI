@@ -12,6 +12,8 @@ export type QueueWorkerOptions = {
   retryDelaySeconds: number;
   /** Sends run emails when set; without it nothing is claimed. */
   mailer?: Mailer;
+  /** A send that takes longer counts as failed (default 15 s). */
+  emailTimeoutMs?: number;
   /** One line per event; never receives model output, prompts or secrets. */
   log?: (line: string) => void;
 };
@@ -36,6 +38,7 @@ export function createQueueWorker(base: Pick<Deps, "store" | "callModel">, o: Qu
   let digests = 0;
   let stopping = false;
   let ticking = false;
+  let emailing = false;
 
   function track(p: Promise<void>) {
     inFlight.add(p);
@@ -127,7 +130,12 @@ export function createQueueWorker(base: Pick<Deps, "store" | "callModel">, o: Qu
       let ok = false;
       try {
         const m = buildRunEmail(job, mailer.siteUrl);
-        ok = await mailer.send({ to: job.toEmail, subject: m.subject, text: m.text, html: m.html });
+        // A hung provider must not hold the worker (or its shutdown): after the timeout the send
+        // counts as failed. The idempotency key keeps a late acceptance from delivering twice.
+        ok = await Promise.race([
+          mailer.send({ to: job.toEmail, subject: m.subject, text: m.text, html: m.html, idempotencyKey: `run-email/${job.id}` }),
+          new Promise<boolean>((resolve) => setTimeout(() => resolve(false), o.emailTimeoutMs ?? 15_000)),
+        ]);
       } catch (e) {
         log(`email ${job.id} failed: ${errorName(e)}`);
       }
@@ -163,9 +171,17 @@ export function createQueueWorker(base: Pick<Deps, "store" | "callModel">, o: Qu
           if (!d) break;
           track(digestPass(d.digestId, d.attempt, d.token));
         }
-        if (o.mailer && !stopping) {
+        // One batch at a time: the next claim waits until this one is finished.
+        if (o.mailer && !stopping && !emailing) {
           const mailer = o.mailer;
-          track(sendEmails(mailer).catch((e) => log(`emails failed: ${errorName(e)}`)));
+          emailing = true;
+          track(
+            sendEmails(mailer)
+              .catch((e) => log(`emails failed: ${errorName(e)}`))
+              .finally(() => {
+                emailing = false;
+              }),
+          );
         }
       } finally {
         ticking = false;

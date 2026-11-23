@@ -1,5 +1,5 @@
 begin;
-select plan(29);
+select plan(33);
 
 -- Notifications and emails left in the database by other tests must not be picked up here.
 update notifications set email_sent_at = now() where email_sent_at is null;
@@ -20,6 +20,7 @@ insert into agency_members(agency_id, user_id, role)
   select agency_a, owner_a, 'owner' from fx union all select agency_a, strat1, 'strategist' from fx
   union all select agency_a, strat2, 'strategist' from fx union all select agency_b, owner_b, 'owner' from fx;
 insert into clients(id, agency_id, name, created_by) select client_a, agency_a, 'Notif Client', owner_a from fx;
+insert into client_members(client_id, user_id, agency_id) select client_a, strat1, agency_a from fx;
 update user_preferences set locale = 'ar' where user_id = (select strat1 from fx);
 
 insert into runs(id, agency_id, client_id, type_key, language, cost_ceiling_usd, created_by)
@@ -55,6 +56,31 @@ select is((select count(*)::int from notifications where run_id = (select r_canc
 select is((select count(*)::int from notifications where run_id = (select r_orphan from fx)), 0, 'a run with no creator notifies nobody');
 select is((select count(*)::int from notifications where run_id = (select r_noans from fx) and kind = 'run_cancelled'), 1, 'an unanswered run that expired does');
 
+-- Someone who lost access hears nothing ---------------------------------------------------------------
+create temp table lx as select gen_random_uuid() as r_client_gone, gen_random_uuid() as r_member_gone;
+grant select on lx to authenticated, service_role;
+insert into runs(id, agency_id, client_id, type_key, language, cost_ceiling_usd, created_by)
+  select r_client_gone, agency_a, client_a, 'custom', 'en', 2, strat2 from fx, lx
+  union all select r_member_gone, agency_a, client_a, 'custom', 'en', 2, strat1 from fx, lx;
+-- strat2 was never assigned to the client; strat1 is removed from the agency.
+update runs set status = 'failed', error_code = 'credits' where id = (select r_client_gone from lx);
+select is((select count(*)::int from notifications where run_id = (select r_client_gone from lx)), 0, 'a creator without access to the client is not notified');
+insert into client_members(client_id, user_id, agency_id) select client_a, strat2, agency_a from fx;
+insert into runs(id, agency_id, client_id, type_key, language, cost_ceiling_usd, created_by)
+  select gen_random_uuid(), agency_a, client_a, 'custom', 'en', 2, strat2 from fx;
+update runs set status = 'failed', error_code = 'credits' where created_by = (select strat2 from fx) and status = 'queued';
+select is((select count(*)::int from notifications where user_id = (select strat2 from fx)), 1, 'once assigned to the client, the creator is notified');
+delete from client_members where user_id = (select strat2 from fx);
+update notifications set email_last_attempt_at = null, email_attempts = 0 where user_id = (select strat2 from fx);
+delete from agency_members where user_id = (select strat1 from fx);
+update runs set status = 'failed', error_code = 'credits' where id = (select r_member_gone from lx);
+select is((select count(*)::int from notifications where run_id = (select r_member_gone from lx)), 0, 'a creator removed from the agency is not notified');
+select tests.authenticate_service();
+select is((select count(*)::int from worker_claim_notification_emails(50) where to_email = 'nt-strat2@x.com'), 0, 'no email goes to someone whose access to the client ended');
+select tests.clear_authentication();
+insert into agency_members(agency_id, user_id, role) select agency_a, strat1, 'strategist' from fx;
+update notifications set email_last_attempt_at = null, email_attempts = 0, email_sent_at = null where user_id = (select strat1 from fx);
+
 -- Reading ---------------------------------------------------------------------------------------------
 select tests.authenticate_as(strat1) from fx;
 select is((select count(*)::int from notifications), 6, 'the creator reads their notifications');
@@ -63,7 +89,7 @@ select throws_ok($$ update notifications set read_at = now() $$, '42501', null, 
 select throws_ok($$ delete from notifications $$, '42501', null, 'no direct delete');
 select tests.clear_authentication();
 select tests.authenticate_as(strat2) from fx;
-select is_empty($$ select 1 from notifications $$, 'another member of the agency reads none');
+select is_empty($$ select 1 from notifications where user_id = (select strat1 from fx) $$, 'another member of the agency reads none of the creator''s');
 select tests.clear_authentication();
 select tests.authenticate_as(owner_a) from fx;
 select is_empty($$ select 1 from notifications $$, 'the agency owner reads none of someone else''s');

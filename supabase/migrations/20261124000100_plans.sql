@@ -47,6 +47,31 @@ insert into public.agency_plan_grants (agency_id, plan_key, reason)
 select a.id, 'pilot', 'Existing agency before plans' from public.agencies a;
 
 alter table public.runs add column counts_toward_usage boolean not null default true;
+create index runs_agency_idx on public.runs (agency_id, created_at);
+
+-- Usage ledger. Runs are deleted with their client (and the client with its agency), but the
+-- agency's usage must not shrink when a client is deleted, so usage is counted here: one row per
+-- run ever started, tied to the agency only.
+create table private.run_usage (
+  run_id uuid primary key,
+  agency_id uuid not null references public.agencies on delete cascade,
+  created_at timestamptz not null,
+  counts boolean not null default true
+);
+create index run_usage_agency_idx on private.run_usage (agency_id, created_at);
+revoke all on private.run_usage from public, anon, authenticated;
+insert into private.run_usage (run_id, agency_id, created_at, counts)
+select r.id, r.agency_id, r.created_at, r.counts_toward_usage from public.runs r;
+
+create function private.record_run_usage() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  insert into private.run_usage (run_id, agency_id, created_at, counts)
+  values (new.id, new.agency_id, new.created_at, new.counts_toward_usage);
+  return new;
+end $$;
+create trigger runs_record_usage after insert on public.runs
+  for each row execute function private.record_run_usage();
 
 -- The effective plan and usage of an agency ---------------------------------------------------------
 create function private.agency_entitlements(_agency uuid)
@@ -86,9 +111,9 @@ begin
     case when _src = 'none' then 0 else _p.runs_per_month end,
     _p.active_clients, _p.seats, _p.concurrent_runs,
     _start, _end, _trial_end,
-    (select count(*)::int from public.runs r
-      where r.agency_id = _agency and r.counts_toward_usage and r.created_at >= _start
-        and (_src <> 'grant' or r.created_at < _end)),
+    (select count(*)::int from private.run_usage u
+      where u.agency_id = _agency and u.counts and u.created_at >= _start
+        and (_src <> 'grant' or u.created_at < _end)),
     (select count(*)::int from public.clients c where c.agency_id = _agency),
     (select count(*)::int from public.agency_members m where m.agency_id = _agency)
       + (select count(*)::int from public.invitations i
@@ -111,9 +136,18 @@ end $$;
 revoke execute on function public.agency_entitlements(uuid) from public, anon;
 grant execute on function public.agency_entitlements(uuid) to authenticated;
 
+-- The plan's concurrent runs: the grant in force, else the trial's. Cheap on purpose: the worker's
+-- claim asks it for every candidate run.
 create function private.agency_concurrency(_agency uuid) returns int
 language sql stable security definer set search_path = '' as $$
-  select coalesce((select e.concurrent_limit from private.agency_entitlements(_agency) e), 1)
+  select coalesce(
+    (select p.concurrent_runs from public.agency_plan_grants g
+       join public.plans p on p.key = g.plan_key
+      where g.agency_id = _agency and g.revoked_at is null and g.starts_at <= now()
+        and (g.ends_at is null or g.ends_at > now())
+      order by g.starts_at desc, g.created_at desc limit 1),
+    (select p.concurrent_runs from public.plans p where p.key = 'trial'),
+    1)
 $$;
 revoke execute on function private.agency_concurrency(uuid) from public, anon, authenticated;
 
@@ -166,6 +200,7 @@ begin
   if new.status in ('failed', 'cancelled') and old.status is distinct from new.status and new.counts_toward_usage
      and not exists (select 1 from public.run_steps s where s.run_id = new.id and s.step_key like 'spec:%' and s.status = 'completed') then
     new.counts_toward_usage := false;
+    update private.run_usage set counts = false where run_id = new.id;
   end if;
   return new;
 end $$;

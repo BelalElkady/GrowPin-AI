@@ -1,5 +1,5 @@
 begin;
-select plan(29);
+select plan(33);
 
 create temp table fx as select
   tests.create_user('ap-admin@x.com') as padmin,
@@ -44,12 +44,19 @@ insert into gr select admin_grant_plan((select agency_a from fx), 'agency', 'Pil
 select results_eq($$ select plan_key, source from admin_list_agencies() where agency_id = (select agency_a from fx) $$, $$ values ('agency'::text, 'grant'::text) $$, 'a grant puts the agency on that plan');
 select results_eq($$ select plan_key, source, runs_used, clients_used, seats_used from admin_list_agencies() where agency_id = (select agency_a from fx) $$,
   $$ values ('agency'::text, 'grant'::text, 0, 1, 1) $$, 'the agency list shows the plan and usage');
-select lives_ok($$ select admin_revoke_grant((select id from gr)) $$, 'a grant can be revoked');
+select throws_ok($$ select admin_grant_plan((select agency_a from fx), 'trial', 'why', null) $$, 'P0001', 'GP:invalid_input', 'the trial cannot be granted');
+insert into gr select admin_grant_plan((select agency_a from fx), 'starter', 'Second grant', null);
+select results_eq($$ select count(*)::int from agency_plan_grants where agency_id = (select agency_a from fx) and revoked_at is null $$, $$ values (1) $$, 'a new grant replaces the live ones');
+select results_eq($$ select plan_key from admin_list_agencies() where agency_id = (select agency_a from fx) $$, $$ values ('starter'::text) $$, 'so the agency is on the newest plan');
+create temp table gr2 as select id from agency_plan_grants where agency_id = (select agency_a from fx) and revoked_at is null;
+grant all on gr2 to authenticated;
+select lives_ok($$ select admin_revoke_grant((select id from gr2)) $$, 'a grant can be revoked');
 select results_eq($$ select source from admin_list_agencies() where agency_id = (select agency_a from fx) $$, $$ values ('trial'::text) $$, 'the agency is back on the trial');
-select throws_ok($$ select admin_revoke_grant((select id from gr)) $$, 'P0001', 'GP:not_found', 'a revoked grant cannot be revoked again');
+select throws_ok($$ select admin_revoke_grant((select id from gr2)) $$, 'P0001', 'GP:not_found', 'a revoked grant cannot be revoked again');
 select tests.clear_authentication();
 select isnt_empty($$ select 1 from audit_events where action in ('plan.saved') $$, 'saving a plan is audited');
-select results_eq($$ select count(*)::int from audit_events where action in ('plan.granted', 'plan.revoked') and target_id = (select agency_a::text from fx) $$, $$ values (2) $$, 'grant and revoke are audited');
+select results_eq($$ select (metadata->>'replaced')::int from audit_events where action = 'plan.granted' and metadata->>'plan' = 'starter' and target_id = (select agency_a::text from fx) $$, $$ values (1) $$, 'and the audit log says how many it replaced');
+select results_eq($$ select count(*)::int from audit_events where action in ('plan.granted', 'plan.revoked') and target_id = (select agency_a::text from fx) $$, $$ values (3) $$, 'grants and the revoke are audited');
 
 -- Statistics ---------------------------------------------------------------------------------------
 select tests.authenticate_as(padmin) from fx;

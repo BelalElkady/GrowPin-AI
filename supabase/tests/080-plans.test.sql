@@ -1,5 +1,5 @@
 begin;
-select plan(40);
+select plan(44);
 
 -- Rows left by e2e runs must not be claimed by the concurrency checks below.
 update runs set lease_until = now() + interval '1 day';
@@ -81,6 +81,16 @@ select results_eq($$ select runs_used from agency_entitlements((select agency_a 
 select throws_ok($$ insert into runs(agency_id, client_id, type_key, language, cost_ceiling_usd, created_by) select agency_a, client_a, 'custom', 'en', 2, owner_a from fx $$, '42501', null, 'a signed-in user cannot insert runs directly');
 select tests.clear_authentication();
 select lives_ok($$ insert into runs(agency_id, client_id, type_key, language, cost_ceiling_usd) select agency_a, client_a, 'custom', 'en', 2 from fx $$, 'inserts without a signed-in user are not limited');
+
+-- Deleting a client deletes its runs, but not the agency's usage ------------------------------------
+create temp table before_delete as select runs_used from private.agency_entitlements((select agency_a from fx));
+delete from clients where id = (select client_a from fx);
+select is((select count(*)::int from runs where agency_id = (select agency_a from fx)), 0, 'deleting the client removed its runs');
+select is((select runs_used from private.agency_entitlements((select agency_a from fx))), (select runs_used from before_delete), 'but the usage count did not change');
+select tests.authenticate_as(owner_a) from fx;
+select lives_ok($$ select create_client((select agency_a from fx), 'Fresh', null) $$, 'a new client can be created');
+select throws_ok($$ select start_run((select id from clients where name = 'Fresh' and agency_id = (select agency_a from fx)), 'custom', 'en', 'again', '{}') $$, 'P0001', 'GP:limit_runs', 'and the trial run limit still holds');
+select tests.clear_authentication();
 
 -- Trial over --------------------------------------------------------------------------------------
 update agencies set created_at = now() - interval '15 days' where id = (select agency_c from fx);

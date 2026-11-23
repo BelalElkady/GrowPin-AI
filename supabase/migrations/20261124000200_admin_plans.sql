@@ -24,20 +24,28 @@ end $$;
 
 create function public.admin_grant_plan(_agency uuid, _plan text, _reason text, _ends_at timestamptz) returns uuid
 language plpgsql security definer set search_path = '' as $$
-declare _id uuid; _why text := btrim(coalesce(_reason, ''));
+declare _id uuid; _why text := btrim(coalesce(_reason, '')); _replaced int;
 begin
   perform private.require_platform_admin();
   if not exists (select 1 from public.agencies a where a.id = _agency) then raise exception 'GP:not_found'; end if;
-  if not exists (select 1 from public.plans p where p.key = _plan and p.active)
+  -- The trial is not a plan to hand out: it would give 3 runs per month for ever.
+  if _plan = 'trial' or not exists (select 1 from public.plans p where p.key = _plan and p.active)
      or char_length(_why) not between 1 and 500
      or (_ends_at is not null and _ends_at <= now()) then
     raise exception 'GP:invalid_input';
   end if;
+  -- A new grant replaces the ones in force, so when it ends the agency does not silently fall
+  -- back to an older, more generous grant.
+  with ended as (
+    update public.agency_plan_grants set revoked_at = now()
+     where agency_id = _agency and revoked_at is null and starts_at <= now() and (ends_at is null or ends_at > now())
+    returning 1)
+  select count(*)::int into _replaced from ended;
   insert into public.agency_plan_grants (agency_id, plan_key, granted_by, reason, ends_at)
   values (_agency, _plan, auth.uid(), _why, _ends_at)
   returning id into _id;
   perform private.log_audit(_agency, 'plan.granted', 'agency', _agency::text,
-    jsonb_build_object('plan', _plan, 'ends_at', _ends_at, 'reason', _why));
+    jsonb_build_object('plan', _plan, 'ends_at', _ends_at, 'reason', _why, 'replaced', _replaced));
   return _id;
 end $$;
 

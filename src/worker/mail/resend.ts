@@ -8,7 +8,10 @@ export function createResendMailer(o: { apiKey: string; from: string; siteUrl: s
     siteUrl: o.siteUrl,
     async send(m) {
       try {
-        const { error } = await client.emails.send({ from: o.from, to: m.to, subject: m.subject, text: m.text, html: m.html });
+        const { error } = await client.emails.send(
+          { from: o.from, to: m.to, subject: m.subject, text: m.text, html: m.html },
+          m.idempotencyKey ? { idempotencyKey: m.idempotencyKey } : undefined,
+        );
         return !error;
       } catch {
         return false;

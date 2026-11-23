@@ -15,7 +15,10 @@ export type EmailJob = {
 };
 
 export type BuiltEmail = { subject: string; text: string; html: string };
-export type Mailer = { siteUrl: string; send: (m: { to: string; subject: string; text: string; html: string }) => Promise<boolean> };
+export type Mailer = {
+  siteUrl: string;
+  send: (m: { to: string; subject: string; text: string; html: string; idempotencyKey?: string }) => Promise<boolean>;
+};
 
 const SUBJECT: Record<"en" | "ar", Record<string, string>> = {
   en: {
@@ -42,7 +45,9 @@ const BODY: Record<"en" | "ar", { open: string; link: string; footer: string }> 
 
 const escapeHtml = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-const fill = (tpl: string, type: string, client: string) => tpl.replace("{type}", type).replace("{client}", client);
+// A name from the database goes into a subject: drop control characters (no added headers) and cap the length.
+const plain = (s: string) => [...s].filter((c) => c.charCodeAt(0) >= 32 && c.charCodeAt(0) !== 127).join("").trim().slice(0, 80);
+const fill = (tpl: string, type: string, client: string) => tpl.replace("{type}", plain(type)).replace("{client}", plain(client));
 
 export function buildRunEmail(job: EmailJob, siteUrl: string): BuiltEmail {
   const l = job.locale === "ar" ? "ar" : "en";

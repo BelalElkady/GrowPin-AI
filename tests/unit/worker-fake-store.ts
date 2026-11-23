@@ -109,6 +109,7 @@ export function createFakeStore(seed: {
   >((seed.digests ?? []).map((d) => [d.digestId, { status: "pending" as const, attempts: 0, leaseUntil: null, token: null }]));
   const renewals: string[] = [];
   const releases: string[] = [];
+  let emailClaims = 0;
   const emailState = new Map<string, { sent: boolean; attempts: number; lastMs: number | null }>(
     (seed.emails ?? []).map((e) => [e.id, { sent: false, attempts: 0, lastMs: null }]),
   );
@@ -315,6 +316,7 @@ export function createFakeStore(seed: {
       q.token = null;
     },
     async claimNotificationEmails(limit) {
+      emailClaims += 1;
       const out: EmailJob[] = [];
       for (const e of seed.emails ?? []) {
         const st = emailState.get(e.id)!;
@@ -357,7 +359,7 @@ export function createFakeStore(seed: {
     nowMs += ms;
   }
 
-  return { store, runs, steps, calls, digests, finishes, cancel, answer, advance, queue, renewals, releases, emailState };
+  return { store, runs, steps, calls, digests, finishes, cancel, answer, advance, queue, renewals, releases, emailState, get emailClaims() { return emailClaims; } };
 }
 
 export type ModelReply = ModelResult | ((req: ModelRequest) => ModelResult);

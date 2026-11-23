@@ -214,7 +214,7 @@ Operating notes are in `deploy/README.md`.
 
 - **Plans** (`/en/admin/plans`): `trial` (3 runs in total, 5 clients, 5 seats, 14 days), `starter`, `agency` and `pilot`. Edit the numbers there. Prices come with payments (M6). A new agency starts on the trial; when the trial ends, new runs are refused until you grant a plan.
 - **Existing agencies** were given the `pilot` plan when plans were introduced, so nothing you already had is limited.
-- **Granting a plan** (`/en/admin/agencies`): pick the agency, the plan, a reason (kept in the audit log) and an optional end date. Revoke it from the same page; the agency falls back to the trial.
+- **Granting a plan** (`/en/admin/agencies`): pick the agency, the plan, a reason (kept in the audit log) and an optional end date. A new grant replaces the one in force (so when it ends the agency does not slip back to an older, bigger one), and the `trial` plan cannot be granted. Revoke it from the same page; the agency falls back to the trial.
 - **Limits** are enforced in the database (rule 18). A run counts when it starts; a run that fails or is cancelled before any specialist finishes is refunded. Concurrent runs per agency follow the plan.
 - **Monitoring** (`/en/admin/monitoring`): runs by status, failure rate, QA verdicts and model cost over 7, 30 or 90 days.
 - **Notifications:** a bell in the app lists the signed-in user's run events (finished, needs input, blocked, failed). The run's creator gets them; nobody else.
