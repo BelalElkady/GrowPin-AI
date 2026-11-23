@@ -1,6 +1,9 @@
 begin;
 select plan(29);
 
+-- Notifications and emails left in the database by other tests must not be picked up here.
+update notifications set email_sent_at = now() where email_sent_at is null;
+
 create temp table fx as select
   tests.create_user('nt-ownerA@x.com') as owner_a,
   tests.create_user('nt-strat1@x.com') as strat1,
@@ -28,11 +31,11 @@ insert into runs(id, agency_id, client_id, type_key, language, cost_ceiling_usd,
   union all select r_cancel, agency_a, client_a, 'custom', 'en', 2, strat1 from fx
   union all select r_noans, agency_a, client_a, 'custom', 'en', 2, strat1 from fx
   union all select r_orphan, agency_a, client_a, 'custom', 'en', 2, null from fx;
-select is((select count(*)::int from notifications), 0, 'starting runs notifies nobody');
+select is((select count(*)::int from notifications where agency_id = (select agency_a from fx)), 0, 'starting runs notifies nobody');
 
 -- Status changes -------------------------------------------------------------------------------------
 update runs set status = 'running' where id in (select r_wait from fx union select r_done from fx union select r_rev from fx);
-select is((select count(*)::int from notifications), 0, 'running is not worth a notification');
+select is((select count(*)::int from notifications where agency_id = (select agency_a from fx)), 0, 'running is not worth a notification');
 update runs set status = 'waiting_for_input', questions = '["Q?"]' where id = (select r_wait from fx);
 insert into run_steps(run_id, agency_id, client_id, step_key, agent_key, status, attempt)
   select r_done, agency_a, client_a, 'qa', 'qa_reviewer', 'completed', 1 from fx;
@@ -44,7 +47,7 @@ update runs set status = 'cancelled' where id = (select r_cancel from fx);
 update runs set status = 'cancelled', error_code = 'no_answer' where id = (select r_noans from fx);
 update runs set status = 'failed', error_code = 'credits' where id = (select r_orphan from fx);
 
-select results_eq($$ select kind from notifications order by kind $$,
+select results_eq($$ select kind from notifications where agency_id = (select agency_a from fx) order by kind $$,
   $$ values ('run_blocked'::text), ('run_cancelled'), ('run_completed'), ('run_failed'), ('run_needs_revision'), ('run_waiting') $$,
   'one notification per meaningful status');
 select is((select count(*)::int from notifications where user_id = (select strat1 from fx)), 6, 'all go to the run''s creator');
@@ -69,7 +72,7 @@ select tests.authenticate_as(owner_b) from fx;
 select is_empty($$ select 1 from notifications $$, 'another agency reads none');
 select lives_ok($$ select mark_notifications_read(array(select id from notifications)) $$, 'marking nothing visible does nothing');
 select tests.clear_authentication();
-select is((select count(*)::int from notifications where read_at is not null), 0, 'and changed nothing');
+select is((select count(*)::int from notifications where read_at is not null and agency_id = (select agency_a from fx)), 0, 'and changed nothing');
 
 select tests.authenticate_as(strat1) from fx;
 select lives_ok($$ select mark_notifications_read(array[(select id from notifications where kind = 'run_failed')]) $$, 'marking one as read');
