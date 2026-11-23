@@ -35,3 +35,6 @@ next-env.d.ts
 # Local copies of the VPS env files
 /deploy/*.env
 /deploy/.env
+
+# evaluation results (npm run eval)
+/eval/out/
