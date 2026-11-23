@@ -1,0 +1,57 @@
+import { useTranslations } from "next-intl";
+import { logoUrl } from "@/lib/brand/logo-url";
+import type { BrandKit } from "@/lib/brand/queries";
+
+// How a client sees the agency on shared pages and PDFs: always a light page, the agency's own
+// name and colours, and no GrowPin branding (spec 7.7). Also the header and footer of those pages.
+export function BrandHeader({ kit }: { kit: Pick<BrandKit, "displayName" | "primaryColor" | "logoLight"> }) {
+  const logo = logoUrl(kit.logoLight);
+  return (
+    <div className="flex items-center gap-3 border-b-4 px-4 py-3" style={{ borderColor: kit.primaryColor }} data-testid="brand-header">
+      {logo && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={logo} alt="" className="h-10 w-auto max-w-40 object-contain" />
+      )}
+      <span className="text-lg font-bold" style={{ color: kit.primaryColor }}>
+        <bdi>{kit.displayName}</bdi>
+      </span>
+    </div>
+  );
+}
+
+export function BrandFooter({ kit }: { kit: Pick<BrandKit, "contactLine" | "footerText"> }) {
+  if (!kit.contactLine && !kit.footerText) return null;
+  return (
+    <div className="flex flex-col gap-0.5 border-t px-4 py-3 text-xs text-neutral-600" data-testid="brand-footer">
+      {kit.contactLine && (
+        <span>
+          <bdi>{kit.contactLine}</bdi>
+        </span>
+      )}
+      {kit.footerText && (
+        <span>
+          <bdi>{kit.footerText}</bdi>
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function BrandPreview({ kit }: { kit: BrandKit }) {
+  const t = useTranslations("brandKit");
+  return (
+    <div className="flex flex-col gap-2" data-testid="brand-preview">
+      <h2 className="text-sm font-semibold">{t("preview")}</h2>
+      <div className="overflow-hidden rounded-lg border bg-white text-neutral-900">
+        <BrandHeader kit={kit} />
+        <div className="flex flex-col gap-2 px-4 py-6">
+          <span className="text-sm font-semibold">{t("previewTitle")}</span>
+          <span className="inline-block w-fit rounded px-2 py-1 text-xs font-semibold text-white" style={{ background: kit.accentColor }}>
+            {t("previewAccent")}
+          </span>
+        </div>
+        <BrandFooter kit={kit} />
+      </div>
+    </div>
+  );
+}

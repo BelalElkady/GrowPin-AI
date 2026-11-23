@@ -49,7 +49,7 @@ export const NAV_ITEMS: {
   { key: "clients", segment: "clients", icon: UserRoundIcon, available: true },
   { key: "deliverables", segment: "deliverables", icon: FileCheck2Icon, available: false },
   { key: "runs", segment: "runs", icon: PlayIcon, available: true },
-  { key: "brandKit", segment: "brand-kit", icon: PaletteIcon, available: false },
+  { key: "brandKit", segment: "brand-kit", icon: PaletteIcon, available: true },
   { key: "team", segment: "team", icon: UsersIcon, available: true },
   { key: "billing", segment: "billing", icon: ReceiptIcon, available: true },
   { key: "settings", segment: "settings", icon: SettingsIcon, available: true },

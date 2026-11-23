@@ -149,6 +149,26 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"brand_kits": {
+                  Row: {
+                    "accent_color": string,"agency_id": string,"contact_line": string,"display_name": string,"footer_text": string,"logo_dark": string | null,"logo_light": string | null,"primary_color": string,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accent_color": string,"agency_id": string,"contact_line"?: string,"display_name": string,"footer_text"?: string,"logo_dark"?: string | null,"logo_light"?: string | null,"primary_color": string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "accent_color"?: string,"agency_id"?: string,"contact_line"?: string,"display_name"?: string,"footer_text"?: string,"logo_dark"?: string | null,"logo_light"?: string | null,"primary_color"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "brand_kits_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: true
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"client_data_files": {
                   Row: {
                     "agency_id": string,"client_id": string,"created_at": string,"file_name": string,"id": string,"kind": string,"masked_columns": (string)[] | null,"mime": string | null,"parse_error": string | null,"parse_status": string,"parsed_preview": Json | null,"period_end": string | null,"period_start": string | null,"size_bytes": number | null,"storage_path": string,"summary": Json | null,"uploaded_by": string | null
@@ -664,6 +684,9 @@ isOneToOne: false
 "answer_run":
 { Args: { "_answers": Json,"_run": string }; Returns: undefined
                            },
+"brand_logo_allowed":
+{ Args: { "_name": string }; Returns: boolean
+                           },
 "can_access_client":
 { Args: { "_client": string }; Returns: boolean
                            },
@@ -748,6 +771,9 @@ isOneToOne: false
                            },
 "revoke_invitation":
 { Args: { "_invitation": string }; Returns: undefined
+                           },
+"save_brand_kit":
+{ Args: { "_accent": string,"_agency": string,"_contact": string,"_display_name": string,"_footer": string,"_logo_dark": string,"_logo_light": string,"_primary": string }; Returns: undefined
                            },
 "save_report_version":
 { Args: { "_base": number,"_data": Json,"_narrative": string,"_run": string }; Returns: number

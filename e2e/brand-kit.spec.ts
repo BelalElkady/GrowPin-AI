@@ -1,0 +1,71 @@
+import { expect, test } from "@playwright/test";
+import { acceptInvite, createAgency, inviteMember, signUp, uniqueEmail } from "./helpers";
+
+const password = "Passw0rd!x";
+// A 1x1 transparent PNG.
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+
+test("an owner saves the brand kit with a logo; a strategist only reads it", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const owner = await (await browser.newContext()).newPage();
+  const strategist = await (await browser.newContext()).newPage();
+  await signUp(owner, { name: "Brand Owner", email: uniqueEmail("brandowner"), password });
+  await owner.waitForURL(/\/en\/app\/new-agency$/);
+  const agencyId = await createAgency(owner, { name: "Brand Agency" });
+
+  await owner.goto(`/en/app/${agencyId}/brand-kit`);
+  await expect(owner.getByTestId("brand-unset")).toBeVisible();
+  await owner.locator("#displayName").fill("Nile Studio");
+  await owner.locator("#primaryColor").fill("#112233");
+  await owner.locator("#contactLine").fill("hello@nile.test");
+  await owner.locator("#footerText").fill("Thank you for working with us");
+  await owner.getByTestId("logo-input-light").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: PNG });
+  await owner.getByTestId("brand-save").click();
+  await expect(owner.getByTestId("brand-saved")).toBeVisible();
+
+  await owner.reload();
+  await expect(owner.getByTestId("brand-unset")).toHaveCount(0);
+  await expect(owner.locator("#displayName")).toHaveValue("Nile Studio");
+  const header = owner.getByTestId("brand-header");
+  await expect(header).toContainText("Nile Studio");
+  await expect(header.locator("img")).toHaveAttribute("src", /\/storage\/v1\/object\/public\/brand-logos\//);
+  await expect(owner.getByTestId("brand-footer")).toContainText("hello@nile.test");
+  // The logo is publicly readable (it appears on shared pages) and really is a PNG.
+  const src = (await header.locator("img").getAttribute("src"))!;
+  const res = await owner.request.get(src);
+  expect(res.status()).toBe(200);
+  expect(res.headers()["content-type"]).toContain("image/png");
+
+  // A file that is not an image is refused, whatever its name says.
+  await owner.getByTestId("logo-input-dark").setInputFiles({ name: "evil.png", mimeType: "image/png", buffer: Buffer.from("<svg onload=alert(1)>") });
+  await owner.getByTestId("brand-save").click();
+  await expect(owner.getByTestId("brand-error")).toBeVisible();
+
+  // Removing the light logo.
+  await owner.reload();
+  await owner.getByTestId("logo-remove-light").check();
+  await owner.getByTestId("brand-save").click();
+  await expect(owner.getByTestId("brand-saved")).toBeVisible();
+  await owner.reload();
+  await expect(owner.getByTestId("brand-header").locator("img")).toHaveCount(0);
+
+  // A strategist sees the preview but no form.
+  const email = uniqueEmail("brandstrat");
+  const link = await inviteMember(owner, { agencyId, email, role: "strategist" });
+  await signUp(strategist, { name: "Brand Strategist", email, password });
+  await strategist.waitForURL(/\/en\/app\/new-agency$/);
+  await acceptInvite(strategist, link);
+  await strategist.goto(`/en/app/${agencyId}/brand-kit`);
+  await expect(strategist.getByTestId("brand-readonly")).toBeVisible();
+  await expect(strategist.getByTestId("brand-form")).toHaveCount(0);
+  await expect(strategist.getByTestId("brand-header")).toContainText("Nile Studio");
+});
+
+test("the Arabic brand kit page renders right to left", async ({ page }) => {
+  await signUp(page, { name: "Ar Brand", email: uniqueEmail("arbrand"), password });
+  await page.waitForURL(/\/en\/app\/new-agency$/);
+  const agencyId = await createAgency(page, { name: "Ar Brand Agency" });
+  await page.goto(`/ar/app/${agencyId}/brand-kit`);
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.getByTestId("brand-form")).toBeVisible();
+});

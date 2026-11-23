@@ -789,5 +789,25 @@
       "run_failed": "{type} for {client} failed.",
       "run_cancelled": "{type} for {client} was cancelled because the questions were not answered."
     }
+  },
+  "brandKit": {
+    "title": "Brand kit",
+    "intro": "Your name, colours and logos. Clients see them on shared reports and PDFs, with no GrowPin branding.",
+    "unset": "No brand kit saved yet. Reports shared with clients stay unavailable until you save one.",
+    "readonly": "Only owners and admins can change the brand kit.",
+    "name": "Agency name shown to clients",
+    "primary": "Main colour",
+    "accent": "Accent colour",
+    "logoLight": "Logo for light backgrounds",
+    "logoDark": "Logo for dark backgrounds",
+    "logoHelp": "PNG, JPEG or WebP, up to 512 KB.",
+    "removeLogo": "Remove",
+    "contact": "Contact line",
+    "footer": "Footer text",
+    "save": "Save brand kit",
+    "saved": "Brand kit saved.",
+    "preview": "How clients see it",
+    "previewTitle": "Report title",
+    "previewAccent": "Accent"
   }
 }
