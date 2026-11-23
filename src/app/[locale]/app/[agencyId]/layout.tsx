@@ -4,6 +4,8 @@ import { AppShell } from "@/components/app-shell/sidebar";
 import { Link } from "@/i18n/navigation";
 import { isPlatformAdmin } from "@/lib/admin/queries";
 import { getMembership, getMyAgencies } from "@/lib/agency/queries";
+import { listMyNotifications } from "@/lib/notifications/queries";
+import { listDeliverableTypes } from "@/lib/runs/queries";
 import { requireUser } from "@/lib/auth/require-user";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
 
@@ -50,7 +52,7 @@ export default async function AgencyLayout({
     // ignore
   }
 
-  const [agencies, profile, prefs, admin] = await Promise.all([
+  const [agencies, profile, prefs, admin, notes, types] = await Promise.all([
     getMyAgencies(),
     supabase
       .from("profiles")
@@ -63,6 +65,8 @@ export default async function AgencyLayout({
       .eq("user_id", user.id)
       .maybeSingle(),
     isPlatformAdmin(),
+    listMyNotifications(),
+    listDeliverableTypes(false),
   ]);
   const theme = prefs.data?.theme === "light" ? "light" : "dark";
 
@@ -73,6 +77,11 @@ export default async function AgencyLayout({
       userName={profile.data?.full_name ?? ""}
       userEmail={user.email ?? ""}
       isPlatformAdmin={admin}
+      notifications={{
+        unread: notes.unread,
+        items: notes.items,
+        typeNames: Object.fromEntries(types.map((d) => [d.key, { en: d.nameEn, ar: d.nameAr }])),
+      }}
     >
       <ThemeSync preferred={theme} />
       {children}

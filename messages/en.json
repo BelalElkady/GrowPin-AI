@@ -646,5 +646,19 @@
     "seats": "Team seats (members and pending invitations)",
     "concurrent": "Up to {count, plural, one {# run} other {# runs}} can work at the same time.",
     "contact": "To change your plan, contact us. Online payment is coming later."
+  },
+  "notifications": {
+    "open": "Notifications",
+    "title": "Notifications",
+    "markAll": "Mark all as read",
+    "empty": "Nothing yet. We'll tell you here when a run finishes or needs your input.",
+    "kind": {
+      "run_waiting": "{type} for {client} needs your input.",
+      "run_completed": "{type} for {client} is ready.",
+      "run_needs_revision": "{type} for {client} finished and needs revision.",
+      "run_blocked": "{type} for {client} is blocked.",
+      "run_failed": "{type} for {client} failed.",
+      "run_cancelled": "{type} for {client} was cancelled because the questions were not answered."
+    }
   }
 }

@@ -25,6 +25,8 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { Link, usePathname } from "@/i18n/navigation";
+import { NotificationBell } from "@/components/app-shell/notification-bell";
+import type { NotificationItem } from "@/lib/notifications/queries";
 import { cn } from "@/lib/utils";
 
 export type NavKey =
@@ -59,6 +61,7 @@ type ShellProps = {
   userName: string;
   userEmail: string;
   isPlatformAdmin?: boolean;
+  notifications?: { unread: number; items: NotificationItem[]; typeNames: Record<string, { en: string; ar: string }> };
 };
 
 function SidebarContent({
@@ -67,6 +70,7 @@ function SidebarContent({
   userName,
   userEmail,
   isPlatformAdmin,
+  notifications,
   onNavigate,
 }: ShellProps & { onNavigate?: () => void }) {
   const t = useTranslations();
@@ -74,8 +78,11 @@ function SidebarContent({
   const base = `/app/${agencyId}`;
   return (
     <div className="flex h-full flex-col gap-4 p-3">
-      <div className="px-2 pt-1 text-lg font-bold text-primary">
-        {t("common.appName")}
+      <div className="flex items-center justify-between gap-2 px-2 pt-1">
+        <span className="text-lg font-bold text-primary">{t("common.appName")}</span>
+        {notifications && (
+          <NotificationBell unread={notifications.unread} items={notifications.items} typeNames={notifications.typeNames} />
+        )}
       </div>
       <AgencySwitcher
         agencies={agencies}

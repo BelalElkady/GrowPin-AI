@@ -646,5 +646,19 @@
     "seats": "مقاعد الفريق (الأعضاء والدعوات المعلّقة)",
     "concurrent": "يمكن أن تعمل حتى {count, plural, zero {لا عمليات} one {عملية واحدة} two {عمليتان} few {# عمليات} many {# عملية} other {# عملية}} في الوقت نفسه.",
     "contact": "لتغيير خطتك، تواصل معنا. الدفع عبر الإنترنت قادم لاحقًا."
+  },
+  "notifications": {
+    "open": "الإشعارات",
+    "title": "الإشعارات",
+    "markAll": "تحديد الكل كمقروء",
+    "empty": "لا شيء بعد. سنخبرك هنا عندما تنتهي عملية تشغيل أو تحتاج إلى ردك.",
+    "kind": {
+      "run_waiting": "{type} لـ {client} يحتاج إلى ردك.",
+      "run_completed": "{type} لـ {client} جاهز.",
+      "run_needs_revision": "انتهى {type} لـ {client} ويحتاج إلى مراجعة.",
+      "run_blocked": "{type} لـ {client} متوقف.",
+      "run_failed": "فشل {type} لـ {client}.",
+      "run_cancelled": "أُلغي {type} لـ {client} لأن الأسئلة لم تُجَب."
+    }
   }
 }
