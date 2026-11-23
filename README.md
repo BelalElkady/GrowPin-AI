@@ -136,6 +136,7 @@ docs/superpowers/         design spec and implementation plans
 15. Model calls go only through `src/lib/ai/`; `OPENROUTER_API_KEY` is server-only and read only in `src/lib/ai/env.ts`; `AI_FAKE_TRANSPORT` is for e2e only and is ignored when `VERCEL` or `GROWPIN_PRODUCTION` is set. Why: one audited path for AI cost and keys.
 16. Agents, prompt versions and AI call records are readable and writable only by platform admins (admin-only RPCs). Why: prompts are GrowPin's product and never reach agency browsers.
 17. Background work goes through the database queue (leased `runs` and `digests`, `worker_*` RPCs) to the worker process (`src/worker/main.ts`). User actions only write rows; nothing calls the worker directly. The local runner refuses non-local databases. Why: runs survive a closed tab and a crashed worker, and tests never reach production.
+18. Plan limits (runs, clients, seats) are enforced by before-insert triggers on `runs`, `clients` and `invitations`, so no code path can skip them; they apply only when a user is signed in. Usage is counted from `runs.counts_toward_usage`, and a run that fails or is cancelled before any specialist completes is refunded. Platform-admin statistics are metadata only (names, counts, statuses, costs). Why: a limit must hold on the server, and the platform owner never reads client data.
 
 ## Hosted setup (owner steps)
 
@@ -208,3 +209,13 @@ Size: 2 vCPU, 4 GB RAM, 40 GB SSD, Ubuntu 24.04, in the EU near the Supabase pro
     - If the service-role key was ever stored outside `worker.env` (Trigger.dev, Vercel), rotate it in Supabase (Project Settings, API) and put the new one in `worker.env`.
 
 Operating notes are in `deploy/README.md`.
+
+## Plans, limits and run emails
+
+- **Plans** (`/en/admin/plans`): `trial` (3 runs in total, 5 clients, 5 seats, 14 days), `starter`, `agency` and `pilot`. Edit the numbers there. Prices come with payments (M6). A new agency starts on the trial; when the trial ends, new runs are refused until you grant a plan.
+- **Existing agencies** were given the `pilot` plan when plans were introduced, so nothing you already had is limited.
+- **Granting a plan** (`/en/admin/agencies`): pick the agency, the plan, a reason (kept in the audit log) and an optional end date. Revoke it from the same page; the agency falls back to the trial.
+- **Limits** are enforced in the database (rule 18). A run counts when it starts; a run that fails or is cancelled before any specialist finishes is refunded. Concurrent runs per agency follow the plan.
+- **Monitoring** (`/en/admin/monitoring`): runs by status, failure rate, QA verdicts and model cost over 7, 30 or 90 days.
+- **Notifications:** a bell in the app lists the signed-in user's run events (finished, needs input, blocked, failed). The run's creator gets them; nobody else.
+- **Run emails:** the worker also emails the run's creator, in their language. Set `RESEND_API_KEY`, `EMAIL_FROM` (on a domain verified in Resend, for example `growpin.co`) and `SITE_URL=https://ai.growpin.co` in `/opt/growpin/worker.env`, then `docker compose up -d --force-recreate worker` (a plain `restart` does not re-read the file). With any of the three missing, no email is sent and none is lost: they wait up to two days and are sent when the settings appear.

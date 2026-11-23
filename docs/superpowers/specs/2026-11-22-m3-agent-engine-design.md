@@ -128,6 +128,10 @@ Default model per agent, prompt wording and length, digest fact schema, ceiling 
 - Prompts are hidden from agencies and editable only by platform admins, versioned with rollback.
 - Trial: 3 runs or 14 days. Per-run cost ceiling on by default.
 
+## 11. Slice status
+
+3a (agents and admin panel), 3b (runs and digests) and 3c (plans, limits, notifications, run history; see `2026-11-23-m3c-plans-notifications-design.md`) are built. In 3b the background jobs moved from Trigger.dev to the database queue and worker on the VPS (`2026-11-23-vps-deploy-design.md`).
+
 ## 10. Review changes (2026-11-22, before the 3a plan)
 
 1. **Digests move from 3a to 3b.** A digest needs the digest agent's prompt, and prompts are readable only by platform admins, so code running under an agency user's session cannot load it without exposing prompts to that user's browser key. The spec also puts digests on the job system (section 8). In 3b the worker (service-role key) runs them. 3a therefore ships no agency-facing AI feature; its live check is an admin test run.
