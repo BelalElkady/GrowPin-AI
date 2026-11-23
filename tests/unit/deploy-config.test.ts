@@ -43,4 +43,11 @@ describe("deployment configuration", () => {
   it("prunes unused images on the VPS, not only dangling ones", () => {
     expect(deploySh).toMatch(/docker image prune -af --filter "until=\d+h"/);
   });
+
+  it("retries a failed image download, and records the new tag only after it succeeded", () => {
+    expect(deploySh).toMatch(/for attempt in 1 2 3/);
+    expect(deploySh).toMatch(/docker compose pull/);
+    // The tag file is written after the pull loop, so a failed or mistyped pull leaves the old tag in place.
+    expect(deploySh.indexOf("docker compose pull")).toBeLessThan(deploySh.indexOf("mv .env.next .env"));
+  });
 });

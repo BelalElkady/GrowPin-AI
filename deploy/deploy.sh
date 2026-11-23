@@ -12,13 +12,31 @@ fi
 
 cd /opt/growpin
 touch .env
+
+# Download first, with a few tries: a dropped connection to the registry should not fail a deploy.
+# The tag is given to compose through the environment here and written to .env only afterwards,
+# so a failed or mistyped pull leaves the running tag (and a later restart) untouched.
+export IMAGE_TAG="$TAG"
+pulled=""
+for attempt in 1 2 3; do
+  if docker compose pull web worker; then
+    pulled="yes"
+    break
+  fi
+  echo "Download attempt $attempt failed" >&2
+  [ "$attempt" -lt 3 ] && sleep $((attempt * 10))
+done
+if [ -z "$pulled" ]; then
+  echo "Could not download image $TAG after 3 attempts; nothing was changed." >&2
+  exit 1
+fi
+
 # Record the tag in .env (keeps SITE_DOMAIN and GHCR_OWNER).
 grep -v '^IMAGE_TAG=' .env > .env.next || true
 printf 'IMAGE_TAG=%s\n' "$TAG" >> .env.next
 mv .env.next .env
 chmod 600 .env
 
-docker compose pull web worker
 docker compose up -d --remove-orphans
 
 echo "Waiting for the website to be healthy..."
