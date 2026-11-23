@@ -95,6 +95,10 @@ export function ReportView({
               </Link>
             ))}
           {canEdit && (
+            <>
+            <Link href={`${base}/share`} className="rounded-md border px-3 py-1.5 text-sm font-medium" data-testid="report-share">
+              {t("share.open")}
+            </Link>
             <Link
               href={`${base}/edit`}
               className="rounded-md border px-3 py-1.5 text-sm font-medium"
@@ -102,6 +106,7 @@ export function ReportView({
             >
               {t("edit.open")}
             </Link>
+            </>
           )}
         </div>
         {version.version > 1 && (

@@ -7,7 +7,7 @@ import {
   sharePercents,
 } from "@/lib/reports/geometry";
 import type { ReportChart } from "@/lib/reports/model";
-import { OriginTag } from "./origin-tag";
+import { OriginTag, type Audience } from "./origin-tag";
 
 type Series = ReportChart["series"][number];
 
@@ -19,7 +19,7 @@ function useNumber() {
     v == null ? "—" : format.number(v, { maximumFractionDigits: 2 });
 }
 
-function Legend({ series }: { series: Series[] }) {
+function Legend({ series, audience }: { series: Series[]; audience: Audience }) {
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
       {series.map((s, i) => (
@@ -29,7 +29,7 @@ function Legend({ series }: { series: Series[] }) {
             style={{ background: color(i) }}
           />
           <bdi>{s.name}</bdi>
-          <OriginTag origin={s.origin} />
+          <OriginTag origin={s.origin} audience={audience} />
         </li>
       ))}
     </ul>
@@ -277,7 +277,7 @@ function DataTable({ series }: { series: Series[] }) {
   );
 }
 
-export function ChartCard({ chart }: { chart: ReportChart }) {
+export function ChartCard({ chart, audience = "agency" }: { chart: ReportChart; audience?: Audience }) {
   const t = useTranslations("reports");
   const empty = chart.series.every((s) =>
     s.points.every((p) => p.value == null),
@@ -304,7 +304,7 @@ export function ChartCard({ chart }: { chart: ReportChart }) {
       ) : (
         <DataTable series={chart.series} />
       )}
-      <Legend series={chart.series} />
+      <Legend series={chart.series} audience={audience} />
     </figure>
   );
 }

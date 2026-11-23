@@ -1,6 +1,6 @@
 import { useFormatter, useTranslations } from "next-intl";
 import type { ReportMetric } from "@/lib/reports/model";
-import { OriginTag } from "./origin-tag";
+import { OriginTag, type Audience } from "./origin-tag";
 
 export function MetricValue({ m }: { m: ReportMetric }) {
   const format = useFormatter();
@@ -26,7 +26,7 @@ function Why({ m }: { m: ReportMetric }) {
   return null;
 }
 
-export function KpiTiles({ metrics }: { metrics: ReportMetric[] }) {
+export function KpiTiles({ metrics, audience = "agency" }: { metrics: ReportMetric[]; audience?: Audience }) {
   if (!metrics.length) return null;
   return (
     <div
@@ -47,7 +47,7 @@ export function KpiTiles({ metrics }: { metrics: ReportMetric[] }) {
             <MetricValue m={m} />
           </span>
           <div>
-            <OriginTag origin={m.origin} />
+            <OriginTag origin={m.origin} audience={audience} />
           </div>
           <Why m={m} />
         </div>
@@ -57,7 +57,7 @@ export function KpiTiles({ metrics }: { metrics: ReportMetric[] }) {
 }
 
 // Figures beyond the tiles, as a plain list.
-export function MetricList({ metrics }: { metrics: ReportMetric[] }) {
+export function MetricList({ metrics, audience = "agency" }: { metrics: ReportMetric[]; audience?: Audience }) {
   const t = useTranslations("reports");
   if (!metrics.length) return null;
   return (
@@ -68,7 +68,7 @@ export function MetricList({ metrics }: { metrics: ReportMetric[] }) {
           <li key={i} className="flex flex-wrap items-center gap-2">
             <bdi className="font-medium">{m.label}</bdi>
             <MetricValue m={m} />
-            <OriginTag origin={m.origin} />
+            <OriginTag origin={m.origin} audience={audience} />
           </li>
         ))}
       </ul>

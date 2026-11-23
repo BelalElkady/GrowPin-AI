@@ -81,3 +81,12 @@ export const emptyReport = (): ReportData => ({
   assumptions: [],
   data_gaps: [],
 });
+
+export type ClientOrigin = "client_data" | "target" | "estimate" | "unknown";
+
+// What an agency's client reads (spec 7.7): assumptions, benchmarks and figures the agency
+// changed all read as "Estimate"; "edited by agency" is never shown to the client.
+export function clientOrigin(o: Origin): ClientOrigin {
+  if (o === "client_data" || o === "target" || o === "unknown") return o;
+  return "estimate";
+}

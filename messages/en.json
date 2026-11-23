@@ -201,7 +201,10 @@
     "trial_ended": "Your free trial has ended, so new runs are paused. Contact us to continue with a plan.",
     "limit_clients": "Your plan has reached its client limit. Contact us to change your plan.",
     "limit_seats": "Your plan has reached its team seat limit (members and pending invitations). Contact us to change your plan.",
-    "report_conflict": "This report was changed by someone else while you were editing. Reload it and apply your changes again."
+    "report_conflict": "This report was changed by someone else while you were editing. Reload it and apply your changes again.",
+    "share_blocked": "A blocked report cannot be shared.",
+    "share_needs_override": "This report did not pass the quality check. Confirm the warning to share it anyway.",
+    "brand_kit_missing": "Save your brand kit before sharing, so clients see your name and logo."
   },
   "soon": {
     "title": "Coming soon",
@@ -640,6 +643,19 @@
       "save": "Save as a new version",
       "deniedTitle": "You cannot edit this report",
       "deniedBody": "Only strategists, admins and owners can edit reports."
+    },
+    "clientOrigin": {
+      "client_data": "From your data",
+      "target": "Target",
+      "estimate": "Estimate",
+      "unknown": "Needs data"
+    },
+    "clientEvidence": {
+      "title": "Data used and limitations",
+      "basedOn": "Based on:"
+    },
+    "share": {
+      "open": "Share"
     }
   },
   "runs": {
@@ -809,5 +825,43 @@
     "preview": "How clients see it",
     "previewTitle": "Report title",
     "previewAccent": "Accent"
+  },
+  "share": {
+    "title": "Share this report",
+    "intro": "Create a private link your client can open without an account. It shows your brand and the chosen version only, and you can switch it off at any time.",
+    "deniedTitle": "You cannot share this report",
+    "deniedBody": "Only strategists, admins and owners can share reports.",
+    "needsBrandTitle": "Save your brand kit first",
+    "needsBrandBody": "Shared reports show your name, colours and logo. Save your brand kit, then come back.",
+    "openBrandKit": "Open the brand kit",
+    "blocked": "A blocked report cannot be shared.",
+    "version": "Version to share",
+    "versionOriginal": "Original",
+    "versionN": "Version {n}",
+    "appendices": "Include the specialists' detailed sections",
+    "expires": "Expires on (optional)",
+    "overrideWarning": "This report did not pass the quality check. Sharing it means your client will see content QA flagged.",
+    "overrideConfirm": "I understand and want to share it anyway",
+    "create": "Create link",
+    "newLink": "Link",
+    "links": "Links",
+    "noLinks": "No links yet.",
+    "status": {
+      "active": "Active",
+      "revoked": "Revoked",
+      "expired": "Expired"
+    },
+    "withAppendices": "With detailed sections",
+    "overridden": "Shared despite QA",
+    "expiresOn": "Expires {date}",
+    "noExpiry": "No expiry",
+    "opened": "Opened {count, plural, one {# time} other {# times}}, last {date}",
+    "neverOpened": "Never opened",
+    "revoke": "Revoke",
+    "public": {
+      "unavailableTitle": "This report is not available",
+      "unavailableBody": "The link may have expired or been switched off. Ask the agency that sent it for a new one.",
+      "appendices": "Detailed sections"
+    }
   }
 }

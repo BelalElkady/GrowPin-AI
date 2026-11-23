@@ -555,6 +555,38 @@ isOneToOne: false
       referencedColumns: ["key"]
     }
                   ]
+                },"share_links": {
+                  Row: {
+                    "agency_id": string,"client_id": string,"created_at": string,"created_by": string | null,"expires_at": string | null,"id": string,"include_appendices": boolean,"last_opened_at": string | null,"open_count": number,"qa_override": boolean,"revoked_at": string | null,"run_id": string,"token": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agency_id": string,"client_id": string,"created_at"?: string,"created_by"?: string | null,"expires_at"?: string | null,"id"?: string,"include_appendices"?: boolean,"last_opened_at"?: string | null,"open_count"?: number,"qa_override"?: boolean,"revoked_at"?: string | null,"run_id": string,"token": string,"version": number
+                  }
+                  Update: {
+                    "agency_id"?: string,"client_id"?: string,"created_at"?: string,"created_by"?: string | null,"expires_at"?: string | null,"id"?: string,"include_appendices"?: boolean,"last_opened_at"?: string | null,"open_count"?: number,"qa_override"?: boolean,"revoked_at"?: string | null,"run_id"?: string,"token"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "share_links_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "share_links_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "share_links_run_id_fkey"
+      columns: ["run_id"]
+isOneToOne: false
+      referencedRelation: "runs"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"support_grants": {
                   Row: {
                     "agency_id": string,"client_id": string,"created_at": string,"expires_at": string,"granted_by": string,"grantee_id": string,"id": string,"revoked_at": string | null
@@ -714,6 +746,9 @@ isOneToOne: false
 "create_client":
 { Args: { "_agency": string,"_name": string,"_website"?: string }; Returns: string
                            },
+"create_share_link":
+{ Args: { "_appendices": boolean,"_expires": string,"_override": boolean,"_run": string,"_version": number }; Returns: string
+                           },
 "delete_client_data_file":
 { Args: { "_id": string }; Returns: string
                            },
@@ -731,6 +766,9 @@ isOneToOne: false
                            },
 "finish_client_document":
 { Args: { "_id": string,"_pages": number,"_text": string }; Returns: undefined
+                           },
+"get_shared_report":
+{ Args: { "_token": string }; Returns: Json
                            },
 "invitation_preview":
 { Args: { "_token": string }; Returns: {
@@ -771,6 +809,9 @@ isOneToOne: false
                            },
 "revoke_invitation":
 { Args: { "_invitation": string }; Returns: undefined
+                           },
+"revoke_share_link":
+{ Args: { "_id": string }; Returns: undefined
                            },
 "save_brand_kit":
 { Args: { "_accent": string,"_agency": string,"_contact": string,"_display_name": string,"_footer": string,"_logo_dark": string,"_logo_light": string,"_primary": string }; Returns: undefined

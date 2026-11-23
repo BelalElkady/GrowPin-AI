@@ -20,6 +20,9 @@ export type ErrorCode =
   | "limit_clients"
   | "limit_seats"
   | "report_conflict"
+  | "share_blocked"
+  | "share_needs_override"
+  | "brand_kit_missing"
   | "unknown";
 
 export type ActionResult<T = void> =
@@ -44,6 +47,9 @@ const GP_CODES = new Set<string>([
   "limit_clients",
   "limit_seats",
   "report_conflict",
+  "share_blocked",
+  "share_needs_override",
+  "brand_kit_missing",
 ]);
 
 const AUTH_CODES: Record<string, ErrorCode> = {
