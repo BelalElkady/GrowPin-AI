@@ -15,7 +15,6 @@ export type ErrorCode =
   | "invalid_credentials"
   | "email_taken"
   | "weak_password"
-  | "jobs_unavailable"
   | "unknown";
 
 export type ActionResult<T = void> =

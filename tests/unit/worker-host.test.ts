@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cannedOutput } from "@/lib/ai/schemas";
 import { driveRun } from "@/worker/core/host";
-import { MAX_PAUSES, STALE_STEP_MINUTES, PAUSE_SECONDS, MODEL_TIMEOUT_MS } from "@/worker/core/limits";
+import { MAX_PAUSES, STALE_STEP_MINUTES, RETRY_DELAY_SECONDS, MODEL_TIMEOUT_MS } from "@/worker/core/limits";
 import { executeStep } from "@/worker/core/step";
 import type { Deps } from "@/worker/core/types";
 import { createFakeStore, makeRun, modelError, okJson, scriptedModel } from "./worker-fake-store";
@@ -44,7 +44,7 @@ describe("driveRun", () => {
   });
 
   it("waits longer than a stale step takes to be reclaimed", () => {
-    expect(MAX_PAUSES * PAUSE_SECONDS * 1000).toBeGreaterThan(STALE_STEP_MINUTES * 60_000 + MODEL_TIMEOUT_MS);
+    expect(MAX_PAUSES * RETRY_DELAY_SECONDS * 1000).toBeGreaterThan(STALE_STEP_MINUTES * 60_000 + MODEL_TIMEOUT_MS);
   });
 
   it("rethrows an unexpected error before the last host attempt, so the host retries", async () => {

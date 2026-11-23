@@ -16,13 +16,12 @@
     "e2e:confirm": "node scripts/e2e-confirm.mjs",
     "check": "npm run lint && npm run typecheck && npm run test",
     "db:types": "supabase gen types typescript --local > src/lib/supabase/database.types.ts",
-    "worker:dev": "npx trigger.dev@latest dev",
-    "job:local": "tsx scripts/run-local-job.ts"
+    "job:local": "tsx scripts/run-local-job.ts",
+    "worker:local": "tsx src/worker/main.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.0",
-    "@trigger.dev/sdk": "^4.8.8",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "entities": "^9.0.0",

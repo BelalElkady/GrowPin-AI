@@ -5,7 +5,6 @@ import type { Locale } from "@/i18n/routing";
 import { isUuid } from "@/lib/agency/queries";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
 import { type ActionResult, toErrorCode } from "@/lib/errors";
-import { dispatchDigest } from "@/lib/jobs/dispatch";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { DATA_KINDS } from "./constants";
 import { type UploadKind, classifyUpload } from "./limits";
@@ -38,14 +37,12 @@ async function discardUnregistered(supabase: Supabase, path: string) {
   await supabase.storage.from(BUCKET).remove([path]);
 }
 
-// Queues an AI digest of a parsed file. Never fails the upload: a digest that cannot be
-// requested or dispatched stays pending (or absent) and can be retried from the file list.
+// Queues an AI digest of a parsed file for the worker. Never fails the upload: a digest that
+// cannot be requested is absent and can be requested from the file list.
 async function queueDigest(supabase: Supabase, kind: "document" | "data_file", id: string) {
   try {
     const { data: digestId, error } = await supabase.rpc("request_digest", { _kind: kind, _id: id });
     if (error || !digestId) return { ok: false as const, error: toErrorCode(error) };
-    const sent = await dispatchDigest(digestId);
-    if (!sent.ok) console.error("digest dispatch failed", sent.error);
     return { ok: true as const };
   } catch {
     return { ok: false as const, error: "unknown" as const };

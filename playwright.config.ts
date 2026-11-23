@@ -29,9 +29,9 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       timeout: 240_000,
       // E2E only, and server-side only (never NEXT_PUBLIC_*): the app may fetch the fixture site on
-      // 127.0.0.1, model calls return canned output (AI_FAKE_TRANSPORT), and background jobs are left to
-      // e2e's local runner (JOBS_DISPATCH=off). All ignored on Vercel.
-      env: { WEBSITE_FETCH_ALLOW_HOSTS: "127.0.0.1:3999", AI_FAKE_TRANSPORT: "1", JOBS_DISPATCH: "off" },
+      // 127.0.0.1, and model calls return canned output (AI_FAKE_TRANSPORT); runs are driven
+      // by e2e's local runner. Both are ignored on a production host.
+      env: { WEBSITE_FETCH_ALLOW_HOSTS: "127.0.0.1:3999", AI_FAKE_TRANSPORT: "1" },
     },
   ],
 });

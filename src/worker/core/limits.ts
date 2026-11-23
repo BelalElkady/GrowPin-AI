@@ -13,9 +13,8 @@ export const MODEL_TIMEOUT_MS = 300_000;
 
 // A step left running with no finish for this long is taken over (worker_claim_step, keep in step).
 export const STALE_STEP_MINUTES = 10;
-// While a run asks to retry later, the host pauses this long between passes, at most
-// MAX_PAUSES times: long enough for a stale step to be reclaimed and its call to time out.
-export const PAUSE_SECONDS = 30;
+// A run released this many times with a delay (retry later) fails as stalled: 40 x 30 s outlasts
+// a stale step's reclaim (STALE_STEP_MINUTES) plus one model call (MODEL_TIMEOUT_MS).
 export const MAX_PAUSES = 40;
 
 // The worker process (src/worker/main.ts) and its database queue.

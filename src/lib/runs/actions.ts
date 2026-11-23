@@ -5,7 +5,6 @@ import type { Locale } from "@/i18n/routing";
 import { isUuid } from "@/lib/agency/queries";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
 import { type ActionResult, toErrorCode } from "@/lib/errors";
-import { dispatchRun } from "@/lib/jobs/dispatch";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { answersSchema, startRunSchema } from "./validate";
 
@@ -15,9 +14,8 @@ async function session() {
   return data.user ? supabase : null;
 }
 
-// Starts a run under the user's session (the RPC checks the right to edit the client), then
-// hands it to the worker. If the worker cannot take it, the run is cancelled at once rather than
-// left queued with nobody to pick it up.
+// Starts a run under the user's session (the RPC checks the right to edit the client). The run is
+// queued in the database; the worker process picks it up on its next poll.
 export async function startRunAction(
   rawLocale: Locale,
   clientId: string,
@@ -36,14 +34,7 @@ export async function startRunAction(
     _requested: parsed.data.requested,
   });
   if (error || !runId) return { ok: false, error: toErrorCode(error) };
-  const { data: client } = await supabase.from("clients").select("agency_id").eq("id", clientId).maybeSingle();
-  const sent = client ? await dispatchRun(runId, client.agency_id) : { ok: false as const, error: "dispatch_failed" as const };
   revalidatePath(`/${locale}/app`, "layout");
-  if (!sent.ok) {
-    console.error("run dispatch failed", sent.error);
-    await supabase.rpc("cancel_run", { _run: runId });
-    return { ok: false, error: "jobs_unavailable" };
-  }
   return { ok: true, data: { runId } };
 }
 
