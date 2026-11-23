@@ -73,6 +73,10 @@ export function makeRun(over: Partial<RunRow> = {}): RunRow {
     started_at: null,
     finished_at: null,
     updated_at: "2026-11-23T00:00:00Z",
+    lease_until: null,
+    not_before: null,
+    pauses: 0,
+    crashes: 0,
     ...over,
   };
 }
@@ -211,11 +215,6 @@ export function createFakeStore(seed: {
       }
       runs.set(runId, next);
     },
-    async setWait(runId, tokenId) {
-      const r = runs.get(runId);
-      if (r?.status !== "waiting_for_input") throw new Error("GP:invalid_input");
-      waits.set(runId, tokenId);
-    },
     async runCost(runId) {
       return calls.filter((c) => c.runId === runId).reduce((s, c) => s + c.costUsd, 0);
     },
@@ -230,7 +229,6 @@ export function createFakeStore(seed: {
       if (rec.model) calls.push({ stepId: null, runId: null, purpose: "digest", model: rec.model, costUsd: rec.costUsd ?? 0 });
     },
   };
-  const waits = new Map<string, string>();
 
   /** Test-only: what a user's cancel_run does. */
   function cancel(runId: string) {
@@ -243,10 +241,9 @@ export function createFakeStore(seed: {
     const r = runs.get(runId)!;
     r.answers = answers;
     r.status = "running";
-    waits.delete(runId);
   }
 
-  return { store, runs, steps, calls, digests, finishes, waits, cancel, answer };
+  return { store, runs, steps, calls, digests, finishes, cancel, answer };
 }
 
 export type ModelReply = ModelResult | ((req: ModelRequest) => ModelResult);

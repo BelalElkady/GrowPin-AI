@@ -164,11 +164,6 @@ export function createSupabaseStore(env: WorkerEnv): RunStore {
       if (error) fail("updateRun", error);
     },
 
-    async setWait(runId, tokenId) {
-      const { error } = await db.rpc("worker_set_wait", { _run: runId, _token: tokenId });
-      if (error) fail("setWait", error);
-    },
-
     async runCost(runId) {
       const { data, error } = await db.from("ai_calls").select("cost_usd").eq("run_id", runId);
       if (error) fail("runCost", error);

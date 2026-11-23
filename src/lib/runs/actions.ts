@@ -5,7 +5,7 @@ import type { Locale } from "@/i18n/routing";
 import { isUuid } from "@/lib/agency/queries";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
 import { type ActionResult, toErrorCode } from "@/lib/errors";
-import { completeWait, dispatchRun } from "@/lib/jobs/dispatch";
+import { dispatchRun } from "@/lib/jobs/dispatch";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { answersSchema, startRunSchema } from "./validate";
 
@@ -52,10 +52,8 @@ export async function cancelRunAction(rawLocale: Locale, runId: string): Promise
   if (!isUuid(runId)) return { ok: false, error: "invalid_input" };
   const supabase = await session();
   if (!supabase) return { ok: false, error: "not_authenticated" };
-  const { data: token, error } = await supabase.rpc("cancel_run", { _run: runId });
+  const { error } = await supabase.rpc("cancel_run", { _run: runId });
   if (error) return { ok: false, error: toErrorCode(error) };
-  // A run waiting for answers is woken so its job ends now rather than at the wait's timeout.
-  if (token) await completeWait(token);
   revalidatePath(`/${locale}/app`, "layout");
   return { ok: true, data: undefined };
 }
@@ -66,12 +64,9 @@ export async function answerRunAction(rawLocale: Locale, runId: string, answers:
   if (!isUuid(runId) || !parsed.success) return { ok: false, error: "invalid_input" };
   const supabase = await session();
   if (!supabase) return { ok: false, error: "not_authenticated" };
-  const { data: token, error } = await supabase.rpc("answer_run", { _run: runId, _answers: parsed.data });
+  // The run goes back to running; the worker picks it up on its next poll.
+  const { error } = await supabase.rpc("answer_run", { _run: runId, _answers: parsed.data });
   if (error) return { ok: false, error: toErrorCode(error) };
-  if (token) {
-    const sent = await completeWait(token);
-    if (!sent.ok) console.error("answer hand-off failed", sent.error);
-  }
   revalidatePath(`/${locale}/app`, "layout");
   return { ok: true, data: undefined };
 }

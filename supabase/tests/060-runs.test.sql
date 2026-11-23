@@ -1,5 +1,5 @@
 begin;
-select plan(114);
+select plan(111);
 
 -- Fixture (as postgres) ---------------------------------------------------
 create temp table fx as select
@@ -59,7 +59,6 @@ select lives_ok($$ select start_run((select client_a1 from fx), 'paid_ads', 'ar'
 select throws_ok($$ insert into runs(agency_id, client_id, type_key, language, cost_ceiling_usd) select agency_a, client_a1, 'custom', 'en', 1 from fx $$, '42501', null, 'no direct insert into runs');
 select throws_ok($$ update runs set status = 'completed' $$, '42501', null, 'no direct update of runs');
 select throws_ok($$ select * from worker_claim_step((select id from runs limit 1), 'plan', 'director_plan', '{}', null) $$, '42501', null, 'authenticated cannot run worker RPCs');
-select throws_ok($$ select * from private.run_waits $$, '42501', null, 'authenticated cannot read run waits');
 select tests.clear_authentication();
 
 create temp table rx as
@@ -216,7 +215,6 @@ create temp table wx as select id as run3 from runs where client_id = '00000000-
 grant select on wx to authenticated, service_role;
 select tests.authenticate_service();
 select lives_ok($$ select worker_update_run((select run3 from wx), '{"status":"waiting_for_input","questions":["Budget?"]}') $$, 'worker sets waiting_for_input');
-select lives_ok($$ select worker_set_wait((select run3 from wx), 'waitpoint_x') $$, 'worker stores the wait token');
 select tests.clear_authentication();
 
 select tests.authenticate_as(viewer_a) from fx;
@@ -227,11 +225,10 @@ select throws_ok($$ select answer_run((select run3 from wx), '"a"') $$, 'P0001',
 select throws_ok($$ select answer_run((select run3 from wx), '["a","b"]') $$, 'P0001', 'GP:invalid_input', 'one answer per question');
 select throws_ok($$ select answer_run((select run3 from wx), jsonb_build_array(repeat('x', 2001))) $$, 'P0001', 'GP:invalid_input', 'an answer over 2000 characters is rejected');
 select throws_ok($$ select answer_run((select run3 from wx), '[1]') $$, 'P0001', 'GP:invalid_input', 'answers must be strings');
-select results_eq($$ select answer_run((select run3 from wx), '["About 5k"]') $$, $$ values ('waitpoint_x'::text) $$, 'answering returns the wait token');
+select lives_ok($$ select answer_run((select run3 from wx), '["About 5k"]') $$, 'an editor answers');
 select results_eq($$ select status::text, answers from runs where id = (select run3 from wx) $$, $$ values ('running'::text, '["About 5k"]'::jsonb) $$, 'answers stored and run resumes');
 select throws_ok($$ select answer_run((select run3 from wx), '["again"]') $$, 'P0001', 'GP:invalid_input', 'a second answer is refused');
 select tests.clear_authentication();
-select is_empty($$ select 1 from private.run_waits where run_id = (select run3 from wx) $$, 'the wait row is consumed');
 
 -- Admin: deliverable types ----------------------------------------------------
 select tests.authenticate_as(owner_a) from fx;

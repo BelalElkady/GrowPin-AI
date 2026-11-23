@@ -114,7 +114,6 @@ export interface RunStore {
   ): Promise<{ step: StepRow; claimed: boolean } | null>;
   finishStep(stepId: string, outcome: StepOutcome): Promise<void>;
   updateRun(runId: string, patch: RunPatch): Promise<void>;
-  setWait(runId: string, tokenId: string): Promise<void>;
   runCost(runId: string): Promise<number>;
   listSteps(runId: string): Promise<StepRow[]>;
   getDigestSource(digestId: string): Promise<DigestSource | null>;
