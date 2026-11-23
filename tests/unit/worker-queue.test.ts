@@ -212,7 +212,9 @@ describe("queue worker", () => {
       { ...OPTS, renewEveryMs: 5 },
     );
     await w.tick();
-    await new Promise((r) => setTimeout(r, 30));
+    // Wait for the renewals themselves, not a fixed time: timers run late on a busy machine.
+    const until = Date.now() + 3000;
+    while (f.renewals.filter((id) => id === "g1").length < 2 && Date.now() < until) await new Promise((r) => setTimeout(r, 5));
     g.open();
     await w.idle();
     expect(f.renewals.filter((id) => id === "g1").length).toBeGreaterThanOrEqual(2);

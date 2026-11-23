@@ -225,6 +225,7 @@ Operating notes are in `deploy/README.md`.
   4. **Restore drill:** `/opt/growpin/restore-drill.sh` loads the newest dump into a throwaway database and checks that the main tables hold data. Run it once now and then every quarter.
   5. Uploaded files (client documents, logos, PDFs) live in Supabase Storage and are not part of the dump. Logos and PDFs can be recreated; client documents are the client's originals, so keep a copy of the `client-files` bucket (Supabase CLI: `supabase storage cp -r ss:///client-files ./client-files-backup --linked`) before launch and on a schedule you are comfortable with.
 - **Monitoring.** Point an uptime monitor (UptimeRobot, Better Stack, anything) at `https://ai.growpin.co/api/health`; it answers `{"status":"ok"}` without a login. The admin Monitoring page shows whether the worker is alive (a heartbeat every 30 seconds), how much work is waiting, and warns when work is stuck.
+- **Load test.** `npm run load:test` (local stack only) drives the real queue and loads the pages; see `docs/load-test.md` for how to run it and the latest numbers. Repeat it on the VPS against a staging database before launch.
 - **Security headers.** Every page sends a content security policy (own scripts and styles, the Supabase project for the API and logos, nothing else), no framing, `nosniff`, a strict referrer policy, and HSTS from Caddy. They come from `src/lib/security/headers.ts`; a test fails if a page needs a source the policy blocks.
 
 ## Plans, limits and run emails
