@@ -1,0 +1,216 @@
+# Test, build one Docker image (website + worker), push it to GHCR, push database migrations and
+# deploy to the VPS. Runs on every push to main; run it by hand with an image tag to roll back.
+# Steps that need secrets you have not added yet (VPS, Supabase) are skipped with a notice.
+name: Build and deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Deploy this existing image tag instead of building (rollback). Leave empty to build."
+        required: false
+        default: ""
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - name: Start the local Supabase stack
+        run: npx supabase start -x studio,imgproxy,vector,logflare,edge-runtime,supavisor
+      - name: Database tests (pgTAP)
+        run: npx supabase test db
+
+  e2e:
+    # Reported, but does not block deploys yet.
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Start the local Supabase stack
+        run: npx supabase start -x studio,imgproxy,vector,logflare,edge-runtime,supavisor
+      - name: Point the app at the local stack
+        run: |
+          anon="$(npx supabase status -o env | grep '^ANON_KEY=' | cut -d= -f2- | tr -d '"')"
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:55321"
+            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=${anon}"
+            echo "NEXT_PUBLIC_SITE_URL=http://localhost:3000"
+          } >> "$GITHUB_ENV"
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+        env:
+          CI: "1"
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: test-results
+          retention-days: 7
+
+  build:
+    needs: test
+    if: ${{ github.event_name == 'push' || inputs.image_tag == '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Image name (GHCR needs lowercase)
+        id: name
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/growpin" >> "$GITHUB_OUTPUT"
+      - name: Check the build settings
+        env:
+          URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          ANON: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          SITE: ${{ secrets.NEXT_PUBLIC_SITE_URL }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$ANON" ] || [ -z "$SITE" ]; then
+            echo "::error::Add the repository secrets NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY and NEXT_PUBLIC_SITE_URL."
+            exit 1
+          fi
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ steps.name.outputs.image }}:${{ github.sha }}
+            ${{ steps.name.outputs.image }}:latest
+          build-args: |
+            NEXT_PUBLIC_SUPABASE_URL=${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+            NEXT_PUBLIC_SUPABASE_ANON_KEY=${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+            NEXT_PUBLIC_SITE_URL=${{ secrets.NEXT_PUBLIC_SITE_URL }}
+            NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=${{ secrets.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED || 'false' }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  migrate:
+    # Only after a fresh build (never on a rollback), and only once the Supabase secrets exist.
+    needs: build
+    if: ${{ always() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+    steps:
+      - name: Check the Supabase secrets
+        id: guard
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_DB_PASSWORD" ] || [ -z "$SUPABASE_PROJECT_REF" ]; then
+            echo "::notice::Supabase secrets not set: migrations were not pushed. Push them by hand, or add SUPABASE_ACCESS_TOKEN, SUPABASE_DB_PASSWORD and SUPABASE_PROJECT_REF."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.guard.outputs.run == 'true'
+        uses: actions/checkout@v4
+      - if: steps.guard.outputs.run == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.guard.outputs.run == 'true'
+        run: npm ci
+      - if: steps.guard.outputs.run == 'true'
+        name: Push migrations to the hosted project
+        run: |
+          npx supabase link --project-ref "$SUPABASE_PROJECT_REF"
+          npx supabase db push --remote
+
+  deploy:
+    needs: [test, build, migrate]
+    if: >-
+      ${{ always() && needs.test.result == 'success'
+      && (needs.build.result == 'success' || needs.build.result == 'skipped')
+      && (needs.migrate.result == 'success' || needs.migrate.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+      VPS_USER: ${{ secrets.VPS_USER }}
+      VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+      VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+      TAG: ${{ inputs.image_tag || github.sha }}
+    steps:
+      - name: Check the VPS secrets
+        id: guard
+        run: |
+          if [ -z "$VPS_HOST" ] || [ -z "$VPS_USER" ] || [ -z "$VPS_SSH_KEY" ]; then
+            echo "::notice::VPS secrets not set: the image was built but not deployed. Add VPS_HOST, VPS_USER and VPS_SSH_KEY."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.guard.outputs.run == 'true'
+        uses: actions/checkout@v4
+      - if: steps.guard.outputs.run == 'true'
+        name: SSH key and host key
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          if [ -n "$VPS_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+            echo "SSH_OPTS=-i $HOME/.ssh/deploy_key -o StrictHostKeyChecking=yes" >> "$GITHUB_ENV"
+          else
+            echo "::warning::VPS_KNOWN_HOSTS is not set, so the server's identity is not verified. Add it (ssh-keyscan output)."
+            echo "SSH_OPTS=-i $HOME/.ssh/deploy_key -o StrictHostKeyChecking=accept-new" >> "$GITHUB_ENV"
+          fi
+      - if: steps.guard.outputs.run == 'true'
+        name: Copy the stack files
+        run: |
+          # shellcheck disable=SC2086
+          scp $SSH_OPTS deploy/compose.yaml deploy/Caddyfile deploy/deploy.sh "$VPS_USER@$VPS_HOST:/opt/growpin/"
+      - if: steps.guard.outputs.run == 'true'
+        name: Deploy
+        run: |
+          # The tag is expanded here on purpose; deploy.sh validates it.
+          # shellcheck disable=SC2086,SC2029
+          ssh $SSH_OPTS "$VPS_USER@$VPS_HOST" "chmod +x /opt/growpin/deploy.sh && /opt/growpin/deploy.sh '$TAG'"
+
+  cleanup:
+    # Keep the last 5 image versions in GHCR (enough to roll back).
+    needs: [build, deploy]
+    if: ${{ needs.build.result == 'success' && needs.deploy.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/delete-package-versions@v5
+        with:
+          package-name: growpin
+          package-type: container
+          min-versions-to-keep: 5

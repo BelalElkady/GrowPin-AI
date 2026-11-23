@@ -64,10 +64,11 @@ Local email confirmations are **off** so sign-up works instantly. Production mus
 | `npm run e2e:confirm` | Email-confirmation e2e: restarts the local stack with confirmations **on**, runs `e2e/confirm/`, then restarts it with the committed config (confirmations off) |
 | `npm run check` | lint + typecheck + unit tests |
 | `npm run db:types` | Regenerate `src/lib/supabase/database.types.ts` from the local database |
-| `npm run worker:dev` | Run the Trigger.dev worker locally against your dev Trigger.dev project (`npx trigger.dev@latest dev`) |
+| `npm run worker:local` | Run the background worker against the database in `SUPABASE_URL` (needs `SUPABASE_SERVICE_ROLE_KEY`; use the **local** stack's values) |
+| `npm run build:worker` | Bundle the worker into `dist/worker.mjs` (used by the Docker image) |
 | `npm run job:local -- run <runId>` | Run a deliverable run (or `digest <digestId>`) in-process against the **local** Supabase; needs `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` from `npx supabase status`, and refuses any non-local URL |
 
-E2E tests run against a production build: Playwright runs `npm run build && npm run start` itself, because the dev server compiles on demand and made parallel specs flaky. The e2e app server is started with `WEBSITE_FETCH_ALLOW_HOSTS=127.0.0.1:3999` (the fixture site in `e2e/fixtures/site-server.mjs`, a second Playwright `webServer`). It is server-only, set only in `playwright.config.ts`, and ignored on Vercel; never set it on a production host. If you reuse a running server, start it with the same variable or `e2e/knowledge-website.spec.ts` will fail. It also gets `AI_FAKE_TRANSPORT=1` (canned model output) and `JOBS_DISPATCH=off`: runs are not sent to Trigger.dev, and `e2e/runs.spec.ts` drives them with the local runner (`runLocalJob` in `e2e/helpers.ts`). Because `.env.local` may point at the hosted project, run e2e with the local values: `NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:55321 NEXT_PUBLIC_SUPABASE_ANON_KEY=<local anon key> NEXT_PUBLIC_SITE_URL=http://localhost:3000 npm run e2e`.
+E2E tests run against a production build: Playwright runs `npm run build && npm run start` itself, because the dev server compiles on demand and made parallel specs flaky. The e2e app server is started with `WEBSITE_FETCH_ALLOW_HOSTS=127.0.0.1:3999` (the fixture site in `e2e/fixtures/site-server.mjs`, a second Playwright `webServer`). It is server-only, set only in `playwright.config.ts`, and ignored on a production host (`VERCEL` or `GROWPIN_PRODUCTION` set; the production image sets the latter). If you reuse a running server, start it with the same variable or `e2e/knowledge-website.spec.ts` will fail. It also gets `AI_FAKE_TRANSPORT=1` (canned model output). No worker runs during e2e: `e2e/runs.spec.ts` drives runs with the local runner (`runLocalJob` in `e2e/helpers.ts`). Because `.env.local` may point at the hosted project, run e2e with the local values: `NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:55321 NEXT_PUBLIC_SUPABASE_ANON_KEY=<local anon key> NEXT_PUBLIC_SITE_URL=http://localhost:3000 npm run e2e`.
 
 To run against an already-running server, start one on http://localhost:3000 (for example `npm run build && npm run start`) before `npm run e2e`; it is reused unless `CI` is set. Stop any dev server on port 3000 first, or it will be reused instead.
 
@@ -93,7 +94,9 @@ supabase/
   templates/              auth email templates (sign-up confirmation)
   tests/                  pgTAP tests
 scripts/                  e2e-confirm.mjs (confirmations-on e2e runner), run-local-job.ts (local worker)
-trigger.config.ts         Trigger.dev worker config
+Dockerfile                one production image: website (node server.js) and worker (node worker.mjs)
+deploy/                   VPS files: compose.yaml, Caddyfile, env templates, setup and deploy scripts
+.github/workflows/        deploy.yml: test, build, push, migrate and deploy on every push to main
 src/
   proxy.ts                next-intl routing + Supabase session refresh
   i18n/                   routing, request config, navigation helpers
@@ -108,7 +111,7 @@ src/
                           admin, runs, jobs (dispatch to the worker)
   worker/                 background worker: core/ (run workflow, steps, plan,
                           context, digests), store/ (service-role database
-                          access), tasks/ (Trigger.dev tasks), env.ts
+                          access), main.ts (the worker process), env.ts
 e2e/                      Playwright specs and helpers (confirm/: confirmations-on spec;
                           fixtures/: local site served for the website-reading spec)
 docs/superpowers/         design spec and implementation plans
@@ -121,7 +124,7 @@ docs/superpowers/         design spec and implementation plans
 3. Agency roles are exactly `owner`, `admin`, `strategist`, `viewer`; invitations can grant `admin`, `strategist` or `viewer` (never `owner`); only owners invite or manage admins; an agency always keeps at least one owner. Why: ownership can never be handed out by accident or lost.
 4. Invitations expire after 7 days, and accepting one requires a confirmed email equal to the invited email (case- and whitespace-insensitive). Why: a leaked link is useless to anyone else.
 5. RLS is enabled on every `public` table, `anon` has no table access, and tables changed by RPCs have no direct write policies. Why: the database enforces access even if app code has a bug.
-6. No service-role key in web app code. `SUPABASE_SERVICE_ROLE_KEY` may be read only in `src/worker/env.ts` and `scripts/`. It is set only in the Trigger.dev environment (and locally for scripts), never on Vercel. Code in `src/app`, `src/components` and `src/lib` may import from `src/worker` only with `import type` (enforced by `tests/unit/service-key-boundary.test.ts`). Other secrets stay server-only and only `NEXT_PUBLIC_*` values may reach the browser (BRD BR-04). Why: a leaked bundle must not grant database-wide power.
+6. No service-role key in web app code. `SUPABASE_SERVICE_ROLE_KEY` may be read only in `src/worker/env.ts` and `scripts/`. In production it exists only in `worker.env` on the VPS (the worker container), never in the website's environment or the image. Code in `src/app`, `src/components` and `src/lib` may import from `src/worker` only with `import type` (enforced by `tests/unit/service-key-boundary.test.ts`). Other secrets stay server-only and only `NEXT_PUBLIC_*` values may reach the browser (BRD BR-04). Why: a leaked bundle must not grant database-wide power.
 7. Platform admins get no access to agency client data; support access (`support_grants`) is read-only, time-limited (7 days at most) and revocable, with the table and RLS hook shipped now and the UI in milestone 7. Why: agency client data is confidential, even from us.
 8. Every user-visible string goes through next-intl, and `messages/en.json` and `messages/ar.json` have identical key sets. Why: no untranslated or missing text in either language.
 9. Styling uses logical direction utilities only (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`, `text-start`, `text-end`, `rounded-s`, `rounded-e`, `border-s`, `border-e`), never `ml-`, `mr-`, `pl-`, `pr-`, `left-`, `right-`, `text-left`, `text-right`, `rounded-l`, `rounded-r`, `border-l`, `border-r`. Why: physical classes break the RTL layout.
@@ -129,21 +132,15 @@ docs/superpowers/         design spec and implementation plans
 11. Node 22 or newer and npm. Why: the toolchain and CI target a single runtime.
 12. Every client fact carries a source label; `from_document`, `from_data_file` and `from_website` need a reference to an item of the same client, and deleting that item marks the fact `outdated`. Why: a report must never cite a source that does not exist.
 13. Personal-data columns in data files are masked before anything derived from the file is stored; only the private original keeps raw values. Why: CRM exports hold personal data the deliverables do not need.
-14. Server-side fetches of user-entered URLs go through `src/lib/website/guard.ts`; `WEBSITE_FETCH_ALLOW_HOSTS` is for e2e only and is ignored **only** when `VERCEL` is set, so it must never be set on any production host (self-hosted production included). Why: a URL field must not reach internal services.
-15. Model calls go only through `src/lib/ai/`; `OPENROUTER_API_KEY` is server-only and read only in `src/lib/ai/env.ts`; `AI_FAKE_TRANSPORT` is for e2e only and is ignored when `VERCEL` is set. Why: one audited path for AI cost and keys.
+14. Server-side fetches of user-entered URLs go through `src/lib/website/guard.ts`; `WEBSITE_FETCH_ALLOW_HOSTS` is for e2e only and is ignored when `VERCEL` or `GROWPIN_PRODUCTION` is set (the production image sets `GROWPIN_PRODUCTION=1`); never set it on a production host. Why: a URL field must not reach internal services.
+15. Model calls go only through `src/lib/ai/`; `OPENROUTER_API_KEY` is server-only and read only in `src/lib/ai/env.ts`; `AI_FAKE_TRANSPORT` is for e2e only and is ignored when `VERCEL` or `GROWPIN_PRODUCTION` is set. Why: one audited path for AI cost and keys.
 16. Agents, prompt versions and AI call records are readable and writable only by platform admins (admin-only RPCs). Why: prompts are GrowPin's product and never reach agency browsers.
-17. Background work goes through `src/lib/jobs/dispatch.ts` to Trigger.dev tasks in `src/worker/tasks`. `JOBS_DISPATCH=off` is for e2e only and is ignored when `VERCEL` is set. The local runner refuses non-local databases. Why: runs survive a closed tab, and tests never reach production.
+17. Background work goes through the database queue (leased `runs` and `digests`, `worker_*` RPCs) to the worker process (`src/worker/main.ts`). User actions only write rows; nothing calls the worker directly. The local runner refuses non-local databases. Why: runs survive a closed tab and a crashed worker, and tests never reach production.
 
 ## Hosted setup (owner steps)
 
-- AI agents (M3a): set `OPENROUTER_API_KEY` on Vercel (use a key with a spending limit), then make yourself a platform admin in the Supabase SQL editor: `insert into platform_admins (user_id) select id from auth.users where email = '<your email>';`. The admin panel is at `/en/admin`.
-- Background worker (M3b: deliverable runs and AI file summaries):
-  1. Create a Trigger.dev project in an EU region, and put its project ref into `TRIGGER_PROJECT_REF` (in `.env.local`, for deploys).
-  2. In Trigger.dev **Prod**, set the environment variables `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `OPENROUTER_API_KEY`. The service-role key goes here and nowhere else (rule 6).
-  3. On Vercel, set `TRIGGER_SECRET_KEY` (the Prod secret key from Trigger.dev) and redeploy.
-  4. Deploy the worker with `npx trigger.dev@latest deploy --env prod`.
-  5. Push the migration with `npx supabase db push`.
-  Without `TRIGGER_SECRET_KEY`, starting a run shows "Background runs are not available right now" (the run is cancelled at once), and file summaries stay "pending" until an editor retries them after 15 minutes; nothing else breaks.
+- AI agents (M3a): set `OPENROUTER_API_KEY` in `web.env` and `worker.env` on the VPS (use a key with a spending limit), then make yourself a platform admin in the Supabase SQL editor: `insert into platform_admins (user_id) select id from auth.users where email = '<your email>';`. The admin panel is at `/en/admin`.
+- Production runs on a VPS; see "Production on a VPS" below. Supabase stays hosted.
 
 1. **Supabase project.** Create a project in an EU region (`eu-central-1`).
 2. **Push the schema.**
@@ -160,7 +157,6 @@ docs/superpowers/         design spec and implementation plans
      - `<site>/auth/confirm`
      - `<site>/auth/callback`
      - `<site>/**` (sign-up passes `<site>/auth/callback?next=…` as the redirect, and the query must be allowed)
-     - your Vercel preview domains, for example `https://*-<team>.vercel.app/**`
 4. **SMTP** (Authentication → Emails → SMTP Settings). The built-in sender only delivers to your project's team members and is heavily rate-limited, so real users never get their confirmation email without custom SMTP. With Resend:
    - Host `smtp.resend.com`, port `465` (or `587`), username `resend`, password = a Resend API key.
    - Sender address on your verified Resend domain (for example `GrowPin <no-reply@your-domain>`).
@@ -172,12 +168,38 @@ docs/superpowers/         design spec and implementation plans
    How it fits together: sign-up sends `emailRedirectTo = <site>/auth/callback?next=<path>`, where `<path>` is the page the user signed up from (for example `/ar/invite/<token>`) or `/<locale>/app`. Supabase puts that URL in `{{ .RedirectTo }}` and URL-encodes it into the link. `/auth/confirm` verifies `token_hash` with `verifyOtp`, which needs no cookie from the sign-up browser, so the link works on any device. It then unwraps `next` and redirects there. On failure it sends the user to `/<locale>/sign-in?error=confirm_failed`.
    If the default template is left in place, confirmation only works in the browser that signed up (PKCE). Opened elsewhere, it ends on the sign-in page with an error.
    Previews: `{{ .SiteURL }}` is the production URL, so a sign-up on a preview deployment confirms on production and lands on the production app home.
-6. **Google sign-in (optional).** Configure the Google provider in Supabase Auth, then set `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true`.
-7. **Invitation email (optional).** Create a Resend domain, then set `RESEND_API_KEY` and `EMAIL_FROM`. Without them invitations still work through the copyable link.
-8. **Vercel.** Create a Vercel project with the same env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (from the hosted project's API settings), `NEXT_PUBLIC_SITE_URL` (the production URL, required: the build fails without it), plus the optional ones above. Never add a service-role key.
+6. **Google sign-in (optional).** Configure the Google provider in Supabase Auth, then set the GitHub secret `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true` (it is built into the image).
+7. **Invitation email (optional).** Create a Resend domain, then set `RESEND_API_KEY` and `EMAIL_FROM` in `web.env` on the VPS. Without them invitations still work through the copyable link.
+8. **The VPS.** Follow "Production on a VPS" below.
 9. **Post-deploy smoke test** (after every auth or email change):
    1. As an owner, create an agency, switch to العربية and invite a fresh email address you control.
    2. Open the invite link in a private window and choose "Sign up". Expect the "check your email" message that shows the address.
    3. Open the confirmation email on **another device** (for example your phone) and tap the link. Expect to land on the Arabic invite page, signed in.
    4. Accept. Expect to land in the agency, in Arabic (`dir="rtl"`).
    5. Tap the same confirmation link again. Expect the Arabic sign-in page with the "could not confirm your email" message.
+
+## Production on a VPS
+
+One VPS runs three containers from `deploy/compose.yaml`: the website, the background worker and Caddy (HTTPS). Every push to `main` runs `.github/workflows/deploy.yml`: tests, then one Docker image pushed to `ghcr.io/<owner>/growpin`, then migrations (once their secrets exist), then the deploy over SSH. Steps whose secrets are missing are skipped with a notice.
+
+Size: 2 vCPU, 4 GB RAM, 40 GB SSD, Ubuntu 24.04, in the EU near the Supabase project.
+
+1. **Server and domain.** Create the VPS and point your domain's A (and AAAA) record at it.
+2. **Set it up once.** Copy `deploy/setup-vps.sh` to the server and run `sudo bash setup-vps.sh`. It installs Docker, creates the `deploy` user and `/opt/growpin`, and opens only SSH, HTTP and HTTPS.
+3. **A deploy key for the pipeline.** On your computer: `ssh-keygen -t ed25519 -f growpin_deploy -N ""`. Append `growpin_deploy.pub` to `/home/deploy/.ssh/authorized_keys` on the server. Keep the private key for step 6.
+4. **Env files**, as the `deploy` user in `/opt/growpin` (all `chmod 600`):
+   - `.env`: `SITE_DOMAIN=<your domain>` and `GHCR_OWNER=<github owner, lowercase>` (the deploy writes `IMAGE_TAG`).
+   - `web.env` from `deploy/web.env.example`. It never holds the service-role key.
+   - `worker.env` from `deploy/worker.env.example`: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `OPENROUTER_API_KEY`. The only place for the service-role key (rule 6).
+5. **Image access.** Create a GitHub token (classic) with only `read:packages`, then on the server as `deploy`: `docker login ghcr.io -u <github user>` and paste the token.
+6. **GitHub secrets** (repository settings, Secrets and variables, Actions):
+   - Build: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL` (`https://<your domain>`), optional `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED`.
+   - Deploy: `VPS_HOST`, `VPS_USER` (`deploy`), `VPS_SSH_KEY` (the private key from step 3), and `VPS_KNOWN_HOSTS` (the output of `ssh-keyscan <host>`, so the pipeline verifies the server).
+   - Migrations (optional; otherwise push them by hand): `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_REF`.
+7. **Supabase Auth URLs.** Set the Site URL to `https://<your domain>` and the redirect URLs in step 3 of the hosted setup to the same domain.
+8. **Deploy.** Push to `main`, or run "Build and deploy" by hand in the Actions tab. The deploy also copies `compose.yaml`, `Caddyfile` and `deploy.sh` to the server. Caddy gets the certificate on the first request.
+9. **Smoke test.** Sign in, start a run on a test client and check it finishes; upload a document and check its AI summary turns ready. `docker compose logs -f worker` on the server shows the worker.
+10. **Roll back.** Run "Build and deploy" by hand with `image_tag` set to an earlier commit SHA (the last 5 images are kept). Migrations are not rolled back.
+11. **Retire Vercel.** Once the VPS serves the domain, disconnect or delete the Vercel project so it stops deploying.
+
+Operating notes are in `deploy/README.md`.
