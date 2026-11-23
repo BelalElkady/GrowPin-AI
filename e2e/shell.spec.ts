@@ -20,7 +20,7 @@ test("create agency, home counts, coming soon, switcher, RTL sidebar", async ({
   await expect(page.getByTestId("count-members")).toHaveText("1");
 
   // Coming soon
-  await page.getByTestId("nav-runs").click();
+  await page.getByTestId("nav-deliverables").click();
   await expect(page.getByTestId("coming-soon")).toBeVisible();
 
   // Sidebar side: left in en, right in ar
@@ -75,6 +75,6 @@ test("mobile: sidebar opens in a sheet", async ({ page }) => {
   await createAgency(page, { name: "Mobile Agency" });
   await expect(page.getByTestId("sidebar")).toBeHidden();
   await page.getByTestId("mobile-menu").click();
-  await page.getByRole("dialog").getByTestId("nav-runs").click();
+  await page.getByRole("dialog").getByTestId("nav-deliverables").click();
   await expect(page.getByTestId("coming-soon")).toBeVisible();
 });

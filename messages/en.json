@@ -50,7 +50,7 @@
     "deliverables": "Deliverables",
     "runs": "Runs",
     "brandKit": "Brand kit",
-    "billing": "Billing"
+    "billing": "Plan and usage"
   },
   "home": {
     "tagline": "One calm workspace for your agency, your team and your clients.",
@@ -196,7 +196,11 @@
     "invalid_credentials": "The email or password is incorrect.",
     "email_taken": "An account with this email already exists.",
     "weak_password": "Please choose a password with at least 8 characters.",
-    "rate_limited": "Please wait a moment and try again."
+    "rate_limited": "Please wait a moment and try again.",
+    "limit_runs": "Your plan has no runs left in this period. Contact us to change your plan.",
+    "trial_ended": "Your free trial has ended, so new runs are paused. Contact us to continue with a plan.",
+    "limit_clients": "Your plan has reached its client limit. Contact us to change your plan.",
+    "limit_seats": "Your plan has reached its team seat limit (members and pending invitations). Contact us to change your plan."
   },
   "soon": {
     "title": "Coming soon",
@@ -610,5 +614,19 @@
       "result": "Result",
       "data": "Structured data"
     }
+  },
+  "plans": {
+    "title": "Plan and usage",
+    "unavailable": "We could not load your plan right now.",
+    "currentPlan": "Current plan",
+    "trialUntil": "Free trial until {date}.",
+    "trialEnded": "Your free trial ended on {date}.",
+    "period": "Current period: {start} to {end}.",
+    "runsMonth": "Runs this month",
+    "runsTrial": "Runs in your trial",
+    "clients": "Clients",
+    "seats": "Team seats (members and pending invitations)",
+    "concurrent": "Up to {count, plural, one {# run} other {# runs}} can work at the same time.",
+    "contact": "To change your plan, contact us. Online payment is coming later."
   }
 }

@@ -15,6 +15,10 @@ export type ErrorCode =
   | "invalid_credentials"
   | "email_taken"
   | "weak_password"
+  | "limit_runs"
+  | "trial_ended"
+  | "limit_clients"
+  | "limit_seats"
   | "unknown";
 
 export type ActionResult<T = void> =
@@ -34,6 +38,10 @@ const GP_CODES = new Set<string>([
   "file_too_large",
   "unsupported_type",
   "parse_failed",
+  "limit_runs",
+  "trial_ended",
+  "limit_clients",
+  "limit_seats",
 ]);
 
 const AUTH_CODES: Record<string, ErrorCode> = {
