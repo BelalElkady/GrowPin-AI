@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { z } from "zod";
 import { isUuid } from "@/lib/agency/queries";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -60,11 +61,13 @@ const sharedReport = z.object({
 export type SharedReport = z.infer<typeof sharedReport>;
 
 // The public read: works without a session. Unknown, revoked and expired links all give null.
-export async function getSharedReport(token: string): Promise<SharedReport | null> {
+// Cached per request: the page and its metadata both ask, and every successful read counts as an
+// open, so a single visit must be one read.
+export const getSharedReport = cache(async function getSharedReport(token: string): Promise<SharedReport | null> {
   if (!TOKEN_PATTERN.test(token)) return null;
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.rpc("get_shared_report", { _token: token });
   if (error || !data) return null;
   const parsed = sharedReport.safeParse(data);
   return parsed.success ? parsed.data : null;
-}
+});

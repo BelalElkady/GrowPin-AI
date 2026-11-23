@@ -749,6 +749,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"worker_heartbeats": {
+                  Row: {
+                    "name": string,"seen_at": string,"started_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "name": string,"seen_at"?: string,"started_at"?: string
+                  }
+                  Update: {
+                    "name"?: string,"seen_at"?: string,"started_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 }
           }
           Views: {
@@ -795,6 +809,9 @@ isOneToOne: false
                            },
 "admin_update_deliverable_type":
 { Args: { "_active": boolean,"_core_agents": (string)[],"_key": string }; Returns: undefined
+                           },
+"admin_worker_status":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "agency_entitlements":
 { Args: { "_agency": string }; Returns: {
@@ -969,6 +986,9 @@ isOneToOne: false
                            },
 "worker_finish_step":
 { Args: { "_agent": string,"_cost": number,"_data": Json,"_error": string,"_latency": number,"_model": string,"_narrative": string,"_outcome": string,"_status": Database["public"]['Enums']["step_status"],"_step": string,"_tokens_in": number,"_tokens_out": number,"_version": number }; Returns: undefined
+                           },
+"worker_heartbeat":
+{ Args: { "_name": string,"_started_at": string }; Returns: undefined
                            },
 "worker_housekeeping":
 { Args: Record<PropertyKey, never>; Returns: Json

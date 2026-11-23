@@ -1,5 +1,8 @@
 # Caddy gets and renews the HTTPS certificate for SITE_DOMAIN automatically.
 {$SITE_DOMAIN} {
 	encode zstd gzip
+	# Browsers must use HTTPS for this site from now on (the page headers come from the app).
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	header -Server
 	reverse_proxy web:3000
 }

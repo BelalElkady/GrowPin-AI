@@ -1,7 +1,8 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { StatsView } from "@/components/admin/stats-view";
 import { MarginView } from "@/components/admin/margin-view";
-import { getMarginReport, getRunStats } from "@/lib/admin/queries";
+import { WorkerStatusView } from "@/components/admin/worker-status";
+import { getMarginReport, getRunStats, getWorkerStatus } from "@/lib/admin/queries";
 import { statsDays } from "@/lib/admin/validate";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
 
@@ -14,13 +15,19 @@ export default async function AdminMonitoring({
 }) {
   setRequestLocale(resolveLocale((await params).locale));
   const days = statsDays((await searchParams).days);
-  const [t, stats, margin] = await Promise.all([getTranslations("admin.monitoring"), getRunStats(days), getMarginReport(days)]);
+  const [t, stats, margin, worker] = await Promise.all([
+    getTranslations("admin.monitoring"),
+    getRunStats(days),
+    getMarginReport(days),
+    getWorkerStatus(),
+  ]);
   return (
     <div className="flex flex-col gap-4">
       <div>
         <h1 className="text-2xl font-bold">{t("title")}</h1>
         <p className="text-sm text-muted-foreground">{t("intro")}</p>
       </div>
+      {worker && <WorkerStatusView status={worker} />}
       {stats ? <StatsView stats={stats} days={days} /> : <p className="text-sm text-muted-foreground">{t("unavailable")}</p>}
       {margin && <MarginView report={margin} />}
     </div>

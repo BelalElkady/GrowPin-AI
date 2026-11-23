@@ -89,7 +89,8 @@ test("sharing needs a brand kit; a shared page shows the client view and can be 
 
   // The agency sees the open, then revokes.
   await owner.goto(share);
-  await expect(owner.getByTestId("share-link-opened")).toContainText("Opened");
+  // One visit is one open, not one per page and metadata read.
+  await expect(owner.getByTestId("share-link-opened")).toContainText("Opened 1 time");
   await owner.getByTestId("share-link-row").first().getByRole("button").click();
   await expect(owner.getByTestId("share-link-row").first()).toHaveAttribute("data-status", "revoked");
   await visitor.goto(url);

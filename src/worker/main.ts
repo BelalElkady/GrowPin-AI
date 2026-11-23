@@ -12,6 +12,7 @@ import {
   RETRY_DELAY_SECONDS,
 } from "./core/limits";
 import { createQueueWorker } from "./core/queue-worker";
+import { createHeartbeat, HEARTBEAT_EVERY_MS } from "./heartbeat";
 import { readMailEnv, readPdfEnv, readWorkerEnv } from "./env";
 import { createResendMailer } from "./mail/resend";
 import { createChromiumRenderer } from "./pdf/chromium";
@@ -51,6 +52,10 @@ const worker = createQueueWorker(
 
 const tick = () => worker.tick().catch((e) => log(`poll failed: ${message(e)}`));
 const housekeeping = () => worker.housekeeping().catch((e) => log(`housekeeping failed: ${message(e)}`));
+const beat = createHeartbeat(env, process.env.HOSTNAME || "worker", new Date());
+const heartbeat = () => beat().catch((e) => log(`heartbeat failed: ${message(e)}`));
+const alive = setInterval(heartbeat, HEARTBEAT_EVERY_MS);
+void heartbeat();
 const poll = setInterval(tick, POLL_MS);
 const house = setInterval(housekeeping, HOUSEKEEPING_EVERY_MS);
 void housekeeping();
@@ -62,6 +67,7 @@ let stopping = false;
 async function shutdown(signal: string) {
   if (stopping) return;
   stopping = true;
+  clearInterval(alive);
   clearInterval(poll);
   clearInterval(house);
   log(`${signal}: finishing in-flight work`);

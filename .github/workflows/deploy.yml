@@ -202,7 +202,7 @@ jobs:
         name: Copy the stack files
         run: |
           # shellcheck disable=SC2086
-          scp $SSH_OPTS deploy/compose.yaml deploy/Caddyfile deploy/deploy.sh "$VPS_USER@$VPS_HOST:/opt/growpin/"
+          scp $SSH_OPTS deploy/compose.yaml deploy/Caddyfile deploy/deploy.sh deploy/backup.sh deploy/restore-drill.sh "$VPS_USER@$VPS_HOST:/opt/growpin/"
       - if: steps.guard.outputs.run == 'true'
         name: Deploy
         run: |

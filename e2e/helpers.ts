@@ -140,3 +140,8 @@ export function applySubscriptionForTest(o: {
     `now() - interval '20 days', now() + interval '${Math.trunc(o.periodEndDays)} days', false, ${grace})`;
   execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-c", sql], { encoding: "utf8" });
 }
+
+// Test only: records a worker heartbeat on the LOCAL stack, as the real worker does every 30 s.
+export function heartbeatForTest(): void {
+  execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-c", "select public.worker_heartbeat('e2e-worker', now())"], { encoding: "utf8" });
+}

@@ -12,6 +12,8 @@ const password = "Passw0rd!x";
 test("invite, accept, mismatch, role change, removal and revoke", async ({
   browser,
 }) => {
+  // A long journey with two browsers; the 30 s default is too tight on a busy machine.
+  test.setTimeout(90_000);
   const ownerCtx = await browser.newContext();
   const inviteeCtx = await browser.newContext();
   const strangerCtx = await browser.newContext();

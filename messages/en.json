@@ -585,6 +585,21 @@
         "cost": "AI cost",
         "revenue": "Est. revenue",
         "margin": "Est. margin"
+      },
+      "worker": {
+        "title": "Background worker",
+        "health": {
+          "ok": "Running",
+          "slow": "Slow to report",
+          "down": "Not responding",
+          "unknown": "No heartbeat received yet"
+        },
+        "lastSeen": "last seen {time}",
+        "stuck": "Work has been waiting for more than 15 minutes while the worker is not reporting normally. Check the worker container on the server.",
+        "queuedRuns": "Runs waiting",
+        "runningRuns": "Runs running",
+        "pendingDigests": "AI summaries waiting",
+        "waitingPdfs": "PDFs waiting"
       }
     }
   },

@@ -103,3 +103,20 @@ export async function getMarginReport(days: 7 | 30 | 90): Promise<MarginReport |
   const { data, error } = await supabase.rpc("admin_margin_report", { _days: days });
   return error || !data ? null : (data as unknown as MarginReport);
 }
+
+export type WorkerStatus = {
+  last_seen: string | null;
+  seconds_since_seen: number | null;
+  started_at: string | null;
+  queued_runs: number;
+  running_runs: number;
+  oldest_queued_seconds: number | null;
+  pending_digests: number;
+  waiting_pdfs: number;
+};
+
+export async function getWorkerStatus(): Promise<WorkerStatus | null> {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.rpc("admin_worker_status");
+  return error || !data ? null : (data as unknown as WorkerStatus);
+}
