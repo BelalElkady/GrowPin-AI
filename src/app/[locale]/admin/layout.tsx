@@ -40,6 +40,9 @@ export default async function AdminLayout({
             <Link href="/admin/agencies" data-testid="admin-nav-agencies" className="underline-offset-4 hover:underline">
               {t("nav.agencies")}
             </Link>
+            <Link href="/admin/support" data-testid="admin-nav-support" className="underline-offset-4 hover:underline">
+              {t("nav.support")}
+            </Link>
             <Link href="/admin/monitoring" data-testid="admin-nav-monitoring" className="underline-offset-4 hover:underline">
               {t("nav.monitoring")}
             </Link>

@@ -1,6 +1,7 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { ThemeSync } from "@/components/theme-sync";
 import { AppShell } from "@/components/app-shell/sidebar";
+import { SupportBanner } from "@/components/support/support-banner";
 import { Link } from "@/i18n/navigation";
 import { isPlatformAdmin } from "@/lib/admin/queries";
 import { getMembership, getMyAgencies } from "@/lib/agency/queries";
@@ -44,6 +45,7 @@ export default async function AgencyLayout({
   // Remember the agency for the next visit. Failures are ignored so this
   // never blocks rendering.
   try {
+    if (!membership.support)
     await supabase
       .from("user_preferences")
       .update({ last_agency_id: membership.agency.id })
@@ -84,6 +86,7 @@ export default async function AgencyLayout({
       }}
     >
       <ThemeSync preferred={theme} />
+      {membership.support && <SupportBanner support={membership.support} agencyName={membership.agency.name} />}
       {children}
     </AppShell>
   );

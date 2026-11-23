@@ -10,6 +10,7 @@ import { WebsitePanel } from "@/components/knowledge/website-panel";
 import { Panel } from "@/components/clients/panel";
 import { RunStatusBadge } from "@/components/runs/run-status-badge";
 import { StartRunDialog } from "@/components/runs/start-run-dialog";
+import { SupportPanel } from "@/components/support/support-panel";
 import { Link } from "@/i18n/navigation";
 import { WebsiteLink } from "@/components/clients/website-link";
 import { canWrite, isManager } from "@/lib/agency/permissions";
@@ -20,6 +21,7 @@ import { getClient } from "@/lib/clients/queries";
 import { computeGaps } from "@/lib/knowledge/gaps";
 import { getClientKnowledge } from "@/lib/knowledge/queries";
 import { listClientRuns, listDeliverableTypes } from "@/lib/runs/queries";
+import { listSupportGrants } from "@/lib/support/queries";
 
 // A website read can take up to about 30 s; the platform default would cut the action short.
 export const maxDuration = 60;
@@ -65,6 +67,7 @@ export default async function ClientPage({
     );
 
   const manager = isManager(membership.role);
+  const supportGrants = membership.role === "owner" ? await listSupportGrants(clientId) : null;
   let team: { userId: string; fullName: string; email: string }[] = [];
   if (manager) {
     const { data } = await supabase.rpc("agency_team", { _agency: agencyId });
@@ -198,6 +201,7 @@ export default async function ClientPage({
           canEdit={canWrite(membership.role)}
         />
       </section>
+      {supportGrants && <SupportPanel clientId={client.id} grants={supportGrants} />}
     </div>
   );
 }

@@ -679,14 +679,14 @@ isOneToOne: false
                   ]
                 },"support_grants": {
                   Row: {
-                    "agency_id": string,"client_id": string,"created_at": string,"expires_at": string,"granted_by": string,"grantee_id": string,"id": string,"revoked_at": string | null
+                    "agency_id": string,"client_id": string,"created_at": string,"expires_at": string,"granted_by": string,"grantee_id": string | null,"id": string,"revoked_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "agency_id": string,"client_id": string,"created_at"?: string,"expires_at": string,"granted_by": string,"grantee_id": string,"id"?: string,"revoked_at"?: string | null
+                    "agency_id": string,"client_id": string,"created_at"?: string,"expires_at": string,"granted_by": string,"grantee_id"?: string | null,"id"?: string,"revoked_at"?: string | null
                   }
                   Update: {
-                    "agency_id"?: string,"client_id"?: string,"created_at"?: string,"expires_at"?: string,"granted_by"?: string,"grantee_id"?: string,"id"?: string,"revoked_at"?: string | null
+                    "agency_id"?: string,"client_id"?: string,"created_at"?: string,"expires_at"?: string,"granted_by"?: string,"grantee_id"?: string | null,"id"?: string,"revoked_at"?: string | null
                   }
                   Relationships: [
                     {
@@ -781,6 +781,11 @@ isOneToOne: false
 "admin_list_agencies":
 { Args: Record<PropertyKey, never>; Returns: {
               "agency_id": string,"clients_used": number,"created_at": string,"grant_id": string,"name": string,"plan_key": string,"runs_limit": number,"runs_used": number,"seats_used": number,"source": string
+            }[]
+                           },
+"admin_list_support_grants":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "agency_id": string,"agency_name": string,"client_id": string,"client_name": string,"expires_at": string,"grant_id": string
             }[]
                            },
 "admin_margin_report":
@@ -883,6 +888,9 @@ isOneToOne: false
 "get_shared_report":
 { Args: { "_token": string }; Returns: Json
                            },
+"grant_support_access":
+{ Args: { "_client": string,"_hours": number }; Returns: string
+                           },
 "invitation_preview":
 { Args: { "_token": string }; Returns: {
               "agency_name": string,"role": string,"status": string
@@ -904,6 +912,9 @@ isOneToOne: false
                            },
 "mark_notifications_read":
 { Args: { "_ids": (string)[] }; Returns: undefined
+                           },
+"record_support_view":
+{ Args: { "_agency": string }; Returns: undefined
                            },
 "record_website_snapshot":
 { Args: { "_client": string,"_error": string,"_pages": Json,"_status": string,"_text": string,"_url": string }; Returns: string
@@ -932,6 +943,9 @@ isOneToOne: false
 "revoke_share_link":
 { Args: { "_id": string }; Returns: undefined
                            },
+"revoke_support_access":
+{ Args: { "_grant": string }; Returns: undefined
+                           },
 "save_brand_kit":
 { Args: { "_accent": string,"_agency": string,"_contact": string,"_display_name": string,"_footer": string,"_logo_dark": string,"_logo_light": string,"_primary": string }; Returns: undefined
                            },
@@ -946,6 +960,11 @@ isOneToOne: false
                            },
 "start_run":
 { Args: { "_brief": string,"_client": string,"_language": string,"_requested": (string)[],"_type": string }; Returns: string
+                           },
+"support_agency_access":
+{ Args: { "_agency": string }; Returns: {
+              "agency_country": string,"agency_name": string,"client_id": string,"client_name": string,"expires_at": string,"grant_id": string
+            }[]
                            },
 "update_agency":
 { Args: { "_agency": string,"_country": string,"_name": string }; Returns: undefined

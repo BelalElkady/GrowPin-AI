@@ -6,6 +6,8 @@ const password = "Passw0rd!x";
 test("create agency, home counts, coming soon, switcher, RTL sidebar", async ({
   page,
 }) => {
+  // Several pages and a language switch; the 30 s default is tight on a busy machine.
+  test.setTimeout(90_000);
   await signUp(page, {
     name: "Shell User",
     email: uniqueEmail("shell"),

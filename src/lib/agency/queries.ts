@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { AgencyRole } from "./permissions";
 
@@ -31,11 +32,17 @@ export async function getMyAgencies(): Promise<
   return out;
 }
 
-// Returns null (never throws) for non-members, unknown ids and malformed ids.
-export async function getMembership(agencyId: string): Promise<{
+export type SupportContext = { grantId: string; clientId: string; clientName: string; expiresAt: string };
+export type Membership = {
   agency: { id: string; name: string; country: string | null };
   role: AgencyRole;
-} | null> {
+  /** Set when the person is not a member but holds an owner-given support grant (read-only). */
+  support: SupportContext | null;
+};
+
+// Returns null (never throws) for non-members without a grant, unknown ids and malformed ids.
+// Cached per request, so a support person's page view is recorded once however many components ask.
+export const getMembership = cache(async function getMembership(agencyId: string): Promise<Membership | null> {
   if (!isUuid(agencyId)) return null;
   const supabase = await createSupabaseServerClient();
   const { data: auth } = await supabase.auth.getUser();
@@ -46,14 +53,23 @@ export async function getMembership(agencyId: string): Promise<{
     .eq("agency_id", agencyId)
     .eq("user_id", auth.user.id)
     .maybeSingle();
-  if (!data || !ROLES.includes(data.role)) return null;
-  const a = one(data.agencies as Embedded | Embedded[] | null);
-  if (!a) return null;
+  if (data && ROLES.includes(data.role)) {
+    const a = one(data.agencies as Embedded | Embedded[] | null);
+    if (!a) return null;
+    return { agency: { id: a.id, name: a.name, country: a.country }, role: data.role as AgencyRole, support: null };
+  }
+  // Not a member: an owner may have given support access to one client for a limited time. It reads
+  // like a viewer, and each page opened this way is written to the agency's audit log.
+  const { data: grant } = await supabase.rpc("support_agency_access", { _agency: agencyId });
+  const g = grant?.[0];
+  if (!g) return null;
+  await supabase.rpc("record_support_view", { _agency: agencyId });
   return {
-    agency: { id: a.id, name: a.name, country: a.country },
-    role: data.role as AgencyRole,
+    agency: { id: agencyId, name: g.agency_name, country: g.agency_country },
+    role: "viewer",
+    support: { grantId: g.grant_id, clientId: g.client_id, clientName: g.client_name, expiresAt: g.expires_at },
   };
-}
+});
 
 export async function getAgencyCounts(
   agencyId: string,

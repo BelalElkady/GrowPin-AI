@@ -509,7 +509,8 @@
       "deliverables": "Deliverables",
       "plans": "Plans",
       "agencies": "Agencies",
-      "monitoring": "Monitoring"
+      "monitoring": "Monitoring",
+      "support": "Support"
     },
     "deliverables": {
       "title": "Deliverable types",
@@ -601,6 +602,13 @@
         "pendingDigests": "AI summaries waiting",
         "waitingPdfs": "PDFs waiting"
       }
+    },
+    "support": {
+      "title": "Support access",
+      "intro": "Clients whose owners have allowed support to look in right now. Opening one is read only and is logged for the agency.",
+      "none": "Nothing is open to support right now.",
+      "until": "until {date}",
+      "open": "Open"
     }
   },
   "reports": {
@@ -927,6 +935,31 @@
         "ready": "Ready",
         "failed": "Failed"
       }
+    }
+  },
+  "support": {
+    "banner": {
+      "text": "Support view of {client} at {agency}. Read only, every page you open is logged for the agency. Access ends {until}."
+    },
+    "panel": {
+      "title": "Support access",
+      "intro": "Let GrowPin support look at this client when you ask for help. They can only read, only this client, and only until the time you choose. Every page they open is logged here, and you can switch it off at any time.",
+      "duration": "For how long",
+      "hours": {
+        "24": "24 hours",
+        "72": "72 hours",
+        "168": "7 days"
+      },
+      "grant": "Allow support access",
+      "status": {
+        "active": "Active",
+        "revoked": "Revoked",
+        "expired": "Expired"
+      },
+      "until": "until {date}",
+      "noViews": "Not opened yet",
+      "views": "Opened {count, plural, one {# time} other {# times}}, last {date}",
+      "revoke": "Revoke"
     }
   }
 }

@@ -38,8 +38,7 @@ independent test the spec asks for before public launch is still to be booked (s
    (README, "Backups, monitoring and security").
 5. **Legal pages** (terms, privacy policy, data processing terms) need your lawyer; they are not
    written by the builder because they bind the company.
-6. **Support access** (time-limited, agency-granted, audited, per spec 8) is designed in the database
-   (`support_grants`, README rule 7) but has no screen yet.
+6. ~~Support access~~ is built (M7b): owner-granted, one client, 24 hours to 7 days, read only, every view audited, revocable.
 
 ## Known limits, accepted for now
 
