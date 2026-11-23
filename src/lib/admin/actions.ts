@@ -11,7 +11,7 @@ import { jsonSchemaFor } from "@/lib/ai/schemas";
 import { parseStructured } from "@/lib/ai/structured";
 import { type ActionResult, toErrorCode } from "@/lib/errors";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { agentSettingsSchema, promptSchema } from "./validate";
+import { agentSettingsSchema, grantSchema, planSchema, promptSchema } from "./validate";
 
 const KEY = /^[a-z][a-z0-9_]{0,39}$/;
 
@@ -202,5 +202,56 @@ export async function updateDeliverableTypeAction(
   });
   if (error) return { ok: false, error: toErrorCode(error) };
   revalidatePath(`/${locale}/admin/deliverables`);
+  return { ok: true, data: undefined };
+}
+
+export async function savePlanAction(rawLocale: Locale, input: unknown): Promise<ActionResult> {
+  const locale = resolveLocale(rawLocale);
+  const parsed = planSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid_input" };
+  const supabase = await session();
+  if (!supabase) return { ok: false, error: "not_authenticated" };
+  const p = parsed.data;
+  const { error } = await supabase.rpc("admin_save_plan", {
+    _key: p.key,
+    _name_en: p.nameEn,
+    _name_ar: p.nameAr,
+    _runs: p.runs,
+    _clients: p.clients,
+    _seats: p.seats,
+    _concurrent: p.concurrent,
+    _active: p.active,
+  });
+  if (error) return { ok: false, error: toErrorCode(error) };
+  revalidatePath(`/${locale}/admin/plans`);
+  return { ok: true, data: undefined };
+}
+
+export async function grantPlanAction(rawLocale: Locale, input: unknown): Promise<ActionResult> {
+  const locale = resolveLocale(rawLocale);
+  const parsed = grantSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid_input" };
+  const supabase = await session();
+  if (!supabase) return { ok: false, error: "not_authenticated" };
+  const g = parsed.data;
+  const { error } = await supabase.rpc("admin_grant_plan", {
+    _agency: g.agencyId,
+    _plan: g.planKey,
+    _reason: g.reason,
+    _ends_at: g.endsAt as string,
+  });
+  if (error) return { ok: false, error: toErrorCode(error) };
+  revalidatePath(`/${locale}/admin/agencies`);
+  return { ok: true, data: undefined };
+}
+
+export async function revokeGrantAction(rawLocale: Locale, grantId: string): Promise<ActionResult> {
+  const locale = resolveLocale(rawLocale);
+  if (typeof grantId !== "string" || !/^[0-9a-f-]{36}$/.test(grantId)) return { ok: false, error: "invalid_input" };
+  const supabase = await session();
+  if (!supabase) return { ok: false, error: "not_authenticated" };
+  const { error } = await supabase.rpc("admin_revoke_grant", { _grant: grantId });
+  if (error) return { ok: false, error: toErrorCode(error) };
+  revalidatePath(`/${locale}/admin/agencies`);
   return { ok: true, data: undefined };
 }

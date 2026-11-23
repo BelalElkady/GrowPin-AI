@@ -502,7 +502,10 @@
     "nav": {
       "label": "Admin sections",
       "agents": "Agents",
-      "deliverables": "Deliverables"
+      "deliverables": "Deliverables",
+      "plans": "Plans",
+      "agencies": "Agencies",
+      "monitoring": "Monitoring"
     },
     "deliverables": {
       "title": "Deliverable types",
@@ -512,6 +515,59 @@
       "inactive": "inactive",
       "save": "Save",
       "saved": "Deliverable type saved."
+    },
+    "plans": {
+      "title": "Plans",
+      "intro": "Allowances for each plan. Changes apply to every agency on it straight away. Prices come later, with payments.",
+      "active": "Available to grant",
+      "nameEn": "Name (English)",
+      "nameAr": "Name (Arabic)",
+      "runsMonth": "Runs per month",
+      "runsTrial": "Runs in total (trial)",
+      "clients": "Clients",
+      "seats": "Team seats",
+      "concurrent": "Runs at once",
+      "save": "Save",
+      "saved": "Plan saved."
+    },
+    "agencies": {
+      "title": "Agencies",
+      "intro": "Every agency, its plan and its usage. Names and counts only.",
+      "empty": "No agencies yet.",
+      "agency": "Agency",
+      "plan": "Plan",
+      "runs": "Runs",
+      "clients": "Clients",
+      "seats": "Seats",
+      "source": {
+        "grant": "granted",
+        "trial": "trial",
+        "none": "trial ended"
+      },
+      "grant": "Grant a plan",
+      "grantTitle": "Grant a plan to {name}",
+      "grantDescription": "Gives the agency this plan without payment. A reason is required and kept in the audit log.",
+      "reason": "Reason",
+      "endsAt": "Ends on (optional)",
+      "grantSubmit": "Grant plan",
+      "granted": "Plan granted.",
+      "revoke": "Revoke grant",
+      "revoked": "Grant revoked."
+    },
+    "monitoring": {
+      "title": "Monitoring",
+      "intro": "How runs are going across the platform. Counts, statuses and costs only; never client data.",
+      "unavailable": "The statistics could not be loaded.",
+      "period": "Period",
+      "lastDays": "Last {count} days",
+      "runs": "Runs",
+      "failedRate": "Failed",
+      "cost": "Model cost",
+      "avgCost": "Average cost per run",
+      "byStatus": "Runs by status",
+      "byVerdict": "QA verdicts",
+      "byModel": "Cost by model",
+      "byAgency": "Cost by agency"
     }
   },
   "runs": {

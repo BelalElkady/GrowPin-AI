@@ -32,3 +32,59 @@ export async function getAgentDetail(
   if (!agent.data) return null;
   return { agent: agent.data, versions: versions.data ?? [] };
 }
+
+export type PlanRow = Tables<"plans">;
+export type AgencyAdminRow = {
+  agencyId: string;
+  name: string;
+  createdAt: string;
+  planKey: string;
+  source: string;
+  runsUsed: number;
+  runsLimit: number;
+  clientsUsed: number;
+  seatsUsed: number;
+  grantId: string | null;
+};
+
+export async function listPlans(): Promise<PlanRow[]> {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase.from("plans").select("*").order("sort_order");
+  return data ?? [];
+}
+
+// Metadata only: names, plan and usage counts. The database refuses anyone who is not a platform admin.
+export async function listAgenciesAdmin(): Promise<AgencyAdminRow[]> {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase.rpc("admin_list_agencies");
+  return (data ?? []).map((r) => ({
+    agencyId: r.agency_id,
+    name: r.name,
+    createdAt: r.created_at,
+    planKey: r.plan_key,
+    source: r.source,
+    runsUsed: r.runs_used,
+    runsLimit: r.runs_limit,
+    clientsUsed: r.clients_used,
+    seatsUsed: r.seats_used,
+    grantId: r.grant_id,
+  }));
+}
+
+export type RunStats = {
+  days: number;
+  runs_total: number;
+  runs_by_status: Record<string, number>;
+  qa_verdicts: Record<string, number>;
+  failed_rate: number;
+  cost_total: number;
+  avg_cost_per_run: number;
+  cost_by_model: { model: string; cost: number; calls: number }[];
+  cost_by_agency: { agency: string; cost: number; runs: number }[];
+};
+
+export async function getRunStats(days: 7 | 30 | 90): Promise<RunStats | null> {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.rpc("admin_run_stats", { _days: days });
+  return error || !data ? null : (data as unknown as RunStats);
+}
