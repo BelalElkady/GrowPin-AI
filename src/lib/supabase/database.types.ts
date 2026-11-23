@@ -555,8 +555,25 @@ isOneToOne: false
 "admin_activate_prompt":
 { Args: { "_key": string,"_version": number }; Returns: undefined
                            },
+"admin_grant_plan":
+{ Args: { "_agency": string,"_ends_at": string,"_plan": string,"_reason": string }; Returns: string
+                           },
+"admin_list_agencies":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "agency_id": string,"clients_used": number,"created_at": string,"grant_id": string,"name": string,"plan_key": string,"runs_limit": number,"runs_used": number,"seats_used": number,"source": string
+            }[]
+                           },
 "admin_record_test_call":
 { Args: { "_agent": string,"_cost": number,"_latency": number,"_model": string,"_outcome": string,"_tokens_in": number,"_tokens_out": number,"_version": number }; Returns: string
+                           },
+"admin_revoke_grant":
+{ Args: { "_grant": string }; Returns: undefined
+                           },
+"admin_run_stats":
+{ Args: { "_days": number }; Returns: Json
+                           },
+"admin_save_plan":
+{ Args: { "_active": boolean,"_clients": number,"_concurrent": number,"_key": string,"_name_ar": string,"_name_en": string,"_runs": number,"_seats": number }; Returns: undefined
                            },
 "admin_save_prompt":
 { Args: { "_activate": boolean,"_body": string,"_key": string,"_note": string }; Returns: number
