@@ -1,4 +1,5 @@
 import { digestSource } from "./digest";
+import { buildRunEmail, type Mailer } from "./notify-email";
 import { advanceRun } from "./run";
 import { executeStep } from "./step";
 import type { Deps } from "./types";
@@ -9,6 +10,8 @@ export type QueueWorkerOptions = {
   leaseSeconds: number;
   renewEveryMs: number;
   retryDelaySeconds: number;
+  /** Sends run emails when set; without it nothing is claimed. */
+  mailer?: Mailer;
   /** One line per event; never receives model output, prompts or secrets. */
   log?: (line: string) => void;
 };
@@ -118,6 +121,21 @@ export function createQueueWorker(base: Pick<Deps, "store" | "callModel">, o: Qu
     }
   }
 
+  async function sendEmails(mailer: Mailer) {
+    const jobs = await store.claimNotificationEmails(5);
+    for (const job of jobs) {
+      let ok = false;
+      try {
+        const m = buildRunEmail(job, mailer.siteUrl);
+        ok = await mailer.send({ to: job.toEmail, subject: m.subject, text: m.text, html: m.html });
+      } catch (e) {
+        log(`email ${job.id} failed: ${errorName(e)}`);
+      }
+      if (ok) await store.markNotificationEmailed(job.id);
+      else log(`email ${job.id} not sent; it will be retried`);
+    }
+  }
+
   return {
     /** Fills free slots with claimable runs and digests. */
     async tick() {
@@ -144,6 +162,10 @@ export function createQueueWorker(base: Pick<Deps, "store" | "callModel">, o: Qu
           const d = await store.claimDigest(o.leaseSeconds);
           if (!d) break;
           track(digestPass(d.digestId, d.attempt, d.token));
+        }
+        if (o.mailer && !stopping) {
+          const mailer = o.mailer;
+          track(sendEmails(mailer).catch((e) => log(`emails failed: ${errorName(e)}`)));
         }
       } finally {
         ticking = false;

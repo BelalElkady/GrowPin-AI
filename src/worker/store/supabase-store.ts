@@ -266,6 +266,28 @@ export function createSupabaseStore(env: WorkerEnv): RunStore {
       if (error) fail("releaseDigest", error);
     },
 
+    async claimNotificationEmails(limit) {
+      const { data, error } = await db.rpc("worker_claim_notification_emails", { _limit: limit });
+      if (error) fail("claimNotificationEmails", error);
+      return (data ?? []).map((r) => ({
+        id: r.id,
+        toEmail: r.to_email,
+        locale: r.locale === "ar" ? ("ar" as const) : ("en" as const),
+        kind: r.kind,
+        runId: r.run_id,
+        agencyId: r.agency_id,
+        clientName: r.client_name ?? "",
+        typeNameEn: r.type_name_en ?? "",
+        typeNameAr: r.type_name_ar ?? "",
+        runStatus: r.run_status ?? "",
+      }));
+    },
+
+    async markNotificationEmailed(id) {
+      const { error } = await db.rpc("worker_mark_notification_emailed", { _id: id });
+      if (error) fail("markNotificationEmailed", error);
+    },
+
     async recordDigest(digestId, r) {
       const { error } = await db.rpc("worker_record_digest", {
         _digest: digestId,

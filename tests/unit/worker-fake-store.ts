@@ -3,6 +3,7 @@
 import type { ModelRequest, ModelResult, callModel } from "@/lib/ai/openrouter";
 import type { AgentKind } from "@/lib/ai/schemas";
 import { RETRYABLE, type StepError } from "@/worker/core/limits";
+import type { EmailJob } from "@/worker/core/notify-email";
 import type {
   AgentConfig,
   ClientKnowledge,
@@ -90,6 +91,7 @@ export function createFakeStore(seed: {
   knowledge?: ClientKnowledge;
   agents?: Partial<Record<string, Partial<AgentConfig>>>;
   digests?: DigestSource[];
+  emails?: EmailJob[];
 } = {}) {
   const runs = new Map<string, RunRow>((seed.runs ?? [makeRun()]).map((r) => [r.id, { ...r }]));
   const steps = new Map<string, StepRow>();
@@ -107,6 +109,9 @@ export function createFakeStore(seed: {
   >((seed.digests ?? []).map((d) => [d.digestId, { status: "pending" as const, attempts: 0, leaseUntil: null, token: null }]));
   const renewals: string[] = [];
   const releases: string[] = [];
+  const emailState = new Map<string, { sent: boolean; attempts: number; lastMs: number | null }>(
+    (seed.emails ?? []).map((e) => [e.id, { sent: false, attempts: 0, lastMs: null }]),
+  );
   let tokens = 0;
 
   const agent = (key: string): AgentConfig | null => {
@@ -309,6 +314,22 @@ export function createFakeStore(seed: {
       q.leaseUntil = delaySeconds > 0 ? iso(nowMs + delaySeconds * 1000) : null;
       q.token = null;
     },
+    async claimNotificationEmails(limit) {
+      const out: EmailJob[] = [];
+      for (const e of seed.emails ?? []) {
+        const st = emailState.get(e.id)!;
+        if (out.length >= limit || st.sent || st.attempts >= 3) continue;
+        if (st.lastMs !== null && nowMs - st.lastMs < 60_000) continue;
+        st.attempts += 1;
+        st.lastMs = nowMs;
+        out.push(e);
+      }
+      return out;
+    },
+    async markNotificationEmailed(id) {
+      const st = emailState.get(id);
+      if (st) st.sent = true;
+    },
     async recordDigest(digestId, rec) {
       digests.set(digestId, rec);
       const q = queue.get(digestId);
@@ -336,7 +357,7 @@ export function createFakeStore(seed: {
     nowMs += ms;
   }
 
-  return { store, runs, steps, calls, digests, finishes, cancel, answer, advance, queue, renewals, releases };
+  return { store, runs, steps, calls, digests, finishes, cancel, answer, advance, queue, renewals, releases, emailState };
 }
 
 export type ModelReply = ModelResult | ((req: ModelRequest) => ModelResult);

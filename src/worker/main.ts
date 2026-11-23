@@ -12,7 +12,8 @@ import {
   RETRY_DELAY_SECONDS,
 } from "./core/limits";
 import { createQueueWorker } from "./core/queue-worker";
-import { readWorkerEnv } from "./env";
+import { readMailEnv, readWorkerEnv } from "./env";
+import { createResendMailer } from "./mail/resend";
 import { createSupabaseStore } from "./store/supabase-store";
 
 function positiveInt(v: string | undefined, fallback: number): number {
@@ -24,11 +25,13 @@ const log = (line: string) => console.log(`[worker] ${new Date().toISOString()} 
 const message = (e: unknown) => (e instanceof Error ? e.message : "error");
 
 const env = readWorkerEnv(process.env);
+const mail = readMailEnv(process.env);
 const worker = createQueueWorker(
   { store: createSupabaseStore(env), callModel },
   {
     runConcurrency: positiveInt(process.env.WORKER_RUN_CONCURRENCY, DEFAULT_RUN_CONCURRENCY),
     digestConcurrency: positiveInt(process.env.WORKER_DIGEST_CONCURRENCY, DEFAULT_DIGEST_CONCURRENCY),
+    mailer: mail ? createResendMailer(mail) : undefined,
     leaseSeconds: LEASE_SECONDS,
     renewEveryMs: RENEW_EVERY_MS,
     retryDelaySeconds: RETRY_DELAY_SECONDS,
@@ -42,7 +45,7 @@ const poll = setInterval(tick, POLL_MS);
 const house = setInterval(housekeeping, HOUSEKEEPING_EVERY_MS);
 void housekeeping();
 void tick();
-log("started");
+log(mail ? "started (run emails on)" : "started (run emails off: set RESEND_API_KEY, EMAIL_FROM and SITE_URL)");
 
 let stopping = false;
 async function shutdown(signal: string) {

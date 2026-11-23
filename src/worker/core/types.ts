@@ -3,6 +3,7 @@ import type { callModel } from "@/lib/ai/openrouter";
 import type { AgentKind } from "@/lib/ai/schemas";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import type { StepError } from "./limits";
+import type { EmailJob } from "./notify-email";
 
 export type RunRow = Database["public"]["Tables"]["runs"]["Row"];
 export type StepRow = Database["public"]["Tables"]["run_steps"]["Row"];
@@ -131,6 +132,9 @@ export interface RunStore {
   claimDigest(leaseSeconds: number): Promise<{ digestId: string; attempt: number; token: string } | null>;
   renewDigest(digestId: string, token: string, leaseSeconds: number): Promise<boolean>;
   releaseDigest(digestId: string, token: string, delaySeconds: number): Promise<void>;
+  /** Run emails waiting to be sent (each claim counts an attempt); false from the mailer leaves them for a retry. */
+  claimNotificationEmails(limit: number): Promise<EmailJob[]>;
+  markNotificationEmailed(id: string): Promise<void>;
 }
 
 export type PlanCheck = { specialists: string[]; core: string[]; requested: string[] };
