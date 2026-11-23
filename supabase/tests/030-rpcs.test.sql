@@ -30,6 +30,8 @@ grant all on tok to authenticated, anon;
 
 insert into agencies(id, name, created_by) select agency_a, 'A name', owner_a from fx;
 insert into agencies(id, name, created_by) select agency_b, 'B', owner_b from fx;
+-- These tests exercise the RPCs, not plan limits: both agencies are on the pilot plan.
+insert into agency_plan_grants(agency_id, plan_key, reason) select agency_a, 'pilot', 't' from fx union all select agency_b, 'pilot', 't' from fx;
 insert into agency_members(agency_id, user_id, role)
   select agency_a, owner_a, 'owner' from fx union all
   select agency_a, admin_a, 'admin' from fx union all

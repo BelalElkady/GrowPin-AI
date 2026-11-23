@@ -40,6 +40,9 @@ insert into clients(id, agency_id, name, created_by)
   select client_a, agency_a, 'CA', owner_a from fx union all
   select client_b, agency_b, 'CB', owner_b from fx union all
   select client_c, agency_c, 'CC', owner_c from fx;
+-- Plans: every agency here is on pilot (2 concurrent runs).
+insert into agency_plan_grants(agency_id, plan_key, reason)
+  select agency_a, 'pilot', 't' from fx union all select agency_b, 'pilot', 't' from fx union all select agency_c, 'pilot', 't' from fx;
 -- Runs, oldest first. Inserted directly as postgres (no RPC), with fixed creation times.
 insert into runs(id, agency_id, client_id, type_key, language, cost_ceiling_usd, created_at)
   select a1, agency_a, client_a, 'custom', 'en', 2, now() - interval '10 minutes' from fx union all
