@@ -31,3 +31,7 @@ next-env.d.ts
 
 # worker bundle (npm run build:worker)
 /dist/
+
+# Local copies of the VPS env files
+/deploy/*.env
+/deploy/.env

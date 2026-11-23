@@ -1,0 +1,45 @@
+# GrowPin on one VPS: the website, the background worker and Caddy (HTTPS).
+# Lives in /opt/growpin with .env (SITE_DOMAIN, GHCR_OWNER, IMAGE_TAG), web.env and worker.env.
+name: growpin
+
+services:
+  web:
+    image: ghcr.io/${GHCR_OWNER:?set GHCR_OWNER in .env}/growpin:${IMAGE_TAG:-latest}
+    env_file: web.env
+    restart: unless-stopped
+    # No published ports: only Caddy reaches the website.
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/en').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  worker:
+    image: ghcr.io/${GHCR_OWNER:?set GHCR_OWNER in .env}/growpin:${IMAGE_TAG:-latest}
+    command: ["node", "worker.mjs"]
+    # The only place the service-role key is given (README rule 6).
+    env_file: worker.env
+    restart: unless-stopped
+    # Lets in-flight runs finish or be released on deploys and restarts.
+    stop_grace_period: 60s
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?set SITE_DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+
+volumes:
+  caddy_data:
+  caddy_config:

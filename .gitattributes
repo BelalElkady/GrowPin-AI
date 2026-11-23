@@ -1,0 +1,5 @@
+# Files that run on Linux (the VPS, the image, CI) keep LF line endings on every checkout.
+*.sh text eol=lf
+Dockerfile text eol=lf
+deploy/** text eol=lf
+.github/** text eol=lf
