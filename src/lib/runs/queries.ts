@@ -1,5 +1,6 @@
 import { isUuid } from "@/lib/agency/queries";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { PAGE_SIZE, type RunFilters } from "./filters";
 
 // Reads go through RLS: a run, its steps and its type are visible to anyone who can access the
 // client. No prompt text is stored in these tables (README rule 16).
@@ -161,4 +162,58 @@ export async function getRunDetail(runId: string): Promise<RunDetail | null> {
     finishedAt: r.finished_at,
     steps: views,
   };
+}
+
+export type RunListRow = {
+  id: string;
+  clientId: string;
+  clientName: string;
+  typeKey: string;
+  language: string;
+  status: RunStatus;
+  costUsd: number;
+  createdAt: string;
+  finishedAt: string | null;
+};
+
+// The agency's runs the signed-in user can see (RLS decides), newest first.
+export async function listRuns(agencyId: string, f: RunFilters): Promise<{ rows: RunListRow[]; total: number }> {
+  if (!isUuid(agencyId)) return { rows: [], total: 0 };
+  const supabase = await createSupabaseServerClient();
+  let q = supabase
+    .from("runs")
+    .select("id, client_id, type_key, language, status, created_at, finished_at, clients(name)", { count: "exact" })
+    .eq("agency_id", agencyId);
+  if (f.status) q = q.eq("status", f.status);
+  if (f.clientId) q = q.eq("client_id", f.clientId);
+  if (f.typeKey) q = q.eq("type_key", f.typeKey);
+  const from = (f.page - 1) * PAGE_SIZE;
+  const { data, count } = await q.order("created_at", { ascending: false }).range(from, from + PAGE_SIZE - 1);
+  const runs = data ?? [];
+  const costs = new Map<string, number>();
+  if (runs.length) {
+    const { data: steps } = await supabase.from("run_steps").select("run_id, cost_usd").in("run_id", runs.map((r) => r.id));
+    for (const s of steps ?? []) costs.set(s.run_id, (costs.get(s.run_id) ?? 0) + Number(s.cost_usd));
+  }
+  return {
+    total: count ?? 0,
+    rows: runs.map((r) => ({
+      id: r.id,
+      clientId: r.client_id,
+      clientName: r.clients?.name ?? "",
+      typeKey: r.type_key,
+      language: r.language,
+      status: r.status as RunStatus,
+      costUsd: costs.get(r.id) ?? 0,
+      createdAt: r.created_at,
+      finishedAt: r.finished_at,
+    })),
+  };
+}
+
+export async function listAgencyClients(agencyId: string): Promise<{ id: string; name: string }[]> {
+  if (!isUuid(agencyId)) return [];
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase.from("clients").select("id, name").eq("agency_id", agencyId).order("name");
+  return data ?? [];
 }

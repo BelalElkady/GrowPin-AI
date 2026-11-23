@@ -613,6 +613,24 @@
       "revised": "after one automatic revision",
       "result": "Result",
       "data": "Structured data"
+    },
+    "list": {
+      "title": "Runs",
+      "intro": "Every deliverable run for the clients you can see.",
+      "status": "Status",
+      "client": "Client",
+      "type": "Deliverable",
+      "all": "All",
+      "apply": "Apply filters",
+      "clear": "Clear filters",
+      "empty": "No runs match.",
+      "deliverable": "Deliverable",
+      "language": "Language",
+      "cost": "Cost",
+      "started": "Started",
+      "page": "Page {page} of {pages} ({total, plural, one {# run} other {# runs}})",
+      "previous": "Previous",
+      "next": "Next"
     }
   },
   "plans": {
