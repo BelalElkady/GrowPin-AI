@@ -345,6 +345,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"notifications": {
+                  Row: {
+                    "agency_id": string,"client_id": string | null,"created_at": string,"email_attempts": number,"email_last_attempt_at": string | null,"email_sent_at": string | null,"id": string,"kind": string,"read_at": string | null,"run_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agency_id": string,"client_id"?: string | null,"created_at"?: string,"email_attempts"?: number,"email_last_attempt_at"?: string | null,"email_sent_at"?: string | null,"id"?: string,"kind": string,"read_at"?: string | null,"run_id": string,"user_id": string
+                  }
+                  Update: {
+                    "agency_id"?: string,"client_id"?: string | null,"created_at"?: string,"email_attempts"?: number,"email_last_attempt_at"?: string | null,"email_sent_at"?: string | null,"id"?: string,"kind"?: string,"read_at"?: string | null,"run_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "notifications_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notifications_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notifications_run_id_fkey"
+      columns: ["run_id"]
+isOneToOne: false
+      referencedRelation: "runs"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"plans": {
                   Row: {
                     "active": boolean,"active_clients": number,"concurrent_runs": number,"key": string,"name_ar": string,"name_en": string,"runs_per_month": number,"seats": number,"sort_order": number,"trial_days": number | null,"updated_at": string
@@ -664,6 +696,9 @@ isOneToOne: false
 "is_platform_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"mark_notifications_read":
+{ Args: { "_ids": (string)[] }; Returns: undefined
+                           },
 "record_website_snapshot":
 { Args: { "_client": string,"_error": string,"_pages": Json,"_status": string,"_text": string,"_url": string }; Returns: string
                            },
@@ -699,6 +734,11 @@ isOneToOne: false
               "attempt": number,"digest_id": string,"lease_token": string
             }[]
                            },
+"worker_claim_notification_emails":
+{ Args: { "_limit": number }; Returns: {
+              "agency_id": string,"client_name": string,"id": string,"kind": string,"locale": string,"run_id": string,"run_status": string,"to_email": string,"type_name_ar": string,"type_name_en": string
+            }[]
+                           },
 "worker_claim_run":
 { Args: { "_lease_seconds": number }; Returns: {
               "lease_token": string,"run_id": string
@@ -714,6 +754,9 @@ isOneToOne: false
                            },
 "worker_housekeeping":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"worker_mark_notification_emailed":
+{ Args: { "_id": string }; Returns: undefined
                            },
 "worker_record_digest":
 { Args: { "_cost": number,"_digest": string,"_error": string,"_facts": Json,"_language": string,"_latency": number,"_model": string,"_status": string,"_tokens_in": number,"_tokens_out": number }; Returns: undefined
