@@ -61,3 +61,16 @@ export async function answerRunAction(rawLocale: Locale, runId: string, answers:
   revalidatePath(`/${locale}/app`, "layout");
   return { ok: true, data: undefined };
 }
+
+// Puts a failed run back in the queue from where it stopped: finished steps are kept, and only the
+// steps that failed get new attempts. The database decides who may do this.
+export async function retryRunAction(rawLocale: Locale, runId: string): Promise<ActionResult> {
+  const locale = resolveLocale(rawLocale);
+  if (!isUuid(runId)) return { ok: false, error: "invalid_input" };
+  const supabase = await session();
+  if (!supabase) return { ok: false, error: "not_authenticated" };
+  const { error } = await supabase.rpc("retry_run", { _run: runId });
+  if (error) return { ok: false, error: toErrorCode(error) };
+  revalidatePath(`/${locale}/app`, "layout");
+  return { ok: true, data: undefined };
+}

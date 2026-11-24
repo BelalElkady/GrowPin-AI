@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   acceptInvite,
+  failRunAtQaForTest,
   createAgency,
   createClient,
   grantPlatformAdmin,
@@ -158,6 +159,33 @@ test("a report that does not exist, or has no result yet, says so", async ({ pag
   await expect(page.getByTestId("report-not-ready")).toBeVisible();
   await page.goto(`/en/app/${agencyId}/runs/00000000-0000-4000-8000-000000000000/report`);
   await expect(page.getByTestId("report-not-found")).toBeVisible();
+});
+
+test("a failed run is retried from where it stopped: finished steps stay, only QA runs again", async ({ page }) => {
+  test.setTimeout(120_000);
+  const { clientUrl } = await owner(page);
+  const runId = await startRun(page, clientUrl, { brief: "Retry me." });
+  expect(runLocalJob("run", runId)).toBe("done");
+  await page.reload();
+  await expect(page.getByTestId("run-status")).toHaveText("Completed");
+  const strategyBefore = await page.getByTestId("step-spec:strategy").innerText();
+
+  failRunAtQaForTest(runId);
+  await page.reload();
+  await expect(page.getByTestId("run-status")).toHaveText("Failed");
+  await expect(page.getByTestId("step-qa")).toContainText("Incomplete");
+  await page.getByTestId("run-retry").click();
+  await expect(page.getByTestId("run-status")).toHaveText("Queued");
+  await expect(page.getByTestId("run-retry")).toHaveCount(0);
+  await expect(page.getByTestId("step-qa")).toContainText("Queued");
+
+  expect(runLocalJob("run", runId)).toBe("done");
+  await page.reload();
+  await expect(page.getByTestId("run-status")).toHaveText("Completed");
+  await expect(page.getByTestId("run-qa-verdict")).toHaveText("Pass");
+  await expect(page.getByTestId("step-qa")).toContainText("Completed");
+  // The specialist's step was not run (or billed) again.
+  expect(await page.getByTestId("step-spec:strategy").innerText()).toBe(strategyBefore);
 });
 
 test("a run with clarification questions waits, the strategist answers, and the worker completes it", async ({ page }) => {

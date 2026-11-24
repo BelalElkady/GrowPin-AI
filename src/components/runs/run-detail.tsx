@@ -3,6 +3,7 @@ import { Link } from "@/i18n/navigation";
 import { ACTIVE_RUN_STATUSES, type RunDetail as Detail } from "@/lib/runs/queries";
 import { AutoRefresh } from "./auto-refresh";
 import { CancelRunButton } from "./cancel-run-button";
+import { RetryRunButton } from "./retry-run-button";
 import { ClarificationForm } from "./clarification-form";
 import { RunStatusBadge } from "./run-status-badge";
 import { StepList } from "./step-list";
@@ -52,6 +53,7 @@ export function RunDetail({ run, agencyId, canEdit }: { run: Detail; agencyId: s
           )}
         </div>
         {canEdit && active && <CancelRunButton runId={run.id} />}
+        {canEdit && run.status === "failed" && <RetryRunButton runId={run.id} />}
         {run.result && (
           <Link
             href={`/app/${agencyId}/runs/${run.id}/report`}

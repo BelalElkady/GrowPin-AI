@@ -145,3 +145,14 @@ export function applySubscriptionForTest(o: {
 export function heartbeatForTest(): void {
   execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-c", "select public.worker_heartbeat('e2e-worker', now())"], { encoding: "utf8" });
 }
+
+// Test only: makes a finished run look like one whose QA step ran out of tokens, on the LOCAL stack
+// (triggers are switched off for this one statement because finished runs are normally frozen).
+export function failRunAtQaForTest(runId: string): void {
+  if (!/^[0-9a-f-]{36}$/.test(runId)) throw new Error("bad id");
+  const sql =
+    "set session_replication_role = replica; " +
+    `update public.run_steps set status = 'incomplete', attempt = 3, error_code = 'truncated', narrative = null, data = null where run_id = '${runId}' and step_key = 'qa'; ` +
+    `update public.runs set status = 'failed', error_code = 'truncated', result = null, qa_verdict = null where id = '${runId}';`;
+  execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
+}

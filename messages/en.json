@@ -804,7 +804,9 @@
       "revised": "after one automatic revision",
       "result": "Result",
       "openReport": "Open the report",
-      "data": "Structured data"
+      "data": "Structured data",
+      "retry": "Retry from where it stopped",
+      "retryHint": "Finished steps are kept. Only the steps that failed run again."
     },
     "list": {
       "title": "Runs",
