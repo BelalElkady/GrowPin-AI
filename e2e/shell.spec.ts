@@ -21,9 +21,9 @@ test("create agency, home counts, coming soon, switcher, RTL sidebar", async ({
   await expect(page.getByTestId("count-clients")).toHaveText("0");
   await expect(page.getByTestId("count-members")).toHaveText("1");
 
-  // Coming soon
+  // The deliverables list (empty for a new agency)
   await page.getByTestId("nav-deliverables").click();
-  await expect(page.getByTestId("coming-soon")).toBeVisible();
+  await expect(page.getByTestId("deliverables-empty")).toBeVisible();
 
   // Sidebar side: left in en, right in ar
   const vw = page.viewportSize()!.width;
@@ -78,5 +78,5 @@ test("mobile: sidebar opens in a sheet", async ({ page }) => {
   await expect(page.getByTestId("sidebar")).toBeHidden();
   await page.getByTestId("mobile-menu").click();
   await page.getByRole("dialog").getByTestId("nav-deliverables").click();
-  await expect(page.getByTestId("coming-soon")).toBeVisible();
+  await expect(page.getByTestId("deliverables-empty")).toBeVisible();
 });

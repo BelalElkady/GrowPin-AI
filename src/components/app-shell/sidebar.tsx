@@ -47,7 +47,7 @@ export const NAV_ITEMS: {
 }[] = [
   { key: "home", segment: "", icon: HomeIcon, available: true },
   { key: "clients", segment: "clients", icon: UserRoundIcon, available: true },
-  { key: "deliverables", segment: "deliverables", icon: FileCheck2Icon, available: false },
+  { key: "deliverables", segment: "deliverables", icon: FileCheck2Icon, available: true },
   { key: "runs", segment: "runs", icon: PlayIcon, available: true },
   { key: "brandKit", segment: "brand-kit", icon: PaletteIcon, available: true },
   { key: "team", segment: "team", icon: UsersIcon, available: true },

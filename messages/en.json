@@ -961,5 +961,20 @@
       "views": "Opened {count, plural, one {# time} other {# times}}, last {date}",
       "revoke": "Revoke"
     }
+  },
+  "deliverables": {
+    "title": "Deliverables",
+    "intro": "Every finished report, ready to open, edit, share or download.",
+    "empty": "No finished deliverables yet. Start a run from a client; its report appears here when it is ready.",
+    "deliverable": "Deliverable",
+    "client": "Client",
+    "quality": "Quality check",
+    "language": "Language",
+    "finished": "Finished",
+    "open": "Open report",
+    "pages": "Pages",
+    "previous": "Previous",
+    "next": "Next",
+    "pageOf": "Page {page} of {pages}"
   }
 }

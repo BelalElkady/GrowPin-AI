@@ -217,3 +217,43 @@ export async function listAgencyClients(agencyId: string): Promise<{ id: string;
   const { data } = await supabase.from("clients").select("id, name").eq("agency_id", agencyId).order("name");
   return data ?? [];
 }
+
+export type ReportListRow = {
+  id: string;
+  clientId: string;
+  clientName: string;
+  typeKey: string;
+  language: string;
+  status: RunStatus;
+  qaVerdict: string | null;
+  finishedAt: string | null;
+};
+
+// Runs that produced a report (it exists once a run is completed or needs revision), newest first.
+// RLS limits them to the clients the signed-in user can see.
+export async function listReports(agencyId: string, page: number): Promise<{ rows: ReportListRow[]; total: number }> {
+  if (!isUuid(agencyId)) return { rows: [], total: 0 };
+  const supabase = await createSupabaseServerClient();
+  const from = (Math.max(1, page) - 1) * PAGE_SIZE;
+  const { data, count } = await supabase
+    .from("runs")
+    .select("id, client_id, type_key, language, status, qa_verdict, finished_at, created_at, clients(name)", { count: "exact" })
+    .eq("agency_id", agencyId)
+    .in("status", ["completed", "needs_revision"])
+    .not("result", "is", null)
+    .order("finished_at", { ascending: false, nullsFirst: false })
+    .range(from, from + PAGE_SIZE - 1);
+  return {
+    total: count ?? 0,
+    rows: (data ?? []).map((r) => ({
+      id: r.id,
+      clientId: r.client_id,
+      clientName: r.clients?.name ?? "",
+      typeKey: r.type_key,
+      language: r.language,
+      status: r.status as RunStatus,
+      qaVerdict: r.qa_verdict,
+      finishedAt: r.finished_at ?? r.created_at,
+    })),
+  };
+}

@@ -58,7 +58,7 @@ test("a strategist starts a lead_gen_90 run; the local worker completes it; step
 
 test("a finished run opens as a visual report in English and Arabic", async ({ page }) => {
   test.setTimeout(120_000);
-  const { clientUrl } = await owner(page);
+  const { agencyId, clientUrl } = await owner(page);
   const runId = await startRun(page, clientUrl, { brief: "Report me." });
   expect(runLocalJob("run", runId)).toBe("done");
   await page.reload();
@@ -75,6 +75,12 @@ test("a finished run opens as a visual report in English and Arabic", async ({ p
   await expect(page.getByTestId("report-gaps")).toContainText("ad account export");
   await expect(page.getByTestId("report-narrative")).toContainText("FAKE-MODEL-OUTPUT narrative");
   await expect(page.getByTestId("report-specialists").locator("details")).not.toHaveCount(0);
+
+  // The deliverables list shows it and opens it.
+  await page.goto(`/en/app/${agencyId}/deliverables`);
+  await expect(page.getByTestId(`deliverable-row-${runId}`)).toContainText("Sahel Dental");
+  await page.getByTestId(`deliverable-open-${runId}`).click();
+  await expect(page).toHaveURL(new RegExp(`/runs/${runId}/report$`));
 
   await page.goto(page.url().replace("/en/", "/ar/"));
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
