@@ -1,6 +1,6 @@
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { BrandFooter, BrandHeader } from "@/components/brand/brand-preview";
-import { ChartCard } from "@/components/reports/chart-card";
+import { ChartGrid } from "@/components/reports/chart-card";
 import { ClientLimitations } from "@/components/reports/client-limitations";
 import { KpiTiles, MetricList } from "@/components/reports/kpi-tiles";
 import { Narrative } from "@/components/reports/narrative";
@@ -34,13 +34,7 @@ export function SharedReportView({ shared }: { shared: SharedReport }) {
         </div>
 
         {data && <KpiTiles metrics={tiles} audience="client" />}
-        {data && data.charts.length > 0 && (
-          <div className="grid gap-3 lg:grid-cols-2">
-            {data.charts.map((c, i) => (
-              <ChartCard key={i} chart={c} audience="client" />
-            ))}
-          </div>
-        )}
+        {data && <ChartGrid charts={data.charts} audience="client" />}
         {data && <Roadmap items={data.roadmap} />}
         {data && <CalendarView items={data.calendar} />}
         {data && <MetricList metrics={rest} audience="client" />}

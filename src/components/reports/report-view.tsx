@@ -6,7 +6,7 @@ import type { RunDetail } from "@/lib/runs/queries";
 import { parseReportData, splitMetrics } from "@/lib/reports/model";
 import type { ReportVersion } from "@/lib/reports/queries";
 import { RunStatusBadge } from "@/components/runs/run-status-badge";
-import { ChartCard } from "./chart-card";
+import { ChartGrid } from "./chart-card";
 import { EvidencePanel } from "./evidence-panel";
 import { KpiTiles, MetricList } from "./kpi-tiles";
 import { Narrative } from "./narrative";
@@ -19,13 +19,7 @@ function SpecialistVisuals({ data }: { data: unknown }) {
   return (
     <div className="flex flex-col gap-3" data-testid="specialist-visuals">
       <KpiTiles metrics={d.metrics.slice(0, 4)} scope="specialist" />
-      {d.charts.length > 0 && (
-        <div className="grid gap-3 lg:grid-cols-2">
-          {d.charts.map((c, i) => (
-            <ChartCard key={i} chart={c} scope="specialist" />
-          ))}
-        </div>
-      )}
+      <ChartGrid charts={d.charts} scope="specialist" />
     </div>
   );
 }
@@ -168,13 +162,7 @@ export function ReportView({
       </div>
 
       {data && <KpiTiles metrics={tiles} />}
-      {data && data.charts.length > 0 && (
-        <div className="grid gap-3 lg:grid-cols-2" data-testid="report-charts">
-          {data.charts.map((c, i) => (
-            <ChartCard key={i} chart={c} />
-          ))}
-        </div>
-      )}
+      {data && <ChartGrid charts={data.charts} testId="report-charts" />}
       {data && <Roadmap items={data.roadmap} />}
       {data && <CalendarView items={data.calendar} />}
       {data && <MetricList metrics={rest} />}

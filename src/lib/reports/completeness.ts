@@ -1,4 +1,5 @@
 import { reportData } from "@/lib/ai/schemas";
+import { chartKey } from "./chart-shape";
 import type { ReportData } from "./model";
 
 // How much visual content a report is expected to carry, so a deliverable is never just walls of
@@ -69,12 +70,13 @@ export function fillFromSpecialists(
       }
     }
   const charts = [...d.charts];
-  const seenC = new Set(charts.map((c) => key(c.title)));
+  const ckey = (c: ReportData["charts"][number]) => `${c.type}:${chartKey(c.title)}`;
+  const seenC = new Set(charts.map(ckey));
   for (const s of sources)
     for (const c of s.charts) {
       if (charts.length >= MAX_CHARTS) break;
-      if (!seenC.has(key(c.title))) {
-        seenC.add(key(c.title));
+      if (!seenC.has(ckey(c))) {
+        seenC.add(ckey(c));
         charts.push(c);
       }
     }
