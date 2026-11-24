@@ -51,7 +51,9 @@ test("a strategist starts a lead_gen_90 run; the local worker completes it; step
   for (const key of ["plan", "spec:strategy", "spec:paid_media", "spec:crm_automation", "spec:commercial", "consolidate", "qa"])
     await expect(page.getByTestId(`step-${key}`)).toContainText("Completed");
   await expect(page.getByTestId("run-cost")).toContainText("$");
-  await expect(page.getByTestId("run-result")).toContainText("FAKE-MODEL-OUTPUT narrative");
+  // The finished text lives in the report; the run page does not repeat it.
+  await expect(page.getByTestId("run-result")).toHaveCount(0);
+  await expect(page.getByTestId("run-open-report")).toBeVisible();
 
   // The workflow shows only this deliverable's agents (the fake Director also planned seo and others).
   for (const key of ["plan", "spec:strategy", "spec:paid_media", "spec:crm_automation", "spec:commercial", "consolidate", "qa"])

@@ -130,20 +130,6 @@ export function RunDetail({ run, agencyId, canEdit }: { run: Detail; agencyId: s
           )}
         </Section>
       )}
-
-      {run.result && (
-        <Section title={t("result")} testId="run-result">
-          {run.result.narrative && <p className="whitespace-pre-wrap text-sm">{run.result.narrative}</p>}
-          {run.result.data != null && (
-            <details className="text-sm">
-              <summary className="cursor-pointer text-muted-foreground">{t("data")}</summary>
-              <pre dir="ltr" className="mt-2 max-h-96 overflow-auto rounded bg-muted p-2 text-xs">
-                {JSON.stringify(run.result.data, null, 2)}
-              </pre>
-            </details>
-          )}
-        </Section>
-      )}
     </div>
   );
 }

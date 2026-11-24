@@ -819,9 +819,7 @@
       "output": "Output",
       "qa": "QA review",
       "revised": "after one automatic revision",
-      "result": "Result",
       "openReport": "Open the report",
-      "data": "Structured data",
       "flow": {
         "title": "Workflow",
         "hint": "Click a step to see what it did.",
