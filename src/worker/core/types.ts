@@ -150,6 +150,8 @@ export type StepSpec = {
   language: OutputLanguage;
   /** Planner steps only: the rules the plan must satisfy. */
   planCheck?: PlanCheck;
+  /** Specialists: the first two attempts must come back with figures and something to draw. */
+  requireVisuals?: boolean;
 };
 
 export type StepResult =

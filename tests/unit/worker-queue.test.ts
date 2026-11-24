@@ -220,4 +220,57 @@ describe("queue worker", () => {
     expect(f.renewals.filter((id) => id === "g1").length).toBeGreaterThanOrEqual(2);
     expect(f.queue.get("g1")).toMatchObject({ status: "ok", leaseUntil: null });
   });
+
+  describe("PDF exports", () => {
+    it("asks for a PDF export on every tick, one at a time", async () => {
+      const f = createFakeStore({ runs: [] });
+      const g = gate();
+      let calls = 0;
+      const w = createQueueWorker(
+        { store: f.store, callModel: model(canned).fn },
+        { ...OPTS, pdf: { runOnce: async () => (calls++, await g.p, "ready") } },
+      );
+      await w.tick();
+      await w.tick(); // the first export is still being made
+      expect(calls).toBe(1);
+      g.open();
+      await w.idle();
+      await w.tick();
+      expect(calls).toBe(2);
+      await w.idle();
+    });
+
+    it("never starts an export once the worker is stopping, and a failing export is logged, not thrown", async () => {
+      const f = createFakeStore({ runs: [] });
+      const lines: string[] = [];
+      let calls = 0;
+      const w = createQueueWorker(
+        { store: f.store, callModel: model(canned).fn },
+        {
+          ...OPTS,
+          log: (l) => lines.push(l),
+          pdf: {
+            runOnce: async () => {
+              calls++;
+              throw new TypeError("boom");
+            },
+          },
+        },
+      );
+      await w.tick();
+      await w.idle();
+      expect(calls).toBe(1);
+      expect(lines.join(" | ")).toContain("pdf export failed: TypeError");
+      await w.stop();
+      await w.tick();
+      expect(calls).toBe(1);
+    });
+
+    it("does nothing about PDFs when none is configured", async () => {
+      const f = createFakeStore({ runs: [] });
+      const w = createQueueWorker({ store: f.store, callModel: model(canned).fn }, OPTS);
+      await w.tick();
+      await w.idle();
+    });
+  });
 });

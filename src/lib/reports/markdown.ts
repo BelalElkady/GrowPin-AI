@@ -1,14 +1,26 @@
 // A small, safe Markdown reader for agent narratives: headings, paragraphs, bullet and numbered
-// lists, and **bold**. Nothing is turned into HTML; the page renders these blocks as React nodes.
+// lists, tables, and **bold**. Nothing is turned into HTML; the page renders these blocks as React
+// nodes.
 
 export type MdBlock =
   | { type: "heading"; level: 1 | 2 | 3; text: string }
   | { type: "paragraph"; text: string }
-  | { type: "list"; ordered: boolean; items: string[] };
+  | { type: "list"; ordered: boolean; items: string[] }
+  | { type: "table"; header: string[]; rows: string[][] };
 
 const HEADING = /^(#{1,6})\s+(.*)$/;
 const BULLET = /^\s*[-*+]\s+(.*)$/;
 const NUMBERED = /^\s*\d+[.)]\s+(.*)$/;
+const TABLE_ROW = /^\s*\|.*\|\s*$/;
+const TABLE_RULE = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
+
+const cells = (line: string): string[] =>
+  line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map((c) => c.trim());
 
 export function parseMarkdown(src: string): MdBlock[] {
   const blocks: MdBlock[] = [];
@@ -22,8 +34,21 @@ export function parseMarkdown(src: string): MdBlock[] {
     if (list) blocks.push({ type: "list", ...list });
     list = null;
   };
-  for (const raw of src.split(/\r?\n/)) {
-    const line = raw.trimEnd();
+  const lines = src.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trimEnd();
+    // A table: a header row, a rule row (---), then body rows.
+    if (TABLE_ROW.test(line) && i + 1 < lines.length && TABLE_RULE.test(lines[i + 1])) {
+      flushPara();
+      flushList();
+      const header = cells(line);
+      const rows: string[][] = [];
+      i += 2;
+      while (i < lines.length && TABLE_ROW.test(lines[i])) rows.push(cells(lines[i++]));
+      i--;
+      blocks.push({ type: "table", header, rows: rows.map((r) => header.map((_, c) => r[c] ?? "")) });
+      continue;
+    }
     const h = HEADING.exec(line);
     const b = BULLET.exec(line);
     const n = NUMBERED.exec(line);

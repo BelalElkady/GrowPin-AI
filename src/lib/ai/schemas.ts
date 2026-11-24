@@ -227,6 +227,14 @@ const FAKE_SPECIALISTS = [
   "creative",
 ];
 
+const FAKE_SPECIALIST_METRICS = [
+  { label: "Sample metric A", value: 10, unit: null, period: null, origin: "target", source: { kind: "none", ref: null }, rationale: "Fake", needs: null },
+  { label: "Sample metric B", value: null, unit: null, period: null, origin: "unknown", source: { kind: "none", ref: null }, rationale: null, needs: "Real data" },
+];
+const FAKE_SPECIALIST_CHARTS = [
+  { type: "bar", title: "Sample chart", series: [{ name: "Sample", origin: "target", points: [{ label: "A", value: 1 }, { label: "B", value: 2 }] }] },
+];
+
 const EMPTY_DATA = {
   metrics: [],
   charts: [],
@@ -400,7 +408,8 @@ export function cannedOutput(kind: AgentKind): unknown {
         data: FAKE_REPORT_DATA,
       };
     default:
-      return { narrative: "FAKE-MODEL-OUTPUT narrative", data: EMPTY_DATA };
+      // A specialist answer with the figures and the chart a real one must carry.
+      return { narrative: "FAKE-MODEL-OUTPUT narrative", data: { ...EMPTY_DATA, metrics: FAKE_SPECIALIST_METRICS, charts: FAKE_SPECIALIST_CHARTS } };
   }
 }
 

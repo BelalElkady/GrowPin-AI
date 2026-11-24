@@ -26,18 +26,18 @@ function Why({ m }: { m: ReportMetric }) {
   return null;
 }
 
-export function KpiTiles({ metrics, audience = "agency" }: { metrics: ReportMetric[]; audience?: Audience }) {
+export function KpiTiles({ metrics, audience = "agency", scope = "report" }: { metrics: ReportMetric[]; audience?: Audience; scope?: string }) {
   if (!metrics.length) return null;
   return (
     <div
       className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
-      data-testid="report-tiles"
+      data-testid={`${scope}-tiles`}
     >
       {metrics.map((m, i) => (
         <div
           key={i}
           className="flex flex-col gap-1 rounded-lg border bg-card p-3"
-          data-testid="report-tile"
+          data-testid={`${scope}-tile`}
         >
           <span className="text-xs uppercase tracking-wide text-muted-foreground">
             <bdi>{m.label}</bdi>

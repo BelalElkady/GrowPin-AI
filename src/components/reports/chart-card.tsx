@@ -276,7 +276,7 @@ function DataTable({ series }: { series: Series[] }) {
   );
 }
 
-export function ChartCard({ chart, audience = "agency" }: { chart: ReportChart; audience?: Audience }) {
+export function ChartCard({ chart, audience = "agency", scope = "report" }: { chart: ReportChart; audience?: Audience; scope?: string }) {
   const t = useTranslations("reports");
   const empty = chart.series.every((s) =>
     s.points.every((p) => p.value == null),
@@ -284,7 +284,7 @@ export function ChartCard({ chart, audience = "agency" }: { chart: ReportChart; 
   return (
     <figure
       className="flex flex-col gap-3 rounded-lg border bg-card p-4"
-      data-testid="report-chart"
+      data-testid={`${scope}-chart`}
       data-chart-type={chart.type}
     >
       <figcaption className="text-sm font-semibold">

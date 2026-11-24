@@ -41,6 +41,7 @@ export function createQueueWorker(base: Pick<Deps, "store" | "callModel">, o: Qu
   let stopping = false;
   let ticking = false;
   let emailing = false;
+  let exporting = false;
 
   function track(p: Promise<void>) {
     inFlight.add(p);
@@ -182,6 +183,21 @@ export function createQueueWorker(base: Pick<Deps, "store" | "callModel">, o: Qu
               .catch((e) => log(`emails failed: ${errorName(e)}`))
               .finally(() => {
                 emailing = false;
+              }),
+          );
+        }
+        // One PDF at a time: a browser is heavy. Each tick asks again, so a waiting export starts
+        // within a poll of the previous one finishing.
+        if (o.pdf && !stopping && !exporting) {
+          const pdf = o.pdf;
+          exporting = true;
+          track(
+            pdf
+              .runOnce()
+              .then(() => {})
+              .catch((e) => log(`pdf export failed: ${errorName(e)}`))
+              .finally(() => {
+                exporting = false;
               }),
           );
         }

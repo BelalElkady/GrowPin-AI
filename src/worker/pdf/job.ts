@@ -26,12 +26,21 @@ export const MAX_PDF_BYTES = 24 * 1024 * 1024;
 export const PDF_LEASE_SECONDS = 300;
 
 // The page address holds the link token, so it never goes into logs or error codes.
-export function pdfPageUrl(baseUrl: string, job: Pick<PdfJob, "language" | "token">): string {
+export function pdfPageUrl(
+  baseUrl: string,
+  job: Pick<PdfJob, "language" | "token">,
+): string {
   return `${baseUrl.replace(/\/+$/, "")}/${job.language === "ar" ? "ar" : "en"}/r/${job.token}`;
 }
 
 export function looksLikePdf(bytes: Uint8Array): boolean {
-  return bytes.length > 8 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46;
+  return (
+    bytes.length > 8 &&
+    bytes[0] === 0x25 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x44 &&
+    bytes[3] === 0x46
+  );
 }
 
 export type PdfOutcome = "none" | "ready" | "retry" | "failed" | "lost";
@@ -52,13 +61,16 @@ export async function runPdfExport(deps: {
   const log = deps.log ?? (() => {});
   const job = await deps.store.claim(PDF_LEASE_SECONDS);
   if (!job) return "none";
+  const started = Date.now();
   let bytes: Uint8Array;
   try {
     bytes = await deps.render(pdfPageUrl(deps.baseUrl, job));
   } catch (e) {
     const code = e instanceof PdfRenderError ? e.code : "render_failed";
     const retry = job.attempt < 3;
-    log(`pdf ${job.id} attempt ${job.attempt}: ${code}${retry ? " (will retry)" : ""}`);
+    log(
+      `pdf ${job.id} attempt ${job.attempt}: ${code}${retry ? " (will retry)" : ""}`,
+    );
     await deps.store.fail(job, code, retry);
     return retry ? "retry" : "failed";
   }
@@ -69,11 +81,15 @@ export async function runPdfExport(deps: {
   }
   try {
     const kept = await deps.store.finish(job, bytes);
-    log(`pdf ${job.id} ${kept ? "ready" : "lease lost"} (${bytes.length} bytes)`);
+    log(
+      `pdf ${job.id} ${kept ? "ready" : "lease lost"} (${bytes.length} bytes, ${((Date.now() - started) / 1000).toFixed(1)} s)`,
+    );
     return kept ? "ready" : "lost";
   } catch (e) {
     const retry = job.attempt < 3;
-    log(`pdf ${job.id} attempt ${job.attempt}: upload_failed${e instanceof Error ? ` (${e.name})` : ""}`);
+    log(
+      `pdf ${job.id} attempt ${job.attempt}: upload_failed${e instanceof Error ? ` (${e.name})` : ""}`,
+    );
     await deps.store.fail(job, "upload_failed", retry);
     return retry ? "retry" : "failed";
   }

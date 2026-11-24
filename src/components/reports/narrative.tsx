@@ -15,13 +15,48 @@ function Inline({ text }: { text: string }) {
 }
 
 // Agent text shown as React nodes; no HTML from the model is ever injected into the page.
-export function Narrative({ text, testId }: { text: string; testId?: string }) {
+export function Narrative({
+  text,
+  testId,
+  lead = false,
+}: {
+  text: string;
+  testId?: string;
+  lead?: boolean;
+}) {
   return (
     <div
       className="flex flex-col gap-2 text-sm leading-relaxed"
       data-testid={testId}
     >
       {parseMarkdown(text).map((b, i) => {
+        if (b.type === "table")
+          return (
+            <div key={i} className="overflow-x-auto rounded-lg border">
+              <table className="w-full text-sm">
+                <thead className="bg-muted/40 text-xs text-muted-foreground">
+                  <tr>
+                    {b.header.map((h, c) => (
+                      <th key={c} className="px-3 py-2 text-start font-medium">
+                        <Inline text={h} />
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {b.rows.map((r, ri) => (
+                    <tr key={ri} className="border-t">
+                      {r.map((c, ci) => (
+                        <td key={ci} className="px-3 py-2 align-top">
+                          <Inline text={c} />
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          );
         if (b.type === "heading")
           return b.level === 1 ? (
             <h3 key={i} className="mt-2 text-base font-semibold">
@@ -48,7 +83,14 @@ export function Narrative({ text, testId }: { text: string; testId?: string }) {
           );
         }
         return (
-          <p key={i}>
+          <p
+            key={i}
+            className={
+              lead && i === 0
+                ? "text-base font-medium leading-relaxed"
+                : undefined
+            }
+          >
             <Inline text={b.text} />
           </p>
         );

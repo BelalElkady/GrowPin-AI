@@ -250,7 +250,15 @@
     "waitingEmpty": "Nothing needs your input right now.",
     "latestTitle": "Latest deliverables",
     "latestEmpty": "Finished reports appear here. Start one from a client.",
-    "viewAll": "View all"
+    "viewAll": "View all",
+    "quickClientTitle": "Add a client",
+    "quickClientText": "Start with the brand you work for.",
+    "quickRunTitle": "Start a deliverable",
+    "quickRunText": "Pick a client and run the AI team.",
+    "quickBrandTitle": "Set your brand",
+    "quickBrandText": "Logo and colours for client reports.",
+    "quickTeamTitle": "Invite your team",
+    "quickTeamText": "Strategists and viewers."
   },
   "knowledge": {
     "fields": {

@@ -250,7 +250,15 @@
     "waitingEmpty": "لا شيء يحتاج إلى مدخلاتك الآن.",
     "latestTitle": "أحدث المخرجات",
     "latestEmpty": "تظهر هنا التقارير المنتهية. ابدأ واحدًا من صفحة عميل.",
-    "viewAll": "عرض الكل"
+    "viewAll": "عرض الكل",
+    "quickClientTitle": "أضف عميلًا",
+    "quickClientText": "ابدأ بالعلامة التي تعمل لأجلها.",
+    "quickRunTitle": "ابدأ مخرجًا",
+    "quickRunText": "اختر عميلًا وشغّل فريق الذكاء الاصطناعي.",
+    "quickBrandTitle": "حدّد علامتك",
+    "quickBrandText": "الشعار والألوان لتقارير العملاء.",
+    "quickTeamTitle": "ادعُ فريقك",
+    "quickTeamText": "الاستراتيجيون والمشاهدون."
   },
   "knowledge": {
     "fields": {

@@ -52,6 +52,16 @@ function harness(o: { run?: Partial<RunRow>; replies?: Overrides; wait?: () => "
 }
 
 describe("advanceRun", () => {
+  it("fills the report's figures and charts from the specialists when the consolidation left them out", async () => {
+    const bare = { narrative: "CONSOLIDATED", data: { metrics: [], charts: [], roadmap: [], calendar: [], risks: [], assumptions: [], data_gaps: [] } };
+    const h = harness({ run: { type_key: "lead_gen_90" }, replies: { director_consolidate: okJson(bare) } });
+    await advanceRun(h.deps, "run-1");
+    const result = h.run().result as { narrative: string; data: { data: { metrics: unknown[]; charts: unknown[] } } };
+    expect(result.narrative).toBe("CONSOLIDATED");
+    expect(result.data.data.metrics.length).toBeGreaterThan(0);
+    expect(result.data.data.charts.length).toBeGreaterThan(0);
+  });
+
   it("runs only the deliverable's own agents when the Director plans more", async () => {
     // The fake type's core agents are strategy, paid_media, crm_automation and commercial.
     const wide = { ...GOOD_PLAN, steps: [...GOOD_PLAN.steps, step("seo"), step("creative", ["seo"]), step("analytics")] };

@@ -8,6 +8,7 @@ import {
   MODEL_TIMEOUT_MS,
   type StepError,
 } from "./limits";
+import { specialistGaps } from "@/lib/reports/completeness";
 import { validatePlan, type PlanInput, restrictPlan } from "./plan";
 import type { Deps, StepOutcome, StepResult, StepSpec } from "./types";
 
@@ -22,6 +23,19 @@ const INCOMPLETE = new Set<StepError>([
   "truncated",
   "invalid_plan",
 ]);
+
+// A rejected earlier attempt left its reasons on the step; the next attempt is told exactly what to fix.
+function feedbackBlock(previous: unknown): string {
+  const f = (previous as { feedback?: unknown } | null)?.feedback;
+  if (!Array.isArray(f) || f.length === 0) return "";
+  const lines = f
+    .filter((x): x is string => typeof x === "string")
+    .map((x) => `- ${x}`);
+  const nl = String.fromCharCode(10);
+  return lines.length
+    ? `${nl}${nl}=== YOUR PREVIOUS ANSWER WAS REJECTED. FIX THIS ===${nl}${lines.join(nl)}${nl}`
+    : "";
+}
 
 function narrativeOf(kind: AgentKind, data: unknown): string | null {
   const d = data as Record<string, unknown>;
@@ -105,7 +119,7 @@ export async function executeStep(
         kind: agent.kind,
         language: spec.language,
       }),
-      user: spec.userMessage,
+      user: spec.userMessage + feedbackBlock(step.data),
       maxTokens: agent.maxTokens,
       temperature: agent.temperature,
       jsonSchema: jsonSchemaFor(agent.kind),
@@ -125,6 +139,12 @@ export async function executeStep(
   const parsed = parseStructured(agent.kind, res.text);
   if (!parsed.ok)
     return failWith("invalid_output", billed, { issues: parsed.issues });
+  // A specialist that sent words only is asked again, told what is missing. Its last attempt is
+  // accepted as it is, so this never fails a run by itself.
+  if (spec.requireVisuals && !lastAttempt) {
+    const gaps = specialistGaps(parsed.data);
+    if (gaps.length) return failWith("invalid_output", billed, { feedback: gaps });
+  }
   if (agent.kind === "planner" && spec.planCheck) {
     const v = validatePlan(
       restrictPlan(parsed.data as PlanInput, spec.planCheck.allowed),

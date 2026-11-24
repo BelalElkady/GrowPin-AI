@@ -18,13 +18,21 @@ export function createChromiumRenderer(o: ChromiumOptions): PdfRenderer {
   const limit = o.timeoutMs ?? 90_000;
   const origins = o.allowedOrigins.map((x) => x.replace(/\/+$/, ""));
   const allowed = (url: string) =>
-    url.startsWith("data:") || url.startsWith("blob:") || origins.some((origin) => url === origin || url.startsWith(`${origin}/`));
+    url.startsWith("data:") ||
+    url.startsWith("blob:") ||
+    origins.some((origin) => url === origin || url.startsWith(`${origin}/`));
 
   return async (url) => {
     const browser = await puppeteer.launch({
       executablePath: o.executablePath,
       headless: true,
-      args: ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--disable-extensions", "--hide-scrollbars"],
+      args: [
+        "--no-sandbox",
+        "--disable-gpu",
+        "--disable-dev-shm-usage",
+        "--disable-extensions",
+        "--hide-scrollbars",
+      ],
       protocolTimeout: limit,
     });
     const timer = setTimeout(() => void browser.close().catch(() => {}), limit);
@@ -36,17 +44,29 @@ export function createChromiumRenderer(o: ChromiumOptions): PdfRenderer {
         if (allowed(req.url())) void req.continue().catch(() => {});
         else void req.abort("blockedbyclient").catch(() => {});
       });
-      const res = await page.goto(url, { waitUntil: "networkidle0", timeout: limit });
-      if (!res || res.status() !== 200) throw new PdfRenderError("page_unavailable");
+      const res = await page.goto(url, {
+        waitUntil: "domcontentloaded",
+        timeout: limit,
+      });
+      if (!res || res.status() !== 200)
+        throw new PdfRenderError("page_unavailable");
       try {
-        await page.waitForSelector('[data-testid="shared-report"]', { timeout: 15_000 });
+        await page.waitForSelector('[data-testid="shared-report"]', {
+          timeout: 15_000,
+        });
       } catch {
         throw new PdfRenderError("page_unavailable");
       }
       // Closed sections would print empty; the fonts must be in before the page is laid out.
       await page.evaluate(async () => {
         document.querySelectorAll("details").forEach((d) => (d.open = true));
-        await document.fonts.ready;
+        // Fonts and every image (the logo) must be in before the page is laid out for print.
+        await Promise.all([
+          document.fonts.ready,
+          ...[...document.images].map((img) =>
+            img.complete ? null : img.decode().catch(() => null),
+          ),
+        ]);
       });
       await page.emulateMediaType("print");
       return await page.pdf({
@@ -56,7 +76,11 @@ export function createChromiumRenderer(o: ChromiumOptions): PdfRenderer {
       });
     } catch (e) {
       if (e instanceof PdfRenderError) throw e;
-      throw new PdfRenderError(/timeout|closed|Target/i.test(e instanceof Error ? e.message : "") ? "render_timeout" : "render_failed");
+      throw new PdfRenderError(
+        /timeout|closed|Target/i.test(e instanceof Error ? e.message : "")
+          ? "render_timeout"
+          : "render_failed",
+      );
     } finally {
       clearTimeout(timer);
       await browser.close().catch(() => {});

@@ -86,7 +86,7 @@ test("a finished run opens as a visual report in English and Arabic", async ({ p
   await page.getByTestId("run-open-report").click();
   await expect(page).toHaveURL(/\/runs\/[0-9a-f-]{36}\/report$/);
   await expect(page.getByTestId("report-tile")).toHaveCount(4);
-  await expect(page.getByTestId("report-chart")).toHaveCount(3);
+  await expect(page.getByTestId("report-chart")).toHaveCount(4);
   await expect(page.getByTestId("report-roadmap-item")).toHaveCount(2);
   await expect(page.getByTestId("report-calendar-item")).toHaveCount(1);
   await expect(page.getByTestId("report-qa-verdict")).toContainText("Pass");
@@ -113,7 +113,7 @@ test("a finished run opens as a visual report in English and Arabic", async ({ p
   await page.goto(reportUrl.replace("/en/", "/ar/"));
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.getByTestId("report-tiles").locator('[data-origin="target"]')).toHaveText("هدف");
-  await expect(page.getByTestId("report-chart")).toHaveCount(3);
+  await expect(page.getByTestId("report-chart")).toHaveCount(4);
 });
 
 test("a strategist edits a report: the number is tagged edited, a new version is saved and version 1 stays readable", async ({ page }) => {

@@ -126,3 +126,18 @@ describe("markdown reader", () => {
     expect(parseInline("a ** b")).toEqual([{ text: "a ** b", bold: false }]);
   });
 });
+
+describe("markdown tables", () => {
+  it("reads a table with a header and rows, padding short rows", () => {
+    const md = "Intro\n\n| Channel | Budget |\n|---|---|\n| Search | 40% |\n| Social |\n\nAfter";
+    const blocks = parseMarkdown(md);
+    expect(blocks).toEqual([
+      { type: "paragraph", text: "Intro" },
+      { type: "table", header: ["Channel", "Budget"], rows: [["Search", "40%"], ["Social", ""]] },
+      { type: "paragraph", text: "After" },
+    ]);
+  });
+  it("a line with a pipe but no rule row is ordinary text", () => {
+    expect(parseMarkdown("| not a table |")).toEqual([{ type: "paragraph", text: "| not a table |" }]);
+  });
+});
