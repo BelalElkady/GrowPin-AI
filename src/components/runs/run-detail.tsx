@@ -92,13 +92,14 @@ export function RunDetail({ run, agencyId, canEdit }: { run: Detail; agencyId: s
       {run.plan?.steps && (
         <Section title={t("plan")} testId="run-plan">
           {run.plan.objective && <p className="text-sm">{run.plan.objective}</p>}
-          <ul className="list-disc ps-5 text-sm text-muted-foreground">
+          <ul className="flex flex-wrap gap-1.5" data-testid="run-plan-agents">
             {run.plan.steps.map((s) => (
-              <li key={s.agent}>
-                <span className="font-medium text-foreground">{ta.has(s.agent) ? ta(s.agent) : s.agent}</span>: {s.task}
+              <li key={s.agent} className="rounded-full border bg-muted/50 px-2.5 py-0.5 text-xs font-medium">
+                {ta.has(s.agent) ? ta(s.agent) : s.agent}
               </li>
             ))}
           </ul>
+          <p className="text-xs text-muted-foreground">{t("planHint")}</p>
         </Section>
       )}
 

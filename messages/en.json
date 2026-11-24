@@ -803,6 +803,7 @@
       "questions": "Questions from the Director",
       "submitAnswers": "Send answers",
       "noAnswer": "Not answered",
+      "planHint": "Click a step in the workflow to see what it was asked to do.",
       "plan": "Plan",
       "steps": {
         "title": "Steps",
