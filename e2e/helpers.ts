@@ -156,3 +156,13 @@ export function failRunAtQaForTest(runId: string): void {
     `update public.runs set status = 'failed', error_code = 'truncated', result = null, qa_verdict = null where id = '${runId}';`;
   execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
 }
+
+// Test only: marks one step of a finished run as failed (and the run with it) on the LOCAL stack.
+export function failStepForTest(runId: string, stepKey: string): void {
+  if (!/^[0-9a-f-]{36}$/.test(runId) || !/^[a-z0-9_:]+$/.test(stepKey)) throw new Error("bad input");
+  const sql =
+    "set session_replication_role = replica; " +
+    `update public.run_steps set status = 'failed', error_code = 'upstream', narrative = null, data = null where run_id = '${runId}' and step_key = '${stepKey}'; ` +
+    `update public.runs set status = 'failed', error_code = 'upstream', result = null, qa_verdict = null where id = '${runId}';`;
+  execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
+}

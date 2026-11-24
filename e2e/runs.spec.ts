@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   acceptInvite,
   failRunAtQaForTest,
+  failStepForTest,
   createAgency,
   createClient,
   grantPlatformAdmin,
@@ -235,6 +236,38 @@ test("a finished run is re-run from a chosen box: that step and what follows run
   expect(await page.getByTestId("step-spec:strategy").innerText()).toBe(strategyBefore);
   // Nothing to re-run from while the run is going, and not for a box that never started.
   await page.getByTestId("flow-node-plan").click();
+  await expect(page.getByTestId("flow-rerun-open")).toBeVisible();
+});
+
+test("a re-run is only offered when every earlier step completed", async ({ page }) => {
+  test.setTimeout(120_000);
+  const { clientUrl } = await owner(page);
+  const runId = await startRun(page, clientUrl, { brief: "Order matters." });
+  expect(runLocalJob("run", runId)).toBe("done");
+  failStepForTest(runId, "spec:strategy");
+  await page.reload();
+  await expect(page.getByTestId("run-status")).toHaveText("Failed");
+
+  // Consolidation and QA come after the failed specialist: no re-run from them yet.
+  await page.getByTestId("flow-node-consolidate").click();
+  await expect(page.getByTestId("flow-rerun-blocked")).toContainText("Strategy");
+  await expect(page.getByTestId("flow-rerun-open")).toHaveCount(0);
+  await page.getByTestId("flow-node-qa").click();
+  await expect(page.getByTestId("flow-rerun-open")).toHaveCount(0);
+  // The failed specialist itself, and the plan before it, can be chosen.
+  await page.getByTestId("flow-node-spec:strategy").click();
+  await expect(page.getByTestId("flow-rerun-open")).toBeVisible();
+  await page.getByTestId("flow-node-plan").click();
+  await expect(page.getByTestId("flow-rerun-open")).toBeVisible();
+  // Re-running the failed specialist makes the later steps available again once it completes.
+  await page.getByTestId("flow-node-spec:strategy").click();
+  await page.getByTestId("flow-rerun-open").click();
+  await page.getByTestId("flow-rerun-confirm").click();
+  await expect(page.getByTestId("run-status")).toHaveText("Queued");
+  expect(runLocalJob("run", runId)).toBe("done");
+  await page.reload();
+  await expect(page.getByTestId("run-status")).toHaveText("Completed");
+  await page.getByTestId("flow-node-qa").click();
   await expect(page.getByTestId("flow-rerun-open")).toBeVisible();
 });
 

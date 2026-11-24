@@ -23,6 +23,7 @@ export type ErrorCode =
   | "share_blocked"
   | "share_needs_override"
   | "brand_kit_missing"
+  | "previous_step_incomplete"
   | "unknown";
 
 export type ActionResult<T = void> =
@@ -50,6 +51,7 @@ const GP_CODES = new Set<string>([
   "share_blocked",
   "share_needs_override",
   "brand_kit_missing",
+  "previous_step_incomplete",
 ]);
 
 const AUTH_CODES: Record<string, ErrorCode> = {

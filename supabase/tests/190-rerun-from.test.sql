@@ -1,5 +1,5 @@
 begin;
-select plan(25);
+select plan(30);
 
 create temp table fx as select
   tests.create_user('rf-owner@x.com') as owner_a,
@@ -102,9 +102,22 @@ insert into runs(id, agency_id, client_id, type_key, language, status, plan, cos
          '{"objective":"x","steps":[{"agent":"seo","task":"t","depends_on":[]}],"questions":[]}'::jsonb, 2, now() from fx;
 select tests.authenticate_as(strat_a) from fx;
 select throws_ok($$ select rerun_run_from('00000000-0000-0000-0000-0000000eb007', 'spec:ghost') $$, 'P0001', 'GP:invalid_input', 'a specialist that is not in the plan cannot be chosen');
-select lives_ok($$ select rerun_run_from('00000000-0000-0000-0000-0000000eb007', 'spec:seo') $$, 'a planned specialist that never started can be chosen');
+select throws_ok($$ select rerun_run_from('00000000-0000-0000-0000-0000000eb007', 'spec:seo') $$, 'P0001', 'GP:previous_step_incomplete', 'a specialist cannot be chosen while the plan has not completed');
+select lives_ok($$ select rerun_run_from('00000000-0000-0000-0000-0000000eb007', 'plan') $$, 'the plan can always be chosen');
 select tests.clear_authentication();
 select is((select status::text from runs where id = '00000000-0000-0000-0000-0000000eb007'), 'queued', 'and the run is queued again');
+
+-- Earlier steps must be completed ---------------------------------------------------------------------------------
+select pg_temp.mk_run('00000000-0000-0000-0000-0000000eb008', 'failed');
+update run_steps set status = 'failed', error_code = 'upstream' where run_id = '00000000-0000-0000-0000-0000000eb008' and step_key = 'spec:strategy';
+update runs set plan = '{"objective":"x","questions":[],"steps":[{"agent":"strategy","task":"t","depends_on":[]},{"agent":"paid_media","task":"t","depends_on":["strategy"]},{"agent":"seo","task":"t","depends_on":[]}]}'::jsonb
+ where id = '00000000-0000-0000-0000-0000000eb008';
+select tests.authenticate_as(strat_a) from fx;
+select throws_ok($$ select rerun_run_from('00000000-0000-0000-0000-0000000eb008', 'spec:paid_media') $$, 'P0001', 'GP:previous_step_incomplete', 'a specialist cannot be re-run while the one it waits for has not completed');
+select throws_ok($$ select rerun_run_from('00000000-0000-0000-0000-0000000eb008', 'consolidate') $$, 'P0001', 'GP:previous_step_incomplete', 'consolidation needs every specialist completed');
+select throws_ok($$ select rerun_run_from('00000000-0000-0000-0000-0000000eb008', 'qa') $$, 'P0001', 'GP:previous_step_incomplete', 'and so does QA');
+select lives_ok($$ select rerun_run_from('00000000-0000-0000-0000-0000000eb008', 'spec:seo') $$, 'an independent specialist only needs the plan');
+select tests.clear_authentication();
 
 -- The guard ---------------------------------------------------------------------------------------------------
 select pg_temp.mk_run('00000000-0000-0000-0000-0000000eb006', 'failed');

@@ -127,3 +127,24 @@ export function defaultNode(nodes: FlowNode[]): string | null {
     null
   );
 }
+
+// Every box that comes before `key`, following the arrows back.
+export function ancestorsOf(key: string, edges: FlowEdge[]): string[] {
+  const seen = new Set<string>();
+  const stack = [key];
+  while (stack.length) {
+    const k = stack.pop()!;
+    for (const e of edges) if (e.to === k && !seen.has(e.from)) {
+      seen.add(e.from);
+      stack.push(e.from);
+    }
+  }
+  return [...seen];
+}
+
+// The earlier boxes that have not finished successfully. A re-run from `key` is only allowed when
+// this is empty (the database applies the same rule).
+export function unfinishedBefore(key: string, flow: Flow): string[] {
+  const status = new Map(flow.nodes.map((n) => [n.key, n.status]));
+  return ancestorsOf(key, flow.edges).filter((k) => status.get(k) !== "completed");
+}

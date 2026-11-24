@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildFlow, defaultNode, NODE_W } from "@/lib/runs/flow";
+import { ancestorsOf, buildFlow, defaultNode, NODE_W, unfinishedBefore } from "@/lib/runs/flow";
 
 const plan = {
   steps: [
@@ -106,5 +106,26 @@ describe("defaultNode", () => {
     expect(defaultNode(nodes({ plan: "completed", "spec:strategy": "running" }))).toBe("spec:strategy");
     expect(defaultNode(nodes({ plan: "completed", "spec:strategy": "completed" }))).toBe("spec:strategy");
     expect(defaultNode(buildFlow(null, []).nodes)).toBe("plan");
+  });
+});
+
+describe("ancestorsOf", () => {
+  const f = buildFlow(plan, []);
+  it("lists every box before a given one, following the arrows back", () => {
+    expect(ancestorsOf("plan", f.edges)).toEqual([]);
+    expect(ancestorsOf("spec:strategy", f.edges)).toEqual(["plan"]);
+    expect(ancestorsOf("spec:commercial", f.edges).sort()).toEqual(["plan", "spec:crm_automation", "spec:paid_media", "spec:strategy"]);
+    expect(ancestorsOf("consolidate", f.edges).sort()).toEqual(["plan", "spec:commercial", "spec:crm_automation", "spec:paid_media", "spec:strategy"]);
+    expect(ancestorsOf("qa", f.edges)).toContain("consolidate");
+  });
+  it("an independent specialist only has the plan before it", () => {
+    const g = buildFlow({ steps: [{ agent: "seo", depends_on: [] }, { agent: "creative", depends_on: [] }] }, []);
+    expect(ancestorsOf("spec:seo", g.edges)).toEqual(["plan"]);
+  });
+  it("tells which earlier boxes are not completed", () => {
+    const g = buildFlow(plan, [{ stepKey: "plan", status: "completed" }, { stepKey: "spec:strategy", status: "failed" }]);
+    expect(unfinishedBefore("spec:paid_media", g)).toEqual(["spec:strategy"]);
+    expect(unfinishedBefore("spec:strategy", g)).toEqual([]);
+    expect(unfinishedBefore("plan", g)).toEqual([]);
   });
 });

@@ -29,7 +29,7 @@ end $$;
 
 create function public.rerun_run_from(_run uuid, _step_key text) returns void
 language plpgsql security definer set search_path = '' as $$
-declare _r record; _plan jsonb; _agent text; _e record; _agents text[]; _grew boolean; _redo text[] := '{}';
+declare _r record; _agent text; _e record; _agents text[]; _grew boolean; _redo text[] := '{}'; _need text[] := '{}';
 begin
   if auth.uid() is null then raise exception 'GP:not_authenticated'; end if;
   select r.id, r.agency_id, r.client_id, r.status, r.counts_toward_usage, r.plan into _r from public.runs r where r.id = _run for update;
@@ -43,6 +43,38 @@ begin
      and not exists (select 1 from public.run_steps s where s.run_id = _run and s.step_key = _step_key)
      and not exists (select 1 from jsonb_array_elements(coalesce(_r.plan -> 'steps', '[]'::jsonb)) p where p ->> 'agent' = _agent) then
     raise exception 'GP:invalid_input';
+  end if;
+
+  -- Every step before the chosen one must have finished successfully: the plan, the specialists it
+  -- waits for (or, for consolidation and QA, all of them), and the earlier consolidation or QA.
+  if _step_key <> 'plan' then
+    _need := array['plan'];
+    if _step_key like 'spec:%' then
+      _agents := array[_agent];
+      loop
+        select coalesce(array_agg(distinct a), '{}') into _agents from (
+          select unnest(_agents) as a
+          union
+          select jsonb_array_elements_text(p -> 'depends_on')
+            from jsonb_array_elements(coalesce(_r.plan -> 'steps', '[]'::jsonb)) p
+           where p ->> 'agent' = any (_agents)
+        ) x;
+        select exists (select 1 from jsonb_array_elements(coalesce(_r.plan -> 'steps', '[]'::jsonb)) p,
+                              jsonb_array_elements_text(p -> 'depends_on') d
+                        where p ->> 'agent' = any (_agents) and not (d = any (_agents))) into _grew;
+        exit when not _grew;
+      end loop;
+      _need := _need || array(select 'spec:' || a from unnest(_agents) a where a <> _agent);
+    else
+      _need := _need || array(select 'spec:' || (p ->> 'agent') from jsonb_array_elements(coalesce(_r.plan -> 'steps', '[]'::jsonb)) p);
+      if _step_key in ('qa', 'consolidate_r1', 'qa_r1') then _need := _need || array['consolidate']; end if;
+      if _step_key in ('consolidate_r1', 'qa_r1') then _need := _need || array['qa']; end if;
+      if _step_key = 'qa_r1' then _need := _need || array['consolidate_r1']; end if;
+    end if;
+    if exists (select 1 from unnest(_need) k
+                where not exists (select 1 from public.run_steps s where s.run_id = _run and s.step_key = k and s.status = 'completed')) then
+      raise exception 'GP:previous_step_incomplete';
+    end if;
   end if;
 
   -- A run that was refunded counts again, within the plan.

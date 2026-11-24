@@ -16,6 +16,7 @@ import { rerunFromAction } from "@/lib/runs/actions";
 import {
   buildFlow,
   defaultNode,
+  unfinishedBefore,
   NODE_H,
   NODE_W,
   type FlowNode,
@@ -133,6 +134,8 @@ export function RunFlow({
       (p) => selected?.agent && p.agent === selected.agent,
     )?.depends_on ?? [];
   const taskText = step?.task ?? null;
+  // A step can only be re-run from when everything before it finished successfully.
+  const blockedBy = selected ? unfinishedBefore(selected.key, flow) : [];
 
   return (
     <div className="flex flex-col gap-4" data-testid="flow">
@@ -294,7 +297,17 @@ export function RunFlow({
               className="flex flex-col gap-2 border-t pt-3"
               data-testid="flow-rerun"
             >
-              {confirming === selected.key ? (
+              {blockedBy.length > 0 ? (
+                <p
+                  className="text-sm text-muted-foreground"
+                  data-testid="flow-rerun-blocked"
+                >
+                  {tf("rerunBlocked")}{" "}
+                  {blockedBy
+                    .map((k) => label(flow.nodes.find((n) => n.key === k)!))
+                    .join(", ")}
+                </p>
+              ) : confirming === selected.key ? (
                 <>
                   <p className="text-sm" data-testid="flow-rerun-warning">
                     {selected.key === "plan"

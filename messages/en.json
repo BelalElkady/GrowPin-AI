@@ -204,7 +204,8 @@
     "report_conflict": "This report was changed by someone else while you were editing. Reload it and apply your changes again.",
     "share_blocked": "A blocked report cannot be shared.",
     "share_needs_override": "This report did not pass the quality check. Confirm the warning to share it anyway.",
-    "brand_kit_missing": "Save your brand kit before sharing, so clients see your name and logo."
+    "brand_kit_missing": "Save your brand kit before sharing, so clients see your name and logo.",
+    "previous_step_incomplete": "Earlier steps must be completed before you can re-run from this one."
   },
   "soon": {
     "title": "Coming soon",
@@ -819,7 +820,8 @@
         "rerunCancel": "Keep as is",
         "rerunPlanWarning": "The Director plans again, using the client's latest information, and every step runs again. Earlier results of this run are replaced.",
         "rerunSpecWarning": "This step, the steps that depend on it, the consolidation and the QA review run again. Earlier steps keep their results. The run's current report is replaced when it finishes.",
-        "rerunLaterWarning": "This step and the ones after it run again. Earlier steps keep their results. The run's current report is replaced when it finishes."
+        "rerunLaterWarning": "This step and the ones after it run again. Earlier steps keep their results. The run's current report is replaced when it finishes.",
+        "rerunBlocked": "Earlier steps must be completed first:"
       },
       "retry": "Retry from where it stopped",
       "retryHint": "Finished steps are kept. Only the steps that failed run again."
