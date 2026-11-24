@@ -5,6 +5,7 @@ import { AutoRefresh } from "./auto-refresh";
 import { CancelRunButton } from "./cancel-run-button";
 import { ClarificationForm } from "./clarification-form";
 import { RunStatusBadge } from "./run-status-badge";
+import { RunFlow } from "./run-flow";
 import { StepList } from "./step-list";
 
 function Section({ title, children, testId }: { title: string; children: React.ReactNode; testId?: string }) {
@@ -99,8 +100,14 @@ export function RunDetail({ run, agencyId, canEdit }: { run: Detail; agencyId: s
         </Section>
       )}
 
-      <Section title={t("steps.title")}>
-        <StepList steps={run.steps} />
+      <Section title={t("flow.title")} testId="run-flow-section">
+        <RunFlow plan={run.plan} steps={run.steps} />
+        <details className="mt-2 text-sm">
+          <summary className="cursor-pointer text-muted-foreground">{t("flow.list")}</summary>
+          <div className="mt-3">
+            <StepList steps={run.steps} />
+          </div>
+        </details>
       </Section>
 
       {run.qaVerdict && (

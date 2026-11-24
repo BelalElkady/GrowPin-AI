@@ -50,6 +50,25 @@ test("a strategist starts a lead_gen_90 run; the local worker completes it; step
     await expect(page.getByTestId(`step-${key}`)).toContainText("Completed");
   await expect(page.getByTestId("run-cost")).toContainText("$");
   await expect(page.getByTestId("run-result")).toContainText("FAKE-MODEL-OUTPUT narrative");
+
+  // The workflow shows only this deliverable's agents (the fake Director also planned seo and others).
+  for (const key of ["plan", "spec:strategy", "spec:paid_media", "spec:crm_automation", "spec:commercial", "consolidate", "qa"])
+    await expect(page.getByTestId(`flow-node-${key}`)).toHaveAttribute("data-status", "completed");
+  await expect(page.getByTestId("flow-node-spec:seo")).toHaveCount(0);
+  await expect(page.getByTestId("step-spec:seo")).toHaveCount(0);
+  // Clicking a box shows what that step did.
+  await page.getByTestId("flow-node-spec:paid_media").click();
+  await expect(page.getByTestId("flow-details")).toHaveAttribute("data-step", "spec:paid_media");
+  await expect(page.getByTestId("flow-details-status")).toContainText("Completed");
+  await expect(page.getByTestId("flow-details-narrative")).toContainText("FAKE-MODEL-OUTPUT narrative");
+  await page.getByTestId("flow-node-qa").click();
+  await expect(page.getByTestId("flow-details")).toHaveAttribute("data-step", "qa");
+  // In Arabic the diagram starts on the reading side: the plan box sits to the right of the QA box.
+  await page.goto(page.url().replace("/en/", "/ar/"));
+  const planBox = (await page.getByTestId("flow-node-plan").boundingBox())!;
+  const qaBox = (await page.getByTestId("flow-node-qa").boundingBox())!;
+  expect(planBox.x).toBeGreaterThan(qaBox.x);
+  await page.goto(page.url().replace("/ar/", "/en/"));
   await expect(page.getByTestId("run-cancel")).toHaveCount(0);
   // The client page lists the run.
   await page.goto(clientUrl);

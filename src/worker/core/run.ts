@@ -1,5 +1,5 @@
 import { buildSnapshot, renderContext, type Snapshot } from "./context";
-import { layers, type PlanInput } from "./plan";
+import { allowedAgents, layers, type PlanInput } from "./plan";
 import { executeStep } from "./step";
 import type { Deps, RunPatch, RunRow, StepResult, StepSpec } from "./types";
 
@@ -82,9 +82,11 @@ export async function advanceRun(deps: Deps, runId: string): Promise<AdvanceStat
     const type = await store.getDeliverableType(run!.type_key);
     const specialists = await store.listSpecialists();
     const core = type?.coreAgents ?? [];
+    // Only the deliverable's own agents (and any the user asked for) run; the Director picks from these.
+    const allowed = allowedAgents(core, run!.requested_agents, specialists);
     const user =
       context +
-      section("AVAILABLE AGENTS", specialists.join(", ")) +
+      section("AVAILABLE AGENTS", allowed.join(", ")) +
       section("DELIVERABLE TYPE", `${run!.type_key}${type ? ` (${type.nameEn})` : ""}. Core agents: ${core.join(", ") || "none"}`) +
       section("REQUESTED AGENTS", run!.requested_agents.join(", ") || "none");
     const r = await executeStep(deps, {
@@ -93,7 +95,7 @@ export async function advanceRun(deps: Deps, runId: string): Promise<AdvanceStat
       agentKey: "director_plan",
       kind: "planner",
       userMessage: user,
-      planCheck: { specialists, core, requested: run!.requested_agents },
+      planCheck: { specialists, core, requested: run!.requested_agents, allowed },
     });
     if (r.status !== "completed") return settle([r]);
     plan = r.data as PlanInput;

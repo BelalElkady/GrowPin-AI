@@ -2,18 +2,31 @@ import { buildSystemPrompt } from "@/lib/ai/contract";
 import type { ModelResult } from "@/lib/ai/openrouter";
 import { jsonSchemaFor, type AgentKind } from "@/lib/ai/schemas";
 import { parseStructured } from "@/lib/ai/structured";
-import { FINAL, MAX_STEP_ATTEMPTS, MODEL_TIMEOUT_MS, type StepError } from "./limits";
-import { validatePlan, type PlanInput } from "./plan";
+import {
+  FINAL,
+  MAX_STEP_ATTEMPTS,
+  MODEL_TIMEOUT_MS,
+  type StepError,
+} from "./limits";
+import { validatePlan, type PlanInput, restrictPlan } from "./plan";
 import type { Deps, StepOutcome, StepResult, StepSpec } from "./types";
 
-type Billing = Pick<StepOutcome, "version" | "model" | "tokensIn" | "tokensOut" | "costUsd" | "latencyMs">;
+type Billing = Pick<
+  StepOutcome,
+  "version" | "model" | "tokensIn" | "tokensOut" | "costUsd" | "latencyMs"
+>;
 
 // Errors that mean "the model answered, but not usably": the attempt is incomplete.
-const INCOMPLETE = new Set<StepError>(["invalid_output", "truncated", "invalid_plan"]);
+const INCOMPLETE = new Set<StepError>([
+  "invalid_output",
+  "truncated",
+  "invalid_plan",
+]);
 
 function narrativeOf(kind: AgentKind, data: unknown): string | null {
   const d = data as Record<string, unknown>;
-  const v = kind === "planner" ? d.objective : kind === "qa" ? d.summary : d.narrative;
+  const v =
+    kind === "planner" ? d.objective : kind === "qa" ? d.summary : d.narrative;
   return typeof v === "string" ? v : null;
 }
 
@@ -22,22 +35,40 @@ function narrativeOf(kind: AgentKind, data: unknown): string | null {
  * a completed step returns its stored output without a model call, a step held by another
  * worker returns busy, and a step out of attempts returns its last error.
  */
-export async function executeStep(deps: Pick<Deps, "store" | "callModel">, spec: StepSpec): Promise<StepResult> {
+export async function executeStep(
+  deps: Pick<Deps, "store" | "callModel">,
+  spec: StepSpec,
+): Promise<StepResult> {
   const { store } = deps;
-  const claim = await store.claimStep(spec.runId, spec.stepKey, spec.agentKey, spec.dependsOn, spec.task);
+  const claim = await store.claimStep(
+    spec.runId,
+    spec.stepKey,
+    spec.agentKey,
+    spec.dependsOn,
+    spec.task,
+  );
   if (!claim) return { status: "busy" };
   const { step, claimed } = claim;
-  if (step.status === "completed") return { status: "completed", narrative: step.narrative, data: step.data };
+  if (step.status === "completed")
+    return { status: "completed", narrative: step.narrative, data: step.data };
   if (!claimed) {
     if (step.status === "failed" || step.status === "incomplete")
-      return { status: "failed", error: (step.error_code as StepError | null) ?? "upstream" };
+      return {
+        status: "failed",
+        error: (step.error_code as StepError | null) ?? "upstream",
+      };
     return { status: "busy" };
   }
 
   const lastAttempt = step.attempt >= MAX_STEP_ATTEMPTS;
-  const finish = async (o: Omit<StepOutcome, "agentKey"> & { agentKey?: string }) =>
-    store.finishStep(step.id, { agentKey: spec.agentKey, ...o });
-  const failWith = async (error: StepError, base: Partial<Billing> = {}, data: unknown = null): Promise<StepResult> => {
+  const finish = async (
+    o: Omit<StepOutcome, "agentKey"> & { agentKey?: string },
+  ) => store.finishStep(step.id, { agentKey: spec.agentKey, ...o });
+  const failWith = async (
+    error: StepError,
+    base: Partial<Billing> = {},
+    data: unknown = null,
+  ): Promise<StepResult> => {
     await finish({
       status: INCOMPLETE.has(error) ? "incomplete" : "failed",
       narrative: null,
@@ -52,13 +83,16 @@ export async function executeStep(deps: Pick<Deps, "store" | "callModel">, spec:
       outcome: error,
       ...base,
     });
-    return FINAL.has(error) || lastAttempt ? { status: "failed", error } : { status: "retry", error };
+    return FINAL.has(error) || lastAttempt
+      ? { status: "failed", error }
+      : { status: "retry", error };
   };
 
   // The ceiling is checked before every call. Calls already in flight may overshoot it.
   const run = await store.getRun(spec.runId);
   if (!run) return { status: "busy" };
-  if ((await store.runCost(spec.runId)) >= Number(run.cost_ceiling_usd)) return failWith("cost_ceiling");
+  if ((await store.runCost(spec.runId)) >= Number(run.cost_ceiling_usd))
+    return failWith("cost_ceiling");
 
   const agent = await store.getAgent(spec.agentKey);
   if (!agent) return failWith("not_configured");
@@ -66,7 +100,11 @@ export async function executeStep(deps: Pick<Deps, "store" | "callModel">, spec:
   const res: ModelResult = await deps.callModel(
     {
       model: agent.model,
-      system: buildSystemPrompt({ body: agent.body, kind: agent.kind, language: spec.language }),
+      system: buildSystemPrompt({
+        body: agent.body,
+        kind: agent.kind,
+        language: spec.language,
+      }),
       user: spec.userMessage,
       maxTokens: agent.maxTokens,
       temperature: agent.temperature,
@@ -85,13 +123,29 @@ export async function executeStep(deps: Pick<Deps, "store" | "callModel">, spec:
   if (!res.ok) return failWith(res.error, billed);
 
   const parsed = parseStructured(agent.kind, res.text);
-  if (!parsed.ok) return failWith("invalid_output", billed, { issues: parsed.issues });
+  if (!parsed.ok)
+    return failWith("invalid_output", billed, { issues: parsed.issues });
   if (agent.kind === "planner" && spec.planCheck) {
-    const v = validatePlan(parsed.data as PlanInput, spec.planCheck);
+    const v = validatePlan(
+      restrictPlan(parsed.data as PlanInput, spec.planCheck.allowed),
+      spec.planCheck,
+    );
     if (!v.ok) return failWith("invalid_plan", billed, { reasons: v.reasons });
   }
 
-  const narrative = narrativeOf(agent.kind, parsed.data);
-  await finish({ status: "completed", narrative, data: parsed.data, error: null, outcome: "ok", ...billed });
-  return { status: "completed", narrative, data: parsed.data };
+  // What is saved and used is the plan after the allowed-agents rule.
+  const out =
+    agent.kind === "planner" && spec.planCheck
+      ? restrictPlan(parsed.data as PlanInput, spec.planCheck.allowed)
+      : parsed.data;
+  const narrative = narrativeOf(agent.kind, out);
+  await finish({
+    status: "completed",
+    narrative,
+    data: out,
+    error: null,
+    outcome: "ok",
+    ...billed,
+  });
+  return { status: "completed", narrative, data: out };
 }

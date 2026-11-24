@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { layers, validatePlan, type PlanInput } from "@/worker/core/plan";
+import { allowedAgents, layers, restrictPlan, validatePlan, type PlanInput } from "@/worker/core/plan";
 import { SPECIALISTS } from "./worker-fake-store";
 
 const step = (agent: string, depends_on: string[] = []) => ({ agent, task: `Do ${agent}`, depends_on, rationale: "r" });
@@ -77,5 +77,45 @@ describe("layers", () => {
       for (const s of l) seen.add(s.agent);
     }
     expect(seen.size).toBe(good.length);
+  });
+});
+
+describe("restrictPlan", () => {
+  it("drops agents outside the allowed set and the dependencies on them", () => {
+    const wide = plan([step("strategy"), step("seo"), step("paid_media", ["strategy", "seo"]), step("creative", ["seo"])]);
+    const r = restrictPlan(wide, ["strategy", "paid_media"]);
+    expect(r.steps.map((s) => s.agent)).toEqual(["strategy", "paid_media"]);
+    expect(r.steps[1].depends_on).toEqual(["strategy"]);
+  });
+
+  it("keeps the whole plan when nothing is restricted or everything is allowed", () => {
+    const p = plan(good);
+    expect(restrictPlan(p, undefined)).toEqual(p);
+    expect(restrictPlan(p, core)).toEqual(p);
+  });
+
+  it("an agent the Director added outside the allowed set is left out of the plan that runs", () => {
+    const p = plan([...good, step("seo")]);
+    const r = validatePlan(restrictPlan(p, core), opts);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.steps.map((x) => x.agent)).not.toContain("seo");
+  });
+
+  it("still requires the allowed core agents to be planned or explained", () => {
+    const p = restrictPlan(plan([step("strategy"), step("seo")]), core);
+    const r = validatePlan(p, opts);
+    expect(r.ok).toBe(false);
+  });
+});
+
+describe("allowedAgents", () => {
+  it("a deliverable with core agents runs those plus the ones the user asked for", () => {
+    expect(allowedAgents(core, ["seo"], SPECIALISTS).sort()).toEqual([...core, "seo"].sort());
+  });
+  it("never offers an agent that is not an active specialist", () => {
+    expect(allowedAgents(["strategy", "ghost"], ["phantom"], SPECIALISTS)).toEqual(["strategy"]);
+  });
+  it("a deliverable without core agents (custom) lets the Director choose among all specialists", () => {
+    expect(allowedAgents([], ["seo"], SPECIALISTS).sort()).toEqual([...SPECIALISTS].sort());
   });
 });

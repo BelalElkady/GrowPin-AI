@@ -32,6 +32,25 @@ export function layers(steps: PlanStep[]): PlanStep[][] {
   return layerOf(steps).layers;
 }
 
+// The agents a run may use. A deliverable with core agents runs those plus any the user asked for
+// and nothing else: the Director cannot add more, so a run costs what its type is set up to cost.
+// A deliverable without core agents (the custom brief) lets the Director choose among all specialists.
+// Only active specialists are ever offered.
+export function allowedAgents(core: string[], requested: string[], specialists: string[]): string[] {
+  const active = new Set(specialists);
+  if (core.length === 0) return [...specialists];
+  return [...new Set([...core, ...requested])].filter((a) => active.has(a));
+}
+
+// Removes the steps for agents outside the allowed set, and the dependencies on them, from a plan
+// the Director wrote. Required agents are still checked by validatePlan afterwards.
+export function restrictPlan(plan: PlanInput, allowed: string[] | undefined): PlanInput {
+  if (!allowed) return plan;
+  const ok = new Set(allowed);
+  const steps = plan.steps.filter((s) => ok.has(s.agent)).map((s) => ({ ...s, depends_on: s.depends_on.filter((d) => ok.has(d)) }));
+  return steps.length === plan.steps.length && steps.every((s, i) => s.depends_on.length === plan.steps[i].depends_on.length) ? plan : { ...plan, steps };
+}
+
 // The reasons are for the run's step record, never for a prompt.
 export function validatePlan(plan: PlanInput, o: PlanCheck): PlanValidation {
   const reasons: string[] = [];
