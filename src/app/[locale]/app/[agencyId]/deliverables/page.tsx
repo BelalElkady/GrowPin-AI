@@ -1,4 +1,5 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { PageHeader } from "@/components/app-shell/page-header";
 import { ReportsTable } from "@/components/runs/reports-table";
 import { getMembership } from "@/lib/agency/queries";
 import { requireUser } from "@/lib/auth/require-user";
@@ -30,11 +31,8 @@ export default async function DeliverablesPage({
   ]);
   const typeNames = Object.fromEntries(types.map((d) => [d.key, { en: d.nameEn, ar: d.nameAr }]));
   return (
-    <div className="flex flex-col gap-6 p-6">
-      <div>
-        <h1 className="text-2xl font-bold">{t("title")}</h1>
-        <p className="text-sm text-muted-foreground">{t("intro")}</p>
-      </div>
+    <div className="flex flex-col gap-6 px-6 py-8">
+      <PageHeader title={t("title")} description={t("intro")} />
       <ReportsTable agencyId={agencyId} rows={rows} page={page} pages={Math.max(1, Math.ceil(total / PAGE_SIZE))} typeNames={typeNames} />
     </div>
   );

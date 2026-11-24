@@ -1,4 +1,5 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { PageHeader } from "@/components/app-shell/page-header";
 import { RunsFilters } from "@/components/runs/runs-filters";
 import { RunsTable } from "@/components/runs/runs-table";
 import { getMembership } from "@/lib/agency/queries";
@@ -29,11 +30,8 @@ export default async function RunsPage({
   ]);
   const typeNames = Object.fromEntries(types.map((d) => [d.key, { en: d.nameEn, ar: d.nameAr }]));
   return (
-    <div className="flex flex-col gap-6 p-6">
-      <div>
-        <h1 className="text-2xl font-bold">{t("title")}</h1>
-        <p className="text-sm text-muted-foreground">{t("intro")}</p>
-      </div>
+    <div className="flex flex-col gap-6 px-6 py-8">
+      <PageHeader title={t("title")} description={t("intro")} />
       <RunsFilters
         agencyId={agencyId}
         filters={filters}

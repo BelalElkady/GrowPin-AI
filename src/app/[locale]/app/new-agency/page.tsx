@@ -33,7 +33,7 @@ export default async function NewAgencyPage({
       <div className="flex flex-1 items-center justify-center">
         <div className="flex w-full max-w-md flex-col gap-6">
           <div className="flex flex-col gap-1">
-            <h1 className="text-2xl font-bold">{t("title")}</h1>
+            <h1 className="text-2xl font-extrabold ltr:tracking-tight sm:text-3xl">{t("title")}</h1>
             <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
           </div>
           <NewAgencyForm countries={countries} />

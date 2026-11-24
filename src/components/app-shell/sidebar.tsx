@@ -96,22 +96,23 @@ function SidebarContent({
             ? pathname === href || pathname.startsWith(`${href}/`)
             : pathname === base;
           return (
+            <div key={key} className={cn(key === "brandKit" && "mt-3 border-t pt-3")}>
             <Link
-              key={key}
               href={href}
               data-testid={`nav-${key}`}
               aria-current={active ? "page" : undefined}
               onClick={onNavigate}
               className={cn(
-                "flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors hover:bg-muted",
+                "relative flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors hover:bg-muted",
                 active
-                  ? "bg-primary/15 text-foreground"
-                  : "text-muted-foreground",
+                  ? "bg-muted text-foreground before:absolute before:inset-y-1.5 before:start-0 before:w-1 before:rounded-full before:bg-primary"
+                  : "text-muted-foreground hover:text-foreground",
               )}
             >
               <Icon className="size-4" aria-hidden />
               {t(`nav.${key}`)}
             </Link>
+            </div>
           );
         })}
       </nav>
@@ -159,7 +160,9 @@ export function AppShell({
         </Sheet>
         <span className="font-bold text-primary">{t("common.appName")}</span>
       </header>
-      <main className="flex min-w-0 flex-1 flex-col">{children}</main>
+      <main className="flex min-w-0 flex-1 flex-col">
+        <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col">{children}</div>
+      </main>
     </div>
   );
 }

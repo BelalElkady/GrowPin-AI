@@ -28,14 +28,14 @@ export function RunDetail({ run, agencyId, canEdit }: { run: Detail; agencyId: s
   const active = ACTIVE_RUN_STATUSES.includes(run.status);
 
   return (
-    <div className="flex flex-col gap-8 p-6">
+    <div className="flex flex-col gap-8 px-6 py-8">
       <AutoRefresh active={active} />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
           <Link href={`/app/${agencyId}/clients/${run.clientId}`} className="text-sm text-muted-foreground underline underline-offset-4">
             <bdi>{run.clientName}</bdi>
           </Link>
-          <h1 className="text-2xl font-bold">{locale === "ar" ? run.typeName.ar : run.typeName.en}</h1>
+          <h1 className="text-2xl font-extrabold ltr:tracking-tight sm:text-3xl">{locale === "ar" ? run.typeName.ar : run.typeName.en}</h1>
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <RunStatusBadge status={run.status} testId="run-status" />
             <span>{tl(run.language === "ar" ? "ar" : "en")}</span>

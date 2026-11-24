@@ -1,4 +1,6 @@
 import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { PageHeader } from "@/components/app-shell/page-header";
+import { Button } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import type { RunDetail } from "@/lib/runs/queries";
 import { parseReportData, splitMetrics } from "@/lib/reports/model";
@@ -42,41 +44,51 @@ export function ReportView({
   const base = `/app/${agencyId}/runs/${run.id}/report`;
 
   return (
-    <div className="flex flex-col gap-6 p-6" data-testid="report">
-      <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-6 px-6 py-8" data-testid="report">
+      <div className="flex flex-col gap-3">
         <Link
           href={`/app/${agencyId}/runs/${run.id}`}
           className="text-sm text-muted-foreground underline underline-offset-4"
         >
           {t("backToRun")}
         </Link>
-        <h1 className="text-2xl font-bold">
-          <bdi>{run.clientName}</bdi> ·{" "}
-          {locale === "ar" ? run.typeName.ar : run.typeName.en}
-        </h1>
-        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-          <RunStatusBadge status={run.status} />
-          {run.qaVerdict && (
-            <span
-              className="rounded-full border px-2 py-0.5 text-xs font-medium"
-              data-testid="report-qa-verdict"
-              data-verdict={run.qaVerdict}
-            >
-              {t("qa")}: {tq(run.qaVerdict)}
+        <PageHeader
+          title={
+            <>
+              <bdi>{run.clientName}</bdi> · {locale === "ar" ? run.typeName.ar : run.typeName.en}
+            </>
+          }
+          description={
+            <span className="flex flex-wrap items-center gap-2">
+              <RunStatusBadge status={run.status} />
+              {run.qaVerdict && (
+                <span className="rounded-full border px-2 py-0.5 text-xs font-medium" data-testid="report-qa-verdict" data-verdict={run.qaVerdict}>
+                  {t("qa")}: {tq(run.qaVerdict)}
+                </span>
+              )}
+              <span>{tl(run.language === "ar" ? "ar" : "en")}</span>
+              <span>{format.dateTime(new Date(run.finishedAt ?? run.createdAt), { dateStyle: "medium" })}</span>
             </span>
-          )}
-          <span>{tl(run.language === "ar" ? "ar" : "en")}</span>
-          <span>
-            {format.dateTime(new Date(run.finishedAt ?? run.createdAt), {
-              dateStyle: "medium",
-            })}
-          </span>
-        </div>
-        <div
-          className="flex flex-wrap items-center gap-3 text-sm"
-          data-testid="report-versions"
-        >
-          <span data-testid="report-version" data-version={version.version}>
+          }
+          actions={
+            canEdit && (
+              <>
+                <Button variant="outline" asChild>
+                  <Link href={`${base}/share`} data-testid="report-share">
+                    {t("share.open")}
+                  </Link>
+                </Button>
+                <Button asChild>
+                  <Link href={`${base}/edit`} data-testid="report-edit">
+                    {t("edit.open")}
+                  </Link>
+                </Button>
+              </>
+            )
+          }
+        />
+        <div className="flex flex-wrap items-center gap-1 text-sm" data-testid="report-versions">
+          <span className="me-2 font-medium" data-testid="report-version" data-version={version.version}>
             {t("version", { n: version.version })}
           </span>
           {versions.length > 1 &&
@@ -86,50 +98,27 @@ export function ReportView({
                 href={v.version === latest ? base : `${base}?v=${v.version}`}
                 className={
                   v.version === version.version
-                    ? "font-semibold"
-                    : "text-muted-foreground underline underline-offset-4"
+                    ? "rounded-md bg-muted px-2.5 py-1 font-semibold"
+                    : "rounded-md px-2.5 py-1 text-muted-foreground hover:bg-muted/60"
                 }
                 data-testid={`report-version-link-${v.version}`}
               >
                 {v.version === 1 ? t("versionOriginal") : `v${v.version}`}
               </Link>
             ))}
-          {canEdit && (
-            <>
-            <Link href={`${base}/share`} className="rounded-md border px-3 py-1.5 text-sm font-medium" data-testid="report-share">
-              {t("share.open")}
-            </Link>
-            <Link
-              href={`${base}/edit`}
-              className="rounded-md border px-3 py-1.5 text-sm font-medium"
-              data-testid="report-edit"
-            >
-              {t("edit.open")}
-            </Link>
-            </>
-          )}
         </div>
         {version.version > 1 && (
-          <p
-            className="text-sm text-violet-700 dark:text-violet-300"
-            data-testid="report-edited-note"
-          >
+          <p className="text-sm text-violet-700 dark:text-violet-300" data-testid="report-edited-note">
             {t("editedAfterQa")}
           </p>
         )}
         {version.version !== latest && (
-          <p
-            className="text-sm text-muted-foreground"
-            data-testid="report-old-note"
-          >
+          <p className="text-sm text-muted-foreground" data-testid="report-old-note">
             {t("oldVersion")}
           </p>
         )}
         {run.qaVerdict && run.qaVerdict !== "pass" && (
-          <p
-            className="text-sm text-amber-700 dark:text-amber-300"
-            data-testid="report-not-passed"
-          >
+          <p className="text-sm text-amber-700 dark:text-amber-300" data-testid="report-not-passed">
             {t("notPassed")}
           </p>
         )}

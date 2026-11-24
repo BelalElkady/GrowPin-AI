@@ -239,7 +239,17 @@
       "created": "أنشئ وكالتك",
       "invite": "ادعُ فريقك",
       "client": "أضف أول عميل لك"
-    }
+    },
+    "subtitle": "عملاؤك ومخرجاتك وفريقك في لمحة.",
+    "newClient": "عميل جديد",
+    "startDeliverable": "ابدأ مخرجًا",
+    "runsThisMonth": "مخرجات هذا الشهر",
+    "ready": "جاهز للفتح",
+    "waitingTitle": "بانتظار ردك",
+    "waitingEmpty": "لا شيء يحتاج إلى مدخلاتك الآن.",
+    "latestTitle": "أحدث المخرجات",
+    "latestEmpty": "تظهر هنا التقارير المنتهية. ابدأ واحدًا من صفحة عميل.",
+    "viewAll": "عرض الكل"
   },
   "knowledge": {
     "fields": {

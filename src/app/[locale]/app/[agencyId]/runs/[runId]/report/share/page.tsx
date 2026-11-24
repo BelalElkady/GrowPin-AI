@@ -68,12 +68,12 @@ export default async function SharePage({
       />
     );
   return (
-    <div className="flex flex-col gap-6 p-6">
+    <div className="flex flex-col gap-6 px-6 py-8">
       <div className="flex flex-col gap-1">
         <Link href={back} className="text-sm text-muted-foreground underline underline-offset-4">
           {tr("backToReport")}
         </Link>
-        <h1 className="text-2xl font-bold">{t("title")}</h1>
+        <h1 className="text-2xl font-extrabold ltr:tracking-tight sm:text-3xl">{t("title")}</h1>
         <p className="text-sm text-muted-foreground">{t("intro")}</p>
       </div>
       <ShareManager

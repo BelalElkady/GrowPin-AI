@@ -53,7 +53,7 @@ export default async function EditReportPage({
   const latest = versions[versions.length - 1];
   const data = parseReportData({ data: latest.data });
   return (
-    <div className="flex flex-col gap-6 p-6">
+    <div className="flex flex-col gap-6 px-6 py-8">
       <div className="flex flex-col gap-1">
         <Link
           href={back}
@@ -61,7 +61,7 @@ export default async function EditReportPage({
         >
           {t("backToReport")}
         </Link>
-        <h1 className="text-2xl font-bold">{t("edit.title")}</h1>
+        <h1 className="text-2xl font-extrabold ltr:tracking-tight sm:text-3xl">{t("edit.title")}</h1>
       </div>
       <ReportEditor
         runId={run.id}

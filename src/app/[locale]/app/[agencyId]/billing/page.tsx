@@ -21,8 +21,8 @@ export default async function PlanPage({ params }: { params: Promise<{ locale: s
     getSubscription(agencyId),
   ]);
   return (
-    <div className="flex flex-col gap-6 p-6">
-      <h1 className="text-2xl font-bold">{t("title")}</h1>
+    <div className="flex flex-col gap-6 px-6 py-8">
+      <h1 className="text-2xl font-extrabold ltr:tracking-tight sm:text-3xl">{t("title")}</h1>
       {e ? <UsageCard e={e} /> : <p className="text-sm text-muted-foreground">{t("unavailable")}</p>}
       {sub && <SubscriptionCard sub={sub} />}
       <PlanOffers offers={offers} currentKey={e?.source === "grant" ? e.planKey : null} />

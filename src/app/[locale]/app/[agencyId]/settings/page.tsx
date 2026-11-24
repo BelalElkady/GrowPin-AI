@@ -43,8 +43,8 @@ export default async function SettingsPage({
     countries.push({ code: current, label: names.of(current) ?? current });
 
   return (
-    <div className="flex flex-col gap-8 p-6">
-      <h1 className="text-2xl font-bold">{t("title")}</h1>
+    <div className="flex flex-col gap-8 px-6 py-8">
+      <h1 className="text-2xl font-extrabold ltr:tracking-tight sm:text-3xl">{t("title")}</h1>
       <section className="flex flex-col gap-4">
         <h2 className="text-lg font-semibold">{t("agencySection")}</h2>
         <AgencySettingsForm

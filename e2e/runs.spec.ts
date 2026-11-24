@@ -82,7 +82,14 @@ test("a finished run opens as a visual report in English and Arabic", async ({ p
   await page.getByTestId(`deliverable-open-${runId}`).click();
   await expect(page).toHaveURL(new RegExp(`/runs/${runId}/report$`));
 
-  await page.goto(page.url().replace("/en/", "/ar/"));
+  const reportUrl = page.url();
+  // The home page shows the finished report and the month's usage.
+  await page.goto(`/en/app/${agencyId}`);
+  await expect(page.getByTestId("count-ready")).toHaveText("1");
+  await expect(page.getByTestId("count-runs")).toHaveText("1 / 3");
+  await expect(page.getByTestId("home-latest")).toContainText("Sahel Dental");
+
+  await page.goto(reportUrl.replace("/en/", "/ar/"));
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.getByTestId("report-tiles").locator('[data-origin="target"]')).toHaveText("هدف");
   await expect(page.getByTestId("report-chart")).toHaveCount(3);

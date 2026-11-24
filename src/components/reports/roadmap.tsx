@@ -44,12 +44,12 @@ export function Roadmap({ items }: { items: ReportData["roadmap"] }) {
                 className="contents"
                 data-testid="report-roadmap-item"
               >
-                <span className="truncate pe-2">
+                <span className="truncate pe-2" style={{ gridColumn: 1, gridRow: i + 2 }}>
                   <bdi className="font-medium">{it.workstream}</bdi>
                 </span>
                 <div
                   className="truncate rounded bg-primary/80 px-2 py-0.5 text-primary-foreground"
-                  style={{ gridColumn: `${bar.start + 1} / span ${bar.span}` }}
+                  style={{ gridColumn: `${bar.start + 1} / span ${bar.span}`, gridRow: i + 2 }}
                   title={t("roadmapWeeks", {
                     start: it.start_week,
                     end: it.end_week,

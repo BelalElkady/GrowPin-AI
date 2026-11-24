@@ -239,7 +239,17 @@
       "created": "Create your agency",
       "invite": "Invite your team",
       "client": "Add your first client"
-    }
+    },
+    "subtitle": "Your clients, deliverables and team at a glance.",
+    "newClient": "New client",
+    "startDeliverable": "Start a deliverable",
+    "runsThisMonth": "Deliverables this month",
+    "ready": "Ready to open",
+    "waitingTitle": "Waiting for you",
+    "waitingEmpty": "Nothing needs your input right now.",
+    "latestTitle": "Latest deliverables",
+    "latestEmpty": "Finished reports appear here. Start one from a client.",
+    "viewAll": "View all"
   },
   "knowledge": {
     "fields": {

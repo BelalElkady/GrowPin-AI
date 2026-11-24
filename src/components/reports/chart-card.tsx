@@ -24,11 +24,10 @@ function Legend({ series, audience }: { series: Series[]; audience: Audience }) 
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
       {series.map((s, i) => (
         <li key={i} className="flex items-center gap-1.5">
-          <span
-            className="inline-block size-2 rounded-full"
-            style={{ background: color(i) }}
-          />
-          <bdi>{s.name}</bdi>
+          {series.length > 1 && (
+            <span className="inline-block size-2 rounded-full" style={{ background: color(i) }} />
+          )}
+          {series.length > 1 && <bdi>{s.name}</bdi>}
           <OriginTag origin={s.origin} audience={audience} />
         </li>
       ))}

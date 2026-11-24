@@ -30,7 +30,7 @@ export default async function AgencyLayout({
         data-testid="no-access"
         className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center"
       >
-        <h1 className="text-2xl font-bold">{t("title")}</h1>
+        <h1 className="text-2xl font-extrabold ltr:tracking-tight sm:text-3xl">{t("title")}</h1>
         <p className="max-w-md text-sm text-muted-foreground">{t("body")}</p>
         <Link
           href="/app"
