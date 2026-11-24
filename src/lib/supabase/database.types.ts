@@ -937,6 +937,9 @@ isOneToOne: false
 "request_pdf_export":
 { Args: { "_appendices": boolean,"_override": boolean,"_run": string,"_version": number }; Returns: string
                            },
+"rerun_run_from":
+{ Args: { "_run": string,"_step_key": string }; Returns: undefined
+                           },
 "retry_run":
 { Args: { "_run": string }; Returns: undefined
                            },

@@ -8,7 +8,11 @@ import {
   XCircleIcon,
 } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import type { Locale } from "@/i18n/routing";
+import { rerunFromAction } from "@/lib/runs/actions";
 import {
   buildFlow,
   defaultNode,
@@ -62,10 +66,24 @@ function StatusIcon({ status }: { status: string }) {
 // The run as boxes and arrows. Click a box to see what that step did: its task, status, attempts,
 // tokens, cost, error and output. The page refreshes while the run is active, so boxes change
 // colour as the work moves along.
+const FINISHED = [
+  "completed",
+  "failed",
+  "cancelled",
+  "needs_revision",
+  "blocked",
+];
+
 export function RunFlow({
+  runId,
+  runStatus,
+  canEdit,
   plan,
   steps,
 }: {
+  runId: string;
+  runStatus: string;
+  canEdit: boolean;
   plan: FlowPlan;
   steps: StepView[];
 }) {
@@ -74,7 +92,11 @@ export function RunFlow({
   const ta = useTranslations("runs.agents");
   const ts = useTranslations("runs.stepStatus");
   const format = useFormatter();
-  const rtl = useLocale() === "ar";
+  const locale = useLocale();
+  const rtl = locale === "ar";
+  const te = useTranslations("errors");
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
   const flow = useMemo(
     () => buildFlow(plan, steps, { rtl }),
     [plan, steps, rtl],
@@ -265,6 +287,62 @@ export function RunFlow({
               >
                 {step.narrative}
               </p>
+            </div>
+          )}
+          {canEdit && FINISHED.includes(runStatus) && (
+            <div
+              className="flex flex-col gap-2 border-t pt-3"
+              data-testid="flow-rerun"
+            >
+              {confirming === selected.key ? (
+                <>
+                  <p className="text-sm" data-testid="flow-rerun-warning">
+                    {selected.key === "plan"
+                      ? tf("rerunPlanWarning")
+                      : selected.kind === "spec"
+                        ? tf("rerunSpecWarning")
+                        : tf("rerunLaterWarning")}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      disabled={pending}
+                      data-testid="flow-rerun-confirm"
+                      onClick={() =>
+                        startTransition(async () => {
+                          const res = await rerunFromAction(
+                            locale as Locale,
+                            runId,
+                            selected.key,
+                          );
+                          setConfirming(null);
+                          if (!res.ok) toast.error(te(res.error));
+                        })
+                      }
+                    >
+                      {tf("rerunConfirm")}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={pending}
+                      onClick={() => setConfirming(null)}
+                    >
+                      {tf("rerunCancel")}
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="self-start"
+                  data-testid="flow-rerun-open"
+                  onClick={() => setConfirming(selected.key)}
+                >
+                  {tf("rerun")}
+                </Button>
+              )}
             </div>
           )}
           {step?.data != null && (

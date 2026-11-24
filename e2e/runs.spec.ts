@@ -207,6 +207,53 @@ test("a failed run is retried from where it stopped: finished steps stay, only Q
   expect(await page.getByTestId("step-spec:strategy").innerText()).toBe(strategyBefore);
 });
 
+test("a finished run is re-run from a chosen box: that step and what follows run again, earlier steps are kept", async ({ page }) => {
+  test.setTimeout(120_000);
+  const { clientUrl } = await owner(page);
+  const runId = await startRun(page, clientUrl, { brief: "Re-run me." });
+  expect(runLocalJob("run", runId)).toBe("done");
+  await page.reload();
+  await expect(page.getByTestId("run-status")).toHaveText("Completed");
+  const strategyBefore = await page.getByTestId("step-spec:strategy").innerText();
+
+  await page.getByTestId("flow-node-spec:paid_media").click();
+  await page.getByTestId("flow-rerun-open").click();
+  await expect(page.getByTestId("flow-rerun-warning")).toContainText("Earlier steps keep their results");
+  await page.getByTestId("flow-rerun-confirm").click();
+
+  await expect(page.getByTestId("run-status")).toHaveText("Queued");
+  await expect(page.getByTestId("flow-node-spec:paid_media")).toHaveAttribute("data-status", "queued");
+  await expect(page.getByTestId("flow-node-consolidate")).toHaveAttribute("data-status", "queued");
+  await expect(page.getByTestId("flow-node-qa")).toHaveAttribute("data-status", "queued");
+  await expect(page.getByTestId("flow-node-spec:strategy")).toHaveAttribute("data-status", "completed");
+  await expect(page.getByTestId("flow-node-plan")).toHaveAttribute("data-status", "completed");
+
+  expect(runLocalJob("run", runId)).toBe("done");
+  await page.reload();
+  await expect(page.getByTestId("run-status")).toHaveText("Completed");
+  await expect(page.getByTestId("flow-node-qa")).toHaveAttribute("data-status", "completed");
+  expect(await page.getByTestId("step-spec:strategy").innerText()).toBe(strategyBefore);
+  // Nothing to re-run from while the run is going, and not for a box that never started.
+  await page.getByTestId("flow-node-plan").click();
+  await expect(page.getByTestId("flow-rerun-open")).toBeVisible();
+});
+
+test("a cancelled run is started again from the first box", async ({ page }) => {
+  test.setTimeout(120_000);
+  const { clientUrl } = await owner(page);
+  const runId = await startRun(page, clientUrl, { brief: "Cancel then re-run." });
+  await page.getByTestId("run-cancel").click();
+  await expect(page.getByTestId("run-status")).toHaveText("Cancelled");
+  await page.getByTestId("flow-node-plan").click();
+  await page.getByTestId("flow-rerun-open").click();
+  await page.getByTestId("flow-rerun-confirm").click();
+  await expect(page.getByTestId("run-status")).toHaveText("Queued");
+  expect(runLocalJob("run", runId)).toBe("done");
+  await page.reload();
+  await expect(page.getByTestId("run-status")).toHaveText("Completed");
+  await expect(page.getByTestId("flow-node-qa")).toHaveAttribute("data-status", "completed");
+});
+
 test("a run with clarification questions waits, the strategist answers, and the worker completes it", async ({ page }) => {
   test.setTimeout(120_000);
   const { clientUrl } = await owner(page);

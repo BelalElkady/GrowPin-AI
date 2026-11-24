@@ -103,7 +103,7 @@ export function RunDetail({ run, agencyId, canEdit }: { run: Detail; agencyId: s
       )}
 
       <Section title={t("flow.title")} testId="run-flow-section">
-        <RunFlow plan={run.plan} steps={run.steps} />
+        <RunFlow runId={run.id} runStatus={run.status} canEdit={canEdit} plan={run.plan} steps={run.steps} />
         <details className="mt-2 text-sm">
           <summary className="cursor-pointer text-muted-foreground">{t("flow.list")}</summary>
           <div className="mt-3">

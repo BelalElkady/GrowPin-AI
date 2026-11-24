@@ -74,3 +74,18 @@ export async function retryRunAction(rawLocale: Locale, runId: string): Promise<
   revalidatePath(`/${locale}/app`, "layout");
   return { ok: true, data: undefined };
 }
+
+const STEP_KEY = /^(plan|spec:[a-z0-9_]+|consolidate|qa|consolidate_r1|qa_r1)$/;
+
+// Runs a finished run again from one step: that step and everything after it run again, the steps
+// before it keep their results. The database decides who may do this and whether it is allowed.
+export async function rerunFromAction(rawLocale: Locale, runId: string, stepKey: string): Promise<ActionResult> {
+  const locale = resolveLocale(rawLocale);
+  if (!isUuid(runId) || !STEP_KEY.test(stepKey)) return { ok: false, error: "invalid_input" };
+  const supabase = await session();
+  if (!supabase) return { ok: false, error: "not_authenticated" };
+  const { error } = await supabase.rpc("rerun_run_from", { _run: runId, _step_key: stepKey });
+  if (error) return { ok: false, error: toErrorCode(error) };
+  revalidatePath(`/${locale}/app`, "layout");
+  return { ok: true, data: undefined };
+}

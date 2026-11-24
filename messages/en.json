@@ -813,7 +813,13 @@
         "task": "Task given to this step",
         "dependsOn": "Waits for:",
         "notStarted": "This step has not started yet.",
-        "data": "Structured output"
+        "data": "Structured output",
+        "rerun": "Re-run from this step",
+        "rerunConfirm": "Re-run",
+        "rerunCancel": "Keep as is",
+        "rerunPlanWarning": "The Director plans again, using the client's latest information, and every step runs again. Earlier results of this run are replaced.",
+        "rerunSpecWarning": "This step, the steps that depend on it, the consolidation and the QA review run again. Earlier steps keep their results. The run's current report is replaced when it finishes.",
+        "rerunLaterWarning": "This step and the ones after it run again. Earlier steps keep their results. The run's current report is replaced when it finishes."
       },
       "retry": "Retry from where it stopped",
       "retryHint": "Finished steps are kept. Only the steps that failed run again."
