@@ -7,6 +7,7 @@ import { Narrative } from "@/components/reports/narrative";
 import { CalendarView, Roadmap } from "@/components/reports/roadmap";
 import { parseReportData, splitMetrics } from "@/lib/reports/model";
 import type { SharedReport } from "@/lib/share/queries";
+import { SharedThemeShell } from "./shared-theme-shell";
 
 // What an agency's client sees: always a light page, the agency's own brand, no GrowPin
 // branding, and none of the agency's internals (QA, edit marks, cost, other reports).
@@ -21,11 +22,11 @@ export function SharedReportView({ shared }: { shared: SharedReport }) {
   const b = shared.brand;
 
   return (
-    <div className="light min-h-screen bg-background text-foreground" data-testid="shared-report">
+    <SharedThemeShell label={ts("theme")} testId="shared-report">
       <BrandHeader kit={{ displayName: b.display_name, primaryColor: b.primary_color, logoLight: b.logo_light }} />
       <main className="mx-auto flex max-w-5xl flex-col gap-6 p-6">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-bold" style={{ color: b.primary_color }}>
+          <h1 className="text-2xl font-bold text-(--brand) dark:text-foreground" style={{ "--brand": b.primary_color } as React.CSSProperties}>
             {shared.client_name ? <bdi>{shared.client_name}</bdi> : null}
             {shared.client_name ? " · " : ""}
             {locale === "ar" ? shared.type.ar : shared.type.en}
@@ -59,7 +60,7 @@ export function SharedReportView({ shared }: { shared: SharedReport }) {
           </section>
         )}
       </main>
-      <BrandFooter kit={{ contactLine: b.contact_line, footerText: b.footer_text }} />
-    </div>
+      <BrandFooter kit={{ contactLine: b.contact_line, footerText: b.footer_text }} tone="theme" />
+    </SharedThemeShell>
   );
 }

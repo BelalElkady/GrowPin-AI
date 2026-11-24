@@ -69,6 +69,8 @@ export function createChromiumRenderer(o: ChromiumOptions): PdfRenderer {
         ]);
       });
       await page.emulateMediaType("print");
+      // The client may pick a dark page on screen; the PDF is always the light one.
+      await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
       return await page.pdf({
         format: "A4",
         printBackground: true,

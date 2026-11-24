@@ -77,6 +77,15 @@ test("sharing needs a brand kit; a shared page shows the client view and can be 
   const text = (await page.innerText()).toLowerCase();
   for (const hidden of ["edited by agency", "qa findings", "qa:", "verdict", "quality check", "growpin"]) expect(text).not.toContain(hidden);
   expect(await visitor.title()).not.toContain("GrowPin");
+  // The client can switch the page to dark; it is remembered, and the page starts light.
+  await expect(page).toHaveAttribute("data-theme", "light");
+  await visitor.getByTestId("shared-theme-toggle").click();
+  await expect(page).toHaveAttribute("data-theme", "dark");
+  const dark = (await page.evaluate((el) => getComputedStyle(el).backgroundColor, await page.elementHandle())).match(/\d+/g)!.map(Number);
+  expect(dark[0] + dark[1] + dark[2]).toBeLessThan(150);
+  expect(await visitor.evaluate(() => window.localStorage.getItem("gp-shared-theme"))).toBe("dark"); // remembered for the next visit
+  await visitor.getByTestId("shared-theme-toggle").click();
+  await expect(visitor.getByTestId("shared-report")).toHaveAttribute("data-theme", "light");
   // A light page whatever the app theme is.
   const bg = await page.evaluate((el) => getComputedStyle(el).backgroundColor, await page.elementHandle());
   const [r, g, b] = bg.match(/\d+/g)!.map(Number);

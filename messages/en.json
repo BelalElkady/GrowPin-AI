@@ -963,6 +963,7 @@
     "neverOpened": "Never opened",
     "revoke": "Revoke",
     "public": {
+      "theme": "Switch between dark and light",
       "unavailableTitle": "This report is not available",
       "unavailableBody": "The link may have expired or been switched off. Ask the agency that sent it for a new one.",
       "appendices": "Detailed sections"
