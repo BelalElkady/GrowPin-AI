@@ -524,7 +524,7 @@
     },
     "deliverables": {
       "title": "Deliverable types",
-      "intro": "Choose which specialists the Director must include for each deliverable, and which deliverables agencies can run.",
+      "intro": "Choose the specialists that run for each deliverable. Only these run (plus any a person asks for on a run), so this sets what a deliverable costs. A custom brief has none selected, so the Director chooses.",
       "active": "Available to agencies",
       "coreAgents": "Core specialists",
       "inactive": "inactive",
@@ -805,6 +805,16 @@
       "result": "Result",
       "openReport": "Open the report",
       "data": "Structured data",
+      "flow": {
+        "title": "Workflow",
+        "hint": "Click a step to see what it did.",
+        "list": "Show as a list",
+        "pending": "Not started",
+        "task": "Task given to this step",
+        "dependsOn": "Waits for:",
+        "notStarted": "This step has not started yet.",
+        "data": "Structured output"
+      },
       "retry": "Retry from where it stopped",
       "retryHint": "Finished steps are kept. Only the steps that failed run again."
     },

@@ -1,0 +1,129 @@
+// The run as a flow of boxes and arrows (like a build pipeline): the Director's plan, the
+// specialists in the order the plan needs them, the consolidation and the QA review, then a
+// revision when QA asked for one. Pure layout, so it is tested without a browser.
+
+export type FlowStep = { stepKey: string; status: string };
+export type FlowPlan = { steps?: { agent: string; depends_on: string[] }[] } | null;
+
+export type FlowNodeKind = "plan" | "spec" | "consolidate" | "qa";
+export type FlowNode = {
+  key: string;
+  kind: FlowNodeKind;
+  agent?: string;
+  /** The step's own status, or "pending" when the step has not been created yet. */
+  status: string;
+  col: number;
+  row: number;
+  x: number;
+  y: number;
+};
+export type FlowEdge = { from: string; to: string; path: string };
+export type Flow = { nodes: FlowNode[]; edges: FlowEdge[]; width: number; height: number };
+
+export const NODE_W = 220;
+export const NODE_H = 64;
+const COL_GAP = 62;
+const ROW_GAP = 14;
+const PAD = 12;
+
+// Layer of each agent: 0 when it needs nothing, otherwise one more than its deepest dependency.
+function depthOf(steps: { agent: string; depends_on: string[] }[]): Map<string, number> {
+  const depth = new Map<string, number>();
+  const byAgent = new Map(steps.map((s) => [s.agent, s]));
+  const visit = (a: string, seen: Set<string>): number => {
+    const known = depth.get(a);
+    if (known !== undefined) return known;
+    if (seen.has(a)) return 0; // a cycle never gets this far (the plan is validated), but never loop
+    seen.add(a);
+    const deps = (byAgent.get(a)?.depends_on ?? []).filter((d) => byAgent.has(d));
+    const d = deps.length ? 1 + Math.max(...deps.map((x) => visit(x, seen))) : 0;
+    depth.set(a, d);
+    return d;
+  };
+  for (const s of steps) visit(s.agent, new Set());
+  return depth;
+}
+
+export function buildFlow(plan: FlowPlan, steps: FlowStep[], o: { rtl?: boolean } = {}): Flow {
+  const status = new Map(steps.map((s) => [s.stepKey, s.status]));
+  const st = (key: string) => status.get(key) ?? "pending";
+  const specs = plan?.steps ?? [];
+  const depth = depthOf(specs);
+  const layerCount = specs.length ? Math.max(...specs.map((s) => depth.get(s.agent) ?? 0)) + 1 : 0;
+
+  type Draft = Omit<FlowNode, "x" | "y">;
+  const drafts: Draft[] = [{ key: "plan", kind: "plan", status: st("plan"), col: 0, row: 0 }];
+  const rows = new Map<number, number>();
+  const nextRow = (col: number) => {
+    const r = rows.get(col) ?? 0;
+    rows.set(col, r + 1);
+    return r;
+  };
+  rows.set(0, 1);
+  for (const s of specs) {
+    const col = 1 + (depth.get(s.agent) ?? 0);
+    drafts.push({ key: `spec:${s.agent}`, kind: "spec", agent: s.agent, status: st(`spec:${s.agent}`), col, row: nextRow(col) });
+  }
+  // After the specialists: consolidation and QA, once the plan exists (before it, only the plan box).
+  let col = 1 + layerCount;
+  const chain: [string, FlowNodeKind][] = [["consolidate", "consolidate"], ["qa", "qa"]];
+  if (status.has("consolidate_r1") || status.has("qa_r1")) chain.push(["consolidate_r1", "consolidate"], ["qa_r1", "qa"]);
+  if (specs.length || status.has("consolidate") || status.has("qa"))
+    for (const [key, kind] of chain) drafts.push({ key, kind, status: st(key), col: col++, row: 0 });
+
+  const cols = Math.max(...drafts.map((d) => d.col)) + 1;
+  const height = Math.max(...[...new Set(drafts.map((d) => d.col))].map((c) => drafts.filter((d) => d.col === c).length));
+  const innerH = height * NODE_H + (height - 1) * ROW_GAP;
+  const width = PAD * 2 + cols * NODE_W + (cols - 1) * COL_GAP;
+  const totalH = PAD * 2 + innerH;
+  const colCount = (c: number) => drafts.filter((d) => d.col === c).length;
+
+  const nodes: FlowNode[] = drafts.map((d) => {
+    const inCol = colCount(d.col);
+    const colH = inCol * NODE_H + (inCol - 1) * ROW_GAP;
+    const xLtr = PAD + d.col * (NODE_W + COL_GAP);
+    return { ...d, x: o.rtl ? width - xLtr - NODE_W : xLtr, y: PAD + (innerH - colH) / 2 + d.row * (NODE_H + ROW_GAP) };
+  });
+  const at = new Map(nodes.map((n) => [n.key, n]));
+
+  const pairs: [string, string][] = [];
+  const hasDependents = new Set(specs.flatMap((s) => s.depends_on));
+  for (const s of specs) {
+    const key = `spec:${s.agent}`;
+    const deps = s.depends_on.filter((d) => specs.some((x) => x.agent === d));
+    if (deps.length) for (const d of deps) pairs.push([`spec:${d}`, key]);
+    else pairs.push(["plan", key]);
+    if (!hasDependents.has(s.agent)) pairs.push([key, "consolidate"]);
+  }
+  if (!specs.length && at.has("consolidate")) pairs.push(["plan", "consolidate"]);
+  for (let i = 0; i + 1 < chain.length; i++) if (at.has(chain[i][0]) && at.has(chain[i + 1][0])) pairs.push([chain[i][0], chain[i + 1][0]]);
+
+  const edges: FlowEdge[] = [];
+  for (const [from, to] of pairs) {
+    const a = at.get(from);
+    const b = at.get(to);
+    if (!a || !b) continue;
+    // Out of the source's far side, into the target's near side (mirrored for right-to-left).
+    const dir = o.rtl ? -1 : 1;
+    const x1 = a.x + (o.rtl ? 0 : NODE_W);
+    const x2 = b.x + (o.rtl ? NODE_W : 0);
+    const y1 = a.y + NODE_H / 2;
+    const y2 = b.y + NODE_H / 2;
+    const k = Math.max(24, Math.abs(x2 - x1) / 2) * dir;
+    edges.push({ from, to, path: `M ${x1} ${y1} C ${x1 + k} ${y1}, ${x2 - k} ${y2}, ${x2} ${y2}` });
+  }
+  return { nodes, edges, width, height: totalH };
+}
+
+// The box to show details for when nothing was chosen: what needs attention first (a failed or
+// running step), otherwise the last finished one.
+export function defaultNode(nodes: FlowNode[]): string | null {
+  const pick = (f: (n: FlowNode) => boolean) => nodes.find(f)?.key;
+  return (
+    pick((n) => n.status === "failed" || n.status === "incomplete") ??
+    pick((n) => n.status === "running") ??
+    [...nodes].reverse().find((n) => n.status === "completed")?.key ??
+    nodes[0]?.key ??
+    null
+  );
+}

@@ -34,6 +34,7 @@ export type StepView = {
   errorCode: string | null;
   narrative: string | null;
   data: unknown;
+  task: string | null;
 };
 
 export type RunDetail = {
@@ -113,7 +114,7 @@ export async function getRunDetail(runId: string): Promise<RunDetail | null> {
   const [steps, type, client] = await Promise.all([
     supabase
       .from("run_steps")
-      .select("id, step_key, agent_key, status, attempt, tokens_in, tokens_out, cost_usd, error_code, narrative, data")
+      .select("id, step_key, agent_key, status, attempt, tokens_in, tokens_out, cost_usd, error_code, narrative, data, task")
       .eq("run_id", runId),
     supabase.from("deliverable_types").select("name_en, name_ar").eq("key", r.type_key).maybeSingle(),
     supabase.from("clients").select("name").eq("id", r.client_id).maybeSingle(),
@@ -132,6 +133,7 @@ export async function getRunDetail(runId: string): Promise<RunDetail | null> {
       errorCode: s.error_code,
       narrative: s.narrative,
       data: s.data,
+      task: s.task,
     }))
     .sort((a, b) => stepOrder(a.stepKey, plan) - stepOrder(b.stepKey, plan));
   // The last QA step's issues explain the verdict.

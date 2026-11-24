@@ -137,7 +137,7 @@ export interface RunStore {
   markNotificationEmailed(id: string): Promise<void>;
 }
 
-export type PlanCheck = { specialists: string[]; core: string[]; requested: string[] };
+export type PlanCheck = { specialists: string[]; core: string[]; requested: string[]; /** When set, steps for any other agent are dropped from the Director's plan. */ allowed?: string[] };
 
 export type StepSpec = {
   runId: string;

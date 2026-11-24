@@ -52,6 +52,29 @@ function harness(o: { run?: Partial<RunRow>; replies?: Overrides; wait?: () => "
 }
 
 describe("advanceRun", () => {
+  it("runs only the deliverable's own agents when the Director plans more", async () => {
+    // The fake type's core agents are strategy, paid_media, crm_automation and commercial.
+    const wide = { ...GOOD_PLAN, steps: [...GOOD_PLAN.steps, step("seo"), step("creative", ["seo"]), step("analytics")] };
+    const h = harness({ replies: { director_plan: okJson(wide) } });
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "done" });
+    const ran = h.order().filter((a) => !["director_plan", "director_consolidate", "qa_reviewer"].includes(a)).sort();
+    expect(ran).toEqual(["commercial", "crm_automation", "paid_media", "strategy"]);
+    expect((h.run().plan as { steps: { agent: string }[] }).steps.map((x) => x.agent)).toEqual(["strategy", "paid_media", "crm_automation", "commercial"]);
+    expect(h.run().status).toBe("completed");
+  });
+
+  it("offers the Director only the allowed agents, including ones the user asked for", async () => {
+    const h = harness({ run: { requested_agents: ["seo"] }, replies: { director_plan: okJson({ ...GOOD_PLAN, steps: [...GOOD_PLAN.steps, step("seo")] }) } });
+    await advanceRun(h.deps, "run-1");
+    const user = h.model.requests[0].user as string;
+    // The section heading is followed by one line listing the agents.
+    const line = user.split("AVAILABLE AGENTS")[1]?.split(String.fromCharCode(10)).find((l, i) => i > 0 && l.trim()) ?? user;
+    expect(line).toContain("seo");
+    expect(line).toContain("strategy");
+    expect(line).not.toContain("creative");
+    expect(h.order()).toContain("seo");
+  });
+
   it("runs plan, parallel specialists, consolidation and QA to completed", async () => {
     const h = harness();
     expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "done" });

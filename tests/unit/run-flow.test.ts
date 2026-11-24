@@ -1,0 +1,110 @@
+import { describe, expect, it } from "vitest";
+import { buildFlow, defaultNode, NODE_W } from "@/lib/runs/flow";
+
+const plan = {
+  steps: [
+    { agent: "strategy", depends_on: [] },
+    { agent: "paid_media", depends_on: ["strategy"] },
+    { agent: "crm_automation", depends_on: ["strategy"] },
+    { agent: "commercial", depends_on: ["paid_media", "crm_automation"] },
+  ],
+};
+const done = (...keys: string[]) => keys.map((stepKey) => ({ stepKey, status: "completed" }));
+const col = (f: ReturnType<typeof buildFlow>, key: string) => f.nodes.find((n) => n.key === key)!.col;
+
+describe("buildFlow", () => {
+  it("before a plan exists there is only the plan box", () => {
+    const f = buildFlow(null, [{ stepKey: "plan", status: "running" }]);
+    expect(f.nodes.map((n) => n.key)).toEqual(["plan"]);
+    expect(f.edges).toEqual([]);
+    expect(f.nodes[0].status).toBe("running");
+  });
+
+  it("puts each specialist in the column its dependencies need, then consolidation and QA", () => {
+    const f = buildFlow(plan, done("plan", "spec:strategy"));
+    expect(col(f, "plan")).toBe(0);
+    expect(col(f, "spec:strategy")).toBe(1);
+    expect(col(f, "spec:paid_media")).toBe(2);
+    expect(col(f, "spec:crm_automation")).toBe(2);
+    expect(col(f, "spec:commercial")).toBe(3);
+    expect(col(f, "consolidate")).toBe(4);
+    expect(col(f, "qa")).toBe(5);
+  });
+
+  it("shows boxes for steps that have not started as pending", () => {
+    const f = buildFlow(plan, done("plan"));
+    expect(f.nodes.find((n) => n.key === "spec:commercial")!.status).toBe("pending");
+    expect(f.nodes.find((n) => n.key === "plan")!.status).toBe("completed");
+  });
+
+  it("draws arrows from the plan to the first agents, between dependent agents, and from the last agents to consolidation", () => {
+    const f = buildFlow(plan, []);
+    const pairs = f.edges.map((e) => `${e.from}>${e.to}`).sort();
+    expect(pairs).toEqual(
+      [
+        "plan>spec:strategy",
+        "spec:strategy>spec:paid_media",
+        "spec:strategy>spec:crm_automation",
+        "spec:paid_media>spec:commercial",
+        "spec:crm_automation>spec:commercial",
+        "spec:commercial>consolidate",
+        "consolidate>qa",
+      ].sort(),
+    );
+  });
+
+  it("independent agents all start from the plan and all feed consolidation", () => {
+    const f = buildFlow({ steps: [{ agent: "seo", depends_on: [] }, { agent: "creative", depends_on: [] }] }, []);
+    const pairs = f.edges.map((e) => `${e.from}>${e.to}`);
+    expect(pairs).toContain("plan>spec:seo");
+    expect(pairs).toContain("plan>spec:creative");
+    expect(pairs).toContain("spec:seo>consolidate");
+    expect(pairs).toContain("spec:creative>consolidate");
+    expect(col(f, "spec:seo")).toBe(1);
+  });
+
+  it("adds the revision boxes only when a revision happened", () => {
+    expect(buildFlow(plan, []).nodes.map((n) => n.key)).not.toContain("consolidate_r1");
+    const f = buildFlow(plan, done("plan", "consolidate", "qa", "consolidate_r1"));
+    expect(f.nodes.map((n) => n.key)).toEqual(expect.arrayContaining(["consolidate_r1", "qa_r1"]));
+    expect(f.edges.map((e) => `${e.from}>${e.to}`)).toEqual(expect.arrayContaining(["qa>consolidate_r1", "consolidate_r1>qa_r1"]));
+  });
+
+  it("never overlaps boxes and keeps every box inside the canvas", () => {
+    const f = buildFlow(plan, []);
+    for (const a of f.nodes) {
+      expect(a.x).toBeGreaterThanOrEqual(0);
+      expect(a.x + NODE_W).toBeLessThanOrEqual(f.width);
+      expect(a.y).toBeGreaterThanOrEqual(0);
+      expect(a.y + 64).toBeLessThanOrEqual(f.height);
+      for (const b of f.nodes) if (a !== b && a.col === b.col) expect(Math.abs(a.y - b.y)).toBeGreaterThanOrEqual(64);
+    }
+  });
+
+  it("mirrors the whole diagram for right-to-left, with arrows leaving the other side", () => {
+    const ltr = buildFlow(plan, []);
+    const rtl = buildFlow(plan, [], { rtl: true });
+    const p = (f: typeof ltr) => f.nodes.find((n) => n.key === "plan")!;
+    expect(p(ltr).x).toBeLessThan(p(rtl).x);
+    expect(p(ltr).x + p(rtl).x + NODE_W).toBe(ltr.width);
+    // The first arrow starts at the plan box's near edge.
+    expect(Number(ltr.edges[0].path.split(" ")[1])).toBe(p(ltr).x + NODE_W);
+    expect(Number(rtl.edges[0].path.split(" ")[1])).toBe(p(rtl).x);
+  });
+
+  it("survives a dependency on an agent that is not in the plan", () => {
+    const f = buildFlow({ steps: [{ agent: "seo", depends_on: ["ghost"] }] }, []);
+    expect(col(f, "spec:seo")).toBe(1);
+    expect(f.edges.map((e) => e.from)).toContain("plan");
+  });
+});
+
+describe("defaultNode", () => {
+  const nodes = (s: Record<string, string>) => buildFlow(plan, Object.entries(s).map(([stepKey, status]) => ({ stepKey, status }))).nodes;
+  it("prefers a failed step, then a running one, then the last finished", () => {
+    expect(defaultNode(nodes({ plan: "completed", "spec:strategy": "running", qa: "incomplete" }))).toBe("qa");
+    expect(defaultNode(nodes({ plan: "completed", "spec:strategy": "running" }))).toBe("spec:strategy");
+    expect(defaultNode(nodes({ plan: "completed", "spec:strategy": "completed" }))).toBe("spec:strategy");
+    expect(defaultNode(buildFlow(null, []).nodes)).toBe("plan");
+  });
+});
