@@ -976,5 +976,121 @@
     "previous": "Previous",
     "next": "Next",
     "pageOf": "Page {page} of {pages}"
+  },
+  "landing": {
+    "nav": {
+      "label": "Main",
+      "how": "How it works",
+      "team": "The AI team",
+      "evidence": "Evidence",
+      "brand": "White label",
+      "signIn": "Sign in",
+      "start": "Start free trial",
+      "openApp": "Open your workspace"
+    },
+    "hero": {
+      "title": "Turn your client's data into reports you can stand behind",
+      "subtitle": "GrowPin's AI team plans, writes and checks lead-generation and go-to-market work from the facts you give it. Every number says where it came from, and the report goes out under your brand.",
+      "note": "Free trial: 3 deliverables over 14 days. No card needed.",
+      "caption": "A report as your client sees it"
+    },
+    "facts": {
+      "arabic": {
+        "title": "Arabic and English",
+        "body": "Written in the language you choose and laid out right to left when it should be."
+      },
+      "origin": {
+        "title": "Every figure has a source",
+        "body": "Client data, target, estimate or needs data. Never a guess dressed as a fact."
+      },
+      "brand": {
+        "title": "Your brand, not ours",
+        "body": "Your logo and colours on the page and the PDF. No GrowPin branding for your client."
+      },
+      "share": {
+        "title": "Private link or PDF",
+        "body": "Send a link you can switch off, or a PDF with the charts and Arabic intact."
+      }
+    },
+    "how": {
+      "title": "From client facts to a finished report",
+      "s1": {
+        "title": "Add what you know",
+        "body": "Fill in the client profile, upload documents and data files, and add the website. Personal data in files is masked before anything is stored."
+      },
+      "s2": {
+        "title": "Start a deliverable",
+        "body": "Pick a 90-day lead generation plan, a go-to-market plan, a paid ads plan or a content calendar. A Director plans the work, specialists write it and an independent reviewer checks it."
+      },
+      "s3": {
+        "title": "Review, edit, share",
+        "body": "Open the report, correct any number, then send a private link or a PDF under your brand. Earlier versions stay available."
+      }
+    },
+    "team": {
+      "title": "A team of specialists, not one chatbot",
+      "body": "The Director decides who is needed. Strategy, paid media, SEO, content, CRM and automation, sales and a commercial consultant each write their part from your client's data. Then a separate reviewer reads the finished report against the evidence and can stop it.",
+      "points": [
+        "It asks you a question when it cannot responsibly assume the answer.",
+        "It says so when the data is too thin, instead of inventing numbers.",
+        "Every step, model and cost is recorded, so a run can be explained."
+      ],
+      "director": "Marketing Director",
+      "qa": "Independent QA reviewer"
+    },
+    "evidence": {
+      "title": "No invented numbers",
+      "body": "A report that looks confident but cannot show its working is a risk to your agency. In GrowPin every figure and every chart carries one of four labels, and the label stays visible to your client.",
+      "clientData": {
+        "title": "From your data",
+        "body": "Taken from the client's own profile, files or website."
+      },
+      "target": {
+        "title": "Target",
+        "body": "A goal the plan sets, with the reason for it."
+      },
+      "estimate": {
+        "title": "Estimate",
+        "body": "An assumption or a benchmark, with its basis."
+      },
+      "unknown": {
+        "title": "Needs data",
+        "body": "Not known yet. Says what would settle it."
+      }
+    },
+    "markets": {
+      "title": "Made for agencies in Arabic-speaking markets",
+      "body": "Arabic is not a translation layer. Reports, charts, tables and the whole workspace mirror for right-to-left reading, in a dark or light theme.",
+      "brandTitle": "Yours to put your name on",
+      "brandBody": "Set your logo, colours, contact line and footer once. Clients see a clean, light page with your identity, and nothing else."
+    },
+    "cta": {
+      "title": "Try it on one client",
+      "body": "Start with the free trial. Move to a plan when it has earned its place.",
+      "start": "Start free trial",
+      "signIn": "Sign in"
+    },
+    "footer": {
+      "tagline": "AI reports for marketing agencies.",
+      "product": "Product",
+      "account": "Account",
+      "rights": "GrowPin. All rights reserved."
+    },
+    "sample": {
+      "agency": "Nile Digital",
+      "client": "Sahel Dental Clinics",
+      "plan": "90-day lead generation plan",
+      "kpi1": "Monthly leads now",
+      "kpi2": "90-day lead target",
+      "kpi3": "Cost per lead",
+      "funnel": "Lead funnel",
+      "visitors": "Visitors",
+      "leads": "Leads",
+      "booked": "Booked",
+      "chart": "Budget split by channel",
+      "search": "Search ads",
+      "social": "Social",
+      "seo": "SEO"
+    }
   }
 }
