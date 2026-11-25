@@ -27,7 +27,7 @@ export function LiveRuns({
   const ta = useTranslations("runs.agents");
   const locale = useLocale();
   const pathname = usePathname();
-  const [runs, setRuns] = useState<LiveRun[]>(initial);
+  const [all, setRuns] = useState<LiveRun[]>(initial);
   const [collapsed, setCollapsed] = useState(false);
 
   useEffect(() => {
@@ -45,6 +45,8 @@ export function LiveRuns({
     };
   }, [agencyId, pathname, initial]);
 
+  // The run being looked at already shows its own progress, so it is not repeated in the corner.
+  const runs = all.filter((r) => !pathname.includes(`/runs/${r.id}`));
   if (runs.length === 0) return null;
 
   const phaseText = (r: LiveRun) => {

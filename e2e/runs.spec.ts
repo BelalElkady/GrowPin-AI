@@ -53,10 +53,14 @@ test("a strategist starts a lead_gen_90 run; the local worker completes it; step
   await expect(live.getByTestId("live-run")).toHaveAttribute("data-status", "queued");
   await live.getByTestId("live-run").click();
   await expect(page).toHaveURL(new RegExp(`/runs/${runId}$`));
+  // On the run's own page the card is not repeated; back on another page it is there again.
+  await expect(live).toHaveCount(0);
+  await page.goto(`/en/app/${agencyId}`);
+  await expect(live).toBeVisible();
   expect(runLocalJob("run", runId)).toBe("done");
   // ...and drops it by itself once the run has finished, without a reload.
   await expect(live).toHaveCount(0, { timeout: 20_000 });
-  await page.reload();
+  await page.goto(`/en/app/${agencyId}/runs/${runId}`);
   await expect(page.getByTestId("run-status")).toHaveText("Completed");
   await expect(page.getByTestId("run-qa-verdict")).toHaveText("Pass");
   for (const key of ["plan", "spec:strategy", "spec:paid_media", "spec:crm_automation", "spec:commercial", "consolidate", "qa"])
@@ -319,6 +323,14 @@ test("a run with clarification questions waits, the strategist answers, and the 
   await expect(page.getByTestId("run-jump-questions")).toBeVisible();
   await page.getByTestId("run-jump-questions").click();
   await expect(page.locator("#answer-0")).toBeInViewport();
+  // The form says how far along it is, will not send an empty answer, and offers a way out for a
+  // question the person cannot answer.
+  await expect(page.getByTestId("answer-progress")).toContainText("0 of 1 answered");
+  await expect(page.getByTestId("answer-submit")).toBeDisabled();
+  await page.getByTestId("answer-unknown-0").click();
+  await expect(page.locator("#answer-0")).toHaveValue(/don't know/i);
+  await expect(page.getByTestId("answer-progress")).toContainText("1 of 1 answered");
+  await expect(page.getByTestId("answer-submit")).toBeEnabled();
   await page.locator("#answer-0").fill("About 5,000 USD a month.");
   await page.getByTestId("answer-submit").click();
   await expect(page.getByTestId("run-status")).toHaveText("Running");
