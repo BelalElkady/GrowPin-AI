@@ -124,6 +124,15 @@
   --sidebar-ring: #111111;
 }
 
+/* A light mock-up on the dark landing page: grey, not white, so it sits softly on the page. */
+.light.mock-grey {
+  --background: #E4E6E9;
+  --card: #EEF0F2;
+  --muted: #D8DBDF;
+  --muted-foreground: #4B5563;
+  --border: #C9CDD3;
+}
+
 /* Arabic font comes first for lang="ar". */
 html {
   --font-app: var(--font-latin), var(--font-arabic), ui-sans-serif, system-ui, sans-serif;

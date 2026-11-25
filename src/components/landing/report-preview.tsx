@@ -21,8 +21,8 @@ export function ReportPreview() {
   return (
     <div className="relative" data-testid="landing-preview">
       <div aria-hidden className="absolute inset-0 translate-x-3 translate-y-3 rounded-2xl bg-primary rtl:-translate-x-3" />
-      <div className="light relative overflow-hidden rounded-2xl border bg-background text-foreground shadow-2xl">
-        <BrandHeader kit={{ displayName: t("agency"), primaryColor: "#1f2937", logoLight: null }} />
+      <div className="light mock-grey relative overflow-hidden rounded-2xl border bg-background text-foreground shadow-2xl">
+        <BrandHeader kit={{ displayName: t("agency"), primaryColor: "#1f2937", logoLight: null }} plain />
         <div className="flex flex-col gap-4 p-5">
           <div>
             <p className="text-sm text-muted-foreground"><bdi>{t("client")}</bdi></p>

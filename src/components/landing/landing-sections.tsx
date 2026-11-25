@@ -107,7 +107,7 @@ export function EvidenceSection() {
         </div>
         <ul className="grid gap-4 sm:grid-cols-2">
           {items.map((x) => (
-            <li key={x.k} className="light flex flex-col gap-3 rounded-xl border bg-background p-5 text-foreground">
+            <li key={x.k} className="light mock-grey flex flex-col gap-3 rounded-xl border bg-background p-5 text-foreground">
               <span><OriginTag origin={x.origin} audience="client" /></span>
               <p className="text-sm leading-relaxed text-muted-foreground">{t(`${x.k}.body`)}</p>
             </li>

@@ -4,10 +4,10 @@ import type { BrandKit } from "@/lib/brand/queries";
 
 // How a client sees the agency on shared pages and PDFs: always a light page, the agency's own
 // name and colours, and no GrowPin branding (spec 7.7). Also the header and footer of those pages.
-export function BrandHeader({ kit }: { kit: Pick<BrandKit, "displayName" | "primaryColor" | "logoLight"> }) {
+export function BrandHeader({ kit, plain = false }: { kit: Pick<BrandKit, "displayName" | "primaryColor" | "logoLight">; plain?: boolean }) {
   const logo = logoUrl(kit.logoLight);
   return (
-    <div className="flex items-center gap-3 border-b-4 bg-white px-4 py-3" style={{ borderColor: kit.primaryColor }} data-testid="brand-header">
+    <div className={`flex items-center gap-3 border-b-4 px-4 py-3 ${plain ? "" : "bg-white"}`} style={{ borderColor: kit.primaryColor }} data-testid="brand-header">
       {logo && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={logo} alt="" className="h-10 w-auto max-w-40 object-contain" />
