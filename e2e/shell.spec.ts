@@ -80,3 +80,46 @@ test("mobile: sidebar opens in a sheet", async ({ page }) => {
   await page.getByRole("dialog").getByTestId("nav-deliverables").click();
   await expect(page.getByTestId("deliverables-empty")).toBeVisible();
 });
+
+test("the sidebar is an icon rail that opens on hover and can be kept open", async ({ page }) => {
+  test.setTimeout(90_000);
+  await signUp(page, { name: "Rail User", email: uniqueEmail("rail"), password });
+  await expect(page).toHaveURL(/\/en\/app\/new-agency$/);
+  await createAgency(page, { name: "Rail Agency" });
+
+  const panel = page.getByTestId("sidebar-panel");
+  const width = async () => Math.round((await panel.boundingBox())!.width);
+  await page.mouse.move(700, 400); // away from the sidebar
+  await expect.poll(width).toBe(56); // collapsed to icons
+  // The page does not shift: the rail keeps its place while the panel opens over the content.
+  const mainX = (await page.locator("main").boundingBox())!.x;
+
+  await page.getByTestId("nav-clients").hover();
+  await expect.poll(width).toBe(256);
+  await expect(page.getByTestId("nav-clients")).toContainText("Clients");
+  expect((await page.locator("main").boundingBox())!.x).toBe(mainX);
+
+  await page.mouse.move(700, 400);
+  await expect.poll(width).toBe(56);
+
+  // A click keeps working on the rail, and the panel closes again afterwards.
+  await page.getByTestId("nav-deliverables").click();
+  await expect(page.getByTestId("deliverables-empty")).toBeVisible();
+  await page.mouse.move(700, 400);
+  await expect.poll(width).toBe(56);
+
+  // Keep it open: it stays open without the pointer, shifts the page, and is remembered.
+  await page.getByTestId("nav-home").hover();
+  await page.getByTestId("sidebar-pin").click();
+  await page.mouse.move(700, 400);
+  await expect.poll(width).toBe(256);
+  expect((await page.locator("main").boundingBox())!.x).toBeGreaterThan(mainX);
+  await page.reload();
+  await page.mouse.move(700, 400);
+  await expect.poll(width).toBe(256);
+
+  // And back to the rail.
+  await page.getByTestId("sidebar-pin").click();
+  await page.mouse.move(700, 400);
+  await expect.poll(width).toBe(56);
+});

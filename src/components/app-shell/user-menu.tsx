@@ -18,15 +18,19 @@ import {
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { signOut } from "@/lib/auth/actions";
+import { cn } from "@/lib/utils";
 
 export function UserMenu({
   name,
   email,
   isPlatformAdmin = false,
+  labelClassName,
 }: {
   name: string;
   email: string;
   isPlatformAdmin?: boolean;
+  // Applied to the name, which only shows when the sidebar is open.
+  labelClassName?: string;
 }) {
   const t = useTranslations();
   const locale = useLocale() as Locale;
@@ -45,7 +49,7 @@ export function UserMenu({
           <Avatar size="sm">
             <AvatarFallback>{initial}</AvatarFallback>
           </Avatar>
-          <span className="truncate text-sm">{name || email}</span>
+          <span className={cn("truncate text-sm", labelClassName)}>{name || email}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-56">

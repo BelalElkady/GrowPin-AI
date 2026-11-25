@@ -213,6 +213,8 @@
   },
   "shell": {
     "mainNav": "Main navigation",
+    "pinSidebar": "Keep sidebar open",
+    "unpinSidebar": "Collapse sidebar",
     "openMenu": "Open menu",
     "switchAgency": "Switch agency",
     "yourAgencies": "Your agencies",

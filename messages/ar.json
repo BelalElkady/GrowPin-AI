@@ -213,6 +213,8 @@
   },
   "shell": {
     "mainNav": "التنقل الرئيسي",
+    "pinSidebar": "إبقاء الشريط الجانبي مفتوحاً",
+    "unpinSidebar": "طيّ الشريط الجانبي",
     "openMenu": "فتح القائمة",
     "switchAgency": "تبديل الوكالة",
     "yourAgencies": "وكالاتك",

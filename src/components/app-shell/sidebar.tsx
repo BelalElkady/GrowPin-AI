@@ -4,6 +4,8 @@ import {
   FileCheck2Icon,
   HomeIcon,
   MenuIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
   PaletteIcon,
   PlayIcon,
   ReceiptIcon,
@@ -13,7 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { AgencySwitcher } from "@/components/app-shell/agency-switcher";
 import { UserMenu } from "@/components/app-shell/user-menu";
 import { Button } from "@/components/ui/button";
@@ -64,6 +66,32 @@ type ShellProps = {
   notifications?: { unread: number; items: NotificationItem[]; typeNames: Record<string, { en: string; ar: string }> };
 };
 
+// The sidebar on a wide screen is an icon rail: 56 px wide, opening over the page while the pointer
+// is on it, while a menu from it is open, or while keyboard focus is in it. It can be kept open.
+// The parts that only show when it is open fade in with this class (no effect in the mobile sheet).
+const SHOW =
+  "opacity-0 transition-opacity duration-150 group-hover/side:opacity-100 group-has-[:focus-visible]/side:opacity-100 group-has-[[aria-expanded=true]]/side:opacity-100 group-data-[pinned=true]/side:opacity-100";
+
+const PIN_KEY = "gp-sidebar-pinned";
+const PIN_EVENT = "gp-sidebar-pinned-change";
+
+function subscribePin(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(PIN_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(PIN_EVENT, onChange);
+  };
+}
+
+function readPinned(): boolean {
+  try {
+    return window.localStorage.getItem(PIN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 function SidebarContent({
   agencyId,
   agencies,
@@ -72,23 +100,27 @@ function SidebarContent({
   isPlatformAdmin,
   notifications,
   onNavigate,
-}: ShellProps & { onNavigate?: () => void }) {
+  collapsible = false,
+  pinned = false,
+  onTogglePin,
+}: ShellProps & { onNavigate?: () => void; collapsible?: boolean; pinned?: boolean; onTogglePin?: () => void }) {
   const t = useTranslations();
   const pathname = usePathname();
   const base = `/app/${agencyId}`;
+  const lab = collapsible ? SHOW : undefined;
   return (
-    <div className="flex h-full flex-col gap-4 p-3">
-      <div className="flex items-center justify-between gap-2 px-2 pt-1">
-        <span className="text-lg font-bold text-primary">{t("common.appName")}</span>
-        {notifications && (
-          <NotificationBell unread={notifications.unread} items={notifications.items} typeNames={notifications.typeNames} />
-        )}
+    <div className="flex h-full flex-col gap-3 p-2">
+      <div className="flex h-9 items-center gap-2.5 px-3">
+        <span aria-hidden className="size-4 shrink-0 rounded-sm bg-primary" />
+        <span className={cn("whitespace-nowrap text-lg font-bold text-primary", lab)}>{t("common.appName")}</span>
       </div>
-      <AgencySwitcher
-        agencies={agencies}
-        currentId={agencyId}
-        onNavigate={onNavigate}
-      />
+      {notifications && (
+        <div className="flex items-center gap-2.5 ps-0.5">
+          <NotificationBell unread={notifications.unread} items={notifications.items} typeNames={notifications.typeNames} />
+          <span className={cn("whitespace-nowrap text-sm text-muted-foreground", lab)}>{t("notifications.title")}</span>
+        </div>
+      )}
+      <AgencySwitcher agencies={agencies} currentId={agencyId} onNavigate={onNavigate} labelClassName={lab} />
       <nav aria-label={t("shell.mainNav")} className="flex flex-1 flex-col gap-1">
         {NAV_ITEMS.map(({ key, segment, icon: Icon }) => {
           const href = segment ? `${base}/${segment}` : base;
@@ -109,14 +141,30 @@ function SidebarContent({
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              <Icon className="size-4" aria-hidden />
-              {t(`nav.${key}`)}
+              <Icon className="size-4 shrink-0" aria-hidden />
+              <span className={cn("whitespace-nowrap", lab)}>{t(`nav.${key}`)}</span>
             </Link>
             </div>
           );
         })}
       </nav>
-      <UserMenu name={userName} email={userEmail} isPlatformAdmin={isPlatformAdmin} />
+      {collapsible && onTogglePin && (
+        <button
+          type="button"
+          onClick={onTogglePin}
+          data-testid="sidebar-pin"
+          aria-pressed={pinned}
+          className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        >
+          {pinned ? (
+            <PanelLeftCloseIcon className="size-4 shrink-0 rtl:-scale-x-100" aria-hidden />
+          ) : (
+            <PanelLeftOpenIcon className="size-4 shrink-0 rtl:-scale-x-100" aria-hidden />
+          )}
+          <span className={cn("whitespace-nowrap", lab)}>{pinned ? t("shell.unpinSidebar") : t("shell.pinSidebar")}</span>
+        </button>
+      )}
+      <UserMenu name={userName} email={userEmail} isPlatformAdmin={isPlatformAdmin} labelClassName={lab} />
     </div>
   );
 }
@@ -127,14 +175,31 @@ export function AppShell({
 }: ShellProps & { children: React.ReactNode }) {
   const t = useTranslations();
   const [open, setOpen] = useState(false);
+  const pinned = useSyncExternalStore(subscribePin, readPinned, () => false);
+  const togglePin = () => {
+    try {
+      window.localStorage.setItem(PIN_KEY, pinned ? "0" : "1");
+    } catch {
+      // Not saved, but it still switches for this visit.
+    }
+    window.dispatchEvent(new Event(PIN_EVENT));
+  };
   return (
     <div className="flex min-h-svh flex-1 flex-col md:flex-row">
       <aside
         data-testid="sidebar"
-        className="hidden w-64 shrink-0 border-e bg-card md:block"
+        data-pinned={pinned}
+        className="group/side hidden w-14 shrink-0 transition-[width] duration-200 data-[pinned=true]:w-64 md:block"
       >
         <div className="sticky top-0 h-svh">
-          <SidebarContent {...props} />
+          <div
+            data-testid="sidebar-panel"
+            className="absolute inset-y-0 start-0 z-40 w-14 overflow-hidden border-e bg-card transition-[width,box-shadow] duration-200 group-hover/side:w-64 group-hover/side:shadow-xl group-has-[:focus-visible]/side:w-64 group-has-[[aria-expanded=true]]/side:w-64 group-data-[pinned=true]/side:w-64 group-data-[pinned=true]/side:shadow-none"
+          >
+            <div className="h-svh w-64">
+              <SidebarContent {...props} collapsible pinned={pinned} onTogglePin={togglePin} />
+            </div>
+          </div>
         </div>
       </aside>
       <header className="flex items-center gap-2 border-b bg-card p-2 md:hidden">
