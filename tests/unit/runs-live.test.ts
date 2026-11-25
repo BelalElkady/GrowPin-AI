@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import { summarizeRun } from "@/lib/runs/live";
+
+const plan = { steps: [{ agent: "strategy" }, { agent: "paid_media" }, { agent: "crm_automation" }] };
+const s = (stepKey: string, status: string) => ({ stepKey, status });
+
+describe("summarizeRun", () => {
+  it("does not know the size of the job until the Director has planned it", () => {
+    expect(summarizeRun(null, [])).toEqual({ done: 0, total: null, phase: { kind: "planning" } });
+    expect(summarizeRun(null, [s("plan", "running")])).toMatchObject({ total: null, phase: { kind: "planning" } });
+  });
+
+  it("counts the plan, each specialist, the consolidation and the review as the steps", () => {
+    const r = summarizeRun(plan, [s("plan", "completed"), s("spec:strategy", "running")]);
+    expect(r.total).toBe(6);
+    expect(r.done).toBe(1);
+    expect(r.phase).toEqual({ kind: "agent", agent: "strategy" });
+  });
+
+  it("says what is being worked on now: a specialist, the report, or the review", () => {
+    const done = [s("plan", "completed"), s("spec:strategy", "completed"), s("spec:paid_media", "completed"), s("spec:crm_automation", "completed")];
+    expect(summarizeRun(plan, [...done, s("consolidate", "running")]).phase).toEqual({ kind: "consolidating" });
+    expect(summarizeRun(plan, [...done, s("consolidate", "completed"), s("qa", "running")]).phase).toEqual({ kind: "review" });
+    expect(summarizeRun(plan, [...done, s("consolidate", "completed"), s("qa", "running")]).done).toBe(5);
+  });
+
+  it("shows the first of several specialists running side by side", () => {
+    const r = summarizeRun(plan, [s("plan", "completed"), s("spec:paid_media", "running"), s("spec:strategy", "running")]);
+    expect(r.phase).toEqual({ kind: "agent", agent: "paid_media" });
+  });
+
+  it("is idle between steps (nothing running right now), and never counts past the total", () => {
+    expect(summarizeRun(plan, [s("plan", "completed")]).phase).toEqual({ kind: "idle" });
+    const many = [s("plan", "completed"), s("spec:strategy", "completed"), s("spec:paid_media", "completed"), s("spec:crm_automation", "completed"), s("consolidate", "completed"), s("qa", "completed"), s("consolidate_r1", "completed"), s("qa_r1", "completed")];
+    expect(summarizeRun(plan, many).done).toBe(6);
+  });
+
+  it("a revision round after the review reads as consolidating and review again", () => {
+    expect(summarizeRun(plan, [s("consolidate_r1", "running")]).phase).toEqual({ kind: "consolidating" });
+    expect(summarizeRun(plan, [s("qa_r1", "running")]).phase).toEqual({ kind: "review" });
+  });
+});

@@ -6,7 +6,8 @@ import { Link } from "@/i18n/navigation";
 import { isPlatformAdmin } from "@/lib/admin/queries";
 import { getMembership, getMyAgencies } from "@/lib/agency/queries";
 import { listMyNotifications } from "@/lib/notifications/queries";
-import { listDeliverableTypes } from "@/lib/runs/queries";
+import { listActiveRuns, listDeliverableTypes } from "@/lib/runs/queries";
+import { LiveRuns } from "@/components/runs/live-runs";
 import { requireUser } from "@/lib/auth/require-user";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
 
@@ -54,7 +55,7 @@ export default async function AgencyLayout({
     // ignore
   }
 
-  const [agencies, profile, prefs, admin, notes, types] = await Promise.all([
+  const [agencies, profile, prefs, admin, notes, types, activeRuns] = await Promise.all([
     getMyAgencies(),
     supabase
       .from("profiles")
@@ -69,6 +70,7 @@ export default async function AgencyLayout({
     isPlatformAdmin(),
     listMyNotifications(),
     listDeliverableTypes(false),
+    listActiveRuns(membership.agency.id),
   ]);
   const theme = prefs.data?.theme === "light" ? "light" : "dark";
 
@@ -88,6 +90,11 @@ export default async function AgencyLayout({
       <ThemeSync preferred={theme} />
       {membership.support && <SupportBanner support={membership.support} agencyName={membership.agency.name} />}
       {children}
+      <LiveRuns
+        agencyId={membership.agency.id}
+        initial={activeRuns}
+        typeNames={Object.fromEntries(types.map((d) => [d.key, { en: d.nameEn, ar: d.nameAr }]))}
+      />
     </AppShell>
   );
 }

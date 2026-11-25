@@ -861,6 +861,29 @@
       "next": "Next"
     }
   },
+  "liveRuns": {
+    "title": "Running now ({count})",
+    "open": "Open",
+    "allRuns": "All runs",
+    "collapse": "Hide details",
+    "expand": "Show details",
+    "steps": "{done} of {total} steps",
+    "stepsUnknown": "Planning the steps",
+    "status": {
+      "queued": "Waiting in line",
+      "running": "Running",
+      "waiting_for_input": "Needs your answer"
+    },
+    "phase": {
+      "planning": "The Director is planning the work",
+      "agent": "{agent} is writing",
+      "consolidating": "Putting the report together",
+      "review": "Quality review in progress",
+      "idle": "Getting the next step ready",
+      "answer": "Open the run and answer the questions",
+      "queued": "It will start as soon as a worker is free"
+    }
+  },
   "plans": {
     "title": "Plan and usage",
     "unavailable": "We could not load your plan right now.",

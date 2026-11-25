@@ -6,6 +6,7 @@ import { isUuid } from "@/lib/agency/queries";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
 import { type ActionResult, toErrorCode } from "@/lib/errors";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { listActiveRuns, type LiveRun } from "./queries";
 import { answersSchema, startRunSchema } from "./validate";
 
 async function session() {
@@ -88,4 +89,12 @@ export async function rerunFromAction(rawLocale: Locale, runId: string, stepKey:
   if (error) return { ok: false, error: toErrorCode(error) };
   revalidatePath(`/${locale}/app`, "layout");
   return { ok: true, data: undefined };
+}
+
+// What the "running now" card asks for every few seconds. Read only; RLS decides what is visible.
+export async function getActiveRunsAction(agencyId: string): Promise<ActionResult<{ runs: LiveRun[] }>> {
+  if (!isUuid(agencyId)) return { ok: false, error: "invalid_input" };
+  const supabase = await session();
+  if (!supabase) return { ok: false, error: "not_authenticated" };
+  return { ok: true, data: { runs: await listActiveRuns(agencyId) } };
 }

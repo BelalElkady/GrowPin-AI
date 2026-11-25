@@ -1,6 +1,7 @@
 import { isUuid } from "@/lib/agency/queries";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { PAGE_SIZE, type RunFilters } from "./filters";
+import { summarizeRun, type LiveSummary } from "./live";
 
 // Reads go through RLS: a run, its steps and its type are visible to anyone who can access the
 // client. No prompt text is stored in these tables (README rule 16).
@@ -258,4 +259,34 @@ export async function listReports(agencyId: string, page: number): Promise<{ row
       finishedAt: r.finished_at ?? r.created_at,
     })),
   };
+}
+
+export type LiveRun = { id: string; clientName: string; typeKey: string; status: RunStatus; createdAt: string } & LiveSummary;
+
+// The agency's workflows that are still going (queued, running or waiting for an answer), with how
+// far each has got. Reads go through RLS like every other run read.
+export async function listActiveRuns(agencyId: string, limit = 5): Promise<LiveRun[]> {
+  if (!isUuid(agencyId)) return [];
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase
+    .from("runs")
+    .select("id, type_key, status, plan, created_at, clients(name)")
+    .eq("agency_id", agencyId)
+    .in("status", [...ACTIVE_RUN_STATUSES])
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  const runs = data ?? [];
+  if (!runs.length) return [];
+  const { data: steps } = await supabase.from("run_steps").select("run_id, step_key, status").in("run_id", runs.map((r) => r.id));
+  return runs.map((r) => ({
+    id: r.id,
+    clientName: r.clients?.name ?? "",
+    typeKey: r.type_key,
+    status: r.status as RunStatus,
+    createdAt: r.created_at,
+    ...summarizeRun(
+      (r.plan as RunDetail["plan"]) ?? null,
+      (steps ?? []).filter((x) => x.run_id === r.id).map((x) => ({ stepKey: x.step_key, status: x.status })),
+    ),
+  }));
 }

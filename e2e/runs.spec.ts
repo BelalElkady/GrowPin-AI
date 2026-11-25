@@ -41,10 +41,21 @@ async function startRun(page: Page, clientUrl: string, o: { type?: string; langu
 
 test("a strategist starts a lead_gen_90 run; the local worker completes it; steps, cost and QA pass are shown", async ({ page }) => {
   test.setTimeout(120_000);
-  const { clientUrl } = await owner(page);
+  const { agencyId, clientUrl } = await owner(page);
   const runId = await startRun(page, clientUrl, { brief: "Grow new patient bookings in 90 days." });
   await expect(page.getByTestId("run-status")).toHaveText("Queued");
+  // A "running now" card follows the workflow from any page: it shows this run while it is active...
+  await page.goto(`/en/app/${agencyId}`);
+  const live = page.getByTestId("live-runs");
+  await expect(live).toBeVisible();
+  await expect(live.getByTestId("live-run")).toHaveCount(1);
+  await expect(live).toContainText("Sahel Dental");
+  await expect(live.getByTestId("live-run")).toHaveAttribute("data-status", "queued");
+  await live.getByTestId("live-run").click();
+  await expect(page).toHaveURL(new RegExp(`/runs/${runId}$`));
   expect(runLocalJob("run", runId)).toBe("done");
+  // ...and drops it by itself once the run has finished, without a reload.
+  await expect(live).toHaveCount(0, { timeout: 20_000 });
   await page.reload();
   await expect(page.getByTestId("run-status")).toHaveText("Completed");
   await expect(page.getByTestId("run-qa-verdict")).toHaveText("Pass");

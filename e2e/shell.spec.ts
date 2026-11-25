@@ -113,7 +113,8 @@ test("the sidebar is an icon rail that opens on hover and can be kept open", asy
   await page.getByTestId("sidebar-pin").click();
   await page.mouse.move(700, 400);
   await expect.poll(width).toBe(256);
-  expect((await page.locator("main").boundingBox())!.x).toBeGreaterThan(mainX);
+  // The page makes room as the rail finishes opening (a short animation).
+  await expect.poll(async () => (await page.locator("main").boundingBox())!.x).toBeGreaterThan(mainX);
   await page.reload();
   await page.mouse.move(700, 400);
   await expect.poll(width).toBe(256);
