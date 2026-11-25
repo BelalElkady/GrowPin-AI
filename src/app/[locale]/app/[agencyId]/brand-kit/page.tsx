@@ -36,10 +36,14 @@ export default async function BrandKitPage({
         <p className="text-sm text-muted-foreground">{t("intro")}</p>
         {!kit && <p className="text-sm text-muted-foreground" data-testid="brand-unset">{t("unset")}</p>}
       </div>
-      <div className="grid gap-8 lg:grid-cols-2">
-        {manager ? <BrandForm agencyId={agencyId} defaults={shown} /> : <p className="text-sm text-muted-foreground" data-testid="brand-readonly">{t("readonly")}</p>}
-        <BrandPreview kit={shown} />
-      </div>
+      {manager ? (
+        <BrandForm agencyId={agencyId} defaults={shown} />
+      ) : (
+        <div className="grid gap-8 lg:grid-cols-2">
+          <p className="text-sm text-muted-foreground" data-testid="brand-readonly">{t("readonly")}</p>
+          <BrandPreview kit={shown} />
+        </div>
+      )}
     </div>
   );
 }

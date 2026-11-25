@@ -930,7 +930,22 @@
     "saved": "Brand kit saved.",
     "preview": "How clients see it",
     "previewTitle": "Report title",
-    "previewAccent": "Accent"
+    "previewAccent": "Accent",
+    "sectionIdentity": "Name and colours",
+    "sectionIdentityHint": "How clients see your agency on every shared report and PDF.",
+    "sectionLogos": "Logos",
+    "sectionDetails": "Contact and footer",
+    "sectionDetailsHint": "Shown at the bottom of every shared page. Both are optional.",
+    "presets": "Quick colours",
+    "hexHint": "Use a colour like #1F2937: a # and six letters or digits.",
+    "uploadLogo": "Upload logo",
+    "replaceLogo": "Replace logo",
+    "logoLightHint": "Used on white pages and in the PDF.",
+    "logoDarkHint": "Used where the background is dark. Optional.",
+    "chosenFile": "Selected: {name}. Save to keep it.",
+    "willRemove": "It will be removed when you save.",
+    "logoTooBig": "That file is over 512 KB. Choose a smaller one.",
+    "previewDark": "On a dark background"
   },
   "share": {
     "title": "Share this report",

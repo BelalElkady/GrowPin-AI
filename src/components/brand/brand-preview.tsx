@@ -52,6 +52,18 @@ export function BrandPreview({ kit }: { kit: BrandKit }) {
         </div>
         <BrandFooter kit={kit} />
       </div>
+      {kit.logoDark && (
+        <div className="flex flex-col gap-1.5" data-testid="brand-preview-dark">
+          <span className="text-xs text-muted-foreground">{t("previewDark")}</span>
+          <div className="flex items-center gap-3 rounded-lg bg-neutral-900 px-4 py-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={logoUrl(kit.logoDark) ?? undefined} alt="" className="h-8 w-auto max-w-32 object-contain" />
+            <span className="font-bold text-white">
+              <bdi>{kit.displayName}</bdi>
+            </span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

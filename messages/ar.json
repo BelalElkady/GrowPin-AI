@@ -930,7 +930,22 @@
     "saved": "تم حفظ هوية العلامة.",
     "preview": "كما يراها العملاء",
     "previewTitle": "عنوان التقرير",
-    "previewAccent": "تمييز"
+    "previewAccent": "تمييز",
+    "sectionIdentity": "الاسم والألوان",
+    "sectionIdentityHint": "كيف يرى عملاؤك وكالتك في كل تقرير ومشاركة وملف PDF.",
+    "sectionLogos": "الشعارات",
+    "sectionDetails": "التواصل وتذييل الصفحة",
+    "sectionDetailsHint": "يظهر أسفل كل صفحة مشاركة. كلاهما اختياري.",
+    "presets": "ألوان سريعة",
+    "hexHint": "استخدم لوناً مثل #1F2937: علامة # وستة أحرف أو أرقام.",
+    "uploadLogo": "رفع شعار",
+    "replaceLogo": "استبدال الشعار",
+    "logoLightHint": "يُستخدم على الصفحات البيضاء وفي ملف PDF.",
+    "logoDarkHint": "يُستخدم حيث تكون الخلفية داكنة. اختياري.",
+    "chosenFile": "المحدد: {name}. احفظ للاحتفاظ به.",
+    "willRemove": "سيُحذف عند الحفظ.",
+    "logoTooBig": "حجم الملف يتجاوز 512 كيلوبايت. اختر ملفاً أصغر.",
+    "previewDark": "على خلفية داكنة"
   },
   "share": {
     "title": "مشاركة هذا التقرير",

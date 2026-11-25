@@ -69,3 +69,34 @@ test("the Arabic brand kit page renders right to left", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.getByTestId("brand-form")).toBeVisible();
 });
+
+test("the brand kit form shows a live preview, quick colours, a clear colour check and the chosen logo", async ({ page }) => {
+  test.setTimeout(90_000);
+  await signUp(page, { name: "Live Brand", email: uniqueEmail("livebrand"), password });
+  await page.waitForURL(/\/en\/app\/new-agency$/);
+  const agencyId = await createAgency(page, { name: "Live Agency" });
+  await page.goto(`/en/app/${agencyId}/brand-kit`);
+
+  // The preview follows what is typed, before anything is saved.
+  await page.locator("#displayName").fill("Delta Studio");
+  await expect(page.getByTestId("brand-header")).toContainText("Delta Studio");
+  await page.locator("#footerText").fill("Made in Cairo");
+  await expect(page.getByTestId("brand-footer")).toContainText("Made in Cairo");
+
+  // A quick colour sets the field and the preview's colour.
+  await page.getByTestId("preset-primary-1d4ed8").click();
+  await expect(page.locator("#primaryColor")).toHaveValue("#1d4ed8");
+  await expect(page.getByTestId("brand-header")).toHaveCSS("border-bottom-color", "rgb(29, 78, 216)");
+
+  // Something that is not a colour is called out, and fixing it clears the message.
+  await page.locator("#primaryColor").fill("blue");
+  await expect(page.getByTestId("color-error-primary")).toBeVisible();
+  await page.locator("#primaryColor").fill("#0f766e");
+  await expect(page.getByTestId("color-error-primary")).toHaveCount(0);
+  await expect(page.getByTestId("brand-header")).toHaveCSS("border-bottom-color", "rgb(15, 118, 110)");
+
+  // A chosen logo is named and appears in the preview straight away.
+  await page.getByTestId("logo-input-light").setInputFiles({ name: "mark.png", mimeType: "image/png", buffer: PNG });
+  await expect(page.getByTestId("logo-file-light")).toContainText("mark.png");
+  await expect(page.getByTestId("brand-header").locator("img")).toHaveAttribute("src", /^blob:/);
+});
