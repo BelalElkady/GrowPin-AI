@@ -1090,6 +1090,28 @@
         "body": "Open the report, correct any number, then send a private link or a PDF under your brand. Earlier versions stay available."
       }
     },
+    "workflow": {
+      "facts": {
+        "title": "Client facts",
+        "body": "Profile, files and website, with personal data masked."
+      },
+      "plan": {
+        "title": "Director plans",
+        "body": "Picks only the specialists the job needs."
+      },
+      "write": {
+        "title": "Specialists write",
+        "body": "Each works in their own lane, from the same facts."
+      },
+      "review": {
+        "title": "Independent review",
+        "body": "Checks every number against the evidence."
+      },
+      "report": {
+        "title": "Your branded report",
+        "body": "A private link or a PDF, in Arabic or English."
+      }
+    },
     "hubs": {
       "title": "One workspace, six hubs",
       "intro": "Each hub is a group of AI specialists. When you start a deliverable, the Director brings in only the hubs the work needs.",

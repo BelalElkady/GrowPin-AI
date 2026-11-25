@@ -9,6 +9,9 @@ test("the public home page shows the product and leads to sign-up, in English an
   // The sample report shows the origin of each figure, as a client reads it.
   await expect(page.getByTestId("landing-preview")).toContainText("From your data");
   await expect(page.getByTestId("landing-preview")).toContainText("Needs data");
+  // The whole job as one short line of five stops, ending in the report.
+  await expect(page.getByTestId("landing-workflow-step")).toHaveCount(5);
+  await expect(page.getByTestId("landing-workflow")).toContainText("Independent review");
   // Six hubs, each with two outcomes and a way into the free trial.
   await expect(page.getByTestId("landing-hub")).toHaveCount(6);
   await expect(page.getByTestId("landing-hubs")).toContainText("Paid Media Hub");

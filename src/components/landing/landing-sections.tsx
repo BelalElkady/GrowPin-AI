@@ -3,7 +3,9 @@ import {
   ChartNoAxesCombinedIcon,
   CheckIcon,
   CompassIcon,
+  FileCheck2Icon,
   FileTextIcon,
+  FolderOpenIcon,
   HandshakeIcon,
   LanguagesIcon,
   Link2Icon,
@@ -11,6 +13,7 @@ import {
   PaletteIcon,
   PenLineIcon,
   ShieldCheckIcon,
+  UsersIcon,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { OriginTag } from "@/components/reports/origin-tag";
@@ -44,12 +47,62 @@ export function FactsStrip() {
   );
 }
 
+// The whole job as one short line: a dashed line through five stops, no arrows between them. The
+// last stop is filled in as the destination. Vertical on a phone, horizontal on a wide screen.
+function WorkflowStrip() {
+  const t = useTranslations("landing.workflow");
+  const ta = useTranslations("runs.agents");
+  const stops = [
+    { k: "facts", icon: FolderOpenIcon },
+    { k: "plan", icon: CompassIcon },
+    { k: "write", icon: UsersIcon },
+    { k: "review", icon: ShieldCheckIcon },
+    { k: "report", icon: FileCheck2Icon },
+  ] as const;
+  const lanes = ["strategy", "paid_media", "content_social", "crm_automation"] as const;
+  return (
+    <div className="mt-10 rounded-2xl border bg-card p-6 sm:p-8" data-testid="landing-workflow">
+      <ol className="relative grid gap-8 lg:grid-cols-5">
+        <span aria-hidden className="absolute inset-y-6 start-[calc(1.5rem-1px)] border-s-2 border-dashed border-border lg:hidden" />
+        <span aria-hidden className="absolute inset-x-[10%] top-6 hidden border-t-2 border-dashed border-border lg:block" />
+        {stops.map(({ k, icon: Icon }, i) => {
+          const last = i === stops.length - 1;
+          return (
+            <li key={k} className="relative flex gap-4 lg:flex-col lg:items-center lg:text-center" data-testid="landing-workflow-step">
+              <span
+                aria-hidden
+                className={`relative z-10 grid size-12 shrink-0 place-items-center rounded-full border-2 border-primary ${last ? "bg-primary text-primary-foreground" : "bg-card text-chart-1"}`}
+              >
+                <Icon className="size-5" />
+              </span>
+              <div className="flex flex-col gap-1.5">
+                <h3 className="font-bold">{t(`${k}.title`)}</h3>
+                <p className="max-w-[26ch] text-sm leading-relaxed text-muted-foreground">{t(`${k}.body`)}</p>
+                {k === "write" && (
+                  <ul className="mt-1 flex flex-wrap gap-1.5 lg:justify-center" aria-hidden>
+                    {lanes.map((a) => (
+                      <li key={a} className="rounded-full border px-2 py-0.5 text-[11px] font-medium">
+                        {ta(a)}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
 // The one real sequence on the page, so the steps are numbered.
 export function HowItWorks() {
   const t = useTranslations("landing.how");
   return (
     <section id="how" className={`${wrap} scroll-mt-20 py-20`} data-testid="landing-how">
       <h2 className={`${h2} max-w-2xl`}>{t("title")}</h2>
+      <WorkflowStrip />
       <ol className="mt-12 grid gap-10 lg:grid-cols-3">
         {(["s1", "s2", "s3"] as const).map((s, i) => (
           <li key={s} className="flex flex-col gap-3">
