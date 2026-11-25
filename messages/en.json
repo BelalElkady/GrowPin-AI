@@ -1026,6 +1026,7 @@
     "nav": {
       "label": "Main",
       "how": "How it works",
+      "hubs": "Hubs",
       "team": "The AI team",
       "evidence": "Evidence",
       "brand": "White label",
@@ -1070,6 +1071,53 @@
       "s3": {
         "title": "Review, edit, share",
         "body": "Open the report, correct any number, then send a private link or a PDF under your brand. Earlier versions stay available."
+      }
+    },
+    "hubs": {
+      "title": "One workspace, six hubs",
+      "intro": "Each hub is a group of AI specialists. When you start a deliverable, the Director brings in only the hubs the work needs.",
+      "cta": "Try it free",
+      "strategy": {
+        "name": "Strategy Hub",
+        "points": [
+          "Turn the client's facts into goals, channels and a 90-day plan.",
+          "Every figure says if it is from your data, a target or an estimate."
+        ]
+      },
+      "paid": {
+        "name": "Paid Media Hub",
+        "points": [
+          "Plan budgets and campaigns by channel and funnel stage.",
+          "Get ad creative directions that match the plan."
+        ]
+      },
+      "content": {
+        "name": "Content & SEO Hub",
+        "points": [
+          "Build a content calendar for the channels your client uses.",
+          "Find the search topics and page fixes worth doing first."
+        ]
+      },
+      "crm": {
+        "name": "CRM & Sales Hub",
+        "points": [
+          "Design follow-up sequences so leads do not go cold.",
+          "Shape the offer and the B2B outreach that closes deals."
+        ]
+      },
+      "analytics": {
+        "name": "Analytics & CRO Hub",
+        "points": [
+          "Set the tracking and KPIs that show what each campaign earns.",
+          "Find what stops visitors from converting, and what to test."
+        ]
+      },
+      "reports": {
+        "name": "Reports Hub",
+        "points": [
+          "Charts, roadmap and summary in one report, in Arabic or English.",
+          "Share a private link or a PDF under your own brand."
+        ]
       }
     },
     "team": {

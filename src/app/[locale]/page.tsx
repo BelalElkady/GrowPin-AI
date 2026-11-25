@@ -6,6 +6,7 @@ import {
   EvidenceSection,
   FactsStrip,
   HowItWorks,
+  HubsSection,
   LandingFooter,
   MarketsSection,
   TeamSection,
@@ -58,6 +59,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
         </section>
         <FactsStrip />
         <HowItWorks />
+        <HubsSection />
         <TeamSection />
         <EvidenceSection />
         <MarketsSection />

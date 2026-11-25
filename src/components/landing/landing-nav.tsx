@@ -9,6 +9,7 @@ export async function LandingNav({ signedIn }: { signedIn: boolean }) {
   const t = await getTranslations();
   const links = [
     ["#how", t("landing.nav.how")],
+    ["#hubs", t("landing.nav.hubs")],
     ["#team", t("landing.nav.team")],
     ["#evidence", t("landing.nav.evidence")],
     ["#brand", t("landing.nav.brand")],

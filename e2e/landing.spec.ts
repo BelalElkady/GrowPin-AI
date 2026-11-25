@@ -4,11 +4,18 @@ import { createAgency, signUp, uniqueEmail } from "./helpers";
 test("the public home page shows the product and leads to sign-up, in English and Arabic", async ({ page }) => {
   await page.goto("/en");
   await expect(page.getByTestId("landing-title")).toContainText("reports you can stand behind");
-  for (const id of ["landing-preview", "landing-facts", "landing-how", "landing-team", "landing-evidence", "landing-markets", "landing-cta", "landing-footer"])
+  for (const id of ["landing-preview", "landing-facts", "landing-how", "landing-hubs", "landing-team", "landing-evidence", "landing-markets", "landing-cta", "landing-footer"])
     await expect(page.getByTestId(id)).toBeVisible();
   // The sample report shows the origin of each figure, as a client reads it.
   await expect(page.getByTestId("landing-preview")).toContainText("From your data");
   await expect(page.getByTestId("landing-preview")).toContainText("Needs data");
+  // Six hubs, each with two outcomes and a way into the free trial.
+  await expect(page.getByTestId("landing-hub")).toHaveCount(6);
+  await expect(page.getByTestId("landing-hubs")).toContainText("Paid Media Hub");
+  await expect(page.getByTestId("landing-hub").first().locator("li")).toHaveCount(2);
+  await page.getByTestId("landing-hub-link").first().click();
+  await expect(page).toHaveURL(/\/en\/sign-up$/);
+  await page.goto("/en");
   await page.getByTestId("hero-start").click();
   await expect(page).toHaveURL(/\/en\/sign-up$/);
 
@@ -16,6 +23,8 @@ test("the public home page shows the product and leads to sign-up, in English an
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.getByTestId("landing-title")).toContainText("تقارير");
   await expect(page.getByTestId("landing-preview")).toContainText("من بياناتك");
+  await expect(page.getByTestId("landing-hub")).toHaveCount(6);
+  await expect(page.getByTestId("landing-hubs")).toContainText("مركز");
 });
 
 test("tags on the light cards stay readable when the app theme is dark", async ({ page }) => {

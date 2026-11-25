@@ -1,4 +1,17 @@
-import { LanguagesIcon, Link2Icon, PaletteIcon, ShieldCheckIcon } from "lucide-react";
+import {
+  ArrowRightIcon,
+  ChartNoAxesCombinedIcon,
+  CheckIcon,
+  CompassIcon,
+  FileTextIcon,
+  HandshakeIcon,
+  LanguagesIcon,
+  Link2Icon,
+  MegaphoneIcon,
+  PaletteIcon,
+  PenLineIcon,
+  ShieldCheckIcon,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { OriginTag } from "@/components/reports/origin-tag";
 import { Button } from "@/components/ui/button";
@@ -46,6 +59,55 @@ export function HowItWorks() {
           </li>
         ))}
       </ol>
+    </section>
+  );
+}
+
+// The product as hubs: each is a group of the AI specialists, with two outcomes and a way in.
+export function HubsSection() {
+  const t = useTranslations("landing.hubs");
+  const hubs = [
+    { k: "strategy", icon: CompassIcon },
+    { k: "paid", icon: MegaphoneIcon },
+    { k: "content", icon: PenLineIcon },
+    { k: "crm", icon: HandshakeIcon },
+    { k: "analytics", icon: ChartNoAxesCombinedIcon },
+    { k: "reports", icon: FileTextIcon },
+  ] as const;
+  return (
+    <section id="hubs" className={`${wrap} scroll-mt-20 py-20`} data-testid="landing-hubs">
+      <div className="flex max-w-2xl flex-col gap-4">
+        <h2 className={h2}>{t("title")}</h2>
+        <p className="leading-relaxed text-muted-foreground">{t("intro")}</p>
+      </div>
+      <ul className="mt-12 grid gap-5 md:grid-cols-2">
+        {hubs.map(({ k, icon: Icon }) => (
+          <li key={k} className="flex flex-col rounded-2xl border bg-card p-6" data-testid="landing-hub">
+            <div className="flex items-center gap-3 pb-5">
+              <Icon className="size-6 text-chart-1" aria-hidden />
+              <h3 className="text-lg font-bold">{t(`${k}.name`)}</h3>
+            </div>
+            <ul className="flex flex-1 flex-col gap-3 border-t border-dashed py-5">
+              {(t.raw(`${k}.points`) as string[]).map((p) => (
+                <li key={p} className="flex gap-3 text-sm leading-relaxed">
+                  <CheckIcon className="mt-0.5 size-4 shrink-0 text-chart-1" aria-hidden />
+                  {p}
+                </li>
+              ))}
+            </ul>
+            <div className="border-t border-dashed pt-4">
+              <Link
+                href="/sign-up"
+                className="inline-flex items-center gap-2 text-sm font-bold underline-offset-4 hover:underline"
+                data-testid="landing-hub-link"
+              >
+                {t("cta")}
+                <ArrowRightIcon className="size-4 rtl:-scale-x-100" aria-hidden />
+              </Link>
+            </div>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
