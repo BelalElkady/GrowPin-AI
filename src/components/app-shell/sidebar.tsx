@@ -68,9 +68,11 @@ type ShellProps = {
 
 // The sidebar on a wide screen is an icon rail: 56 px wide, opening over the page while the pointer
 // is on it, while a menu from it is open, or while keyboard focus is in it. It can be kept open.
+// Choosing a link closes it at once (the pointer is still on it, and the start of the page is under
+// the open panel); it opens again once the pointer has moved away and come back.
 // The parts that only show when it is open fade in with this class (no effect in the mobile sheet).
 const SHOW =
-  "opacity-0 transition-opacity duration-150 group-hover/side:opacity-100 group-has-[:focus-visible]/side:opacity-100 group-has-[[aria-expanded=true]]/side:opacity-100 group-data-[pinned=true]/side:opacity-100";
+  "opacity-0 transition-opacity duration-150 group-data-[hover=true]/side:opacity-100 group-has-[:focus-visible]/side:opacity-100 group-has-[[aria-expanded=true]]/side:opacity-100 group-data-[pinned=true]/side:opacity-100";
 
 const PIN_KEY = "gp-sidebar-pinned";
 const PIN_EVENT = "gp-sidebar-pinned-change";
@@ -175,6 +177,8 @@ export function AppShell({
 }: ShellProps & { children: React.ReactNode }) {
   const t = useTranslations();
   const [open, setOpen] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [chose, setChose] = useState(false);
   const pinned = useSyncExternalStore(subscribePin, readPinned, () => false);
   const togglePin = () => {
     try {
@@ -189,15 +193,21 @@ export function AppShell({
       <aside
         data-testid="sidebar"
         data-pinned={pinned}
+        data-hover={hovered && !chose}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => {
+          setHovered(false);
+          setChose(false);
+        }}
         className="group/side hidden w-14 shrink-0 transition-[width] duration-200 data-[pinned=true]:w-64 md:block"
       >
         <div className="sticky top-0 h-svh">
           <div
             data-testid="sidebar-panel"
-            className="absolute inset-y-0 start-0 z-40 w-14 overflow-hidden border-e bg-card transition-[width,box-shadow] duration-200 group-hover/side:w-64 group-hover/side:shadow-xl group-has-[:focus-visible]/side:w-64 group-has-[[aria-expanded=true]]/side:w-64 group-data-[pinned=true]/side:w-64 group-data-[pinned=true]/side:shadow-none"
+            className="absolute inset-y-0 start-0 z-40 w-14 overflow-hidden border-e bg-card transition-[width,box-shadow] duration-200 group-data-[hover=true]/side:w-64 group-data-[hover=true]/side:shadow-xl group-has-[:focus-visible]/side:w-64 group-has-[[aria-expanded=true]]/side:w-64 group-data-[pinned=true]/side:w-64 group-data-[pinned=true]/side:shadow-none"
           >
             <div className="h-svh w-64">
-              <SidebarContent {...props} collapsible pinned={pinned} onTogglePin={togglePin} />
+              <SidebarContent {...props} collapsible pinned={pinned} onTogglePin={togglePin} onNavigate={() => setChose(true)} />
             </div>
           </div>
         </div>

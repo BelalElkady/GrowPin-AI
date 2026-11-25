@@ -105,6 +105,14 @@ test("the sidebar is an icon rail that opens on hover and can be kept open", asy
   // A click keeps working on the rail, and the panel closes again afterwards.
   await page.getByTestId("nav-deliverables").click();
   await expect(page.getByTestId("deliverables-empty")).toBeVisible();
+  // Choosing a link closes the rail at once, even with the pointer still on it, so the page's left
+  // edge is not left under the open panel.
+  await expect.poll(width).toBe(56);
+  await page.mouse.move(700, 400);
+  await expect.poll(width).toBe(56);
+  // Coming back to the rail opens it again.
+  await page.getByTestId("nav-clients").hover();
+  await expect.poll(width).toBe(256);
   await page.mouse.move(700, 400);
   await expect.poll(width).toBe(56);
 
