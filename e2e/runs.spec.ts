@@ -85,9 +85,12 @@ test("a strategist starts a lead_gen_90 run; the local worker completes it; step
   expect(planBox.x).toBeGreaterThan(qaBox.x);
   await page.goto(page.url().replace("/ar/", "/en/"));
   await expect(page.getByTestId("run-cancel")).toHaveCount(0);
-  // The client page lists the run.
+  // The client page does not repeat the runs; the Runs page lists it.
   await page.goto(clientUrl);
-  await expect(page.getByTestId(`run-link-${runId}`)).toBeVisible();
+  await expect(page.getByTestId("client-runs")).toHaveCount(0);
+  await expect(page.getByTestId(`run-link-${runId}`)).toHaveCount(0);
+  await page.getByTestId("nav-runs").click();
+  await expect(page.getByTestId(`run-row-${runId}`)).toBeVisible();
 });
 
 test("a finished run opens as a visual report in English and Arabic", async ({ page }) => {
@@ -337,9 +340,9 @@ test("a viewer sees the run read-only with no start, answer or cancel controls",
   await expect(page.getByTestId("assign-dialog")).toBeHidden();
 
   await viewer.goto(clientUrl);
-  await expect(viewer.getByTestId(`run-link-${runId}`)).toBeVisible();
   await expect(viewer.getByTestId("run-open")).toHaveCount(0);
-  await viewer.getByTestId(`run-link-${runId}`).click();
+  await viewer.getByTestId("nav-runs").click();
+  await viewer.getByTestId(`run-open-${runId}`).click();
   await expect(viewer.getByTestId("run-status")).toHaveText("Waiting for input");
   await expect(viewer.getByTestId("run-questions")).toContainText("FAKE-QUESTION");
   await expect(viewer.getByTestId("answer-submit")).toHaveCount(0);

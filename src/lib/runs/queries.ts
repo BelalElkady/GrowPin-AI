@@ -19,8 +19,6 @@ export type RunStatus =
 
 export const ACTIVE_RUN_STATUSES: readonly RunStatus[] = ["queued", "running", "waiting_for_input"];
 
-export type RunListItem = { id: string; typeKey: string; status: RunStatus; language: string; createdAt: string };
-
 export type DeliverableTypeOption = { key: string; nameEn: string; nameAr: string };
 
 export type StepView = {
@@ -73,24 +71,6 @@ function stepOrder(key: string, plan: RunDetail["plan"]): number {
     return 1 + (i < 0 ? 99 : i) / 100;
   }
   return ["consolidate", "qa", "consolidate_r1", "qa_r1"].indexOf(key) + 2;
-}
-
-export async function listClientRuns(clientId: string, limit = 5): Promise<RunListItem[]> {
-  if (!isUuid(clientId)) return [];
-  const supabase = await createSupabaseServerClient();
-  const { data } = await supabase
-    .from("runs")
-    .select("id, type_key, status, language, created_at")
-    .eq("client_id", clientId)
-    .order("created_at", { ascending: false })
-    .limit(limit);
-  return (data ?? []).map((r) => ({
-    id: r.id,
-    typeKey: r.type_key,
-    status: r.status as RunStatus,
-    language: r.language,
-    createdAt: r.created_at,
-  }));
 }
 
 export async function listDeliverableTypes(activeOnly = true): Promise<(DeliverableTypeOption & { coreAgents: string[]; active: boolean })[]> {

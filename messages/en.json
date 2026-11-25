@@ -779,10 +779,6 @@
       "submit": "Start run",
       "starting": "Starting…"
     },
-    "client": {
-      "title": "Runs",
-      "empty": "No runs yet."
-    },
     "detail": {
       "notFoundTitle": "Run not found",
       "notFoundBody": "This run does not exist or you do not have access to it.",
