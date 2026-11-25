@@ -311,6 +311,14 @@ test("a run with clarification questions waits, the strategist answers, and the 
   await page.reload();
   await expect(page.getByTestId("run-status")).toHaveText("Waiting for input");
   await expect(page.getByTestId("run-questions")).toContainText("FAKE-QUESTION");
+  // The questions come after the workflow, so the run's progress is the first thing on the page.
+  const flowBox = (await page.getByTestId("run-flow-section").boundingBox())!;
+  const questionsBox = (await page.getByTestId("run-questions").boundingBox())!;
+  expect(questionsBox.y).toBeGreaterThan(flowBox.y + flowBox.height - 1);
+  // A link under the status takes the person straight to them.
+  await expect(page.getByTestId("run-jump-questions")).toBeVisible();
+  await page.getByTestId("run-jump-questions").click();
+  await expect(page.locator("#answer-0")).toBeInViewport();
   await page.locator("#answer-0").fill("About 5,000 USD a month.");
   await page.getByTestId("answer-submit").click();
   await expect(page.getByTestId("run-status")).toHaveText("Running");

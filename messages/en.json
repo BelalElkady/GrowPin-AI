@@ -799,6 +799,7 @@
       "cancel": "Cancel run",
       "brief": "Brief",
       "questions": "Questions from the Director",
+      "jumpToQuestions": "Answer the Director's questions below",
       "submitAnswers": "Send answers",
       "noAnswer": "Not answered",
       "planHint": "Click a step in the workflow to see what it was asked to do.",

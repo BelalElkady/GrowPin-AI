@@ -9,9 +9,9 @@ import { RunStatusBadge } from "./run-status-badge";
 import { RunFlow } from "./run-flow";
 import { StepList } from "./step-list";
 
-function Section({ title, children, testId }: { title: string; children: React.ReactNode; testId?: string }) {
+function Section({ title, children, testId, id }: { title: string; children: React.ReactNode; testId?: string; id?: string }) {
   return (
-    <section className="flex flex-col gap-2" data-testid={testId}>
+    <section id={id} className="flex scroll-mt-6 flex-col gap-2" data-testid={testId}>
       <h2 className="text-lg font-semibold">{title}</h2>
       {children}
     </section>
@@ -47,6 +47,15 @@ export function RunDetail({ run, agencyId, canEdit }: { run: Detail; agencyId: s
             <span>{format.dateTime(new Date(run.createdAt), { dateStyle: "medium", timeStyle: "short" })}</span>
           </div>
           {run.status === "queued" && <p className="text-sm text-muted-foreground">{t("queuedNote")}</p>}
+          {run.status === "waiting_for_input" && canEdit && run.questions.length > 0 && (
+            <a
+              href="#run-questions-section"
+              data-testid="run-jump-questions"
+              className="text-sm font-medium text-amber-700 underline underline-offset-4 dark:text-amber-300"
+            >
+              {t("jumpToQuestions")}
+            </a>
+          )}
           {run.errorCode && (
             <p className="text-sm text-destructive" data-testid="run-error">
               {t.has(`errors.${run.errorCode}`) ? t(`errors.${run.errorCode}`) : t("error", { code: run.errorCode })}
@@ -69,23 +78,6 @@ export function RunDetail({ run, agencyId, canEdit }: { run: Detail; agencyId: s
       {run.brief && (
         <Section title={t("brief")}>
           <p className="whitespace-pre-wrap text-sm">{run.brief}</p>
-        </Section>
-      )}
-
-      {run.questions.length > 0 && (
-        <Section title={t("questions")} testId="run-questions">
-          {run.status === "waiting_for_input" && canEdit ? (
-            <ClarificationForm runId={run.id} questions={run.questions} />
-          ) : (
-            <ul className="flex flex-col gap-2 text-sm" data-testid="run-answers">
-              {run.questions.map((q, i) => (
-                <li key={i} className="flex flex-col">
-                  <bdi className="font-medium">{q}</bdi>
-                  <span className="whitespace-pre-wrap text-muted-foreground">{run.answers[i] ?? t("noAnswer")}</span>
-                </li>
-              ))}
-            </ul>
-          )}
         </Section>
       )}
 
@@ -112,6 +104,23 @@ export function RunDetail({ run, agencyId, canEdit }: { run: Detail; agencyId: s
           </div>
         </details>
       </Section>
+
+      {run.questions.length > 0 && (
+        <Section title={t("questions")} testId="run-questions" id="run-questions-section">
+          {run.status === "waiting_for_input" && canEdit ? (
+            <ClarificationForm runId={run.id} questions={run.questions} />
+          ) : (
+            <ul className="flex flex-col gap-2 text-sm" data-testid="run-answers">
+              {run.questions.map((q, i) => (
+                <li key={i} className="flex flex-col">
+                  <bdi className="font-medium">{q}</bdi>
+                  <span className="whitespace-pre-wrap text-muted-foreground">{run.answers[i] ?? t("noAnswer")}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+      )}
 
       {run.qaVerdict && (
         <Section title={t("qa")}>
