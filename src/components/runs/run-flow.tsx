@@ -26,14 +26,14 @@ import type { StepView } from "@/lib/runs/queries";
 import { cn } from "@/lib/utils";
 
 const TONE: Record<string, string> = {
-  completed: "border-emerald-500/60 bg-emerald-500/10",
-  running: "border-primary bg-primary/10 motion-safe:animate-pulse",
+  completed: "border-success/50 bg-success/10",
+  running: "border-primary bg-primary/10 glow-pulse",
   failed: "border-destructive/70 bg-destructive/10",
   incomplete: "border-destructive/70 bg-destructive/10",
   queued: "border-dashed bg-card",
   pending: "border-dashed bg-card text-muted-foreground",
   skipped: "bg-muted/50 text-muted-foreground",
-  blocked: "border-amber-500/60 bg-amber-500/10",
+  blocked: "border-warning/50 bg-warning/10",
   cancelled: "bg-muted/50 text-muted-foreground",
 };
 
@@ -42,7 +42,7 @@ function StatusIcon({ status }: { status: string }) {
   if (status === "completed")
     return (
       <CheckCircle2Icon
-        className={cn(c, "text-emerald-600 dark:text-emerald-400")}
+        className={cn(c, "text-success")}
         aria-hidden
       />
     );
@@ -143,7 +143,7 @@ export function RunFlow({
       <div
         ref={scroller}
         dir="ltr"
-        className="overflow-x-auto rounded-xl border bg-card p-1"
+        className="overflow-x-auto rounded-2xl border bg-card bg-[radial-gradient(color-mix(in_oklab,var(--foreground)_9%,transparent)_1px,transparent_1px)] bg-size-[18px_18px] p-1 shadow-card"
         data-testid="flow-canvas"
       >
         <div
@@ -182,7 +182,7 @@ export function RunFlow({
                   strokeDasharray={done ? undefined : "5 4"}
                   className={
                     done
-                      ? "stroke-emerald-500/70"
+                      ? "stroke-success/70"
                       : "stroke-muted-foreground/50"
                   }
                   markerEnd="url(#flow-arrow)"
@@ -206,7 +206,7 @@ export function RunFlow({
                   height: NODE_H,
                 }}
                 className={cn(
-                  "absolute start-0 top-0 rounded-lg border px-3 text-start transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-ring",
+                  "absolute start-0 top-0 rounded-xl border px-3 text-start shadow-card transition-[box-shadow,border-color] duration-300 ease-out-expo hover:shadow-lift focus-visible:outline-2 focus-visible:outline-ring",
                   TONE[n.status] ?? TONE.pending,
                   n.key === selectedKey && "ring-2 ring-primary",
                 )}
@@ -237,7 +237,7 @@ export function RunFlow({
 
       {selected && (
         <section
-          className="flex flex-col gap-3 rounded-xl border bg-card p-4"
+          className="flex flex-col gap-3 rounded-2xl border bg-card p-5 shadow-card"
           data-testid="flow-details"
           data-step={selected.key}
         >
@@ -365,7 +365,7 @@ export function RunFlow({
               </summary>
               <pre
                 dir="ltr"
-                className="mt-2 max-h-80 overflow-auto rounded bg-muted p-2 text-xs"
+                className="mt-2 max-h-80 overflow-auto rounded-xl bg-muted p-3 text-xs"
               >
                 {JSON.stringify(step.data, null, 2)}
               </pre>

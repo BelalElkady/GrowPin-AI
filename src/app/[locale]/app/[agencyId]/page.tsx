@@ -1,8 +1,10 @@
+import type { ReactNode } from "react";
 import {
   ArrowRightIcon,
-  CheckCircle2Icon,
-  CircleIcon,
+  CheckIcon,
   FileCheck2Icon,
+  FileTextIcon,
+  MessageCircleQuestionIcon,
   GaugeIcon,
   PaletteIcon,
   PlusIcon,
@@ -49,17 +51,17 @@ function Tile({
   used?: number;
 }) {
   const body = (
-    <div className="flex h-full flex-col gap-3 rounded-2xl border bg-card p-5 shadow-sm transition-colors hover:border-primary/60">
+    <div className="flex h-full flex-col gap-3 rounded-2xl border bg-card p-5 shadow-card transition-[border-color,box-shadow] duration-300 ease-out-expo hover:border-primary/50 hover:shadow-lift">
       <div className="flex items-center justify-between gap-3">
         <span className="text-sm font-medium text-muted-foreground">
           {label}
         </span>
-        <span className="flex size-9 items-center justify-center rounded-xl bg-primary/15 text-chart-1">
+        <span className="flex size-10 items-center justify-center rounded-full bg-primary/15 text-chart-1">
           <Icon className="size-5" aria-hidden />
         </span>
       </div>
       <span
-        className="text-4xl font-extrabold leading-none"
+        className="text-4xl font-extrabold leading-none tabular-nums"
         data-testid={testId}
         dir="ltr"
       >
@@ -102,9 +104,9 @@ function Quick({
   return (
     <Link
       href={href}
-      className="group flex items-start gap-3 rounded-2xl border bg-card p-4 transition-colors hover:border-primary/60"
+      className="group flex items-start gap-3 rounded-2xl border bg-card p-4 shadow-card transition-[border-color,box-shadow] duration-300 ease-out-expo hover:border-primary/50 hover:shadow-lift"
     >
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground group-hover:bg-primary group-hover:text-primary-foreground">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-foreground transition-colors duration-300 group-hover:bg-primary group-hover:text-primary-foreground">
         <Icon className="size-5" aria-hidden />
       </span>
       <span className="flex flex-col gap-0.5">
@@ -112,6 +114,44 @@ function Quick({
         <span className="text-xs text-muted-foreground">{text}</span>
       </span>
     </Link>
+  );
+}
+
+// The first letter of a client's name in a round chip, so rows are easy to tell apart at a glance.
+function Initial({ name, tone }: { name: string; tone?: "warning" }) {
+  return (
+    <span
+      aria-hidden
+      className={
+        "grid size-9 shrink-0 place-items-center rounded-full text-sm font-bold " +
+        (tone === "warning"
+          ? "bg-warning/15 text-warning"
+          : "bg-muted text-foreground")
+      }
+    >
+      {Array.from(name.trim())[0]?.toUpperCase() ?? "?"}
+    </span>
+  );
+}
+
+// An empty list says what will appear there and, where it can, offers the way to make it appear.
+function Empty({
+  icon: Icon,
+  text,
+  action,
+}: {
+  icon: LucideIcon;
+  text: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed bg-card/40 px-5 py-8 text-center">
+      <span className="grid size-11 place-items-center rounded-full bg-muted text-muted-foreground">
+        <Icon className="size-5" aria-hidden />
+      </span>
+      <p className="max-w-[40ch] text-sm text-muted-foreground">{text}</p>
+      {action}
+    </div>
   );
 }
 
@@ -153,28 +193,35 @@ export default async function AgencyHomePage({
     { key: "invite", done: counts.members > 1, href: `${base}/team` },
     { key: "client", done: counts.clients > 0, href: `${base}/clients/new` },
   ] as const;
+  const doneCount = steps.filter((s) => s.done).length;
   const recent = reports.rows.slice(0, 5);
 
   return (
     <div className="flex flex-col gap-8 px-6 py-8">
-      <PageHeader
-        title={<span data-testid="agency-name">{membership.agency.name}</span>}
-        description={t("subtitle")}
-        actions={
-          writer && (
-            <>
-              <Button variant="outline" asChild>
-                <Link href={`${base}/clients/new`}>{t("newClient")}</Link>
-              </Button>
-              <Button asChild data-testid="home-start">
-                <Link href={`${base}/clients`}>{t("startDeliverable")}</Link>
-              </Button>
-            </>
-          )
-        }
-      />
+      <section className="rise relative isolate overflow-hidden rounded-3xl border bg-card p-6 shadow-card sm:p-8">
+        <span
+          aria-hidden
+          className="pointer-events-none absolute -top-56 -end-40 -z-10 size-[32rem] rounded-full bg-[radial-gradient(closest-side,color-mix(in_oklab,var(--primary)_16%,transparent),transparent)]"
+        />
+        <PageHeader
+          title={<span data-testid="agency-name">{membership.agency.name}</span>}
+          description={t("subtitle")}
+          actions={
+            writer && (
+              <>
+                <Button variant="outline" size="lg" asChild>
+                  <Link href={`${base}/clients/new`}>{t("newClient")}</Link>
+                </Button>
+                <Button size="lg" asChild data-testid="home-start">
+                  <Link href={`${base}/clients`}>{t("startDeliverable")}</Link>
+                </Button>
+              </>
+            )
+          }
+        />
+      </section>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="rise grid gap-4 [--i:1] sm:grid-cols-2 lg:grid-cols-4">
         <Tile
           icon={UserRoundIcon}
           label={t("clients")}
@@ -209,7 +256,7 @@ export default async function AgencyHomePage({
 
       {writer && (
         <div
-          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+          className="rise grid gap-3 [--i:2] sm:grid-cols-2 lg:grid-cols-4"
           data-testid="home-quick"
         >
           <Quick
@@ -239,27 +286,27 @@ export default async function AgencyHomePage({
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
+      <div className="rise grid gap-6 [--i:3] lg:grid-cols-[1.6fr_1fr]">
         <div className="flex flex-col gap-6">
           <section className="flex flex-col gap-3" data-testid="home-waiting">
-            <h2 className="text-lg font-bold">{t("waitingTitle")}</h2>
+            <h2 className="flex items-center gap-2 text-lg font-bold">
+              <MessageCircleQuestionIcon className="size-5 text-warning" aria-hidden />
+              {t("waitingTitle")}
+            </h2>
             {waiting.rows.length === 0 ? (
-              <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
-                {t("waitingEmpty")}
-              </p>
+              <Empty icon={CheckIcon} text={t("waitingEmpty")} />
             ) : (
               <ul className="flex flex-col gap-2">
                 {waiting.rows.slice(0, 5).map((r) => (
                   <li key={r.id}>
                     <Link
                       href={`${base}/runs/${r.id}`}
-                      className="flex items-center justify-between gap-3 rounded-xl border bg-card p-3 text-sm transition-colors hover:border-primary/60"
+                      className="flex items-center gap-3 rounded-2xl border bg-card p-3 text-sm shadow-card transition-[border-color,box-shadow] duration-300 ease-out-expo hover:border-warning/50 hover:shadow-lift"
                     >
-                      <span className="font-medium">
-                        {typeName(r.typeKey)}{" "}
-                        <span className="text-muted-foreground">
-                          · <bdi>{r.clientName}</bdi>
-                        </span>
+                      <Initial name={r.clientName} tone="warning" />
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate font-semibold">{typeName(r.typeKey)}</span>
+                        <bdi className="truncate text-xs text-muted-foreground">{r.clientName}</bdi>
                       </span>
                       <RunStatusBadge status={r.status} />
                     </Link>
@@ -286,24 +333,31 @@ export default async function AgencyHomePage({
               )}
             </div>
             {recent.length === 0 ? (
-              <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
-                {t("latestEmpty")}
-              </p>
+              <Empty
+                icon={FileTextIcon}
+                text={t("latestEmpty")}
+                action={
+                  writer && (
+                    <Button size="sm" asChild>
+                      <Link href={`${base}/clients`}>{t("startDeliverable")}</Link>
+                    </Button>
+                  )
+                }
+              />
             ) : (
               <ul className="flex flex-col gap-2">
                 {recent.map((r) => (
                   <li key={r.id}>
                     <Link
                       href={`${base}/runs/${r.id}/report`}
-                      className="flex items-center justify-between gap-3 rounded-xl border bg-card p-3 text-sm transition-colors hover:border-primary/60"
+                      className="flex items-center gap-3 rounded-2xl border bg-card p-3 text-sm shadow-card transition-[border-color,box-shadow] duration-300 ease-out-expo hover:border-primary/50 hover:shadow-lift"
                     >
-                      <span className="font-medium">
-                        {typeName(r.typeKey)}{" "}
-                        <span className="text-muted-foreground">
-                          · <bdi>{r.clientName}</bdi>
-                        </span>
+                      <Initial name={r.clientName} />
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate font-semibold">{typeName(r.typeKey)}</span>
+                        <bdi className="truncate text-xs text-muted-foreground">{r.clientName}</bdi>
                       </span>
-                      <span className="text-xs text-muted-foreground">
+                      <span className="shrink-0 text-xs text-muted-foreground">
                         {r.finishedAt
                           ? format.dateTime(new Date(r.finishedAt), {
                               dateStyle: "medium",
@@ -318,29 +372,52 @@ export default async function AgencyHomePage({
           </section>
         </div>
 
-        <section className="flex flex-col gap-3 self-start rounded-xl border bg-card p-5">
-          <h2 className="text-lg font-bold">{t("gettingStarted")}</h2>
-          <ul className="flex flex-col gap-3" data-testid="checklist">
-            {steps.map((s) => (
+        <section className="flex flex-col gap-4 self-start rounded-2xl border bg-card p-5 shadow-card">
+          <div className="flex flex-col gap-2">
+            <h2 className="text-lg font-bold">{t("gettingStarted")}</h2>
+            <div className="flex items-center gap-3">
+              <div
+                className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"
+                role="progressbar"
+                aria-valuenow={doneCount}
+                aria-valuemin={0}
+                aria-valuemax={steps.length}
+              >
+                <div
+                  className="h-full rounded-full bg-primary transition-[width] duration-700 ease-out-expo"
+                  style={{ width: `${(doneCount / steps.length) * 100}%` }}
+                />
+              </div>
+              <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                {t("progress", { done: doneCount, total: steps.length })}
+              </span>
+            </div>
+          </div>
+          <ol className="flex flex-col gap-1" data-testid="checklist">
+            {steps.map((s, i) => (
               <li
                 key={s.key}
                 data-done={s.done}
-                className="flex items-center gap-2 text-sm"
+                className="flex items-center gap-3 rounded-xl p-2 text-sm"
               >
-                {s.done ? (
-                  <CheckCircle2Icon
-                    className="size-5 shrink-0 text-chart-1"
-                    aria-hidden
-                  />
-                ) : (
-                  <CircleIcon
-                    className="size-5 shrink-0 text-muted-foreground"
-                    aria-hidden
-                  />
-                )}
+                <span
+                  aria-hidden
+                  className={
+                    "grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold tabular-nums " +
+                    (s.done
+                      ? "bg-primary text-primary-foreground"
+                      : "border-2 border-dashed border-border text-muted-foreground")
+                  }
+                >
+                  {s.done ? <CheckIcon className="size-4" /> : i + 1}
+                </span>
                 {s.href && !s.done ? (
-                  <Link href={s.href} className="underline underline-offset-4">
+                  <Link
+                    href={s.href}
+                    className="flex flex-1 items-center justify-between gap-2 font-medium hover:text-chart-1"
+                  >
                     {t(`step.${s.key}`)}
+                    <ArrowRightIcon className="size-4 text-muted-foreground rtl:rotate-180" aria-hidden />
                   </Link>
                 ) : (
                   <span className={s.done ? "text-muted-foreground" : ""}>
@@ -349,7 +426,7 @@ export default async function AgencyHomePage({
                 )}
               </li>
             ))}
-          </ul>
+          </ol>
         </section>
       </div>
     </div>

@@ -61,7 +61,7 @@ function WorkflowStrip() {
   ] as const;
   const lanes = ["strategy", "paid_media", "content_social", "crm_automation"] as const;
   return (
-    <div className="mt-10 rounded-2xl border bg-card p-6 sm:p-8" data-testid="landing-workflow">
+    <div className="mt-10 rounded-3xl border bg-card p-6 shadow-card sm:p-8" data-testid="landing-workflow">
       <ol className="relative grid gap-8 lg:grid-cols-5">
         <span aria-hidden className="absolute inset-y-6 start-[calc(1.5rem-1px)] border-s-2 border-dashed border-border lg:hidden" />
         <span aria-hidden className="absolute inset-x-[10%] top-6 hidden border-t-2 border-dashed border-border lg:block" />
@@ -135,7 +135,7 @@ export function HubsSection() {
       </div>
       <ul className="mt-12 grid gap-5 md:grid-cols-2">
         {hubs.map(({ k, icon: Icon }) => (
-          <li key={k} className="flex flex-col rounded-2xl border bg-card p-6" data-testid="landing-hub">
+          <li key={k} className="flex flex-col rounded-2xl border bg-card p-6 shadow-card transition-[border-color,box-shadow] duration-300 ease-out-expo hover:border-primary/40 hover:shadow-lift" data-testid="landing-hub">
             <div className="flex items-center gap-3 pb-5">
               <Icon className="size-6 text-chart-1" aria-hidden />
               <h3 className="text-lg font-bold">{t(`${k}.name`)}</h3>

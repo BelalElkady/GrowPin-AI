@@ -68,7 +68,7 @@ export function PdfPanel({ runId, versions, qaVerdict, exports }: { runId: strin
           <select
             id="pdf-version"
             data-testid="pdf-version"
-            className="h-9 rounded-lg border border-input bg-transparent px-2 text-sm"
+            className="h-9 rounded-xl border border-input bg-transparent px-2 text-sm"
             value={version}
             onChange={(e) => setVersion(Number(e.target.value))}
           >

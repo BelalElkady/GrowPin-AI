@@ -12,7 +12,7 @@ import { saveReportEditsAction } from "@/lib/reports/actions";
 import type { ReportEdits } from "@/lib/reports/edit";
 
 const textareaClass =
-  "min-h-40 w-full rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30";
+  "min-h-40 w-full rounded-xl border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30";
 
 // Numbers are typed as text so a half-typed value is not lost; "" means no value.
 type Draft = {

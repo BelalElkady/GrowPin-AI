@@ -16,7 +16,7 @@ export function StepList({ steps }: { steps: StepView[] }) {
   return (
     <ul className="flex flex-col gap-2">
       {steps.map((s) => (
-        <li key={s.id} data-testid={`step-${s.stepKey}`} className="flex flex-col gap-1 rounded-lg border p-3">
+        <li key={s.id} data-testid={`step-${s.stepKey}`} className="flex flex-col gap-1 rounded-xl border bg-card p-3 shadow-card">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm font-medium">{stepLabel(t, ta, s)}</span>
             <span className="text-xs text-muted-foreground">

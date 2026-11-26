@@ -17,7 +17,7 @@ import { classifyUpload, objectPath } from "@/lib/files/limits";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
 const selectClass =
-  "h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 dark:bg-input/30";
+  "h-8 w-full rounded-xl border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 dark:bg-input/30";
 
 // Storage reports a refused write (not an editor of this client) as a policy error.
 function storageErrorCode(e: { message?: string }): ErrorCode {

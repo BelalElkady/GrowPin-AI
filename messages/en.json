@@ -238,6 +238,7 @@
     "clients": "Clients",
     "members": "Team members",
     "gettingStarted": "Getting started",
+    "progress": "{done} of {total} done",
     "step": {
       "created": "Create your agency",
       "invite": "Invite your team",

@@ -50,7 +50,7 @@ export function PromptEditor({
         dir="auto"
         value={body}
         onChange={(e) => setBody(e.target.value)}
-        className="min-h-80 w-full rounded-lg border border-input bg-transparent p-3 font-mono text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+        className="min-h-80 w-full rounded-xl border border-input bg-transparent p-3 font-mono text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
       />
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="promptNote">{t("prompt.note")}</Label>

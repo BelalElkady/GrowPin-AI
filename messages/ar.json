@@ -238,6 +238,7 @@
     "clients": "العملاء",
     "members": "أعضاء الفريق",
     "gettingStarted": "البدء",
+    "progress": "تم {done} من {total}",
     "step": {
       "created": "أنشئ وكالتك",
       "invite": "ادعُ فريقك",

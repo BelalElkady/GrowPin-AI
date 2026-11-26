@@ -61,7 +61,7 @@ export function LiveRuns({
     <aside
       data-testid="live-runs"
       aria-live="polite"
-      className="fixed bottom-4 end-4 z-30 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border bg-card shadow-xl"
+      className="fixed bottom-4 end-4 z-30 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border bg-card shadow-lift motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-4 motion-safe:duration-500"
     >
       <button
         type="button"
@@ -101,8 +101,9 @@ export function LiveRuns({
                       </span>
                       <span
                         className={cn(
-                          "shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium",
-                          r.status === "waiting_for_input" && "border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+                          "shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold",
+                          r.status === "running" && "border-primary/40 bg-primary/10",
+                          r.status === "waiting_for_input" && "border-warning/40 bg-warning/12 text-warning",
                         )}
                       >
                         {t(`status.${r.status as "queued" | "running" | "waiting_for_input"}`)}

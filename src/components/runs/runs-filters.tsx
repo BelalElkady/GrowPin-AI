@@ -4,7 +4,7 @@ import { Link } from "@/i18n/navigation";
 import { FILTER_STATUSES, type RunFilters } from "@/lib/runs/filters";
 
 const selectClass =
-  "h-8 min-w-36 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30";
+  "h-8 min-w-36 rounded-xl border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30";
 
 // A plain GET form: the filters live in the URL, so a filtered page can be shared and works without script.
 export function RunsFilters({

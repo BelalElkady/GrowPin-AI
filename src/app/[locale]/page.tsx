@@ -1,3 +1,4 @@
+import { CheckIcon } from "lucide-react";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { LandingNav } from "@/components/landing/landing-nav";
 import { ReportPreview } from "@/components/landing/report-preview";
@@ -30,11 +31,11 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
       <main className="flex-1">
         <section className="mx-auto grid w-full max-w-6xl items-center gap-14 px-6 py-16 lg:grid-cols-[1.05fr_0.95fr] lg:py-24">
           <div className="flex flex-col items-start gap-6">
-            <h1 className="max-w-[20ch] text-4xl font-extrabold leading-[1.08] ltr:tracking-tight sm:text-5xl lg:text-6xl" data-testid="landing-title">
+            <h1 className="rise max-w-[20ch] text-4xl font-extrabold leading-[1.08] ltr:tracking-tight sm:text-5xl lg:text-6xl" data-testid="landing-title">
               {t("hero.title")}
             </h1>
-            <p className="max-w-[56ch] text-lg leading-relaxed text-muted-foreground">{t("hero.subtitle")}</p>
-            <div className="flex flex-wrap gap-3">
+            <p className="rise max-w-[56ch] text-lg leading-relaxed text-muted-foreground [--i:1]">{t("hero.subtitle")}</p>
+            <div className="rise flex flex-wrap gap-3 [--i:2]">
               {signedIn ? (
                 <Button size="lg" asChild>
                   <Link href="/app">{t("nav.openApp")}</Link>
@@ -50,9 +51,12 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
                 </>
               )}
             </div>
-            <p className="text-sm text-muted-foreground">{t("hero.note")}</p>
+            <p className="rise inline-flex items-center gap-2 rounded-full bg-muted px-3 py-1.5 text-sm text-muted-foreground [--i:3]">
+              <CheckIcon className="size-4 shrink-0 text-chart-1" aria-hidden />
+              {t("hero.note")}
+            </p>
           </div>
-          <div className="flex flex-col gap-3">
+          <div className="rise flex flex-col gap-3 [--i:2]">
             <ReportPreview />
             <p className="ps-1 pt-4 text-xs text-muted-foreground">{t("hero.caption")}</p>
           </div>

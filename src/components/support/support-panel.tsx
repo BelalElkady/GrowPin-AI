@@ -42,7 +42,7 @@ export function SupportPanel({ clientId, grants }: { clientId: string; grants: S
           {t("duration")}
           <select
             data-testid="support-hours"
-            className="h-9 rounded-lg border border-input bg-transparent px-2"
+            className="h-9 rounded-xl border border-input bg-transparent px-2"
             value={hours}
             onChange={(e) => setHours(Number(e.target.value))}
           >

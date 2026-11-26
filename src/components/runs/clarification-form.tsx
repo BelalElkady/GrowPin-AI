@@ -10,7 +10,7 @@ import { answerRunAction } from "@/lib/runs/actions";
 import { cn } from "@/lib/utils";
 
 const textareaClass =
-  "field-sizing-content min-h-24 max-h-72 w-full resize-y rounded-lg border border-input bg-background px-3 py-2 text-base leading-relaxed outline-none placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm";
+  "field-sizing-content min-h-24 max-h-72 w-full resize-y rounded-xl border border-input bg-background px-3 py-2 text-base leading-relaxed outline-none placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm";
 
 // The Director's questions, answered once by an editor; the run then resumes. Every answer is needed,
 // so a question the person cannot answer has a shortcut that says so in plain words.
@@ -48,8 +48,8 @@ export function ClarificationForm({ runId, questions }: { runId: string; questio
         submit();
       }}
     >
-      <div className="flex gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4">
-        <MessageCircleQuestionIcon className="mt-0.5 size-5 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden />
+      <div className="flex gap-3 rounded-2xl border border-warning/35 bg-warning/10 p-4">
+        <MessageCircleQuestionIcon className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden />
         <div className="flex flex-col gap-1">
           <p className="text-sm font-semibold">{t("answersIntroTitle")}</p>
           <p className="text-sm leading-relaxed text-muted-foreground">{t("answersIntro")}</p>
@@ -73,7 +73,7 @@ export function ClarificationForm({ runId, questions }: { runId: string; questio
         {questions.map((q, i) => {
           const isUnknown = answers[i] === unknownText;
           return (
-            <li key={i} className="flex gap-3 rounded-xl border bg-card p-4">
+            <li key={i} className="flex gap-3 rounded-2xl border bg-card p-5 shadow-card">
               <span
                 aria-hidden
                 className={cn(

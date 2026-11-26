@@ -1,4 +1,5 @@
 import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { buttonVariants } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import { ACTIVE_RUN_STATUSES, type RunDetail as Detail } from "@/lib/runs/queries";
 import { AutoRefresh } from "./auto-refresh";
@@ -51,7 +52,7 @@ export function RunDetail({ run, agencyId, canEdit }: { run: Detail; agencyId: s
             <a
               href="#run-questions-section"
               data-testid="run-jump-questions"
-              className="text-sm font-medium text-amber-700 underline underline-offset-4 dark:text-amber-300"
+              className="inline-flex w-fit items-center gap-1.5 rounded-full bg-warning/12 px-3 py-1 text-sm font-semibold text-warning ring-1 ring-warning/35 ring-inset transition-colors hover:bg-warning/20"
             >
               {t("jumpToQuestions")}
             </a>
@@ -67,7 +68,7 @@ export function RunDetail({ run, agencyId, canEdit }: { run: Detail; agencyId: s
         {run.result && (
           <Link
             href={`/app/${agencyId}/runs/${run.id}/report`}
-            className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"
+            className={buttonVariants({ size: "lg" })}
             data-testid="run-open-report"
           >
             {t("openReport")}
