@@ -27,7 +27,6 @@ async function owner(page: Page) {
 async function startRun(page: Page, clientUrl: string, o: { type?: string; language?: "en" | "ar"; brief: string }) {
   await page.goto(clientUrl);
   await page.getByTestId("run-open").click();
-  await page.getByTestId("run-type").click();
   await page.getByTestId(`run-type-option-${o.type ?? "lead_gen_90"}`).click();
   if (o.language === "ar") {
     await page.getByTestId("run-language").click();

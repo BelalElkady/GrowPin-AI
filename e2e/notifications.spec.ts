@@ -12,7 +12,6 @@ test("the bell shows a run's result with a link to it, and clears when read", as
 
   await page.goto(clientUrl);
   await page.getByTestId("run-open").click();
-  await page.getByTestId("run-type").click();
   await page.getByTestId("run-type-option-custom").click();
   await page.locator("#runBrief").fill("Bell test.");
   await page.getByTestId("run-start-submit").click();

@@ -157,6 +157,8 @@ export type RunListRow = {
   costUsd: number;
   createdAt: string;
   finishedAt: string | null;
+  // How far a run that is still going has got; null once it has stopped.
+  progress: { done: number; total: number | null } | null;
 };
 
 // The agency's runs the signed-in user can see (RLS decides), newest first.
@@ -165,7 +167,7 @@ export async function listRuns(agencyId: string, f: RunFilters): Promise<{ rows:
   const supabase = await createSupabaseServerClient();
   let q = supabase
     .from("runs")
-    .select("id, client_id, type_key, language, status, created_at, finished_at, clients(name)", { count: "exact" })
+    .select("id, client_id, type_key, language, status, plan, created_at, finished_at, clients(name)", { count: "exact" })
     .eq("agency_id", agencyId);
   if (f.status) q = q.eq("status", f.status);
   if (f.clientId) q = q.eq("client_id", f.clientId);
@@ -174,10 +176,22 @@ export async function listRuns(agencyId: string, f: RunFilters): Promise<{ rows:
   const { data, count } = await q.order("created_at", { ascending: false }).range(from, from + PAGE_SIZE - 1);
   const runs = data ?? [];
   const costs = new Map<string, number>();
+  const stepsOf = new Map<string, { stepKey: string; status: string }[]>();
   if (runs.length) {
-    const { data: steps } = await supabase.from("run_steps").select("run_id, cost_usd").in("run_id", runs.map((r) => r.id));
-    for (const s of steps ?? []) costs.set(s.run_id, (costs.get(s.run_id) ?? 0) + Number(s.cost_usd));
+    const { data: steps } = await supabase
+      .from("run_steps")
+      .select("run_id, cost_usd, step_key, status")
+      .in("run_id", runs.map((r) => r.id));
+    for (const s of steps ?? []) {
+      costs.set(s.run_id, (costs.get(s.run_id) ?? 0) + Number(s.cost_usd));
+      stepsOf.set(s.run_id, [...(stepsOf.get(s.run_id) ?? []), { stepKey: s.step_key, status: s.status }]);
+    }
   }
+  const progressOf = (r: (typeof runs)[number]) => {
+    if (!ACTIVE_RUN_STATUSES.includes(r.status as RunStatus)) return null;
+    const { done, total } = summarizeRun((r.plan as RunDetail["plan"]) ?? null, stepsOf.get(r.id) ?? []);
+    return { done, total };
+  };
   return {
     total: count ?? 0,
     rows: runs.map((r) => ({
@@ -190,8 +204,28 @@ export async function listRuns(agencyId: string, f: RunFilters): Promise<{ rows:
       costUsd: costs.get(r.id) ?? 0,
       createdAt: r.created_at,
       finishedAt: r.finished_at,
+      progress: progressOf(r),
     })),
   };
+}
+
+export const STATUS_CHIPS = ["running", "waiting_for_input", "completed", "failed"] as const;
+export type RunCounts = { all: number } & Record<(typeof STATUS_CHIPS)[number], number>;
+
+// How many of the agency's runs (that the user can see) are in each headline state, for the
+// summary chips above the Runs list. One count-only query per chip, run side by side.
+export async function countRunsByStatus(agencyId: string): Promise<RunCounts> {
+  const zero: RunCounts = { all: 0, running: 0, waiting_for_input: 0, completed: 0, failed: 0 };
+  if (!isUuid(agencyId)) return zero;
+  const supabase = await createSupabaseServerClient();
+  const count = async (status?: RunStatus) => {
+    let q = supabase.from("runs").select("id", { count: "exact", head: true }).eq("agency_id", agencyId);
+    if (status) q = q.eq("status", status);
+    const { count: n } = await q;
+    return n ?? 0;
+  };
+  const [all, ...rest] = await Promise.all([count(), ...STATUS_CHIPS.map((s) => count(s))]);
+  return { all, ...Object.fromEntries(STATUS_CHIPS.map((s, i) => [s, rest[i]])) } as RunCounts;
 }
 
 export async function listAgencyClients(agencyId: string): Promise<{ id: string; name: string }[]> {

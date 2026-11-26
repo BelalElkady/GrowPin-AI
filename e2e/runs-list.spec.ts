@@ -6,7 +6,6 @@ const password = "Passw0rd!x";
 async function startCustomRun(page: Page, clientUrl: string, brief: string): Promise<string> {
   await page.goto(clientUrl);
   await page.getByTestId("run-open").click();
-  await page.getByTestId("run-type").click();
   await page.getByTestId("run-type-option-custom").click();
   await page.locator("#runBrief").fill(brief);
   await page.getByTestId("run-start-submit").click();
@@ -33,6 +32,18 @@ test("the Runs page lists runs, filters by status and shows nothing to a user wi
   await expect(owner.getByTestId("runs-table")).toBeVisible();
   await expect(owner.getByTestId(`run-row-${keep}`)).toBeVisible();
   await expect(owner.getByTestId(`run-row-${gone}`)).toBeVisible();
+
+  // The summary chips count the runs, and a run that has not started yet says it is in line.
+  await expect(owner.getByTestId("runs-chip-all")).toContainText("2");
+  await expect(owner.getByTestId("runs-count-completed")).toHaveText("0");
+  await expect(owner.getByTestId(`run-progress-${keep}`)).toContainText("Waiting in line");
+  await expect(owner.getByTestId(`run-progress-${gone}`)).toHaveText("");
+  // A chip is also a filter.
+  await owner.getByTestId("runs-chip-completed").click();
+  await expect(owner).toHaveURL(/status=completed/);
+  await expect(owner.getByTestId("runs-empty")).toBeVisible();
+  await owner.getByTestId("runs-chip-all").click();
+  await expect(owner.getByTestId(`run-row-${keep}`)).toBeVisible();
 
   await owner.getByTestId("filter-status").selectOption("cancelled");
   await owner.getByTestId("filter-apply").click();

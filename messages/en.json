@@ -150,6 +150,20 @@
       "website": "Website",
       "team": "Team",
       "gaps": "Gaps"
+    },
+    "summary": {
+      "label": "Clients at a glance",
+      "total": "Clients",
+      "ready": "Ready to run",
+      "gaps": "Missing facts"
+    },
+    "search": {
+      "label": "Search clients",
+      "placeholder": "Search by client name",
+      "submit": "Search",
+      "clear": "Clear search",
+      "none": "No client matches “{q}”.",
+      "noneView": "No clients in this view."
     }
   },
   "settings": {
@@ -778,7 +792,15 @@
       "requested": "Specialists to include (optional)",
       "requestedHint": "The Director always includes the deliverable's core specialists and any you tick here.",
       "submit": "Start run",
-      "starting": "Starting…"
+      "starting": "Starting…",
+      "typeLegend": "What should the team make?",
+      "typeHint": {
+        "lead_gen_90": "A 90-day plan to bring in qualified leads.",
+        "go_to_market": "How to launch and position an offer.",
+        "paid_ads": "Channels, budget split and campaigns.",
+        "content_calendar": "Posts and themes, week by week.",
+        "custom": "Describe what you need in the brief."
+      }
     },
     "detail": {
       "notFoundTitle": "Run not found",
@@ -865,7 +887,9 @@
       "started": "Started",
       "page": "Page {page} of {pages} ({total, plural, one {# run} other {# runs}})",
       "previous": "Previous",
-      "next": "Next"
+      "next": "Next",
+      "summary": "Runs by status",
+      "progress": "Progress"
     }
   },
   "liveRuns": {

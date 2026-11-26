@@ -1,5 +1,15 @@
 "use client";
 
+import {
+  CalendarDaysIcon,
+  CheckCircle2Icon,
+  FileTextIcon,
+  MegaphoneIcon,
+  PenLineIcon,
+  RocketIcon,
+  TargetIcon,
+  type LucideIcon,
+} from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
@@ -21,6 +31,17 @@ import type { ErrorCode } from "@/lib/errors";
 import { startRunAction } from "@/lib/runs/actions";
 import type { DeliverableTypeOption } from "@/lib/runs/queries";
 import { RUN_LANGUAGES, SPECIALIST_KEYS } from "@/lib/runs/validate";
+
+// Each deliverable gets its own icon and one of the chart colours, so the choice reads at a glance.
+// A type added later by an admin falls back to a plain document look.
+const TYPE_LOOK: Record<string, { icon: LucideIcon; tone: string }> = {
+  lead_gen_90: { icon: TargetIcon, tone: "bg-chart-1/15 text-chart-1" },
+  go_to_market: { icon: RocketIcon, tone: "bg-chart-2/15 text-chart-2" },
+  paid_ads: { icon: MegaphoneIcon, tone: "bg-chart-4/15 text-chart-4" },
+  content_calendar: { icon: CalendarDaysIcon, tone: "bg-chart-6/15 text-chart-6" },
+  custom: { icon: PenLineIcon, tone: "bg-chart-5/15 text-chart-5" },
+};
+const FALLBACK_LOOK = { icon: FileTextIcon, tone: "bg-chart-3/15 text-chart-3" };
 
 const textareaClass =
   "min-h-28 w-full rounded-xl border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30";
@@ -75,27 +96,51 @@ export function StartRunDialog({
           {t("open")}
         </Button>
       </DialogTrigger>
-      <DialogContent data-testid="run-dialog" className="max-h-[90svh] overflow-y-auto">
+      <DialogContent data-testid="run-dialog" className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{t("title")}</DialogTitle>
           <DialogDescription>{t("description")}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="runType">{t("type")}</Label>
-            <Select value={typeKey} onValueChange={setTypeKey}>
-              <SelectTrigger id="runType" data-testid="run-type" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {types.map((d) => (
-                  <SelectItem key={d.key} value={d.key} data-testid={`run-type-option-${d.key}`}>
-                    {locale === "ar" ? d.nameAr : d.nameEn}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-2 text-sm font-medium">{t("typeLegend")}</legend>
+            <div data-testid="run-type" className="grid gap-2 sm:grid-cols-2">
+              {types.map((d) => {
+                const look = TYPE_LOOK[d.key] ?? FALLBACK_LOOK;
+                const Icon = look.icon;
+                const hintKey = `typeHint.${d.key}`;
+                return (
+                  <label
+                    key={d.key}
+                    data-testid={`run-type-option-${d.key}`}
+                    className="group/type relative flex cursor-pointer items-start gap-3 rounded-2xl border bg-card p-3 transition-[border-color,box-shadow,background-color] duration-200 ease-out-expo hover:border-foreground/25 has-checked:border-primary has-checked:bg-primary/8 has-checked:shadow-glow has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+                  >
+                    <input
+                      type="radio"
+                      name="runType"
+                      value={d.key}
+                      checked={typeKey === d.key}
+                      onChange={() => setTypeKey(d.key)}
+                      className="peer sr-only"
+                    />
+                    <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-full ${look.tone}`}>
+                      <Icon className="size-5" />
+                    </span>
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                      <span className="text-sm font-semibold leading-snug">{locale === "ar" ? d.nameAr : d.nameEn}</span>
+                      {t.has(hintKey) && (
+                        <span className="text-xs leading-snug text-muted-foreground">{t(hintKey)}</span>
+                      )}
+                    </span>
+                    <CheckCircle2Icon
+                      aria-hidden
+                      className="absolute top-2.5 end-2.5 size-4 text-chart-1 opacity-0 transition-opacity peer-checked:opacity-100"
+                    />
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="runLanguage">{t("language")}</Label>
             <Select value={language} onValueChange={(v) => setLanguage(v as (typeof RUN_LANGUAGES)[number])}>

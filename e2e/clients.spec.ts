@@ -128,3 +128,33 @@ test("clients: create, assign, visibility and permissions", async ({
   await owner.goto(`/en/app/${agencyId}`);
   await expect(owner.getByTestId("count-clients")).toHaveText("3");
 });
+
+test("the clients list counts clients by readiness, filters by chip and searches by name", async ({ page }) => {
+  await signUp(page, { name: "Search Owner", email: uniqueEmail("clientsearch"), password });
+  await page.waitForURL(/\/en\/app\/new-agency$/);
+  const agencyId = await createAgency(page, { name: "Search Agency" });
+  await createClient(page, agencyId, "Nile Dental");
+  await createClient(page, agencyId, "Delta Bakery");
+
+  await page.goto(`/en/app/${agencyId}/clients`);
+  // A new client is missing its required facts, so both count as missing facts.
+  await expect(page.getByTestId("clients-count-all")).toHaveText("2");
+  await expect(page.getByTestId("clients-count-ready")).toHaveText("0");
+  await expect(page.getByTestId("clients-count-gaps")).toHaveText("2");
+
+  await page.getByTestId("clients-chip-ready").click();
+  await expect(page).toHaveURL(/view=ready/);
+  await expect(page.getByTestId("clients-no-match")).toBeVisible();
+  await page.getByTestId("clients-chip-all").click();
+  await expect(page.getByTestId("client-row")).toHaveCount(2);
+
+  await page.getByTestId("clients-search-input").fill("nile");
+  await page.getByTestId("clients-search-input").press("Enter");
+  await expect(page).toHaveURL(/q=nile/);
+  await expect(page.getByTestId("client-row")).toHaveCount(1);
+  await expect(page.getByTestId("client-table")).toContainText("Nile Dental");
+
+  await page.getByTestId("clients-search-input").fill("nothing like it");
+  await page.getByTestId("clients-search-input").press("Enter");
+  await expect(page.getByTestId("clients-no-match")).toContainText("nothing like it");
+});

@@ -14,7 +14,6 @@ async function ownerWithClient(page: Page) {
 async function openStartDialog(page: Page, clientUrl: string) {
   await page.goto(clientUrl);
   await page.getByTestId("run-open").click();
-  await page.getByTestId("run-type").click();
   await page.getByTestId("run-type-option-custom").click();
   await page.locator("#runBrief").fill("A short brief.");
 }

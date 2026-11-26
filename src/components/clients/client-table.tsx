@@ -41,7 +41,7 @@ export function ClientTable({
                 className="flex items-center gap-3 underline-offset-4 hover:underline"
               >
                 <span
-                  className="flex size-9 items-center justify-center rounded-xl bg-primary/15 text-sm font-bold text-chart-1"
+                  className="flex size-9 items-center justify-center rounded-full bg-primary/15 text-sm font-bold text-chart-1"
                   aria-hidden
                 >
                   {c.name.trim().slice(0, 1).toUpperCase() || "?"}
@@ -77,10 +77,10 @@ export function ClientTable({
                 <span
                   data-testid={`client-gaps-badge-${c.id}`}
                   className={
-                    "rounded-full px-2 py-0.5 text-xs font-medium " +
+                    "rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums " +
                     (c.gapCount > 0
-                      ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                      : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300")
+                      ? "bg-warning/12 text-warning ring-1 ring-warning/35 ring-inset"
+                      : "bg-success/12 text-success ring-1 ring-success/30 ring-inset")
                   }
                 >
                   {c.gapCount}

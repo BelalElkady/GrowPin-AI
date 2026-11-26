@@ -18,6 +18,7 @@ export function RunsTable({
   typeNames: Record<string, { en: string; ar: string }>;
 }) {
   const t = useTranslations("runs.list");
+  const tp = useTranslations("liveRuns");
   const tl = useTranslations("runs.languages");
   const format = useFormatter();
   const locale = useLocale();
@@ -34,13 +35,14 @@ export function RunsTable({
     );
   return (
     <div className="flex flex-col gap-3">
-      <div className="overflow-x-auto rounded-xl border bg-card">
+      <div className="overflow-x-auto rounded-2xl border bg-card shadow-card">
         <table className="w-full text-sm" data-testid="runs-table">
           <thead className="bg-muted/40 text-start text-xs text-muted-foreground">
             <tr>
               <th className="px-4 py-3 text-start font-medium">{t("deliverable")}</th>
               <th className="px-4 py-3 text-start font-medium">{t("client")}</th>
               <th className="px-4 py-3 text-start font-medium">{t("status")}</th>
+              <th className="px-4 py-3 text-start font-medium">{t("progress")}</th>
               <th className="px-4 py-3 text-start font-medium">{t("language")}</th>
               <th className="px-4 py-3 text-start font-medium">{t("cost")}</th>
               <th className="px-4 py-3 text-start font-medium">{t("started")}</th>
@@ -59,6 +61,36 @@ export function RunsTable({
                 </td>
                 <td className="px-4 py-3">
                   <RunStatusBadge status={r.status} />
+                </td>
+                <td className="px-4 py-3" data-testid={`run-progress-${r.id}`}>
+                  {r.status === "queued" ? (
+                    <span className="whitespace-nowrap text-xs text-muted-foreground">{tp("status.queued")}</span>
+                  ) : r.progress && (
+                    <div className="flex min-w-36 items-center gap-2">
+                      <div
+                        role="progressbar"
+                        aria-label={t("progress")}
+                        aria-valuemin={0}
+                        aria-valuemax={r.progress.total ?? undefined}
+                        aria-valuenow={r.progress.total ? r.progress.done : undefined}
+                        className="h-1.5 w-20 overflow-hidden rounded-full bg-muted"
+                      >
+                        <div
+                          className={
+                            "h-full rounded-full " +
+                            (r.status === "waiting_for_input" ? "bg-warning" : "bg-primary") +
+                            (r.progress.total == null ? " w-1/4" : "")
+                          }
+                          style={r.progress.total == null ? undefined : { width: `${Math.round((r.progress.done / r.progress.total) * 100)}%` }}
+                        />
+                      </div>
+                      <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
+                        {r.progress.total == null
+                          ? tp("stepsUnknown")
+                          : tp("steps", { done: r.progress.done, total: r.progress.total })}
+                      </span>
+                    </div>
+                  )}
                 </td>
                 <td className="px-4 py-3">{tl(r.language === "ar" ? "ar" : "en")}</td>
                 <td className="px-4 py-3" dir="ltr">

@@ -12,7 +12,6 @@ async function setup(page: Page, language: "en" | "ar" = "en") {
   const clientUrl = await createClient(page, agencyId, "Sahel Dental");
   await page.goto(clientUrl);
   await page.getByTestId("run-open").click();
-  await page.getByTestId("run-type").click();
   await page.getByTestId("run-type-option-lead_gen_90").click();
   if (language === "ar") {
     await page.getByTestId("run-language").click();
