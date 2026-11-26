@@ -180,6 +180,9 @@ test("saving from an out-of-date editor is refused instead of overwriting", asyn
   const state = await first.context().storageState();
   const second = await (await browser.newContext({ storageState: state })).newPage();
   await second.goto(edit);
+  // A new page's pointer rests at (0, 0), on the sidebar rail. Scrolling to the save button then
+  // counts as hovering the rail, which opens the sidebar over the button. Rest it on the content.
+  await second.mouse.move(900, 300);
 
   await first.getByTestId("edit-narrative").fill("First save.");
   await first.getByTestId("edit-save").click();
