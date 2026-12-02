@@ -44,7 +44,7 @@ async function saveBrandKit(page: Page, agencyId: string) {
 
 test("sharing needs a brand kit; a shared page shows the client view and can be revoked", async ({ browser }) => {
   test.setTimeout(150_000);
-  const owner = await (await browser.newContext()).newPage();
+  const owner = await (await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] })).newPage();
   const { agencyId, runId } = await setup(owner);
   const share = `/en/app/${agencyId}/runs/${runId}/report/share`;
 
@@ -108,7 +108,12 @@ test("sharing needs a brand kit; a shared page shows the client view and can be 
   await owner.goto(share);
   // One visit is one open, not one per page and metadata read.
   await expect(owner.getByTestId("share-link-opened")).toContainText("Opened 1 time");
-  await owner.getByTestId("share-link-row").first().getByRole("button").click();
+  // The link can be copied from its row.
+  const copy = owner.getByTestId("share-link-row").first().getByRole("button", { name: "Copy link" });
+  await copy.click();
+  await expect(owner.getByTestId("share-link-row").first().getByRole("button", { name: "Link copied" })).toBeVisible();
+  expect(await owner.evaluate(() => navigator.clipboard.readText())).toBe(url);
+  await owner.getByTestId("share-link-row").first().getByRole("button", { name: "Revoke" }).click();
   await expect(owner.getByTestId("share-link-row").first()).toHaveAttribute("data-status", "revoked");
   await visitor.goto(url);
   await expect(visitor.getByTestId("shared-unavailable")).toBeVisible();

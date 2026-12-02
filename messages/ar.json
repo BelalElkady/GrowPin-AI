@@ -1132,6 +1132,8 @@
     "noExpiry": "بلا انتهاء",
     "opened": "فُتح {count, plural, one {مرة واحدة} two {مرتين} few {# مرات} many {# مرة} other {# مرة}}، آخرها {date}",
     "neverOpened": "لم يُفتح بعد",
+    "copy": "نسخ الرابط",
+    "copied": "تم نسخ الرابط",
     "revoke": "إلغاء",
     "public": {
       "theme": "التبديل بين الداكن والفاتح",

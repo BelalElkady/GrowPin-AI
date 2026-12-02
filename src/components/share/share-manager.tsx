@@ -39,6 +39,7 @@ export function ShareManager({
   const [override, setOverride] = useState(false);
   const [error, setError] = useState<ErrorCode | null>(null);
   const [created, setCreated] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const blocked = qaVerdict === "blocked";
   const needsOverride = qaVerdict !== "pass" && !blocked;
@@ -57,6 +58,16 @@ export function ShareManager({
       setCreated(shareUrl(siteUrl, language, res.data.token));
       router.refresh();
     });
+  }
+
+  async function copy(id: string, url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedId(id);
+    } catch {
+      // No clipboard access: select the link so it can be copied by hand.
+      (document.getElementById(`share-url-${id}`) as HTMLInputElement | null)?.select();
+    }
   }
 
   function revoke(id: string) {
@@ -193,6 +204,7 @@ export function ShareManager({
               {status === "active" && (
                 <div className="flex items-center gap-2">
                   <Input
+                    id={`share-url-${l.id}`}
                     readOnly
                     dir="ltr"
                     value={shareUrl(siteUrl, language, l.token)}
@@ -200,6 +212,14 @@ export function ShareManager({
                     aria-label={t("newLink")}
                     data-testid="share-link-url"
                   />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => copy(l.id, shareUrl(siteUrl, language, l.token))}
+                    data-testid={`share-copy-${l.id}`}
+                  >
+                    {copiedId === l.id ? t("copied") : t("copy")}
+                  </Button>
                   <Button
                     type="button"
                     variant="outline"

@@ -1132,6 +1132,8 @@
     "noExpiry": "No expiry",
     "opened": "Opened {count, plural, one {# time} other {# times}}, last {date}",
     "neverOpened": "Never opened",
+    "copy": "Copy link",
+    "copied": "Link copied",
     "revoke": "Revoke",
     "public": {
       "theme": "Switch between dark and light",
