@@ -33,6 +33,7 @@ export async function startRunAction(
     _language: parsed.data.language,
     _brief: parsed.data.brief,
     _requested: parsed.data.requested,
+    ...(parsed.data.calendar ? { _options: parsed.data.calendar } : {}),
   });
   if (error || !runId) return { ok: false, error: toErrorCode(error) };
   revalidatePath(`/${locale}/app`, "layout");

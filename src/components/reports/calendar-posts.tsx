@@ -73,6 +73,7 @@ function Post({ item, language, open }: { item: CalendarEntry; language: string;
         </div>
         <Note title={t("cta")} text={item.cta} />
         {item.pinned_comment_ar && <Copy language="ar" label={t("pinned")} text={item.pinned_comment_ar} />}
+        {item.pinned_comment_en && <Copy language="en" label={t("pinned")} text={item.pinned_comment_en} />}
         <Note title={t("designer")} text={item.visual_direction} />
         <Copy language="en" label={t("prompt")} text={item.image_prompt} />
         <Note title={t("ratio")} text={item.aspect_ratio} />

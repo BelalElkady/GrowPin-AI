@@ -26,6 +26,8 @@ type Column = {
   width: number;
   kind: Kind;
   value: (i: CalendarEntry) => string | number | Date;
+  // A part of a post a smaller calendar may not have asked for: no column when no post has it.
+  optional?: boolean;
 };
 
 const fill = (text: string, values: Record<string, string | number>) =>
@@ -41,7 +43,7 @@ export async function buildCalendarWorkbook(input: WorkbookInput): Promise<Uint8
     );
   const category = (i: CalendarEntry) => (i.category ? L.categories[i.category] : "");
 
-  const columns: Column[] = [
+  const all: Column[] = [
     { key: "month", width: 16, kind: "report", value: (i) => monthName(i.date.slice(0, 7)) },
     { key: "week", width: 7, kind: "report", value: (i) => weekOfMonth(i.date) },
     { key: "date", width: 12, kind: "en", value: (i) => new Date(`${i.date}T00:00:00Z`) },
@@ -49,20 +51,22 @@ export async function buildCalendarWorkbook(input: WorkbookInput): Promise<Uint8
     { key: "pillar", width: 24, kind: "report", value: (i) => i.pillar ?? "" },
     { key: "format", width: 26, kind: "report", value: (i) => i.format },
     { key: "idea", width: 36, kind: "report", value: (i) => i.topic },
-    { key: "onScreenAr", width: 30, kind: "ar", value: (i) => i.on_screen_ar ?? "" },
-    { key: "onScreenEn", width: 30, kind: "en", value: (i) => i.on_screen_en ?? "" },
-    { key: "socialAr", width: 55, kind: "ar", value: (i) => i.caption_social_ar ?? "" },
-    { key: "socialEn", width: 55, kind: "en", value: (i) => i.caption_social_en ?? "" },
-    { key: "linkedinAr", width: 60, kind: "ar", value: (i) => i.caption_linkedin_ar ?? "" },
-    { key: "linkedinEn", width: 60, kind: "en", value: (i) => i.caption_linkedin_en ?? "" },
-    { key: "cta", width: 30, kind: "report", value: (i) => i.cta ?? "" },
-    { key: "hashtagsAr", width: 34, kind: "ar", value: (i) => i.hashtags_ar ?? "" },
-    { key: "hashtagsEn", width: 34, kind: "en", value: (i) => i.hashtags_en ?? "" },
-    { key: "pinned", width: 40, kind: "ar", value: (i) => i.pinned_comment_ar ?? "" },
-    { key: "visual", width: 55, kind: "report", value: (i) => i.visual_direction ?? "" },
-    { key: "prompt", width: 55, kind: "en", value: (i) => i.image_prompt ?? "" },
-    { key: "ratio", width: 22, kind: "en", value: (i) => i.aspect_ratio ?? "" },
+    { optional: true, key: "onScreenAr", width: 30, kind: "ar", value: (i) => i.on_screen_ar ?? "" },
+    { optional: true, key: "onScreenEn", width: 30, kind: "en", value: (i) => i.on_screen_en ?? "" },
+    { optional: true, key: "socialAr", width: 55, kind: "ar", value: (i) => i.caption_social_ar ?? "" },
+    { optional: true, key: "socialEn", width: 55, kind: "en", value: (i) => i.caption_social_en ?? "" },
+    { optional: true, key: "linkedinAr", width: 60, kind: "ar", value: (i) => i.caption_linkedin_ar ?? "" },
+    { optional: true, key: "linkedinEn", width: 60, kind: "en", value: (i) => i.caption_linkedin_en ?? "" },
+    { optional: true, key: "cta", width: 30, kind: "report", value: (i) => i.cta ?? "" },
+    { optional: true, key: "hashtagsAr", width: 34, kind: "ar", value: (i) => i.hashtags_ar ?? "" },
+    { optional: true, key: "hashtagsEn", width: 34, kind: "en", value: (i) => i.hashtags_en ?? "" },
+    { optional: true, key: "pinned", width: 40, kind: "ar", value: (i) => i.pinned_comment_ar ?? "" },
+    { optional: true, key: "pinnedEn", width: 40, kind: "en", value: (i) => i.pinned_comment_en ?? "" },
+    { optional: true, key: "visual", width: 55, kind: "report", value: (i) => i.visual_direction ?? "" },
+    { optional: true, key: "prompt", width: 55, kind: "en", value: (i) => i.image_prompt ?? "" },
+    { optional: true, key: "ratio", width: 22, kind: "en", value: (i) => i.aspect_ratio ?? "" },
   ];
+  const columns = all.filter((c) => !c.optional || items.some((i) => c.value(i) !== ""));
 
   const align = (kind: Kind): Partial<ExcelJS.Alignment> => {
     const right = kind === "ar" || (kind === "report" && rtl);
@@ -102,7 +106,9 @@ export async function buildCalendarWorkbook(input: WorkbookInput): Promise<Uint8
       ? monthName(months[0].month)
       : fill(L.period, { from: monthName(months[0].month), to: monthName(months[months.length - 1].month) });
   line(input.title, "", { bold: true, size: 18 });
-  line([period, fill(L.posts, { count: items.length }), channels, L.bilingual].filter(Boolean).join("  |  "));
+  const has = (l: "ar" | "en") => items.some((i) => i[`on_screen_${l}`] || i[`caption_social_${l}`] || i[`caption_linkedin_${l}`]);
+  const languages = has("ar") && has("en") ? L.bilingual : has("ar") ? L.arabicOnly : has("en") ? L.englishOnly : "";
+  line([period, fill(L.posts, { count: items.length }), channels, languages].filter(Boolean).join("  |  "));
   line("");
   line(L.mix, "", { bold: true, band: true });
   for (const key of ["engagement", "lead_generation"] as const) {

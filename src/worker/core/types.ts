@@ -2,6 +2,7 @@ import type { OutputLanguage } from "@/lib/ai/contract";
 import type { callModel } from "@/lib/ai/openrouter";
 import type { AgentKind } from "@/lib/ai/schemas";
 import type { CalendarSlot } from "@/lib/reports/calendar";
+import type { PostField } from "@/lib/reports/calendar-options";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import type { StepError } from "./limits";
 import type { EmailJob } from "./notify-email";
@@ -153,6 +154,8 @@ export type StepSpec = {
   planCheck?: PlanCheck;
   /** Calendar writer: the posts this batch must answer. */
   calendarSlots?: CalendarSlot[];
+  /** Calendar writer: the parts of each post to write, when the calendar asked for only some. */
+  calendarFields?: PostField[];
   /** Specialists: the first two attempts must come back with figures and something to draw. */
   requireVisuals?: boolean;
 };

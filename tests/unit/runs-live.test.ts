@@ -52,3 +52,10 @@ describe("summarizeRun for a content calendar", () => {
     expect(after.done).toBe(3);
   });
 });
+
+describe("summarizeRun with the quality check switched off", () => {
+  it("does not wait for a check that will not come", () => {
+    const plan = { steps: [{ agent: "content_social" }], review: false };
+    expect(summarizeRun(plan, []).total).toBe(3);
+  });
+});

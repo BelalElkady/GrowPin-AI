@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { PostField } from "@/lib/reports/calendar-options";
 
 export const AGENT_KINDS = [
   "planner",
@@ -108,17 +109,24 @@ const postContent = {
   cta: written,
   hashtags_ar: written,
   hashtags_en: written,
-  // Only lead-generation posts have one.
+  // Only lead-generation posts have one: in Arabic, or in English for an English-only calendar.
   pinned_comment_ar: z.string(),
+  pinned_comment_en: z.string(),
   visual_direction: written,
   image_prompt: written,
   aspect_ratio: written,
 };
 
 // The calendar writer's answer: a batch of posts, each tied to its place in the plan by `ref`.
+const fullPost = z.object({ ref: z.number().int(), idea: written, ...postContent });
 export const calendarOutput = z.object({
-  posts: z.array(z.object({ ref: z.number().int(), idea: written, ...postContent })),
+  posts: z.array(fullPost.omit({ pinned_comment_en: true })),
 });
+// The answer for a calendar that asked for only some parts of a post.
+export function calendarOutputFor(fields: readonly PostField[]) {
+  const keep = Object.fromEntries(["ref", "idea", ...fields].map((k) => [k, true])) as { ref: true };
+  return z.object({ posts: z.array(fullPost.pick(keep)) });
+}
 
 // A calendar entry in a saved report: the plan's four fields, plus the written post when there is
 // one. Specialists and the consolidation answer with `calendarItem` alone.
@@ -239,13 +247,17 @@ function sanitize(node: unknown, isPropertyMap = false): unknown {
   return node;
 }
 
-export function jsonSchemaFor(kind: AgentKind): {
+export function jsonSchemaFor(
+  kind: AgentKind,
+  calendarFields?: readonly PostField[],
+): {
   name: string;
   schema: object;
 } {
+  const schema = kind === "calendar" && calendarFields ? calendarOutputFor(calendarFields) : SCHEMAS[kind];
   return {
     name: `growpin_${kind}`,
-    schema: sanitize(z.toJSONSchema(SCHEMAS[kind], { io: "output" })) as object,
+    schema: sanitize(z.toJSONSchema(schema, { io: "output" })) as object,
   };
 }
 
@@ -454,6 +466,7 @@ export function cannedOutput(kind: AgentKind): unknown {
             hashtags_ar: "#تسويق #مواقع",
             hashtags_en: "#Marketing #Web",
             pinned_comment_ar: "",
+            pinned_comment_en: "",
             visual_direction: "Browser mock-up on a dark background",
             image_prompt: "A browser window floating on black, no text",
             aspect_ratio: "4:5 (feed) / 9:16 (Reel cover)",

@@ -1,5 +1,7 @@
+import { calendarPlan } from "./calendar-plan";
 import { buildSnapshot, renderContext, type Snapshot } from "./context";
-import { batches, calendarSkeleton, mergePosts, type CalendarPost, type CalendarSlot } from "@/lib/reports/calendar";
+import { batches, calendarSkeleton, mergePosts, plannedSlots, type CalendarPost, type CalendarSlot } from "@/lib/reports/calendar";
+import { parseCalendarOptions, postFields } from "@/lib/reports/calendar-options";
 import { fillFromSpecialists } from "@/lib/reports/completeness";
 import { CALENDAR_CONTEXT_CHARS, CALENDAR_PARALLEL } from "./limits";
 import { allowedAgents, layers, type PlanInput } from "./plan";
@@ -133,8 +135,40 @@ export async function advanceRun(
     task: null,
   };
 
+  // A content calendar started with answers: they say what to make.
+  const options = run!.type_key === "content_calendar" ? parseCalendarOptions(run!.options) : null;
+  // A step the worker settles by itself: kept like any other, with no model call and no cost.
+  const record = async (stepKey: string, agentKey: string, narrative: string | null, data: unknown) => {
+    const claim = await store.claimStep(runId, stepKey, agentKey, [], null);
+    if (!claim) return false;
+    if (claim.claimed)
+      await store.finishStep(claim.step.id, {
+        status: "completed",
+        narrative,
+        data,
+        error: null,
+        agentKey,
+        version: null,
+        model: null,
+        tokensIn: 0,
+        tokensOut: 0,
+        costUsd: null,
+        latencyMs: 0,
+        outcome: "ok",
+      });
+    return true;
+  };
+
   // 2. Plan.
   let plan = run!.plan as PlanInput | null;
+  if (!plan && options) {
+    const fixed = calendarPlan(options, run!.requested_agents, await store.listSpecialists(), run!.created_at.slice(0, 10));
+    if (!fixed) return end({ status: "failed", error_code: "not_configured" });
+    if (!(await record("plan", "director_plan", fixed.objective, fixed))) return DONE;
+    plan = fixed;
+    if (!(await reread())) return DONE;
+    await store.updateRun(runId, { plan: fixed as unknown as RunPatch["plan"] });
+  }
   if (!plan) {
     const type = await store.getDeliverableType(run!.type_key);
     const specialists = await store.listSpecialists();
@@ -231,9 +265,9 @@ export async function advanceRun(
 
   // A content calendar's posts are written in full from the dates the specialists planned, a few
   // posts to a step, so each is billed once and a failed batch is retried alone.
-  const slots = isCalendar
-    ? calendarSkeleton(plan.steps.map((s) => ({ agent: s.agent, data: outputs.get(s.agent)?.data })))
-    : [];
+  const listed = plan.steps.map((s) => ({ agent: s.agent, data: outputs.get(s.agent)?.data }));
+  const slots = !isCalendar ? [] : options ? plannedSlots(options, run!.created_at.slice(0, 10), listed) : calendarSkeleton(listed);
+  const fields = options ? postFields(options) : undefined;
   const posts: CalendarPost[] = [];
   const written = batches(slots);
   for (let from = 0; from < written.length; from += CALENDAR_PARALLEL) {
@@ -245,6 +279,7 @@ export async function advanceRun(
       kind: "calendar",
       task: `Write posts ${batch[0].ref} to ${batch[batch.length - 1].ref} of ${slots.length}.`,
       calendarSlots: batch,
+      calendarFields: fields,
       userMessage: writerMessage(context, run!, plan!, outputs, slots, batch),
     }));
     const results = await deps.runner.runSpecialists(specs);
@@ -296,16 +331,40 @@ export async function advanceRun(
         section("CONSOLIDATED DELIVERABLE", outputBlock("deliverable", o)),
     });
 
+  // The result. Specialist outputs stay verbatim in their steps; the appendix points at them.
+  const finishWith = (o: Output, verdict: QaData["verdict"] | "not_checked") =>
+    end({
+      status: verdict === "pass" || verdict === "not_checked" ? "completed" : verdict,
+      qa_verdict: verdict,
+      result: {
+        narrative: o.narrative,
+        data: o.data as RunPatch["result"],
+        appendix: plan!.steps.map((s) => ({ agent: s.agent, step_key: `spec:${s.agent}` })),
+      },
+    });
+  const summarize = !options || options.summary;
+
   if (halted()) return LATER;
-  let c = await consolidate("consolidate", "");
-  if (c.status !== "completed") return settle([c]);
-  c = filled(c);
+  let c: Extract<StepResult, { status: "completed" }>;
+  if (summarize) {
+    const r = await consolidate("consolidate", "");
+    if (r.status !== "completed") return settle([r]);
+    c = filled(r);
+  } else {
+    // No summary was asked for: the content plan's own overview is the report's text.
+    const own = outputs.get("content_social")!;
+    c = filled({ status: "completed" as const, narrative: own.narrative, data: own.data });
+    if (!(await record("consolidate", "director_consolidate", c.narrative, withoutPosts(c).data))) return DONE;
+    if (!(await reread())) return DONE;
+  }
+  if (options && !options.review) return finishWith(c, "not_checked");
   if (halted()) return LATER;
   let q = await review("qa", c);
   if (q.status !== "completed") return settle([q]);
   let verdict = (q.data as QaData).verdict;
 
-  if (verdict === "needs_revision") {
+  // A revision rewrites the summary; without one there is nothing to pay to have rewritten.
+  if (verdict === "needs_revision" && summarize) {
     if (!(await reread())) return DONE;
     if (halted()) return LATER;
     if (run!.revision_count === 0)
@@ -320,26 +379,15 @@ export async function advanceRun(
         .join("\n") || "- (none listed)",
     );
     const previous = section("YOUR PREVIOUS DRAFT", outputBlock("draft", withoutPosts(c)));
-    c = await consolidate("consolidate_r1", previous + fixes);
-    if (c.status !== "completed") return settle([c]);
-    c = filled(c);
+    const r = await consolidate("consolidate_r1", previous + fixes);
+    if (r.status !== "completed") return settle([r]);
+    c = filled(r);
     if (halted()) return LATER;
     q = await review("qa_r1", c);
     if (q.status !== "completed") return settle([q]);
     verdict = (q.data as QaData).verdict;
   }
 
-  // 7. Result. Specialist outputs stay verbatim in their steps; the appendix points at them.
-  return end({
-    status: verdict === "pass" ? "completed" : verdict,
-    qa_verdict: verdict,
-    result: {
-      narrative: c.narrative,
-      data: c.data as RunPatch["result"],
-      appendix: plan.steps.map((s) => ({
-        agent: s.agent,
-        step_key: `spec:${s.agent}`,
-      })),
-    },
-  });
+  // 7. Result.
+  return finishWith(c, verdict);
 }

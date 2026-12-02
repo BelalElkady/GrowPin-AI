@@ -59,6 +59,7 @@ export function makeRun(over: Partial<RunRow> = {}): RunRow {
     type_key: "lead_gen_90",
     language: "en",
     brief: "Grow leads",
+    options: null,
     requested_agents: [],
     status: "queued",
     context_snapshot: null,
@@ -225,9 +226,9 @@ export function createFakeStore(seed: {
         if (FINISHED.has(r.status)) throw new Error("GP:invalid_input");
         if (patch.status === "completed") {
           const own = [...steps.values()].filter((s) => s.run_id === runId);
+          const unchecked = next.qa_verdict === "not_checked" && (next.options as { review?: boolean } | null)?.review === false;
           if (
-            next.qa_verdict !== "pass" ||
-            !own.some((s) => s.agent_key === "qa_reviewer" && s.status === "completed") ||
+            (!unchecked && (next.qa_verdict !== "pass" || !own.some((s) => s.agent_key === "qa_reviewer" && s.status === "completed"))) ||
             own.some((s) => !(s.status === "completed" || (s.status === "skipped" && s.skip_reason)))
           )
             throw new Error("GP:invalid_input");

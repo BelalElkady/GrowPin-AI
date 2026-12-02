@@ -77,3 +77,18 @@ describe("content calendar spreadsheet", () => {
     expect(overview).not.toContain("**");
   });
 });
+
+describe("spreadsheet of a smaller calendar", () => {
+  it("has only the columns that were asked for, and names the one language", async () => {
+    const small = slots.map((s) => ({ date: s.date, channel: "LinkedIn", format: "Post", topic: "Idea", category: s.category, pillar: "Tips", on_screen_en: "Hook", caption_linkedin_en: "Copy", hashtags_en: "#a", cta: "Book", pinned_comment_en: s.category === "lead_generation" ? "Comment YES" : "" }));
+    const bytes = await buildCalendarWorkbook({ language: "en", title: "T", narrative: "", items: small, labels: workbookLabels(en) });
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
+    expect((book.worksheets[1].getRow(1).values as string[]).slice(1)).toEqual([
+      "Month", "Week", "Date", "Category", "Content Pillar", "Format", "Post Idea / Concept", "On-Screen Text (EN)", "Caption – LinkedIn (EN)", "CTA", "Hashtags (EN)", "Pinned Comment / Lead Capture (EN)",
+    ]);
+    const overview = rows(book.worksheets[0]);
+    expect(overview).toContain("English");
+    expect(overview).not.toContain("Bilingual");
+  });
+});

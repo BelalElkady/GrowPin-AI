@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import JSZip from "jszip";
 import { createAgency, createClient, runLocalJob, signUp, uniqueEmail } from "./helpers";
 
@@ -16,6 +16,13 @@ async function workbook(path: string) {
   };
 }
 
+async function answerCalendar(page: Page, a: { platforms: string[]; length: string; perWeek: number; language: string }) {
+  for (const p of a.platforms) await page.getByTestId(`cal-platform-${p}`).click();
+  await page.getByTestId(`cal-length-${a.length}`).click();
+  await page.getByTestId(`cal-perweek-${a.perWeek}`).click();
+  await page.getByTestId(`cal-language-${a.language}`).click();
+}
+
 for (const language of ["en", "ar"] as const) {
   test(`a content calendar is written post by post, shown, shared and downloaded as a spreadsheet (${language})`, async ({ browser }) => {
     test.setTimeout(180_000);
@@ -27,6 +34,12 @@ for (const language of ["en", "ar"] as const) {
     await page.goto(clientUrl);
     await page.getByTestId("run-open").click();
     await page.getByTestId("run-type-option-content_calendar").click();
+    // A calendar cannot start until its questions are answered.
+    await expect(page.getByTestId("run-start-submit")).toBeDisabled();
+    await answerCalendar(page, { platforms: ["instagram_facebook", "linkedin"], length: "2w", perWeek: 2, language: "both" });
+    await page.getByTestId("cal-designer_notes").click();
+    await page.getByTestId("cal-image_prompts").click();
+    await expect(page.getByTestId("cal-count")).toHaveText("4 posts will be written.");
     if (language === "ar") {
       await page.getByTestId("run-language").click();
       await page.getByTestId("run-language-option-ar").click();
@@ -89,3 +102,49 @@ for (const language of ["en", "ar"] as const) {
     await expect(visitor.getByTestId("report-posts-download")).toHaveCount(0);
   });
 }
+
+test("a small calendar writes only what was chosen, and without the quality check it needs a confirmation to leave", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const page = await (await browser.newContext({ acceptDownloads: true })).newPage();
+  await signUp(page, { name: "Small Calendar", email: uniqueEmail("smallcal"), password });
+  await page.waitForURL(/\/en\/app\/new-agency$/);
+  const agencyId = await createAgency(page, { name: "Small Agency" });
+  const clientUrl = await createClient(page, agencyId, "Delta Bakery");
+  await page.goto(clientUrl);
+  await page.getByTestId("run-open").click();
+  await page.getByTestId("run-type-option-content_calendar").click();
+  await answerCalendar(page, { platforms: ["linkedin"], length: "2w", perWeek: 2, language: "en" });
+  await page.getByTestId("cal-review").click();
+  await expect(page.getByTestId("cal-no-review")).toBeVisible();
+  await page.getByTestId("run-start-submit").click();
+  await page.waitForURL(/\/runs\/[0-9a-f-]{36}$/);
+  const runUrl = page.url();
+  expect(runLocalJob("run", runUrl.split("/").pop()!)).toBe("done");
+
+  // No Director, no check: the specialist, the posts and the assembled report.
+  await page.reload();
+  await expect(page.getByTestId("flow-node-calendar")).toHaveAttribute("data-status", "completed");
+  await expect(page.getByTestId("flow-node-qa")).toHaveCount(0);
+  await expect(page.getByTestId("flow-node-spec:creative")).toHaveCount(0);
+  await expect(page.getByTestId("run-qa-verdict")).toHaveText("Not checked");
+
+  await page.goto(`${runUrl}/report`);
+  await expect(page.getByTestId("report-not-passed")).toContainText("not quality-checked");
+  await expect(page.getByTestId("report-post")).toHaveCount(4);
+  const post = page.getByTestId("report-post").first();
+  await post.locator("summary").click();
+  await expect(post).toContainText("Your website is often the first touchpoint");
+  // Nothing that was not chosen: no Instagram caption, no Arabic, no image prompt.
+  await expect(post).not.toContainText("A site that looks nice");
+  await expect(post.locator('[lang="ar"]')).toHaveCount(0);
+  await expect(post).not.toContainText("AI image prompt");
+
+  await page.goto(`${runUrl}/report/share`);
+  await expect(page.getByTestId("download-xlsx")).toBeDisabled();
+  await page.getByTestId("download-override").check();
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("download-xlsx").click()]);
+  const book = await workbook(await download.path());
+  // Seven columns every calendar has, and the five parts this one asked for.
+  expect(/<row r="1"[\s\S]*?<\/row>/.exec(book.posts)![0].match(/<c r="[A-Z]+1"/g)).toHaveLength(12);
+});
+

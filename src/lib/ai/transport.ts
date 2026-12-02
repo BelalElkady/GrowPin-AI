@@ -36,6 +36,20 @@ export const fakeTransport: Transport = async (body) => {
   let out: unknown = kind ? cannedOutput(kind) : {};
   if (kind === "planner" && b.messages?.some((m) => m.content?.includes("ASK-QUESTION")))
     out = { ...(out as object), questions: ["FAKE-QUESTION: What is the monthly budget?"] };
+  // The calendar writer answers whichever posts its batch lists.
+  const asked = kind === "calendar" ? /POSTS TO WRITE \(JSON\)\n(\[[^\n]*\])/.exec(b.messages?.map((m) => m.content).join("\n") ?? "") : null;
+  if (asked) {
+    const sample = (out as { posts: object[] }).posts[0];
+    out = {
+      posts: (JSON.parse(asked[1]) as { ref: number; category: string }[]).map(({ ref, category }) => ({
+        ...sample,
+        ref,
+        category,
+        pinned_comment_ar: category === "lead_generation" ? "اكتب عايز في التعليقات" : "",
+        pinned_comment_en: category === "lead_generation" ? "Comment YES" : "",
+      })),
+    };
+  }
   return {
     status: 200,
     json: {

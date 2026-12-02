@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
+import { CalendarQuestions, completeCalendar, EMPTY_CALENDAR } from "@/components/runs/calendar-questions";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -69,6 +70,11 @@ export function StartRunDialog({
   const [requested, setRequested] = useState<Set<string>>(new Set());
   const [error, setError] = useState<ErrorCode | null>(null);
   const [pending, startTransition] = useTransition();
+  const [calendar, setCalendar] = useState(EMPTY_CALENDAR);
+  const isCalendar = typeKey === "content_calendar";
+  const answers = isCalendar ? completeCalendar(calendar) : null;
+  // The content specialist always runs for a calendar, so it is not an extra to ask for.
+  const extras = isCalendar ? SPECIALIST_KEYS.filter((k) => k !== "content_social") : SPECIALIST_KEYS;
 
   function toggle(key: string, on: boolean) {
     setRequested((prev) => {
@@ -82,7 +88,13 @@ export function StartRunDialog({
   function submit() {
     setError(null);
     startTransition(async () => {
-      const res = await startRunAction(locale, clientId, { typeKey, language, brief, requested: [...requested] });
+      const res = await startRunAction(locale, clientId, {
+        typeKey,
+        language,
+        brief,
+        requested: [...requested].filter((k) => (extras as readonly string[]).includes(k)),
+        ...(answers ? { calendar: answers } : {}),
+      });
       if (res.ok) {
         setOpen(false);
         router.push(`/app/${agencyId}/runs/${res.data.runId}`);
@@ -142,8 +154,9 @@ export function StartRunDialog({
               })}
             </div>
           </fieldset>
+          {isCalendar && <CalendarQuestions draft={calendar} onChange={setCalendar} />}
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="runLanguage">{t("language")}</Label>
+            <Label htmlFor="runLanguage">{isCalendar ? t("reportLanguage") : t("language")}</Label>
             <Select value={language} onValueChange={(v) => setLanguage(v as (typeof RUN_LANGUAGES)[number])}>
               <SelectTrigger id="runLanguage" data-testid="run-language" className="w-full">
                 <SelectValue />
@@ -171,9 +184,9 @@ export function StartRunDialog({
           </div>
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1 text-sm font-medium">{t("requested")}</legend>
-            <p className="text-xs text-muted-foreground">{t("requestedHint")}</p>
+            <p className="text-xs text-muted-foreground">{isCalendar ? t("requestedCalendarHint") : t("requestedHint")}</p>
             <div className="grid grid-cols-2 gap-2">
-              {SPECIALIST_KEYS.map((k) => (
+              {extras.map((k) => (
                 <label key={k} className="flex items-center gap-2 text-sm">
                   <Checkbox
                     checked={requested.has(k)}
@@ -192,7 +205,7 @@ export function StartRunDialog({
           )}
         </div>
         <DialogFooter>
-          <Button type="button" onClick={submit} disabled={pending || !typeKey} data-testid="run-start-submit">
+          <Button type="button" onClick={submit} disabled={pending || !typeKey || (isCalendar && !answers)} data-testid="run-start-submit">
             {pending ? t("starting") : t("submit")}
           </Button>
         </DialogFooter>

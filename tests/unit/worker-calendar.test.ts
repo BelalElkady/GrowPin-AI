@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ModelRequest, ModelResult } from "@/lib/ai/openrouter";
+import type { CalendarOptions } from "@/lib/reports/calendar-options";
 import { cannedOutput } from "@/lib/ai/schemas";
 import { advanceRun } from "@/worker/core/run";
 import { executeStep } from "@/worker/core/step";
@@ -27,7 +28,7 @@ const write = (req: ModelRequest, drop: number[] = []) =>
       .map((s) => ({ ...FAKE, ref: s.ref, category: s.category, idea: `Idea ${s.ref}`, caption_social_en: `CAPTION-${s.ref}`, pinned_comment_ar: "اكتب عايز" })),
   });
 
-function harness(o: { run?: Partial<RunRow>; entries?: number; writer?: (req: ModelRequest, n: number) => ModelResult; verdicts?: ("pass" | "needs_revision")[] } = {}) {
+function harness(o: { run?: Partial<RunRow>; entries?: number; writer?: (req: ModelRequest, n: number) => ModelResult; verdicts?: ("pass" | "needs_revision")[]; specialists?: string[] } = {}) {
   const f = createFakeStore({ runs: [makeRun({ type_key: "content_calendar", ...o.run })] });
   let writes = 0;
   const verdicts = [...(o.verdicts ?? ["pass"])];
@@ -115,3 +116,70 @@ describe("a content calendar run", () => {
     expect(other.order()).not.toContain("calendar_writer");
   });
 });
+
+const ANSWERS: CalendarOptions = { platforms: ["linkedin"], length: "2w", per_week: 2, language: "en", designer_notes: false, image_prompts: false, summary: false, review: true };
+const answered = (patch: Partial<CalendarOptions> = {}, run: Partial<RunRow> = {}) =>
+  harness({
+    run: { options: { ...ANSWERS, ...patch }, created_at: "2026-12-01T09:00:00Z", ...run },
+    entries: 1,
+    writer: (req) =>
+      okJson({ posts: asked(req).map((s) => ({ ...FAKE, ref: s.ref, category: s.category, idea: `Idea ${s.ref}`, caption_linkedin_en: `LINKEDIN-${s.ref}`, pinned_comment_en: "Comment YES" })) }),
+  });
+
+describe("a content calendar started with answers", () => {
+  it("plans without the Director, and runs only the content specialist, the writer and the check", async () => {
+    const h = answered();
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "done" });
+    expect(h.order()).toEqual(["content_social", "calendar_writer", "qa_reviewer"]);
+    expect(h.run()).toMatchObject({ status: "completed", qa_verdict: "pass" });
+    expect(h.run().plan).toMatchObject({ steps: [{ agent: "content_social" }] });
+    // The plan and the assembled report are recorded as steps that cost nothing.
+    const steps = await h.f.store.listSteps("run-1");
+    for (const key of ["plan", "consolidate"]) expect(steps.find((s) => s.step_key === key)).toMatchObject({ status: "completed", cost_usd: 0, model: null });
+  });
+
+  it("writes exactly the posts, dates, channel and fields that were chosen", async () => {
+    const h = answered();
+    await advanceRun(h.deps, "run-1");
+    expect(h.calendar().map((c) => c.date)).toEqual(["2026-12-05", "2026-12-08", "2026-12-12", "2026-12-15"]);
+    expect(h.calendar()[0]).toMatchObject({ channel: "LinkedIn", caption_linkedin_en: "LINKEDIN-1" });
+    for (const unwanted of ["caption_social_en", "caption_linkedin_ar", "image_prompt", "visual_direction"]) expect(h.calendar()[0][unwanted]).toBeUndefined();
+    const planner = h.requests("content_social")[0].user;
+    for (const s of ["2026-12-05", "2026-12-15", "LinkedIn", "exactly 4"]) expect(planner).toContain(s);
+    const writer = h.requests("calendar_writer")[0];
+    const fields = (writer.jsonSchema!.schema as { properties: { posts: { items: { properties: object } } } }).properties.posts.items.properties;
+    expect(Object.keys(fields)).not.toContain("image_prompt");
+    expect(writer.system).not.toContain('"caption_social_en"');
+  });
+
+  it("finishes as not checked when the check is switched off", async () => {
+    const h = answered({ review: false });
+    await advanceRun(h.deps, "run-1");
+    expect(h.order()).toEqual(["content_social", "calendar_writer"]);
+    expect(h.run()).toMatchObject({ status: "completed", qa_verdict: "not_checked" });
+    expect(h.run().plan).toMatchObject({ review: false });
+    expect(h.calendar()).toHaveLength(4);
+  });
+
+  it("runs the Director's summary and the extra agents only when asked", async () => {
+    const h = answered({ summary: true }, { requested_agents: ["creative", "content_social"] });
+    await advanceRun(h.deps, "run-1");
+    expect(h.order().filter((a) => a !== "calendar_writer").sort()).toEqual(["content_social", "creative", "director_consolidate", "qa_reviewer"]);
+    expect((h.run().result as { narrative: string }).narrative).toBe("CONSOLIDATED");
+    const plain = answered();
+    await advanceRun(plain.deps, "run-1");
+    expect((plain.run().result as { narrative: string }).narrative).toBe("NARR-content_social");
+  });
+
+  it("pays for no rewrite when there is no summary to rewrite", async () => {
+    const h = harness({ run: { options: ANSWERS, created_at: "2026-12-01T09:00:00Z" }, verdicts: ["needs_revision"], writer: (req) => write(req), entries: 1 });
+    // The writer here answers the full shape; only the verdict matters.
+    await advanceRun(h.deps, "run-1");
+    await advanceRun(h.deps, "run-1");
+    await advanceRun(h.deps, "run-1");
+    expect(h.run()).toMatchObject({ status: "needs_revision", qa_verdict: "needs_revision" });
+    expect(h.order()).not.toContain("director_consolidate");
+    expect(h.requests("qa_reviewer")).toHaveLength(1);
+  });
+});
+

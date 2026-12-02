@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { calendarOptions } from "@/lib/reports/calendar-options";
 
 // The ten specialist agents. Agency users cannot read the agent registry (prompts are
 // platform-admin only), so the start dialog names them from messages; the database checks
@@ -18,12 +19,17 @@ export const SPECIALIST_KEYS = [
 
 export const RUN_LANGUAGES = ["en", "ar"] as const;
 
-export const startRunSchema = z.object({
-  typeKey: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/),
-  language: z.enum(RUN_LANGUAGES),
-  brief: z.string().trim().max(8000),
-  requested: z.array(z.enum(SPECIALIST_KEYS)).max(10),
-});
+export const startRunSchema = z
+  .object({
+    typeKey: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/),
+    language: z.enum(RUN_LANGUAGES),
+    brief: z.string().trim().max(8000),
+    requested: z.array(z.enum(SPECIALIST_KEYS)).max(10),
+    // A content calendar's required answers.
+    calendar: calendarOptions.optional(),
+  })
+  // A content calendar cannot start with a question unanswered, and nothing else takes answers.
+  .refine((v) => (v.typeKey === "content_calendar") === !!v.calendar, { path: ["calendar"] });
 export type StartRunInput = z.input<typeof startRunSchema>;
 
 export const answersSchema = z.array(z.string().trim().min(1).max(2000)).min(1).max(20);

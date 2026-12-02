@@ -303,38 +303,44 @@ function writer(input: DeckInput) {
     s.addText(t([category(i), i.format, i.topic].filter(Boolean).join("  ·  ")), {
       ...base, x: MARGIN, y: 1.2, w: BODY_W, h: 0.55, fontSize: 13, color: MUTED, fit: "shrink",
     });
-    const gap = 0.35;
-    const w = (BODY_W - gap) / 2;
-    const column = (language: "ar" | "en", parts: [string, string | undefined][], x: number) => {
-      const arabic = language === "ar";
-      const own = { fontFace: arabic ? "Arial" : "Calibri", color: INK, rtlMode: arabic, align: (arabic ? "right" : "left") as "right" | "left", lang: arabic ? "ar-EG" : "en-US" };
-      const runs = parts.flatMap(([label, text]) =>
-        text
-          ? [
-              { text: arabic ? markNumbers(label) : label, options: { ...own, bold: true, fontSize: 10, color: MUTED, breakLine: true } },
-              { text: arabic ? markNumbers(text) : text, options: { ...own, fontSize: 12, breakLine: true } },
-            ]
-          : [],
-      );
-      if (runs.length) s.addText(runs, { ...own, x, y: 1.85, w, h: 4.9, valign: "top", paraSpaceAfter: 4, fit: "shrink" });
-    };
     const p = L.posts;
-    const near = MARGIN;
-    const far = MARGIN + w + gap;
-    column("ar", [
+    const arabic: [string, string | undefined][] = [
       [`${p.onScreen} · ${p.arabic}`, i.on_screen_ar],
       [p.social, i.caption_social_ar],
       [p.linkedin, i.caption_linkedin_ar],
       [p.hashtags, i.hashtags_ar],
       [p.pinned, i.pinned_comment_ar],
-    ], rtl ? far : near);
-    column("en", [
+    ];
+    const english: [string, string | undefined][] = [
       [`${p.onScreen} · ${p.english}`, i.on_screen_en],
       [p.social, i.caption_social_en],
       [p.linkedin, i.caption_linkedin_en],
       [p.hashtags, i.hashtags_en],
-      [p.cta, i.cta],
-    ], rtl ? near : far);
+      [p.pinned, i.pinned_comment_en],
+    ];
+    const written = (parts: [string, string | undefined][]) => parts.some(([, text]) => text);
+    const both = written(arabic) && written(english);
+    // The call to action goes with the English copy, or with the Arabic when that is all there is.
+    (written(english) ? english : arabic).push([p.cta, i.cta]);
+    const gap = 0.35;
+    const w = both ? (BODY_W - gap) / 2 : BODY_W;
+    const column = (language: "ar" | "en", parts: [string, string | undefined][], x: number) => {
+      const right = language === "ar";
+      const own = { fontFace: right ? "Arial" : "Calibri", color: INK, rtlMode: right, align: (right ? "right" : "left") as "right" | "left", lang: right ? "ar-EG" : "en-US" };
+      const runs = parts.flatMap(([label, text]) =>
+        text
+          ? [
+              { text: right ? markNumbers(label) : label, options: { ...own, bold: true, fontSize: 10, color: MUTED, breakLine: true } },
+              { text: right ? markNumbers(text) : text, options: { ...own, fontSize: 12, breakLine: true } },
+            ]
+          : [],
+      );
+      if (runs.length) s.addText(runs, { ...own, x, y: 1.85, w, h: 4.9, valign: "top", paraSpaceAfter: 4, fit: "shrink" });
+    };
+    const near = MARGIN;
+    const far = both ? MARGIN + w + gap : MARGIN;
+    column("ar", arabic, both && rtl ? far : near);
+    column("en", english, both && !rtl ? far : near);
   }
 
   function calendar(items: ReportData["calendar"]) {

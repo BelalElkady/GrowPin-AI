@@ -121,7 +121,7 @@ export function ShareManager({
           </div>
           {needsOverride && (
             <div className="rounded-lg border border-amber-500/50 p-3 text-sm" data-testid="share-warning">
-              <p className="mb-2">{t("overrideWarning")}</p>
+              <p className="mb-2">{t(qaVerdict === "not_checked" ? "notCheckedWarning" : "overrideWarning")}</p>
               <label className="flex items-center gap-2">
                 <input
                   type="checkbox"

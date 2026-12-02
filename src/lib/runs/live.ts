@@ -2,7 +2,7 @@
 // "running now" card, so a person sees progress without opening the run.
 
 export type LiveStep = { stepKey: string; status: string };
-export type LivePlan = { steps?: { agent: string }[] } | null;
+export type LivePlan = { steps?: { agent: string }[]; review?: boolean } | null;
 export type LivePhase =
   | { kind: "planning" }
   | { kind: "agent"; agent: string }
@@ -19,7 +19,9 @@ export function summarizeRun(plan: LivePlan, steps: LiveStep[]): LiveSummary {
   // A content calendar's writing batches count as one step, finished once the consolidation starts.
   const batches = steps.filter((s) => s.stepKey.startsWith("cal:"));
   const rest = steps.filter((s) => !s.stepKey.startsWith("cal:"));
-  const total = plan?.steps ? 1 + plan.steps.length + (batches.length ? 1 : 0) + 2 : null;
+  // The consolidation, and the quality check unless it was switched off.
+  const closing = plan?.review === false ? 1 : 2;
+  const total = plan?.steps ? 1 + plan.steps.length + (batches.length ? 1 : 0) + closing : null;
   const written = batches.length && rest.some((s) => s.stepKey.startsWith("consolidate")) ? 1 : 0;
   const completed = rest.filter((s) => s.status === "completed").length + written;
   const done = total == null ? completed : Math.min(completed, total);

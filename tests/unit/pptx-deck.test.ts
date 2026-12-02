@@ -131,4 +131,13 @@ describe("PowerPoint report", () => {
     expect(paragraphs).toContain("First step");
     expect(paragraphs).toContain("Second step");
   });
+
+  it("gives a one-language post the whole slide", async () => {
+    const calendar = [{ date: "2027-01-03", channel: "LinkedIn", format: "Post", topic: "Idea", category: "lead_generation" as const, pillar: "Tips", on_screen_en: "Hook", caption_linkedin_en: "Copy", pinned_comment_en: "Comment YES", cta: "Book a call" }];
+    const deck = await open(await buildDeck(input({ data: { ...emptyReport(), calendar }, narrative: "" })));
+    for (const shown of ["Copy", "Comment YES", "Book a call"]) expect(deck.text).toContain(shown);
+    // The post's text box spans the body of the slide, not half of it, and starts at the margin.
+    const body = deck.slides.split("<p:sp>").find((sp) => sp.includes("Comment YES"))!;
+    expect(body).toContain(`cx="${Math.round((13.333 - 1.2) * 914400)}"`);
+  });
 });

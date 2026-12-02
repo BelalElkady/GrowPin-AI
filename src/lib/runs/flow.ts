@@ -3,7 +3,8 @@
 // revision when QA asked for one. Pure layout, so it is tested without a browser.
 
 export type FlowStep = { stepKey: string; status: string };
-export type FlowPlan = { steps?: { agent: string; depends_on: string[] }[] } | null;
+// `review` is false for a run started with the quality check switched off.
+export type FlowPlan = { steps?: { agent: string; depends_on: string[] }[]; review?: boolean } | null;
 
 export type FlowNodeKind = "plan" | "spec" | "calendar" | "consolidate" | "qa";
 export type FlowNode = {
@@ -75,7 +76,8 @@ export function buildFlow(plan: FlowPlan, steps: FlowStep[], o: { rtl?: boolean 
   }
   // After the specialists: consolidation and QA, once the plan exists (before it, only the plan box).
   let col = 1 + layerCount;
-  const chain: [string, FlowNodeKind][] = [["consolidate", "consolidate"], ["qa", "qa"]];
+  const chain: [string, FlowNodeKind][] = [["consolidate", "consolidate"]];
+  if (plan?.review !== false) chain.push(["qa", "qa"]);
   if (writing) chain.unshift(["calendar", "calendar"]);
   // Where the last specialists hand their work on.
   const first = chain[0][0];

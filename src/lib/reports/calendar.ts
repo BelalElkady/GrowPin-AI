@@ -4,10 +4,14 @@
 import type { z } from "zod";
 import { type calendarOutput, type POST_CATEGORIES, reportData } from "@/lib/ai/schemas";
 import { textDirection } from "@/lib/i18n/direction";
+import { ALL_FIELDS, channelName, scheduleDates, type CalendarOptions, type PostField } from "./calendar-options";
 import type { ReportData } from "./model";
 
 export type CalendarEntry = ReportData["calendar"][number];
-export type CalendarPost = z.infer<typeof calendarOutput>["posts"][number];
+type FullPost = z.infer<typeof calendarOutput>["posts"][number];
+type Required = "ref" | "idea" | "category" | "pillar" | "format";
+// A written post. Which parts it carries depends on what the calendar asked for.
+export type CalendarPost = Pick<FullPost, Required> & Partial<Omit<FullPost, Required>> & { pinned_comment_en?: string };
 export type PostCategory = (typeof POST_CATEGORIES)[number];
 export type CalendarSlot = { ref: number; date: string; channel: string; format: string; topic: string; category: PostCategory };
 
@@ -38,27 +42,45 @@ export function calendarSkeleton(outputs: { agent: string; data: unknown }[]): C
     .map((e, i) => ({ ref: i + 1, date: e.date, channel: e.channel, format: e.format, topic: e.topic, category: MIX[i % MIX.length] }));
 }
 
+// The posts of a calendar whose questions were answered: their number, dates and channels come
+// from the answers. The specialist's entries give each its topic and format, in order; a date it
+// listed nothing for is left to the writer.
+export function plannedSlots(o: CalendarOptions, today: string, outputs: { agent: string; data: unknown }[]): CalendarSlot[] {
+  const listed = calendarSkeleton(outputs);
+  return scheduleDates(o, today).map((date, i) => ({
+    ref: i + 1,
+    date,
+    channel: channelName(o),
+    format: listed[i]?.format ?? "",
+    topic: listed[i]?.topic ?? "",
+    category: MIX[i % MIX.length],
+  }));
+}
+
 export const batches = <T>(items: T[], size = CALENDAR_BATCH): T[][] =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
 
-const ARABIC = ["on_screen_ar", "caption_social_ar", "caption_linkedin_ar"] as const;
-const ENGLISH = ["on_screen_en", "caption_social_en", "caption_linkedin_en"] as const;
+const ARABIC: PostField[] = ["on_screen_ar", "caption_social_ar", "caption_linkedin_ar"];
+const ENGLISH: PostField[] = ["on_screen_en", "caption_social_en", "caption_linkedin_en", "pinned_comment_en"];
 
 // What is wrong with a batch of written posts, in words the writer can act on (empty: fine).
-export function calendarGaps(slots: CalendarSlot[], posts: CalendarPost[]): string[] {
+// `fields` are the parts this calendar asked for.
+export function calendarGaps(slots: CalendarSlot[], posts: CalendarPost[], fields: readonly PostField[] = ALL_FIELDS): string[] {
   const out: string[] = [];
+  const pinned = fields.includes("pinned_comment_en") ? "pinned_comment_en" : "pinned_comment_ar";
   for (const slot of slots) {
     const p = posts.find((x) => x.ref === slot.ref);
     if (!p) {
       out.push(`post ${slot.ref} is missing: write every post listed, with its number in "ref"`);
       continue;
     }
-    for (const f of ARABIC) if (textDirection(p[f]) !== "rtl") out.push(`post ${p.ref}: ${f} must be in Arabic`);
-    for (const f of ENGLISH) if (textDirection(p[f]) === "rtl") out.push(`post ${p.ref}: ${f} must be in English`);
+    const text = (f: PostField) => (p[f] ?? "").trim();
+    for (const f of fields) if (f !== pinned && !text(f)) out.push(`post ${p.ref}: ${f} is empty`);
+    for (const f of ARABIC) if (fields.includes(f) && text(f) && textDirection(text(f)) !== "rtl") out.push(`post ${p.ref}: ${f} must be in Arabic`);
+    for (const f of ENGLISH) if (fields.includes(f) && textDirection(text(f)) === "rtl") out.push(`post ${p.ref}: ${f} must be in English`);
     for (const f of ["on_screen_ar", "on_screen_en"] as const)
-      if (p[f].trim().split(/\s+/).length > ON_SCREEN_WORDS) out.push(`post ${p.ref}: ${f} is too long, keep it to 5 to 10 words`);
-    if (p.category === "lead_generation" && !p.pinned_comment_ar.trim())
-      out.push(`post ${p.ref}: a lead generation post needs pinned_comment_ar`);
+      if (fields.includes(f) && text(f).split(/\s+/).length > ON_SCREEN_WORDS) out.push(`post ${p.ref}: ${f} is too long, keep it to 5 to 10 words`);
+    if (p.category === "lead_generation" && !text(pinned)) out.push(`post ${p.ref}: a lead generation post needs ${pinned}`);
   }
   return out;
 }
@@ -72,17 +94,19 @@ export function mergePosts(slots: CalendarSlot[], posts: CalendarPost[]): Calend
     if (!found) return { ...plan, category: slot.category };
     const { ref, idea, ...post } = found;
     void ref; // The number only ties an answer to its date; the report has no use for it.
-    return {
-      ...plan,
-      ...post,
-      topic: idea,
-      pinned_comment_ar: post.category === "lead_generation" ? post.pinned_comment_ar : "",
-    };
+    const merged: CalendarEntry = { ...plan, ...post, topic: idea };
+    // Only a lead generation post asks for a comment.
+    if (post.category !== "lead_generation") {
+      if (merged.pinned_comment_ar !== undefined) merged.pinned_comment_ar = "";
+      if (merged.pinned_comment_en !== undefined) merged.pinned_comment_en = "";
+    }
+    return merged;
   });
 }
 
 // Whether the calendar holds written posts, not only a plan of dates (older reports).
-export const hasPosts = (items: CalendarEntry[]) => items.some((i) => !!(i.caption_social_en || i.caption_social_ar));
+export const hasPosts = (items: CalendarEntry[]) =>
+  items.some((i) => !!(i.caption_social_en || i.caption_social_ar || i.caption_linkedin_en || i.caption_linkedin_ar));
 
 export type MonthMix = { month: string; engagement: number; leadGeneration: number; total: number };
 

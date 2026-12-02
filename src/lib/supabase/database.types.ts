@@ -583,14 +583,14 @@ isOneToOne: false
                   ]
                 },"runs": {
                   Row: {
-                    "agency_id": string,"answers": Json | null,"brief": string,"client_id": string,"context_snapshot": Json | null,"cost_ceiling_usd": number,"counts_toward_usage": boolean,"crashes": number,"created_at": string,"created_by": string | null,"error_code": string | null,"finished_at": string | null,"id": string,"language": string,"lease_token": string | null,"lease_until": string | null,"not_before": string | null,"pauses": number,"plan": Json | null,"qa_verdict": Database["public"]['Enums']["qa_verdict"] | null,"questions": Json | null,"requested_agents": (string)[],"result": Json | null,"revision_count": number,"started_at": string | null,"status": Database["public"]['Enums']["run_status"],"type_key": string,"updated_at": string
+                    "agency_id": string,"answers": Json | null,"brief": string,"client_id": string,"context_snapshot": Json | null,"cost_ceiling_usd": number,"counts_toward_usage": boolean,"crashes": number,"created_at": string,"created_by": string | null,"error_code": string | null,"finished_at": string | null,"id": string,"language": string,"lease_token": string | null,"lease_until": string | null,"not_before": string | null,"options": Json | null,"pauses": number,"plan": Json | null,"qa_verdict": Database["public"]['Enums']["qa_verdict"] | null,"questions": Json | null,"requested_agents": (string)[],"result": Json | null,"revision_count": number,"started_at": string | null,"status": Database["public"]['Enums']["run_status"],"type_key": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "agency_id": string,"answers"?: Json | null,"brief"?: string,"client_id": string,"context_snapshot"?: Json | null,"cost_ceiling_usd": number,"counts_toward_usage"?: boolean,"crashes"?: number,"created_at"?: string,"created_by"?: string | null,"error_code"?: string | null,"finished_at"?: string | null,"id"?: string,"language": string,"lease_token"?: string | null,"lease_until"?: string | null,"not_before"?: string | null,"pauses"?: number,"plan"?: Json | null,"qa_verdict"?: Database["public"]['Enums']["qa_verdict"] | null,"questions"?: Json | null,"requested_agents"?: (string)[],"result"?: Json | null,"revision_count"?: number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["run_status"],"type_key": string,"updated_at"?: string
+                    "agency_id": string,"answers"?: Json | null,"brief"?: string,"client_id": string,"context_snapshot"?: Json | null,"cost_ceiling_usd": number,"counts_toward_usage"?: boolean,"crashes"?: number,"created_at"?: string,"created_by"?: string | null,"error_code"?: string | null,"finished_at"?: string | null,"id"?: string,"language": string,"lease_token"?: string | null,"lease_until"?: string | null,"not_before"?: string | null,"options"?: Json | null,"pauses"?: number,"plan"?: Json | null,"qa_verdict"?: Database["public"]['Enums']["qa_verdict"] | null,"questions"?: Json | null,"requested_agents"?: (string)[],"result"?: Json | null,"revision_count"?: number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["run_status"],"type_key": string,"updated_at"?: string
                   }
                   Update: {
-                    "agency_id"?: string,"answers"?: Json | null,"brief"?: string,"client_id"?: string,"context_snapshot"?: Json | null,"cost_ceiling_usd"?: number,"counts_toward_usage"?: boolean,"crashes"?: number,"created_at"?: string,"created_by"?: string | null,"error_code"?: string | null,"finished_at"?: string | null,"id"?: string,"language"?: string,"lease_token"?: string | null,"lease_until"?: string | null,"not_before"?: string | null,"pauses"?: number,"plan"?: Json | null,"qa_verdict"?: Database["public"]['Enums']["qa_verdict"] | null,"questions"?: Json | null,"requested_agents"?: (string)[],"result"?: Json | null,"revision_count"?: number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["run_status"],"type_key"?: string,"updated_at"?: string
+                    "agency_id"?: string,"answers"?: Json | null,"brief"?: string,"client_id"?: string,"context_snapshot"?: Json | null,"cost_ceiling_usd"?: number,"counts_toward_usage"?: boolean,"crashes"?: number,"created_at"?: string,"created_by"?: string | null,"error_code"?: string | null,"finished_at"?: string | null,"id"?: string,"language"?: string,"lease_token"?: string | null,"lease_until"?: string | null,"not_before"?: string | null,"options"?: Json | null,"pauses"?: number,"plan"?: Json | null,"qa_verdict"?: Database["public"]['Enums']["qa_verdict"] | null,"questions"?: Json | null,"requested_agents"?: (string)[],"result"?: Json | null,"revision_count"?: number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["run_status"],"type_key"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -968,7 +968,7 @@ isOneToOne: false
 { Args: { "_client": string,"_user_ids": (string)[] }; Returns: undefined
                            },
 "start_run":
-{ Args: { "_brief": string,"_client": string,"_language": string,"_requested": (string)[],"_type": string }; Returns: string
+{ Args: { "_brief": string,"_client": string,"_language": string,"_options"?: Json,"_requested": (string)[],"_type": string }; Returns: string
                            },
 "support_agency_access":
 { Args: { "_agency": string }; Returns: {
@@ -1047,7 +1047,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "agent_kind": "planner"|"specialist"|"consolidator"|"qa"|"digest","fact_source": "verified"|"client_provided"|"from_document"|"from_data_file"|"from_website"|"assumption"|"ai_suggestion"|"missing"|"outdated","qa_verdict": "pass"|"needs_revision"|"blocked","run_status": "draft"|"queued"|"running"|"waiting_for_input"|"needs_revision"|"blocked"|"failed"|"cancelled"|"completed","step_status": "queued"|"running"|"completed"|"failed"|"incomplete"|"skipped"|"blocked"|"cancelled"
+            "agent_kind": "planner"|"specialist"|"consolidator"|"qa"|"digest"|"calendar","fact_source": "verified"|"client_provided"|"from_document"|"from_data_file"|"from_website"|"assumption"|"ai_suggestion"|"missing"|"outdated","qa_verdict": "pass"|"needs_revision"|"blocked"|"not_checked","run_status": "draft"|"queued"|"running"|"waiting_for_input"|"needs_revision"|"blocked"|"failed"|"cancelled"|"completed","step_status": "queued"|"running"|"completed"|"failed"|"incomplete"|"skipped"|"blocked"|"cancelled"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1167,7 +1167,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "agent_kind": ["planner", "specialist", "consolidator", "qa", "digest"],"fact_source": ["verified", "client_provided", "from_document", "from_data_file", "from_website", "assumption", "ai_suggestion", "missing", "outdated"],"qa_verdict": ["pass", "needs_revision", "blocked"],"run_status": ["draft", "queued", "running", "waiting_for_input", "needs_revision", "blocked", "failed", "cancelled", "completed"],"step_status": ["queued", "running", "completed", "failed", "incomplete", "skipped", "blocked", "cancelled"]
+            "agent_kind": ["planner", "specialist", "consolidator", "qa", "digest", "calendar"],"fact_source": ["verified", "client_provided", "from_document", "from_data_file", "from_website", "assumption", "ai_suggestion", "missing", "outdated"],"qa_verdict": ["pass", "needs_revision", "blocked", "not_checked"],"run_status": ["draft", "queued", "running", "waiting_for_input", "needs_revision", "blocked", "failed", "cancelled", "completed"],"step_status": ["queued", "running", "completed", "failed", "incomplete", "skipped", "blocked", "cancelled"]
           }
         }
 } as const

@@ -154,7 +154,7 @@ export function ReportView({
             className="text-sm text-amber-700 dark:text-amber-300"
             data-testid="report-not-passed"
           >
-            {t("notPassed")}
+            {t(run.qaVerdict === "not_checked" ? "notChecked" : "notPassed")}
           </p>
         )}
       </div>

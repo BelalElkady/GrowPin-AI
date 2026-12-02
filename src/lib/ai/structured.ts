@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import { outputSchemaFor, type AgentKind } from "./schemas";
 
 export type Parsed = { ok: true; data: unknown } | { ok: false; error: "invalid_output"; issues: string[] };
@@ -22,7 +23,7 @@ function candidate(text: string): string | null {
 }
 
 // Tolerates a fenced block or prose around one JSON object; everything else is invalid_output.
-export function parseStructured(kind: AgentKind, text: string): Parsed {
+export function parseStructured(kind: AgentKind, text: string, schema: z.ZodType = outputSchemaFor(kind)): Parsed {
   const raw = candidate(text);
   if (!raw) return { ok: false, error: "invalid_output", issues: ["no JSON object found"] };
   let json: unknown;
@@ -31,7 +32,7 @@ export function parseStructured(kind: AgentKind, text: string): Parsed {
   } catch {
     return { ok: false, error: "invalid_output", issues: ["not valid JSON"] };
   }
-  const r = outputSchemaFor(kind).safeParse(json);
+  const r = schema.safeParse(json);
   if (r.success) return { ok: true, data: r.data };
   return {
     ok: false,

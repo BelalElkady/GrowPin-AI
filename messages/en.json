@@ -784,7 +784,8 @@
       "format": "Format",
       "download": "Download as Excel",
       "count": "{count, plural, one {# post} other {# posts}}"
-    }
+    },
+    "notChecked": "This report was not quality-checked. Read it carefully before using it."
   },
   "runs": {
     "status": {
@@ -811,7 +812,8 @@
     "verdict": {
       "pass": "Pass",
       "needs_revision": "Needs revision",
-      "blocked": "Blocked"
+      "blocked": "Blocked",
+      "not_checked": "Not checked"
     },
     "languages": {
       "en": "English",
@@ -848,7 +850,9 @@
         "paid_ads": "Channels, budget split and campaigns.",
         "content_calendar": "Posts and themes, week by week.",
         "custom": "Describe what you need in the brief."
-      }
+      },
+      "reportLanguage": "Language of the report",
+      "requestedCalendarHint": "Content & Social always runs. Add other specialists only if you need them; each adds to the cost."
     },
     "detail": {
       "notFoundTitle": "Run not found",
@@ -940,6 +944,51 @@
       "next": "Next",
       "summary": "Runs by status",
       "progress": "Progress"
+    },
+    "calendar": {
+      "intro": "Answer these first. Only what you choose here is produced, so a smaller calendar costs less.",
+      "platforms": "Platforms",
+      "platform": {
+        "instagram_facebook": "Instagram & Facebook",
+        "linkedin": "LinkedIn"
+      },
+      "length": "How long should it cover?",
+      "lengths": {
+        "2w": "2 weeks",
+        "1m": "1 month",
+        "3m": "3 months"
+      },
+      "perWeek": "Posts a week",
+      "posts": "{count, plural, one {# post} other {# posts}}",
+      "language": "Language of the posts",
+      "languages": {
+        "ar": "Arabic",
+        "en": "English",
+        "both": "Both"
+      },
+      "extras": "Extras and checks",
+      "extrasHint": "Each one adds to the cost.",
+      "switch": {
+        "designer_notes": {
+          "title": "Designer notes",
+          "hint": "Visual direction and aspect ratio for each post."
+        },
+        "image_prompts": {
+          "title": "AI image prompts",
+          "hint": "A ready-to-paste image prompt for each post."
+        },
+        "summary": {
+          "title": "Marketing Director's summary",
+          "hint": "A written strategy summary. Without it, the content plan's own overview is used."
+        },
+        "review": {
+          "title": "Quality check",
+          "hint": "An independent reviewer checks the posts against the client's facts."
+        }
+      },
+      "noReview": "Without the quality check the calendar is marked \"Not checked\". Read it carefully: sharing or downloading it will ask you to confirm.",
+      "willWrite": "{count, plural, one {# post will be written.} other {# posts will be written.}}",
+      "answerAll": "Answer the four questions above to continue."
     }
   },
   "liveRuns": {
@@ -1154,7 +1203,8 @@
         "pinned": "Pinned Comment / Lead Capture (AR)",
         "visual": "Visual Direction (for Designer)",
         "prompt": "AI Image Prompt (EN)",
-        "ratio": "Suggested Aspect Ratio"
+        "ratio": "Suggested Aspect Ratio",
+        "pinnedEn": "Pinned Comment / Lead Capture (EN)"
       },
       "posts": "{count} posts",
       "bilingual": "Bilingual (Arabic / English)",
@@ -1163,8 +1213,11 @@
       "share": "{count} posts ({percent}%)",
       "about": "About this calendar",
       "countTitle": "Post count summary",
-      "period": "{from} – {to}"
-    }
+      "period": "{from} – {to}",
+      "arabicOnly": "Arabic",
+      "englishOnly": "English"
+    },
+    "notCheckedWarning": "This report was not quality-checked. Make sure you have read it before your client does."
   },
   "support": {
     "banner": {

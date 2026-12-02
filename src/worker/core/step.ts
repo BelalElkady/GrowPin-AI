@@ -1,6 +1,6 @@
 import { buildSystemPrompt } from "@/lib/ai/contract";
 import type { ModelResult } from "@/lib/ai/openrouter";
-import { jsonSchemaFor, type AgentKind } from "@/lib/ai/schemas";
+import { calendarOutputFor, jsonSchemaFor, type AgentKind } from "@/lib/ai/schemas";
 import { parseStructured } from "@/lib/ai/structured";
 import {
   FINAL,
@@ -119,11 +119,12 @@ export async function executeStep(
         body: agent.body,
         kind: agent.kind,
         language: spec.language,
+        calendarFields: spec.calendarFields,
       }),
       user: spec.userMessage + feedbackBlock(step.data),
       maxTokens: agent.maxTokens,
       temperature: agent.temperature,
-      jsonSchema: jsonSchemaFor(agent.kind),
+      jsonSchema: jsonSchemaFor(agent.kind, spec.calendarFields),
     },
     { timeoutMs: MODEL_TIMEOUT_MS },
   );
@@ -137,7 +138,7 @@ export async function executeStep(
   };
   if (!res.ok) return failWith(res.error, billed);
 
-  const parsed = parseStructured(agent.kind, res.text);
+  const parsed = parseStructured(agent.kind, res.text, spec.calendarFields && calendarOutputFor(spec.calendarFields));
   if (!parsed.ok)
     return failWith("invalid_output", billed, { issues: parsed.issues });
   // A specialist that sent words only is asked again, told what is missing. Its last attempt is
@@ -149,7 +150,7 @@ export async function executeStep(
   // A batch of posts that is short, in the wrong language or missing a lead capture is asked again
   // the same way; the last attempt keeps whatever was written.
   if (spec.calendarSlots && !lastAttempt) {
-    const gaps = calendarGaps(spec.calendarSlots, (parsed.data as { posts: CalendarPost[] }).posts);
+    const gaps = calendarGaps(spec.calendarSlots, (parsed.data as { posts: CalendarPost[] }).posts, spec.calendarFields);
     if (gaps.length) return failWith("invalid_output", billed, { feedback: gaps });
   }
   if (agent.kind === "planner" && spec.planCheck) {

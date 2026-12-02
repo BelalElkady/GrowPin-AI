@@ -1,3 +1,4 @@
+import { ALL_FIELDS, type PostField } from "@/lib/reports/calendar-options";
 import type { AgentKind } from "./schemas";
 
 export type OutputLanguage = "en" | "ar";
@@ -9,6 +10,28 @@ const EVIDENCE = `Evidence rules (always apply):
 
 const METRIC_FIELDS = `metric = { label, value (number or null), unit, period, origin, source: { kind: "profile"|"document"|"data_file"|"website"|"none", ref }, rationale (required for target, assumption, benchmark), needs (required for unknown) }`;
 const REPORT_DATA = `"data": { "metrics": [metric], "charts": [{ "type": "funnel"|"bar"|"stacked_bar"|"line"|"donut"|"table", "title", "series": [{ "name", "origin", "points": [{ "label", "value" }] }] }], "roadmap": [{ "workstream", "item", "start_week" (1-52), "end_week", "owner", "depends_on" }], "calendar": [{ "date" (YYYY-MM-DD), "channel", "format", "topic" }], "risks": [string], "assumptions": [string], "data_gaps": [string] }`;
+
+// The calendar writer's contract names exactly the parts of a post this calendar asked for.
+function calendarContract(fields: readonly PostField[]): string {
+  const has = (f: PostField) => fields.includes(f);
+  const shape = ['"ref": integer (the post\'s number in POSTS TO WRITE)', '"idea"']
+    .concat(fields.map((f) => (f === "category" ? '"category": "engagement"|"lead_generation"' : `"${f}"`)))
+    .join(", ");
+  const pinned = has("pinned_comment_en") ? "pinned_comment_en" : "pinned_comment_ar";
+  const rules = [
+    `Answer every post in POSTS TO WRITE, once each, and no others. Every field is a single string and none is empty, except "${pinned}" on engagement posts, which is "".`,
+    fields.some((f) => f.startsWith("on_screen")) && "On-screen text is 5 to 10 words.",
+    fields.some((f) => f.startsWith("hashtags")) && "Hashtags are 5 to 8 hashtags separated by spaces.",
+    has("pinned_comment_ar") && has("on_screen_en") && '"cta" is "<Arabic> / <English>".',
+    has("pinned_comment_ar") && !has("on_screen_en") && '"cta" is in Arabic.',
+    has("pinned_comment_en") && '"cta" is in English.',
+    has("image_prompt") && '"image_prompt" is English and asks for no text in the image.',
+    "Use only facts present in the input. Never invent testimonials, results, statistics, prices, discounts or offers.",
+  ];
+  return `Output contract. Reply with exactly one JSON object and nothing else:
+{ "posts": [{ ${shape} }] }
+${rules.filter(Boolean).join("\n")}`;
+}
 
 export const OUTPUT_CONTRACT: Record<AgentKind, string> = {
   specialist: `Output contract. Reply with exactly one JSON object and nothing else:
@@ -26,11 +49,7 @@ ${EVIDENCE}`,
   qa: `Output contract. Reply with exactly one JSON object and nothing else:
 { "verdict": "pass"|"needs_revision"|"blocked", "summary": string, "issues": [{ "severity": "critical"|"major"|"minor", "location": string, "problem": string, "fix": string }], "number_checks": [{ "label": string, "claimed_origin": string, "verified": boolean, "note": string }] }
 ${EVIDENCE}`,
-  calendar: `Output contract. Reply with exactly one JSON object and nothing else:
-{ "posts": [{ "ref": integer (the post's number in POSTS TO WRITE), "category": "engagement"|"lead_generation", "pillar", "format", "idea", "on_screen_ar", "on_screen_en", "caption_social_ar", "caption_social_en", "caption_linkedin_ar", "caption_linkedin_en", "cta", "hashtags_ar", "hashtags_en", "pinned_comment_ar", "visual_direction", "image_prompt", "aspect_ratio" }] }
-Answer every post in POSTS TO WRITE, once each, and no others. Every field is a single string and none is empty, except "pinned_comment_ar" on engagement posts, which is "".
-"on_screen_ar" and "on_screen_en" are 5 to 10 words. "hashtags_ar" and "hashtags_en" are 5 to 8 hashtags separated by spaces. "cta" is "<Arabic> / <English>". "image_prompt" is English and asks for no text in the image.
-Use only facts present in the input. Never invent testimonials, results, statistics, prices, discounts or offers.`,
+  calendar: calendarContract(ALL_FIELDS),
   digest: `Output contract. Reply with exactly one JSON object and nothing else:
 { "facts": [{ "text": string, "source": { "page": number|null, "sheet": string|null, "column": string|null, "url": string|null } }] }
 Every fact must come from the provided text and carry its source location. Add nothing that is not in the text.`,
@@ -48,7 +67,8 @@ export const CALENDAR_LANGUAGE_RULE: Record<OutputLanguage, string> = {
   ar: `${POST_LANGUAGES} Write "pillar", "idea" and "visual_direction" in Arabic, and "format" and "aspect_ratio" with their usual English platform terms.`,
 };
 
-export function buildSystemPrompt(o: { body: string; kind: AgentKind; language: OutputLanguage }): string {
+export function buildSystemPrompt(o: { body: string; kind: AgentKind; language: OutputLanguage; calendarFields?: readonly PostField[] }): string {
   const language = (o.kind === "calendar" ? CALENDAR_LANGUAGE_RULE : LANGUAGE_RULE)[o.language];
-  return `${o.body.trim()}\n\n${OUTPUT_CONTRACT[o.kind]}\n\n${language}`;
+  const contract = o.kind === "calendar" && o.calendarFields ? calendarContract(o.calendarFields) : OUTPUT_CONTRACT[o.kind];
+  return `${o.body.trim()}\n\n${contract}\n\n${language}`;
 }

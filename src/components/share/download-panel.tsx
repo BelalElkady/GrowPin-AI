@@ -89,6 +89,9 @@ export function DownloadPanel({
           {ts("appendices")}
         </label>
       )}
+      {qaVerdict === "not_checked" && (
+        <p className="text-sm text-amber-700 dark:text-amber-300">{ts("notCheckedWarning")}</p>
+      )}
       {needsOverride && (
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" data-testid="download-override" checked={override} onChange={(e) => setOverride(e.target.checked)} />

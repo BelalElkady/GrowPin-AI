@@ -158,3 +158,13 @@ describe("a content calendar's flow", () => {
     expect(buildFlow(cal, steps(["plan", "completed"])).nodes.map((n) => n.key)).not.toContain("calendar");
   });
 });
+
+describe("a run with the quality check switched off", () => {
+  const plan = { steps: [{ agent: "content_social", depends_on: [] }], review: false };
+
+  it("draws no check box", () => {
+    const f = buildFlow(plan, [{ stepKey: "plan", status: "completed" }]);
+    expect(f.nodes.map((n) => n.key)).toEqual(["plan", "spec:content_social", "consolidate"]);
+    expect(f.edges.map((e) => e.to)).not.toContain("qa");
+  });
+});
