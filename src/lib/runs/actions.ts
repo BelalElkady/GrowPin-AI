@@ -76,7 +76,7 @@ export async function retryRunAction(rawLocale: Locale, runId: string): Promise<
   return { ok: true, data: undefined };
 }
 
-const STEP_KEY = /^(plan|spec:[a-z0-9_]+|consolidate|qa|consolidate_r1|qa_r1)$/;
+const STEP_KEY = /^(plan|spec:[a-z0-9_]+|calendar|consolidate|qa|consolidate_r1|qa_r1)$/;
 
 // Runs a finished run again from one step: that step and everything after it run again, the steps
 // before it keep their results. The database decides who may do this and whether it is allowed.

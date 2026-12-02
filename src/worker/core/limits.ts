@@ -7,6 +7,10 @@ export const DEFAULT_RUN_COST_CEILING_USD = 2;
 export const CONTEXT_CHAR_BUDGET = 60_000;
 export const DIGEST_SOURCE_CHAR_BUDGET = 40_000;
 export const CLARIFICATION_TIMEOUT = "7d";
+// The calendar writer: how many batches of posts are written at once, and how much of the client's
+// knowledge each batch is given (the whole of it would be paid for once per batch).
+export const CALENDAR_PARALLEL = 3;
+export const CALENDAR_CONTEXT_CHARS = 24_000;
 // Long Arabic outputs of 8,000+ tokens can take minutes; the worker is not bound by a web
 // request's time limit, so it gives the model far longer than the admin test panel does.
 export const MODEL_TIMEOUT_MS = 300_000;

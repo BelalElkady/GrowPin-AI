@@ -24,6 +24,9 @@ test("the Runs page lists runs, filters by status and shows nothing to a user wi
   const clientUrl = await createClient(owner, agencyId, "List Client");
 
   const keep = await startCustomRun(owner, clientUrl, "Keep me queued.");
+  // Once the client has a run, its setup step for a first deliverable is done.
+  await owner.goto(clientUrl);
+  await expect(owner.getByTestId("client-setup-run")).toHaveAttribute("data-done", "true");
   const gone = await startCustomRun(owner, clientUrl, "Cancel me.");
   await owner.getByTestId("run-cancel").click();
   await expect(owner.getByTestId("run-status")).toHaveText("Cancelled");

@@ -1,5 +1,7 @@
 import { buildSnapshot, renderContext, type Snapshot } from "./context";
+import { batches, calendarSkeleton, mergePosts, type CalendarPost, type CalendarSlot } from "@/lib/reports/calendar";
 import { fillFromSpecialists } from "@/lib/reports/completeness";
+import { CALENDAR_CONTEXT_CHARS, CALENDAR_PARALLEL } from "./limits";
 import { allowedAgents, layers, type PlanInput } from "./plan";
 import { executeStep } from "./step";
 import type { Deps, RunPatch, RunRow, StepResult, StepSpec } from "./types";
@@ -49,6 +51,25 @@ function answersBlock(run: RunRow): string {
 
 function outputBlock(label: string, o: Output): string {
   return `### ${label}\nNarrative:\n${o.narrative ?? ""}\nData:\n${json(o.data)}`;
+}
+
+// What the writer of one batch reads: the client, the strategy, every planned post (so ideas are
+// not repeated) and the posts to write now.
+function writerMessage(context: string, run: RunRow, plan: PlanInput, outputs: Map<string, Output>, slots: CalendarSlot[], batch: CalendarSlot[]): string {
+  const strategy = plan.steps
+    .map((s) => `### ${s.agent}\n${(outputs.get(s.agent)?.narrative ?? "").slice(0, 4_000)}`)
+    .join("\n\n");
+  return (
+    context.slice(0, CALENDAR_CONTEXT_CHARS) +
+    answersBlock(run) +
+    section("TODAY", run.created_at.slice(0, 10)) +
+    section("CONTENT STRATEGY", strategy) +
+    section(
+      "CALENDAR PLAN (every post, so that no idea repeats)",
+      slots.map((s) => `${s.ref} | ${s.date} | ${s.category} | ${s.topic}`).join("\n"),
+    ) +
+    section("POSTS TO WRITE (JSON)", JSON.stringify(batch))
+  );
 }
 
 /**
@@ -165,6 +186,8 @@ export async function advanceRun(
   }
   const ctx = context + answersBlock(run!);
 
+  const isCalendar = run!.type_key === "content_calendar";
+
   // 4. Specialists, layer by layer; independent ones run in parallel.
   const outputs = new Map<string, Output>();
   for (const layer of layers(plan.steps)) {
@@ -179,6 +202,8 @@ export async function advanceRun(
       dependsOn: s.depends_on,
       userMessage:
         ctx +
+        // A calendar is dated from today; no model knows the date.
+        (isCalendar ? section("TODAY", run!.created_at.slice(0, 10)) : "") +
         section("YOUR TASK", s.task) +
         (s.depends_on.length
           ? section(
@@ -204,6 +229,31 @@ export async function advanceRun(
       .join("\n\n"),
   );
 
+  // A content calendar's posts are written in full from the dates the specialists planned, a few
+  // posts to a step, so each is billed once and a failed batch is retried alone.
+  const slots = isCalendar
+    ? calendarSkeleton(plan.steps.map((s) => ({ agent: s.agent, data: outputs.get(s.agent)?.data })))
+    : [];
+  const posts: CalendarPost[] = [];
+  const written = batches(slots);
+  for (let from = 0; from < written.length; from += CALENDAR_PARALLEL) {
+    if (halted()) return LATER;
+    const specs: StepSpec[] = written.slice(from, from + CALENDAR_PARALLEL).map((batch, i) => ({
+      ...base,
+      stepKey: `cal:${from + i + 1}`,
+      agentKey: "calendar_writer",
+      kind: "calendar",
+      task: `Write posts ${batch[0].ref} to ${batch[batch.length - 1].ref} of ${slots.length}.`,
+      calendarSlots: batch,
+      userMessage: writerMessage(context, run!, plan!, outputs, slots, batch),
+    }));
+    const results = await deps.runner.runSpecialists(specs);
+    if (!(await reread())) return DONE;
+    if (results.some((r) => r.status !== "completed")) return settle(results);
+    for (const r of results)
+      if (r.status === "completed") posts.push(...(r.data as { posts: CalendarPost[] }).posts);
+  }
+
   // 5. Consolidate, then 6. QA, with at most one automatic revision.
   const consolidate = async (stepKey: string, extra: string) =>
     executeStep(deps, {
@@ -226,7 +276,14 @@ export async function advanceRun(
       },
       plan!.steps.map((x) => outputs.get(x.agent)?.data),
     );
-    return { ...r, data: { ...(r.data as object), data: merged.data } };
+    // The written posts are the calendar; whatever the consolidation listed gives way to them.
+    const data = slots.length ? { ...merged.data, calendar: mergePosts(slots, posts) } : merged.data;
+    return { ...r, data: { ...(r.data as object), data } };
+  };
+  // A draft sent back for revision leaves the posts out: they are not the consolidation's to rewrite.
+  const withoutPosts = (o: Output): Output => {
+    const d = o.data as { data?: object } | null;
+    return slots.length && d?.data ? { narrative: o.narrative, data: { ...d, data: { ...d.data, calendar: [] } } } : o;
   };
   const review = async (stepKey: string, o: Output) =>
     executeStep(deps, {
@@ -262,7 +319,7 @@ export async function advanceRun(
         )
         .join("\n") || "- (none listed)",
     );
-    const previous = section("YOUR PREVIOUS DRAFT", outputBlock("draft", c));
+    const previous = section("YOUR PREVIOUS DRAFT", outputBlock("draft", withoutPosts(c)));
     c = await consolidate("consolidate_r1", previous + fixes);
     if (c.status !== "completed") return settle([c]);
     c = filled(c);

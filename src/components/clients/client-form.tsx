@@ -2,33 +2,22 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Locale } from "@/i18n/routing";
-import {
-  createClientAction,
-  updateClientAction,
-} from "@/lib/clients/actions";
+import { createClientAction } from "@/lib/clients/actions";
 import { clientInputSchema } from "@/lib/clients/schema";
 import type { ErrorCode } from "@/lib/errors";
+import { textDirection } from "@/lib/i18n/direction";
 
-type Props =
-  | { mode: "create"; agencyId: string }
-  | {
-      mode: "edit";
-      clientId: string;
-      initial: { name: string; website: string | null };
-    };
-
-export function ClientForm(props: Props) {
+// Adding a client. An existing client is edited in ClientEditor.
+export function ClientForm({ agencyId }: { agencyId: string }) {
   const t = useTranslations("clients");
   const te = useTranslations("errors");
   const locale = useLocale() as Locale;
-  const initial = props.mode === "edit" ? props.initial : null;
-  const [name, setName] = useState(initial?.name ?? "");
-  const [website, setWebsite] = useState(initial?.website ?? "");
+  const [name, setName] = useState("");
+  const [website, setWebsite] = useState("");
   const [error, setError] = useState<ErrorCode | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -42,25 +31,18 @@ export function ClientForm(props: Props) {
     }
     startTransition(async () => {
       // Creating redirects to the client page and never returns.
-      const res =
-        props.mode === "create"
-          ? await createClientAction(locale, props.agencyId, input)
-          : await updateClientAction(locale, props.clientId, input);
+      const res = await createClientAction(locale, agencyId, input);
       if (res && !res.ok) setError(res.error);
-      else if (res && props.mode === "edit") toast.success(t("saved"));
     });
   }
 
   return (
-    <form
-      onSubmit={onSubmit}
-      className="flex max-w-lg flex-col gap-4"
-      data-testid="client-form"
-    >
+    <form onSubmit={onSubmit} className="flex max-w-lg flex-col gap-4" data-testid="client-form">
       <div className="flex flex-col gap-2">
         <Label htmlFor="clientName">{t("name")}</Label>
         <Input
           id="clientName"
+          dir={textDirection(name)}
           value={name}
           onChange={(e) => setName(e.target.value)}
           required
@@ -80,17 +62,13 @@ export function ClientForm(props: Props) {
         <p className="text-xs text-muted-foreground">{t("websiteHint")}</p>
       </div>
       {error && (
-        <p
-          role="alert"
-          data-testid="client-error"
-          className="text-sm text-destructive"
-        >
+        <p role="alert" data-testid="client-error" className="text-sm text-destructive">
           {te(error)}
         </p>
       )}
       <div>
         <Button type="submit" disabled={pending} data-testid="client-submit">
-          {props.mode === "create" ? t("create") : t("save")}
+          {t("create")}
         </Button>
       </div>
     </form>

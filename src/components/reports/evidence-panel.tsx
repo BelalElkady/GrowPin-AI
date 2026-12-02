@@ -1,4 +1,5 @@
 import { useTranslations } from "next-intl";
+import { Bidi } from "./bidi";
 import {
   originCounts,
   sourcesUsed,
@@ -32,7 +33,7 @@ function List({
       <ul className="list-disc ps-5 text-sm text-muted-foreground">
         {items.map((s, i) => (
           <li key={i}>
-            <bdi>{s}</bdi>
+            <Bidi text={s} />
           </li>
         ))}
       </ul>

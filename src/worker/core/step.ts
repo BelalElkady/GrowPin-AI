@@ -8,6 +8,7 @@ import {
   MODEL_TIMEOUT_MS,
   type StepError,
 } from "./limits";
+import { calendarGaps, type CalendarPost } from "@/lib/reports/calendar";
 import { specialistGaps } from "@/lib/reports/completeness";
 import { validatePlan, type PlanInput, restrictPlan } from "./plan";
 import type { Deps, StepOutcome, StepResult, StepSpec } from "./types";
@@ -143,6 +144,12 @@ export async function executeStep(
   // accepted as it is, so this never fails a run by itself.
   if (spec.requireVisuals && !lastAttempt) {
     const gaps = specialistGaps(parsed.data);
+    if (gaps.length) return failWith("invalid_output", billed, { feedback: gaps });
+  }
+  // A batch of posts that is short, in the wrong language or missing a lead capture is asked again
+  // the same way; the last attempt keeps whatever was written.
+  if (spec.calendarSlots && !lastAttempt) {
+    const gaps = calendarGaps(spec.calendarSlots, (parsed.data as { posts: CalendarPost[] }).posts);
     if (gaps.length) return failWith("invalid_output", billed, { feedback: gaps });
   }
   if (agent.kind === "planner" && spec.planCheck) {

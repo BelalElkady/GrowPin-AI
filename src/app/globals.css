@@ -153,8 +153,9 @@
 html {
   --font-app: var(--font-latin), var(--font-arabic), ui-sans-serif, system-ui, sans-serif;
 }
-html[lang="ar"] {
+[lang="ar"] {
   --font-app: var(--font-arabic), var(--font-latin), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-app);
 }
 
 @layer base {

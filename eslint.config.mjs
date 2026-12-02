@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Generated worker bundle (npm run build:worker).
     "dist/**",
+    // Other checkouts of this repository (git worktrees) lint themselves.
+    ".claude/**",
   ]),
 ]);
 

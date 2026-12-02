@@ -129,3 +129,32 @@ describe("ancestorsOf", () => {
     expect(unfinishedBefore("plan", g)).toEqual([]);
   });
 });
+
+describe("a content calendar's flow", () => {
+  const cal = { steps: [{ agent: "content_social", depends_on: [] }, { agent: "creative", depends_on: [] }] };
+  const steps = (...s: [string, string][]) => s.map(([stepKey, status]) => ({ stepKey, status }));
+  const written = steps(["plan", "completed"], ["spec:content_social", "completed"], ["spec:creative", "completed"], ["cal:1", "completed"], ["cal:2", "completed"]);
+
+  it("shows the writing batches as one box between the specialists and the consolidation", () => {
+    const f = buildFlow(cal, written);
+    expect(col(f, "calendar")).toBe(2);
+    expect(col(f, "consolidate")).toBe(3);
+    expect(f.nodes.find((n) => n.key === "calendar")!.status).toBe("completed");
+    expect(f.edges.map((e) => `${e.from}>${e.to}`)).toEqual(
+      expect.arrayContaining(["spec:content_social>calendar", "spec:creative>calendar", "calendar>consolidate"]),
+    );
+    expect(f.edges.map((e) => e.to).filter((t) => t === "consolidate")).toHaveLength(1);
+  });
+
+  it("is failed when a batch failed, running while one runs, and blocks a re-run of later boxes", () => {
+    const failed = buildFlow(cal, [...written.slice(0, 4), { stepKey: "cal:2", status: "failed" }]);
+    expect(failed.nodes.find((n) => n.key === "calendar")!.status).toBe("failed");
+    expect(unfinishedBefore("consolidate", failed)).toContain("calendar");
+    const running = buildFlow(cal, [...written, { stepKey: "cal:3", status: "running" }]);
+    expect(running.nodes.find((n) => n.key === "calendar")!.status).toBe("running");
+  });
+
+  it("has no calendar box for a run that writes no posts", () => {
+    expect(buildFlow(cal, steps(["plan", "completed"])).nodes.map((n) => n.key)).not.toContain("calendar");
+  });
+});

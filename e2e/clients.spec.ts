@@ -129,12 +129,18 @@ test("clients: create, assign, visibility and permissions", async ({
   await expect(owner.getByTestId("count-clients")).toHaveText("3");
 });
 
-test("the clients list counts clients by readiness, filters by chip and searches by name", async ({ page }) => {
+test("a new client shows its setup steps; the list counts clients by readiness, filters by chip and searches by name", async ({ page }) => {
   await signUp(page, { name: "Search Owner", email: uniqueEmail("clientsearch"), password });
   await page.waitForURL(/\/en\/app\/new-agency$/);
   const agencyId = await createAgency(page, { name: "Search Agency" });
   await createClient(page, agencyId, "Nile Dental");
   await createClient(page, agencyId, "Delta Bakery");
+
+  // A new client's page shows the setup steps: added, with every required fact still to fill.
+  await expect(page.getByTestId("client-setup-progress")).toHaveText("1 of 4 done");
+  await expect(page.getByTestId("client-setup-added")).toHaveAttribute("data-done", "true");
+  await expect(page.getByTestId("client-setup-facts")).toContainText("6 facts still missing");
+  await expect(page.getByTestId("client-setup-facts").getByRole("link")).toHaveAttribute("href", "#client-profile");
 
   await page.goto(`/en/app/${agencyId}/clients`);
   // A new client is missing its required facts, so both count as missing facts.

@@ -1,3 +1,5 @@
+import { Figures } from "@/components/reports/bidi";
+import { textDirection } from "@/lib/i18n/direction";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { buttonVariants } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
@@ -78,13 +80,19 @@ export function RunDetail({ run, agencyId, canEdit }: { run: Detail; agencyId: s
 
       {run.brief && (
         <Section title={t("brief")}>
-          <p className="whitespace-pre-wrap text-sm">{run.brief}</p>
+          <p className="whitespace-pre-wrap text-sm" dir={textDirection(run.brief)}>
+            <Figures text={run.brief} />
+          </p>
         </Section>
       )}
 
       {run.plan?.steps && (
         <Section title={t("plan")} testId="run-plan">
-          {run.plan.objective && <p className="text-sm">{run.plan.objective}</p>}
+          {run.plan.objective && (
+            <p className="text-sm" dir={textDirection(run.plan.objective)}>
+              <Figures text={run.plan.objective} />
+            </p>
+          )}
           <ul className="flex flex-wrap gap-1.5" data-testid="run-plan-agents">
             {run.plan.steps.map((s) => (
               <li key={s.agent} className="rounded-full border bg-muted/50 px-2.5 py-0.5 text-xs font-medium">

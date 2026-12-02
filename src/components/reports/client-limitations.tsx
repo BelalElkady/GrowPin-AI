@@ -1,4 +1,5 @@
 import { useTranslations } from "next-intl";
+import { Bidi } from "./bidi";
 import { sourcesUsed, type ReportData } from "@/lib/reports/model";
 
 function List({ title, items }: { title: string; items: string[] }) {
@@ -9,7 +10,7 @@ function List({ title, items }: { title: string; items: string[] }) {
       <ul className="list-disc ps-5 text-sm text-muted-foreground">
         {items.map((s, i) => (
           <li key={i}>
-            <bdi>{s}</bdi>
+            <Bidi text={s} />
           </li>
         ))}
       </ul>

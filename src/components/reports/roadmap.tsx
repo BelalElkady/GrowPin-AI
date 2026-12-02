@@ -7,6 +7,7 @@ import {
   calendarMonths,
 } from "@/lib/reports/geometry";
 import type { ReportData } from "@/lib/reports/model";
+import { Bidi } from "./bidi";
 
 type Item = ReportData["roadmap"][number];
 
@@ -32,7 +33,7 @@ function weeksLabel(t: ReturnType<typeof useTranslations>, it: Item) {
 }
 
 // The plan as a winding road: numbered stops in the order the work happens, each with its full text.
-function Journey({ items }: { items: Item[] }) {
+function Journey({ items, rtl }: { items: Item[]; rtl: boolean }) {
   const t = useTranslations("reports");
   return (
     <ol className="flex flex-col" data-testid="roadmap-journey">
@@ -45,7 +46,7 @@ function Journey({ items }: { items: Item[] }) {
           <svg
             viewBox="0 0 100 100"
             preserveAspectRatio="none"
-            className="absolute inset-0 hidden size-full sm:block rtl:-scale-x-100"
+            className={`absolute inset-0 hidden size-full sm:block ${rtl ? "-scale-x-100" : ""}`}
             aria-hidden="true"
           >
             <path
@@ -67,7 +68,7 @@ function Journey({ items }: { items: Item[] }) {
           </svg>
           <div className="absolute inset-y-0 start-[1.1rem] w-1 rounded bg-input sm:hidden" aria-hidden="true" />
           <span
-            className="absolute top-1/2 z-10 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground shadow ring-4 ring-card max-sm:[inset-inline-start:0] sm:-translate-x-1/2 sm:rtl:translate-x-1/2 sm:[inset-inline-start:var(--x)]"
+            className={`absolute top-1/2 z-10 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground shadow ring-4 ring-card max-sm:[inset-inline-start:0] sm:[inset-inline-start:var(--x)] ${rtl ? "sm:translate-x-1/2" : "sm:-translate-x-1/2"}`}
             style={{ "--x": `${roadX(i)}%` } as React.CSSProperties}
           >
             <span dir="ltr">{i + 1}</span>
@@ -79,18 +80,18 @@ function Journey({ items }: { items: Item[] }) {
               {weeksLabel(t, it)}
             </span>
             <h3 className="text-sm font-semibold">
-              <bdi>{it.workstream}</bdi>
+              <Bidi text={it.workstream} />
             </h3>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              <bdi>{it.item}</bdi>
+              <Bidi text={it.item} />
             </p>
             <p className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-[11px] text-muted-foreground">
               <span>
-                {t("ownerLabel")}: <bdi className="font-medium text-foreground">{it.owner}</bdi>
+                {t("ownerLabel")}: <Bidi className="font-medium text-foreground" text={it.owner} />
               </span>
               {it.depends_on && (
                 <span>
-                  {t("afterLabel")}: <bdi className="font-medium text-foreground">{it.depends_on}</bdi>
+                  {t("afterLabel")}: <Bidi className="font-medium text-foreground" text={it.depends_on} />
                 </span>
               )}
             </p>
@@ -125,8 +126,8 @@ function Timeline({ items }: { items: Item[] }) {
             return (
               <div key={i} className="contents" data-testid="report-roadmap-row">
                 <div className="pe-3 leading-tight" style={{ gridColumn: 1, gridRow: i + 2 }}>
-                  <bdi className="block font-semibold">{it.workstream}</bdi>
-                  <bdi className="block text-[11px] text-muted-foreground">{it.item}</bdi>
+                  <Bidi className="block font-semibold" text={it.workstream} />
+                  <Bidi className="block text-[11px] text-muted-foreground" text={it.item} />
                 </div>
                 <div
                   className="flex h-6 items-center justify-center rounded-md px-1.5 text-[10px] font-semibold text-black"
@@ -153,6 +154,7 @@ function Timeline({ items }: { items: Item[] }) {
 
 export function Roadmap({ items }: { items: ReportData["roadmap"] }) {
   const t = useTranslations("reports");
+  const rtl = useLocale() === "ar";
   if (!items.length) return null;
   const sorted = sortRoadmap(items);
   return (
@@ -161,7 +163,7 @@ export function Roadmap({ items }: { items: ReportData["roadmap"] }) {
       data-testid="report-roadmap"
     >
       <h2 className="text-sm font-semibold">{t("roadmap")}</h2>
-      <Journey items={sorted} />
+      <Journey items={sorted} rtl={rtl} />
       <Timeline items={sorted} />
     </section>
   );
@@ -228,10 +230,10 @@ export function CalendarView({ items }: { items: ReportData["calendar"] }) {
                             <span
                               key={k}
                               className="mt-0.5 block rounded bg-primary/80 px-1 leading-tight text-primary-foreground"
-                              title={`${it.channel} · ${it.format}`}
+                              title={`${it.channel} · ${it.format} · ${it.topic}`}
                               data-testid="report-calendar-item"
                             >
-                              <bdi>{it.topic}</bdi>
+                              <Bidi text={it.pillar ?? it.topic} />
                             </span>
                           ))}
                         </td>

@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import type { ErrorCode } from "@/lib/errors";
+import { textDirection } from "@/lib/i18n/direction";
 import { saveReportEditsAction } from "@/lib/reports/actions";
 import type { ReportEdits } from "@/lib/reports/edit";
 
@@ -154,6 +155,7 @@ export function ReportEditor({
           className={textareaClass}
           data-testid="edit-narrative"
           maxLength={100000}
+          dir={textDirection(draft.narrative)}
           value={draft.narrative}
           onChange={(e) => set((d) => void (d.narrative = e.target.value))}
         />
@@ -167,6 +169,7 @@ export function ReportEditor({
               <Input
                 aria-label={t("label")}
                 data-testid={`edit-metric-label-${i}`}
+                dir={textDirection(m.label)}
                 value={m.label}
                 onChange={(e) =>
                   set((d) => void (d.metrics[i].label = e.target.value))
@@ -184,7 +187,7 @@ export function ReportEditor({
               />
               <Input
                 aria-label={t("unit")}
-                dir="ltr"
+                dir={textDirection(m.unit)}
                 value={m.unit}
                 onChange={(e) =>
                   set((d) => void (d.metrics[i].unit = e.target.value))
@@ -200,6 +203,7 @@ export function ReportEditor({
           <Input
             aria-label={t("chartTitle")}
             className="font-semibold"
+            dir={textDirection(c.title)}
             value={c.title}
             onChange={(e) =>
               set((d) => void (d.charts[ci].title = e.target.value))
@@ -209,6 +213,7 @@ export function ReportEditor({
             <div key={si} className="flex flex-col gap-2 ps-3">
               <Input
                 aria-label={t("seriesName")}
+                dir={textDirection(s.name)}
                 value={s.name}
                 onChange={(e) =>
                   set(
@@ -220,6 +225,7 @@ export function ReportEditor({
                 <div key={pi} className="grid gap-2 sm:grid-cols-[1fr_8rem]">
                   <Input
                     aria-label={t("label")}
+                    dir={textDirection(p.label)}
                     value={p.label}
                     onChange={(e) =>
                       set(
@@ -260,6 +266,7 @@ export function ReportEditor({
             >
               <Input
                 aria-label={t("workstream")}
+                dir={textDirection(r.workstream)}
                 value={r.workstream}
                 onChange={(e) =>
                   set((d) => void (d.roadmap[i].workstream = e.target.value))
@@ -268,6 +275,7 @@ export function ReportEditor({
               <Input
                 aria-label={t("item")}
                 data-testid={`edit-roadmap-item-${i}`}
+                dir={textDirection(r.item)}
                 value={r.item}
                 onChange={(e) =>
                   set((d) => void (d.roadmap[i].item = e.target.value))
@@ -293,6 +301,7 @@ export function ReportEditor({
               />
               <Input
                 aria-label={t("owner")}
+                dir={textDirection(r.owner)}
                 value={r.owner}
                 onChange={(e) =>
                   set((d) => void (d.roadmap[i].owner = e.target.value))

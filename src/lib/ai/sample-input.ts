@@ -54,6 +54,8 @@ export function sampleInput(kind: AgentKind, language: OutputLanguage): string {
       return `${base}\n\nDRAFT TO REVIEW:\nNarrative: The clinic will gain 400 bookings per month. Metric: "Monthly bookings" = 400, origin client_data.\nMetric: "Booking rate" = 22.6%, origin client_data.`;
     case "digest":
       return `Sahel Smile Dental\n${t.doc}\n\nFurther text: The clinic was founded in 2014. Patients can pay in instalments for braces. The Maadi branch opened in 2021 and offers evening appointments. Whitening is offered in one session of 60 minutes. A loyalty card gives 10% off after the third visit. Most complaints concern waiting time at the Nasr City branch on Saturdays.`;
+    case "calendar":
+      return `${base}\n\nTODAY: 2026-12-01\n\nPOSTS TO WRITE (JSON):\n[{"ref":1,"date":"2027-01-03","category":"engagement","format":"Reel","topic":"How braces work"},{"ref":2,"date":"2027-01-05","category":"lead_generation","format":"Carousel","topic":"Book a whitening check-up"}]`;
     default:
       return base;
   }

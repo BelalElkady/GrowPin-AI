@@ -1,9 +1,18 @@
 import fs from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import JSZip from "jszip";
 import { extractPdfText } from "../src/lib/files/parse-pdf";
 import { createAgency, createClient, runLocalJob, signUp, uniqueEmail } from "./helpers";
 
 const password = "Passw0rd!x";
+
+// The words on a downloaded deck's slides.
+async function deckText(path: string): Promise<string> {
+  const zip = await JSZip.loadAsync(fs.readFileSync(path));
+  const slides = Object.keys(zip.files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n));
+  const xml = await Promise.all(slides.map((n) => zip.file(n)!.async("string")));
+  return xml.flatMap((x) => [...x.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((m) => m[1])).join(" ");
+}
 
 async function setup(page: Page, language: "en" | "ar" = "en") {
   await signUp(page, { name: "Share Owner", email: uniqueEmail("shareowner"), password });
@@ -156,5 +165,22 @@ for (const language of ["en", "ar"] as const) {
       if (language === "ar") expect(text.text).toMatch(/[؀-ۿ]/);
       for (const hidden of ["Edited by agency", "QA findings", "GrowPin"]) expect(text.text).not.toContain(hidden);
     }
+  });
+}
+
+for (const language of ["en", "ar"] as const) {
+  test(`the report downloads as a PowerPoint deck of the client view (${language})`, async ({ browser }) => {
+    test.setTimeout(150_000);
+    const owner = await (await browser.newContext({ acceptDownloads: true })).newPage();
+    const { agencyId, runId } = await setup(owner, language);
+    await saveBrandKit(owner, agencyId);
+    await owner.goto(`/en/app/${agencyId}/runs/${runId}/report/share`);
+    const [download] = await Promise.all([owner.waitForEvent("download"), owner.getByTestId("download-pptx").click()]);
+    expect(download.suggestedFilename()).toBe("Sahel Dental-lead_gen_90-v1.pptx");
+    const text = await deckText(await download.path());
+    for (const shown of ["Sahel Dental", "Nile Studio", "FAKE-MODEL-OUTPUT narrative", "Lead funnel"]) expect(text).toContain(shown);
+    for (const hidden of ["Edited by agency", "QA findings", "GrowPin"]) expect(text).not.toContain(hidden);
+    if (language === "ar") expect(text).toMatch(/[؀-ۿ]/);
+    await expect(owner.getByTestId("download-error")).toHaveCount(0);
   });
 }

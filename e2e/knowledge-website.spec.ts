@@ -60,7 +60,7 @@ test("website reading: pages, citation, failures, cooldown, viewer and Arabic", 
   await expect(owner.getByTestId("profile-ref-company")).toContainText(
     "From website · 127.0.0.1",
   );
-  await owner.getByTestId("profile-save-company").click();
+  await owner.getByTestId("client-save").click();
   await expect(owner.getByTestId("profile-saved-company")).toBeVisible();
   await expect(owner.getByTestId("profile-label-company")).toContainText(
     "From website",
@@ -72,7 +72,7 @@ test("website reading: pages, citation, failures, cooldown, viewer and Arabic", 
     "From website · 127.0.0.1",
   );
   await owner.getByTestId("profile-field-company").fill("Meal delivery co");
-  await owner.getByTestId("profile-save-company").click();
+  await owner.getByTestId("client-save").click();
   await expect(owner.getByTestId("profile-saved-company")).toBeVisible();
   await owner.reload();
   await expect(owner.getByTestId("profile-label-company")).toContainText(

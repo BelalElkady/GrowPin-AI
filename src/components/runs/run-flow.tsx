@@ -102,10 +102,26 @@ export function RunFlow({
     () => buildFlow(plan, steps, { rtl }),
     [plan, steps, rtl],
   );
-  const byKey = useMemo(
-    () => new Map(steps.map((s) => [s.stepKey, s])),
-    [steps],
-  );
+  const byKey = useMemo(() => {
+    const map = new Map(steps.map((s) => [s.stepKey, s]));
+    const batches = steps.filter((s) => s.stepKey.startsWith("cal:"));
+    const total = (f: (s: StepView) => number) => batches.reduce((sum, s) => sum + f(s), 0);
+    // The writing batches are one box, so its details add them up.
+    if (batches.length)
+      map.set("calendar", {
+        ...batches[0],
+        stepKey: "calendar",
+        task: null,
+        narrative: null,
+        attempt: Math.max(...batches.map((s) => s.attempt)),
+        tokensIn: total((s) => s.tokensIn),
+        tokensOut: total((s) => s.tokensOut),
+        costUsd: total((s) => s.costUsd),
+        errorCode: batches.find((s) => s.errorCode)?.errorCode ?? null,
+        data: batches.map((s) => s.data),
+      });
+    return map;
+  }, [steps]);
   const [picked, setPicked] = useState<string | null>(null);
   const selectedKey =
     picked && flow.nodes.some((n) => n.key === picked)

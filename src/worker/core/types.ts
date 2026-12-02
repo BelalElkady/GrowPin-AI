@@ -1,6 +1,7 @@
 import type { OutputLanguage } from "@/lib/ai/contract";
 import type { callModel } from "@/lib/ai/openrouter";
 import type { AgentKind } from "@/lib/ai/schemas";
+import type { CalendarSlot } from "@/lib/reports/calendar";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import type { StepError } from "./limits";
 import type { EmailJob } from "./notify-email";
@@ -150,6 +151,8 @@ export type StepSpec = {
   language: OutputLanguage;
   /** Planner steps only: the rules the plan must satisfy. */
   planCheck?: PlanCheck;
+  /** Calendar writer: the posts this batch must answer. */
+  calendarSlots?: CalendarSlot[];
   /** Specialists: the first two attempts must come back with figures and something to draw. */
   requireVisuals?: boolean;
 };

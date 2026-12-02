@@ -41,7 +41,9 @@ function Tile({
   testId,
   icon: Icon,
   used,
+  tone,
 }: {
+  tone: string;
   label: string;
   value: string;
   hint?: string;
@@ -56,7 +58,7 @@ function Tile({
         <span className="text-sm font-medium text-muted-foreground">
           {label}
         </span>
-        <span className="flex size-10 items-center justify-center rounded-full bg-primary/15 text-chart-1">
+        <span className={`flex size-10 items-center justify-center rounded-full ${tone}`}>
           <Icon className="size-5" aria-hidden />
         </span>
       </div>
@@ -223,6 +225,7 @@ export default async function AgencyHomePage({
 
       <div className="rise grid gap-4 [--i:1] sm:grid-cols-2 lg:grid-cols-4">
         <Tile
+          tone="bg-chart-2/15 text-chart-2"
           icon={UserRoundIcon}
           label={t("clients")}
           value={String(counts.clients)}
@@ -230,6 +233,7 @@ export default async function AgencyHomePage({
           testId="count-clients"
         />
         <Tile
+          tone="bg-chart-5/15 text-chart-5"
           icon={UsersIcon}
           label={t("members")}
           value={String(counts.members)}
@@ -237,6 +241,7 @@ export default async function AgencyHomePage({
           testId="count-members"
         />
         <Tile
+          tone="bg-chart-1/15 text-chart-1"
           icon={GaugeIcon}
           used={e && e.runsLimit > 0 ? e.runsUsed / e.runsLimit : undefined}
           label={t("runsThisMonth")}
@@ -246,6 +251,7 @@ export default async function AgencyHomePage({
           testId="count-runs"
         />
         <Tile
+          tone="bg-chart-3/15 text-chart-3"
           icon={FileCheck2Icon}
           label={t("ready")}
           value={String(reports.total)}

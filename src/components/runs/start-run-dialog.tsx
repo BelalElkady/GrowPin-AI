@@ -26,6 +26,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useRouter } from "@/i18n/navigation";
+import { textDirection } from "@/lib/i18n/direction";
 import type { Locale } from "@/i18n/routing";
 import type { ErrorCode } from "@/lib/errors";
 import { startRunAction } from "@/lib/runs/actions";
@@ -162,6 +163,7 @@ export function StartRunDialog({
               id="runBrief"
               className={textareaClass}
               maxLength={8000}
+              dir={textDirection(brief)}
               value={brief}
               onChange={(e) => setBrief(e.target.value)}
               placeholder={t("briefHint")}

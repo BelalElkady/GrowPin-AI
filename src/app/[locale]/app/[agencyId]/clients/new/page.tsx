@@ -33,7 +33,7 @@ export default async function NewClientPage({
   return (
     <div className="flex flex-col gap-6 px-6 py-8">
       <h1 className="text-2xl font-extrabold ltr:tracking-tight sm:text-3xl">{t("newTitle")}</h1>
-      <ClientForm mode="create" agencyId={agencyId} />
+      <ClientForm agencyId={agencyId} />
     </div>
   );
 }

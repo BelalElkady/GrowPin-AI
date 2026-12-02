@@ -5,7 +5,7 @@
 export type FlowStep = { stepKey: string; status: string };
 export type FlowPlan = { steps?: { agent: string; depends_on: string[] }[] } | null;
 
-export type FlowNodeKind = "plan" | "spec" | "consolidate" | "qa";
+export type FlowNodeKind = "plan" | "spec" | "calendar" | "consolidate" | "qa";
 export type FlowNode = {
   key: string;
   kind: FlowNodeKind;
@@ -44,8 +44,17 @@ function depthOf(steps: { agent: string; depends_on: string[] }[]): Map<string, 
   return depth;
 }
 
+// A content calendar's writing batches (cal:1, cal:2, ...) are one box.
+export function batchStatus(steps: FlowStep[]): string | null {
+  const all = steps.filter((s) => s.stepKey.startsWith("cal:")).map((s) => s.status);
+  if (!all.length) return null;
+  return ["failed", "incomplete", "running", "blocked", "cancelled", "queued"].find((x) => all.includes(x)) ?? "completed";
+}
+
 export function buildFlow(plan: FlowPlan, steps: FlowStep[], o: { rtl?: boolean } = {}): Flow {
   const status = new Map(steps.map((s) => [s.stepKey, s.status]));
+  const writing = batchStatus(steps);
+  if (writing) status.set("calendar", writing);
   const st = (key: string) => status.get(key) ?? "pending";
   const specs = plan?.steps ?? [];
   const depth = depthOf(specs);
@@ -67,6 +76,9 @@ export function buildFlow(plan: FlowPlan, steps: FlowStep[], o: { rtl?: boolean 
   // After the specialists: consolidation and QA, once the plan exists (before it, only the plan box).
   let col = 1 + layerCount;
   const chain: [string, FlowNodeKind][] = [["consolidate", "consolidate"], ["qa", "qa"]];
+  if (writing) chain.unshift(["calendar", "calendar"]);
+  // Where the last specialists hand their work on.
+  const first = chain[0][0];
   if (status.has("consolidate_r1") || status.has("qa_r1")) chain.push(["consolidate_r1", "consolidate"], ["qa_r1", "qa"]);
   if (specs.length || status.has("consolidate") || status.has("qa"))
     for (const [key, kind] of chain) drafts.push({ key, kind, status: st(key), col: col++, row: 0 });
@@ -93,9 +105,9 @@ export function buildFlow(plan: FlowPlan, steps: FlowStep[], o: { rtl?: boolean 
     const deps = s.depends_on.filter((d) => specs.some((x) => x.agent === d));
     if (deps.length) for (const d of deps) pairs.push([`spec:${d}`, key]);
     else pairs.push(["plan", key]);
-    if (!hasDependents.has(s.agent)) pairs.push([key, "consolidate"]);
+    if (!hasDependents.has(s.agent)) pairs.push([key, first]);
   }
-  if (!specs.length && at.has("consolidate")) pairs.push(["plan", "consolidate"]);
+  if (!specs.length && at.has(first)) pairs.push(["plan", first]);
   for (let i = 0; i + 1 < chain.length; i++) if (at.has(chain[i][0]) && at.has(chain[i + 1][0])) pairs.push([chain[i][0], chain[i + 1][0]]);
 
   const edges: FlowEdge[] = [];

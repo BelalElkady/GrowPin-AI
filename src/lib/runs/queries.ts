@@ -70,6 +70,8 @@ function stepOrder(key: string, plan: RunDetail["plan"]): number {
     const i = plan?.steps?.findIndex((s) => `spec:${s.agent}` === key) ?? -1;
     return 1 + (i < 0 ? 99 : i) / 100;
   }
+  // A content calendar's writing batches come after the specialists, in number order.
+  if (key.startsWith("cal:")) return 1.99 + Number(key.slice(4)) / 10_000;
   return ["consolidate", "qa", "consolidate_r1", "qa_r1"].indexOf(key) + 2;
 }
 
@@ -303,4 +305,12 @@ export async function listActiveRuns(agencyId: string, limit = 5): Promise<LiveR
       (steps ?? []).filter((x) => x.run_id === r.id).map((x) => ({ stepKey: x.step_key, status: x.status })),
     ),
   }));
+}
+
+// How many runs a client has had (any status), for the client page's setup steps.
+export async function countClientRuns(clientId: string): Promise<number> {
+  if (!isUuid(clientId)) return 0;
+  const supabase = await createSupabaseServerClient();
+  const { count } = await supabase.from("runs").select("id", { count: "exact", head: true }).eq("client_id", clientId);
+  return count ?? 0;
 }

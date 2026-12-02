@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSystemPrompt, LANGUAGE_RULE, OUTPUT_CONTRACT } from "@/lib/ai/contract";
+import { buildSystemPrompt, CALENDAR_LANGUAGE_RULE, LANGUAGE_RULE, OUTPUT_CONTRACT } from "@/lib/ai/contract";
 import { sampleInput } from "@/lib/ai/sample-input";
 import { AGENT_KINDS } from "@/lib/ai/schemas";
 
@@ -8,7 +8,16 @@ describe("system prompt", () => {
     const p = buildSystemPrompt({ body: "Hi", kind, language: "en" });
     expect(p.startsWith("Hi")).toBe(true);
     expect(p).toContain(OUTPUT_CONTRACT[kind]);
-    expect(p).toContain(LANGUAGE_RULE.en);
+    expect(p).toContain(kind === "calendar" ? CALENDAR_LANGUAGE_RULE.en : LANGUAGE_RULE.en);
+  });
+
+  it("asks the calendar writer for both languages in an English or an Arabic run", () => {
+    for (const language of ["en", "ar"] as const) {
+      const p = buildSystemPrompt({ body: "Hi", kind: "calendar", language });
+      expect(p).toContain('fields ending "_ar" are written in Arabic');
+      expect(p).toContain('Fields ending "_en" are written in English');
+      expect(p).not.toContain("write all prose");
+    }
   });
 
   it("keeps the contract and the Arabic rule for an Arabic body", () => {

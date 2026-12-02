@@ -1,13 +1,24 @@
 import { useFormatter, useTranslations } from "next-intl";
+import { textDirection } from "@/lib/i18n/direction";
 import type { ReportMetric } from "@/lib/reports/model";
+import { Bidi, Figures } from "./bidi";
 import { OriginTag, type Audience } from "./origin-tag";
 
 export function MetricValue({ m }: { m: ReportMetric }) {
   const format = useFormatter();
   if (m.value == null) return <span>—</span>;
+  const value = format.number(m.value, { maximumFractionDigits: 2 });
+  // An Arabic unit ("عميل") follows the page's direction; the figure itself always reads LTR.
+  // A symbol or currency code stays beside its figure.
+  if (m.unit && textDirection(m.unit) === "rtl")
+    return (
+      <span className="tabular-nums">
+        <bdi dir="ltr">{value}</bdi> <bdi dir="rtl">{m.unit}</bdi>
+      </span>
+    );
   return (
     <span dir="ltr" className="tabular-nums">
-      {format.number(m.value, { maximumFractionDigits: 2 })}
+      {value}
       {m.unit ? ` ${m.unit}` : ""}
     </span>
   );
@@ -17,12 +28,16 @@ function Why({ m }: { m: ReportMetric }) {
   const t = useTranslations("reports");
   if (m.origin === "unknown" && m.needs)
     return (
-      <p className="text-xs text-muted-foreground">
-        {t("needs", { what: m.needs })}
+      <p className="text-xs text-muted-foreground" dir={textDirection(m.needs)}>
+        <Figures text={t("needs", { what: m.needs })} />
       </p>
     );
   if (m.rationale)
-    return <p className="text-xs text-muted-foreground">{m.rationale}</p>;
+    return (
+      <p className="text-xs text-muted-foreground" dir={textDirection(m.rationale)}>
+        <Figures text={m.rationale} />
+      </p>
+    );
   return null;
 }
 
@@ -39,9 +54,14 @@ export function KpiTiles({ metrics, audience = "agency", scope = "report" }: { m
           className="flex flex-col gap-1 rounded-lg border bg-card p-3"
           data-testid={`${scope}-tile`}
         >
-          <span className="text-xs uppercase tracking-wide text-muted-foreground">
-            <bdi>{m.label}</bdi>
-            {m.period ? ` · ${m.period}` : ""}
+          <span className="text-xs uppercase text-muted-foreground ltr:tracking-wide">
+            <Bidi text={m.label} />
+            {m.period && (
+              <>
+                {" · "}
+                <Bidi text={m.period} />
+              </>
+            )}
           </span>
           <span className="text-2xl font-bold">
             <MetricValue m={m} />
@@ -66,7 +86,7 @@ export function MetricList({ metrics, audience = "agency" }: { metrics: ReportMe
       <ul className="flex flex-col gap-1 text-sm">
         {metrics.map((m, i) => (
           <li key={i} className="flex flex-wrap items-center gap-2">
-            <bdi className="font-medium">{m.label}</bdi>
+            <Bidi className="font-medium" text={m.label} />
             <MetricValue m={m} />
             <OriginTag origin={m.origin} audience={audience} />
           </li>

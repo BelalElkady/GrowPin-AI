@@ -103,14 +103,14 @@ test("client documents and data files: upload, parse, mask, cite, delete", async
   await expect(
     owner.getByTestId("profile-ref-industry").locator("option"),
   ).toHaveText(["notes.txt"]);
-  await owner.getByTestId("profile-save-industry").click();
+  await owner.getByTestId("client-save").click();
   await expect(owner.getByTestId("profile-saved-industry")).toBeVisible();
   await expect(owner.getByTestId("profile-label-industry")).toContainText(
     "From document · notes.txt",
   );
   // Re-saving keeps the citation instead of failing
   await owner.getByTestId("profile-field-industry").fill("Food and drink");
-  await owner.getByTestId("profile-save-industry").click();
+  await owner.getByTestId("client-save").click();
   await expect(owner.getByTestId("profile-saved-industry")).toBeVisible();
   await owner.reload();
   await expect(owner.getByTestId("profile-label-industry")).toContainText(

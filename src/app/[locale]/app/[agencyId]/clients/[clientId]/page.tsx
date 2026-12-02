@@ -1,12 +1,13 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { AssignMembersDialog } from "@/components/clients/assign-members-dialog";
-import { ClientForm } from "@/components/clients/client-form";
+import { ClientEditor } from "@/components/clients/client-editor";
+import { ClientSetup } from "@/components/clients/client-setup";
 import { MemberAvatars } from "@/components/clients/member-avatars";
 import { DataFilesPanel } from "@/components/knowledge/data-files-panel";
 import { DocumentsPanel } from "@/components/knowledge/documents-panel";
 import { GapsCard } from "@/components/knowledge/gaps-card";
-import { ProfileForm } from "@/components/knowledge/profile-form";
+import { ProfileView } from "@/components/knowledge/profile-form";
 import { WebsitePanel } from "@/components/knowledge/website-panel";
 import { Panel } from "@/components/clients/panel";
 import { StartRunDialog } from "@/components/runs/start-run-dialog";
@@ -19,7 +20,7 @@ import { resolveLocale } from "@/lib/auth/resolve-locale";
 import { getClient } from "@/lib/clients/queries";
 import { computeGaps } from "@/lib/knowledge/gaps";
 import { getClientKnowledge } from "@/lib/knowledge/queries";
-import { listDeliverableTypes } from "@/lib/runs/queries";
+import { countClientRuns, listDeliverableTypes } from "@/lib/runs/queries";
 import { listSupportGrants } from "@/lib/support/queries";
 
 // A website read can take up to about 30 s; the platform default would cut the action short.
@@ -39,12 +40,13 @@ export default async function ClientPage({
   );
   const membership = await getMembership(agencyId);
   if (!membership) return null;
-  const [t, tk, client, knowledge, types] = await Promise.all([
+  const [t, tk, client, knowledge, types, runCount] = await Promise.all([
     getTranslations("clients"),
     getTranslations("knowledge"),
     getClient(clientId),
     getClientKnowledge(clientId),
     listDeliverableTypes(),
+    countClientRuns(clientId),
   ]);
 
   // A client of another agency is treated as not found.
@@ -60,6 +62,11 @@ export default async function ClientPage({
     );
 
   const manager = isManager(membership.role);
+  const gaps = computeGaps(knowledge.facts);
+  const hasSource =
+    knowledge.website?.status === "ok" ||
+    knowledge.documents.some((d) => d.status === "parsed") ||
+    knowledge.dataFiles.some((f) => f.status === "parsed");
   const supportGrants = membership.role === "owner" ? await listSupportGrants(clientId) : null;
   let team: { userId: string; fullName: string; email: string }[] = [];
   if (manager) {
@@ -70,6 +77,18 @@ export default async function ClientPage({
       email: m.email,
     }));
   }
+
+  const sources = {
+    documents: knowledge.documents,
+    dataFiles: knowledge.dataFiles,
+    snapshots: knowledge.snapshots,
+  };
+  const gapsSection = (
+    <section className="flex flex-col gap-3">
+      <h2 className="text-lg font-semibold">{tk("gaps.section")}</h2>
+      <GapsCard gaps={gaps} />
+    </section>
+  );
 
   return (
     <div className="flex flex-col gap-8 px-6 py-8">
@@ -93,6 +112,10 @@ export default async function ClientPage({
         }
       />
 
+      {canWrite(membership.role) && (
+        <ClientSetup missingFacts={gaps.length} hasSource={hasSource} runCount={runCount} />
+      )}
+
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">{t("members")}</h2>
         {client.members.length === 0 ? (
@@ -109,35 +132,27 @@ export default async function ClientPage({
         )}
       </section>
 
-      {canWrite(membership.role) && (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">{t("editTitle")}</h2>
-          <ClientForm
-            mode="edit"
-            clientId={client.id}
-            initial={{ name: client.name, website: client.website }}
-          />
-        </section>
+      {canWrite(membership.role) ? (
+        // One form, one save button: the details and every profile field.
+        <ClientEditor
+          clientId={client.id}
+          initial={{ name: client.name, website: client.website }}
+          facts={knowledge.facts}
+          sources={sources}
+        >
+          {gapsSection}
+        </ClientEditor>
+      ) : (
+        <>
+          {gapsSection}
+          <section id="client-profile" className="flex scroll-mt-6 flex-col gap-3">
+            <h2 className="text-lg font-semibold">{tk("profile.title")}</h2>
+            <ProfileView facts={knowledge.facts} sources={sources} />
+          </section>
+        </>
       )}
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">{tk("gaps.section")}</h2>
-        <GapsCard gaps={computeGaps(knowledge.facts)} />
-      </section>
-
-      <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">{tk("profile.title")}</h2>
-        <ProfileForm
-          clientId={client.id}
-          facts={knowledge.facts}
-          canEdit={canWrite(membership.role)}
-          documents={knowledge.documents}
-          dataFiles={knowledge.dataFiles}
-          snapshots={knowledge.snapshots}
-        />
-      </section>
-
-      <section className="flex flex-col gap-3">
+      <section id="client-website" className="flex scroll-mt-6 flex-col gap-3">
         <h2 className="text-lg font-semibold">{tk("website.title")}</h2>
         <WebsitePanel
           clientId={client.id}

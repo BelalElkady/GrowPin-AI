@@ -40,3 +40,15 @@ describe("summarizeRun", () => {
     expect(summarizeRun(plan, [s("qa_r1", "running")]).phase).toEqual({ kind: "review" });
   });
 });
+
+describe("summarizeRun for a content calendar", () => {
+  const s = (stepKey: string, status: string) => ({ stepKey, status });
+  const cal = { steps: [{ agent: "content_social" }] };
+
+  it("says the posts are being written, and counts the writing as one more step", () => {
+    const r = summarizeRun(cal, [s("plan", "completed"), s("spec:content_social", "completed"), s("cal:1", "completed"), s("cal:2", "running")]);
+    expect(r).toEqual({ done: 2, total: 5, phase: { kind: "writing" } });
+    const after = summarizeRun(cal, [s("plan", "completed"), s("spec:content_social", "completed"), s("cal:1", "completed"), s("cal:2", "completed"), s("consolidate", "running")]);
+    expect(after.done).toBe(3);
+  });
+});

@@ -1,13 +1,19 @@
+import { textDirection } from "@/lib/i18n/direction";
 import { parseInline, parseMarkdown } from "@/lib/reports/markdown";
+import { Figures } from "./bidi";
 
 function Inline({ text }: { text: string }) {
   return (
     <>
       {parseInline(text).map((p, i) =>
         p.bold ? (
-          <strong key={i}>{p.text}</strong>
+          <strong key={i}>
+            <Figures text={p.text} />
+          </strong>
         ) : (
-          <span key={i}>{p.text}</span>
+          <span key={i}>
+            <Figures text={p.text} />
+          </span>
         ),
       )}
     </>
@@ -28,11 +34,13 @@ export function Narrative({
     <div
       className="flex flex-col gap-2 text-sm leading-relaxed"
       data-testid={testId}
+      // Each block takes its own direction below; this one covers blocks with no letters.
+      dir={textDirection(text)}
     >
       {parseMarkdown(text).map((b, i) => {
         if (b.type === "table")
           return (
-            <div key={i} className="overflow-x-auto rounded-lg border">
+            <div key={i} className="overflow-x-auto rounded-lg border" dir={textDirection([...b.header, ...b.rows.flat()].join(" "))}>
               <table className="w-full text-sm">
                 <thead className="bg-muted/40 text-xs text-muted-foreground">
                   <tr>
@@ -59,11 +67,11 @@ export function Narrative({
           );
         if (b.type === "heading")
           return b.level === 1 ? (
-            <h3 key={i} className="mt-2 text-base font-semibold">
+            <h3 key={i} className="mt-2 text-base font-semibold" dir={textDirection(b.text)}>
               <Inline text={b.text} />
             </h3>
           ) : (
-            <h4 key={i} className="mt-1 font-semibold">
+            <h4 key={i} className="mt-1 font-semibold" dir={textDirection(b.text)}>
               <Inline text={b.text} />
             </h4>
           );
@@ -73,6 +81,7 @@ export function Narrative({
             <Tag
               key={i}
               className={`${b.ordered ? "list-decimal" : "list-disc"} ps-5`}
+              dir={textDirection(b.items.join(" "))}
             >
               {b.items.map((it, k) => (
                 <li key={k}>
@@ -85,6 +94,7 @@ export function Narrative({
         return (
           <p
             key={i}
+            dir={textDirection(b.text)}
             className={
               lead && i === 0
                 ? "text-base font-medium leading-relaxed"

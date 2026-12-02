@@ -834,6 +834,9 @@ isOneToOne: false
 "answer_run":
 { Args: { "_answers": Json,"_run": string }; Returns: undefined
                            },
+"authorize_report_download":
+{ Args: { "_appendices": boolean,"_format": string,"_override": boolean,"_run": string,"_version": number }; Returns: undefined
+                           },
 "brand_logo_allowed":
 { Args: { "_name": string }; Returns: boolean
                            },

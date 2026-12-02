@@ -1,5 +1,6 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Panel } from "@/components/clients/panel";
+import { DownloadPanel } from "@/components/share/download-panel";
 import { PdfPanel } from "@/components/share/pdf-panel";
 import { ShareManager } from "@/components/share/share-manager";
 import { Link } from "@/i18n/navigation";
@@ -8,6 +9,8 @@ import { getMembership } from "@/lib/agency/queries";
 import { requireUser } from "@/lib/auth/require-user";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
 import { getBrandKit } from "@/lib/brand/queries";
+import { hasPosts } from "@/lib/reports/calendar";
+import { parseReportData } from "@/lib/reports/model";
 import { listReportVersions } from "@/lib/reports/queries";
 import { listPdfExports } from "@/lib/pdf/queries";
 import { getRunDetail } from "@/lib/runs/queries";
@@ -57,15 +60,24 @@ export default async function SharePage({
     listShareLinks(runId),
     listPdfExports(runId),
   ]);
+  const numbers = versions.map((v) => v.version);
+  const calendarVersions = versions.filter((v) => hasPosts(parseReportData({ data: v.data })?.calendar ?? [])).map((v) => v.version);
+  const download = (deck: boolean) => (
+    <DownloadPanel runId={run.id} versions={numbers} qaVerdict={run.qaVerdict} calendarVersions={calendarVersions} deck={deck} />
+  );
   if (!kit)
     return (
-      <Panel
-        testId="share-needs-brand"
-        title={t("needsBrandTitle")}
-        body={t("needsBrandBody")}
-        backHref={`/app/${agencyId}/brand-kit`}
-        backLabel={t("openBrandKit")}
-      />
+      <div className="flex flex-col">
+        <Panel
+          testId="share-needs-brand"
+          title={t("needsBrandTitle")}
+          body={t("needsBrandBody")}
+          backHref={`/app/${agencyId}/brand-kit`}
+          backLabel={t("openBrandKit")}
+        />
+        {/* The calendar spreadsheet carries no branding, so it needs no brand kit. */}
+        {calendarVersions.length > 0 && <div className="px-6 pb-8">{download(false)}</div>}
+      </div>
     );
   return (
     <div className="flex flex-col gap-6 px-6 py-8">
@@ -84,6 +96,7 @@ export default async function SharePage({
         qaVerdict={run.qaVerdict}
         links={links}
       />
+      {download(true)}
       <PdfPanel runId={run.id} versions={versions.map((v) => v.version)} qaVerdict={run.qaVerdict} exports={exports} />
     </div>
   );

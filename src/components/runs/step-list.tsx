@@ -3,6 +3,7 @@ import type { StepView } from "@/lib/runs/queries";
 
 function stepLabel(t: ReturnType<typeof useTranslations>, ta: ReturnType<typeof useTranslations>, s: StepView): string {
   if (s.stepKey.startsWith("spec:")) return ta.has(s.stepKey.slice(5)) ? ta(s.stepKey.slice(5)) : s.stepKey.slice(5);
+  if (s.stepKey.startsWith("cal:")) return t("steps.calendarBatch", { n: s.stepKey.slice(4) });
   return t(`steps.${s.stepKey}`);
 }
 

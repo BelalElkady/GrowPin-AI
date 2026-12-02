@@ -6,6 +6,7 @@ export const AGENT_KINDS = [
   "consolidator",
   "qa",
   "digest",
+  "calendar",
 ] as const;
 export type AgentKind = (typeof AGENT_KINDS)[number];
 
@@ -90,20 +91,53 @@ export const calendarItem = z.object({
   topic: z.string(),
 });
 
-const buildReportData = (o: typeof origin | typeof reportOrigin) =>
+export const POST_CATEGORIES = ["engagement", "lead_generation"] as const;
+const written = z.string().min(1);
+
+// Everything one post needs to be published and designed, in both languages.
+const postContent = {
+  category: z.enum(POST_CATEGORIES),
+  pillar: written,
+  format: written,
+  on_screen_ar: written,
+  on_screen_en: written,
+  caption_social_ar: written,
+  caption_social_en: written,
+  caption_linkedin_ar: written,
+  caption_linkedin_en: written,
+  cta: written,
+  hashtags_ar: written,
+  hashtags_en: written,
+  // Only lead-generation posts have one.
+  pinned_comment_ar: z.string(),
+  visual_direction: written,
+  image_prompt: written,
+  aspect_ratio: written,
+};
+
+// The calendar writer's answer: a batch of posts, each tied to its place in the plan by `ref`.
+export const calendarOutput = z.object({
+  posts: z.array(z.object({ ref: z.number().int(), idea: written, ...postContent })),
+});
+
+// A calendar entry in a saved report: the plan's four fields, plus the written post when there is
+// one. Specialists and the consolidation answer with `calendarItem` alone.
+export const calendarEntry = calendarItem.extend(z.object(postContent).partial().shape).extend({ format: z.string() });
+
+const buildReportData = <C extends z.ZodType>(o: typeof origin | typeof reportOrigin, entry: C) =>
   z.object({
     metrics: z.array(buildMetric(o)).default([]),
     charts: z.array(buildChart(o)).default([]),
     roadmap: z.array(roadmapItem).default([]),
-    calendar: z.array(calendarItem).default([]),
+    calendar: z.array(entry).default([]),
     risks: z.array(z.string()).default([]),
     assumptions: z.array(z.string()).default([]),
     data_gaps: z.array(z.string()).default([]),
   });
 
-export const reportData = buildReportData(origin);
+export const reportData = buildReportData(origin, calendarItem);
 // The shape of a saved report, including figures an agency has edited.
-export const editableReportData = buildReportData(reportOrigin);
+export const editableReportData = buildReportData(reportOrigin, calendarEntry);
 
 export const specialistOutput = z.object({
   narrative: z.string().min(1),
@@ -170,6 +204,7 @@ const SCHEMAS: Record<AgentKind, z.ZodType> = {
   consolidator: consolidatorOutput,
   qa: qaOutput,
   digest: digestOutput,
+  calendar: calendarOutput,
 };
 
 export function outputSchemaFor(kind: AgentKind): z.ZodType {
@@ -400,6 +435,31 @@ export function cannedOutput(kind: AgentKind): unknown {
           },
         ],
       };
+    case "calendar":
+      return {
+        posts: [
+          {
+            ref: 1,
+            category: "engagement",
+            pillar: "Myth-Busting",
+            format: "Reel (IG/FB) + LinkedIn text post",
+            idea: "FAKE-MODEL-OUTPUT post idea",
+            on_screen_ar: "موقعك بيبيع ولا بس موجود؟",
+            on_screen_en: "Does your website sell, or just exist?",
+            caption_social_ar: "فيه فرق كبير بين موقع شكله حلو وموقع بيبيع خلال 3-5 أيام.",
+            caption_social_en: "A site that looks nice is not a site that sells.",
+            caption_linkedin_ar: "موقع الشركة غالبًا أول نقطة تواصل مع العميل المحتمل.",
+            caption_linkedin_en: "Your website is often the first touchpoint with a client.",
+            cta: "احجز مكالمة / Book a call",
+            hashtags_ar: "#تسويق #مواقع",
+            hashtags_en: "#Marketing #Web",
+            pinned_comment_ar: "",
+            visual_direction: "Browser mock-up on a dark background",
+            image_prompt: "A browser window floating on black, no text",
+            aspect_ratio: "4:5 (feed) / 9:16 (Reel cover)",
+          },
+        ],
+      };
     case "consolidator":
       // A small but complete report, so e2e can see tiles, charts, roadmap and calendar.
       return {
@@ -409,7 +469,7 @@ export function cannedOutput(kind: AgentKind): unknown {
       };
     default:
       // A specialist answer with the figures and the chart a real one must carry.
-      return { narrative: "FAKE-MODEL-OUTPUT narrative", data: { ...EMPTY_DATA, metrics: FAKE_SPECIALIST_METRICS, charts: FAKE_SPECIALIST_CHARTS } };
+      return { narrative: "FAKE-MODEL-OUTPUT narrative", data: { ...EMPTY_DATA, metrics: FAKE_SPECIALIST_METRICS, charts: FAKE_SPECIALIST_CHARTS, calendar: FAKE_REPORT_DATA.calendar } };
   }
 }
 

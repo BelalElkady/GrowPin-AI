@@ -127,7 +127,6 @@
     "website": "Website",
     "websiteHint": "Optional. Must start with http:// or https://",
     "create": "Create client",
-    "save": "Save changes",
     "saved": "Client updated",
     "members": "Assigned team",
     "noMembers": "No one is assigned yet.",
@@ -164,7 +163,34 @@
       "clear": "Clear search",
       "none": "No client matches “{q}”.",
       "noneView": "No clients in this view."
-    }
+    },
+    "setup": {
+      "title": "Set up this client",
+      "progress": "{done} of {total} done",
+      "added": {
+        "title": "Client added",
+        "hint": "The name is saved."
+      },
+      "facts": {
+        "title": "Fill the required facts",
+        "hint": "{missing, plural, one {# fact still missing} other {# facts still missing}}",
+        "done": "Every required fact is in."
+      },
+      "source": {
+        "title": "Add a source",
+        "hint": "A website, document or data file the team can cite."
+      },
+      "run": {
+        "title": "Run a first deliverable",
+        "hint": "Use Run a deliverable at the top of this page."
+      }
+    },
+    "saveAll": "Save changes",
+    "saving": "Saving...",
+    "unsaved": "{count, plural, one {# unsaved change} other {# unsaved changes}}",
+    "noChanges": "No unsaved changes",
+    "fixFirst": "Fix the highlighted inputs, then save again.",
+    "savedPartly": "Some inputs could not be saved. They are marked on the page."
   },
   "settings": {
     "title": "Settings",
@@ -343,7 +369,6 @@
     },
     "profile": {
       "title": "Client profile",
-      "save": "Save",
       "saved": "Saved",
       "clear": "Clear",
       "required": "required",
@@ -465,7 +490,8 @@
       "specialist": "Specialist",
       "consolidator": "Consolidator",
       "qa": "QA",
-      "digest": "Digest"
+      "digest": "Digest",
+      "calendar": "Calendar writer"
     },
     "agents": {
       "title": "Agents",
@@ -736,6 +762,28 @@
     },
     "share": {
       "open": "Share"
+    },
+    "posts": {
+      "title": "Posts",
+      "mix": "Content mix",
+      "month": "Month",
+      "total": "Total",
+      "engagement": "Engagement & Education",
+      "leadGeneration": "Lead Generation",
+      "onScreen": "On-screen text",
+      "social": "Caption: Instagram and Facebook",
+      "linkedin": "Caption: LinkedIn",
+      "arabic": "Arabic",
+      "english": "English",
+      "cta": "Call to action",
+      "hashtags": "Hashtags",
+      "pinned": "Pinned comment / lead capture",
+      "designer": "Visual direction (for the designer)",
+      "prompt": "AI image prompt",
+      "ratio": "Aspect ratio",
+      "format": "Format",
+      "download": "Download as Excel",
+      "count": "{count, plural, one {# post} other {# posts}}"
     }
   },
   "runs": {
@@ -842,7 +890,9 @@
         "consolidate": "Director: consolidation",
         "qa": "QA review",
         "consolidate_r1": "Director: revision",
-        "qa_r1": "QA review of the revision"
+        "qa_r1": "QA review of the revision",
+        "calendar": "Writing the posts",
+        "calendarBatch": "Writing posts, batch {n}"
       },
       "noSteps": "No steps have run yet.",
       "attempts": "{count, plural, one {# attempt} other {# attempts}}",
@@ -912,7 +962,8 @@
       "review": "Quality review in progress",
       "idle": "Getting the next step ready",
       "answer": "Open the run and answer the questions",
-      "queued": "It will start as soon as a worker is free"
+      "queued": "It will start as soon as a worker is free",
+      "writing": "Writing the posts"
     }
   },
   "plans": {
@@ -1051,6 +1102,68 @@
         "ready": "Ready",
         "failed": "Failed"
       }
+    },
+    "pptx": {
+      "headline": "Headline figures",
+      "continued": "(continued)",
+      "columns": {
+        "workstream": "Workstream",
+        "item": "Item",
+        "weeks": "Weeks",
+        "owner": "Owner",
+        "date": "Date",
+        "channel": "Channel",
+        "format": "Format",
+        "topic": "Topic",
+        "figure": "Figure",
+        "value": "Value",
+        "basis": "Basis",
+        "note": "Note"
+      }
+    },
+    "download": {
+      "title": "Download as a file",
+      "intro": "Files in your brand and the report's language: an editable PowerPoint deck with native charts and tables, and for a content calendar an Excel sheet with every post.",
+      "pptx": "Download PowerPoint",
+      "creating": "Preparing...",
+      "xlsx": "Download calendar (Excel)"
+    },
+    "xlsx": {
+      "sheets": {
+        "overview": "Overview",
+        "calendar": "Content Calendar",
+        "summary": "Summary"
+      },
+      "columns": {
+        "month": "Month",
+        "week": "Week",
+        "date": "Date",
+        "category": "Category",
+        "pillar": "Content Pillar",
+        "format": "Format",
+        "idea": "Post Idea / Concept",
+        "onScreenAr": "On-Screen Text (AR)",
+        "onScreenEn": "On-Screen Text (EN)",
+        "socialAr": "Caption – IG/FB (AR)",
+        "socialEn": "Caption – IG/FB (EN)",
+        "linkedinAr": "Caption – LinkedIn (AR)",
+        "linkedinEn": "Caption – LinkedIn (EN)",
+        "cta": "CTA",
+        "hashtagsAr": "Hashtags (AR)",
+        "hashtagsEn": "Hashtags (EN)",
+        "pinned": "Pinned Comment / Lead Capture (AR)",
+        "visual": "Visual Direction (for Designer)",
+        "prompt": "AI Image Prompt (EN)",
+        "ratio": "Suggested Aspect Ratio"
+      },
+      "posts": "{count} posts",
+      "bilingual": "Bilingual (Arabic / English)",
+      "cadence": "Cadence",
+      "perMonth": "About {count} posts a month",
+      "share": "{count} posts ({percent}%)",
+      "about": "About this calendar",
+      "countTitle": "Post count summary",
+      "period": "{from} – {to}"
     }
   },
   "support": {

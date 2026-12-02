@@ -2,30 +2,20 @@ import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
+import type { Locale } from "@/i18n/routing";
+import { getDirection } from "@/lib/i18n/direction";
 import type { RunDetail } from "@/lib/runs/queries";
-import { parseReportData, splitMetrics } from "@/lib/reports/model";
+import { parseReportData } from "@/lib/reports/model";
 import type { ReportVersion } from "@/lib/reports/queries";
 import { RunStatusBadge } from "@/components/runs/run-status-badge";
-import { ChartGrid } from "./chart-card";
-import { EvidencePanel } from "./evidence-panel";
-import { KpiTiles, MetricList } from "./kpi-tiles";
-import { Narrative } from "./narrative";
-import { CalendarView, Roadmap } from "./roadmap";
+import ar from "../../../messages/ar.json";
+import { ArabicReport } from "./arabic-report";
+import { ReportSections, type ReportSectionsProps } from "./report-sections";
 
-// The figures and charts a specialist produced, shown inside its own section.
-function SpecialistVisuals({ data }: { data: unknown }) {
-  const d = parseReportData({ data });
-  if (!d || (d.metrics.length === 0 && d.charts.length === 0)) return null;
-  return (
-    <div className="flex flex-col gap-3" data-testid="specialist-visuals">
-      <KpiTiles metrics={d.metrics.slice(0, 4)} scope="specialist" />
-      <ChartGrid charts={d.charts} scope="specialist" />
-    </div>
-  );
-}
+// What ArabicReport needs of the Arabic messages.
+const ARABIC = { reports: ar.reports, runs: { agents: ar.runs.agents } };
 
-// The report page (spec 7.6): headline figures, charts and the roadmap first, then the narrative,
-// the specialists' sections and the QA findings. Read-only; every reader who can see the run sees it.
+// The report page (spec 7.6). Read-only; every reader who can see the run sees it.
 export function ReportView({
   run,
   agencyId,
@@ -41,19 +31,27 @@ export function ReportView({
 }) {
   const t = useTranslations("reports");
   const tq = useTranslations("runs.verdict");
-  const ta = useTranslations("runs.agents");
   const tl = useTranslations("runs.languages");
   const format = useFormatter();
-  const locale = useLocale();
+  const locale = useLocale() as Locale;
   const data = parseReportData({ data: version.data });
-  const { tiles, rest } = splitMetrics(data?.metrics ?? []);
-  const specialists = run.steps.filter(
-    (s) =>
-      s.stepKey.startsWith("spec:") && s.status === "completed" && s.narrative,
-  );
-  const narrative = version.narrative;
   const latest = versions[versions.length - 1].version;
   const base = `/app/${agencyId}/runs/${run.id}/report`;
+  const language = run.language === "ar" ? "ar" : "en";
+  // An Arabic report reads RTL, in Arabic, whatever the app's language; any other report
+  // follows the app, as its headings are the app's.
+  const reading = language === "ar" ? "ar" : locale;
+  const sections: ReportSectionsProps = {
+    data,
+    unreadable: !data && version.data != null,
+    narrative: version.narrative,
+    specialists: run.steps
+      .filter((s) => s.stepKey.startsWith("spec:") && s.status === "completed" && s.narrative)
+      .map((s) => ({ id: s.id, agent: s.stepKey.slice("spec:".length), narrative: s.narrative!, data: s.data })),
+    qaIssues: run.qaIssues.map((i) => ({ severity: i.severity, location: i.location, problem: i.problem })),
+    downloadHref: canEdit ? `${base}/share#download` : undefined,
+    appLocale: locale,
+  };
 
   return (
     <div className="flex flex-col gap-6 px-6 py-8" data-testid="report">
@@ -83,7 +81,7 @@ export function ReportView({
                   {t("qa")}: {tq(run.qaVerdict)}
                 </span>
               )}
-              <span>{tl(run.language === "ar" ? "ar" : "en")}</span>
+              <span>{tl(language)}</span>
               <span>
                 {format.dateTime(new Date(run.finishedAt ?? run.createdAt), {
                   dateStyle: "medium",
@@ -161,67 +159,9 @@ export function ReportView({
         )}
       </div>
 
-      {data && <KpiTiles metrics={tiles} />}
-      {data && <ChartGrid charts={data.charts} testId="report-charts" />}
-      {data && <Roadmap items={data.roadmap} />}
-      {data && <CalendarView items={data.calendar} />}
-      {data && <MetricList metrics={rest} />}
-      {data && <EvidencePanel data={data} />}
-      {!data && version.data != null && (
-        <p
-          className="text-sm text-muted-foreground"
-          data-testid="report-bad-spec"
-        >
-          {t("badSpec")}
-        </p>
-      )}
-
-      {narrative && (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-lg font-semibold">{t("narrative")}</h2>
-          <Narrative text={narrative} testId="report-narrative" lead />
-        </section>
-      )}
-
-      {specialists.length > 0 && (
-        <section
-          className="flex flex-col gap-2"
-          data-testid="report-specialists"
-        >
-          <h2 className="text-lg font-semibold">{t("specialists")}</h2>
-          {specialists.map((s) => {
-            const agent = s.stepKey.slice("spec:".length);
-            return (
-              <details
-                key={s.id}
-                className="rounded-lg border bg-card p-3"
-                data-testid={`report-specialist-${agent}`}
-              >
-                <summary className="cursor-pointer text-sm font-medium">
-                  {ta.has(agent) ? ta(agent) : agent}
-                </summary>
-                <div className="mt-3 flex flex-col gap-4">
-                  <SpecialistVisuals data={s.data} />
-                  <Narrative text={s.narrative ?? ""} />
-                </div>
-              </details>
-            );
-          })}
-        </section>
-      )}
-
-      {run.qaIssues.length > 0 && (
-        <section className="flex flex-col gap-2" data-testid="report-qa-issues">
-          <h2 className="text-lg font-semibold">{t("qaFindings")}</h2>
-          <ul className="list-disc ps-5 text-sm text-muted-foreground">
-            {run.qaIssues.map((i, n) => (
-              <li key={n}>
-                [{i.severity}] <bdi>{i.location}</bdi>: <bdi>{i.problem}</bdi>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <div className="flex flex-col gap-6" dir={getDirection(reading)} lang={reading} data-testid="report-body">
+        {reading === locale ? <ReportSections {...sections} /> : <ArabicReport messages={ARABIC} {...sections} />}
+      </div>
     </div>
   );
 }
