@@ -73,7 +73,7 @@ function channelGaps(post: CalendarPost, fields: readonly PostField[], rules: Ga
     .filter((i) => fields.includes(i.field as PostField))
     .map((i) => {
       if (i.min !== undefined && i.got < i.min) return `${i.field} has ${i.got} ${UNITS[i.unit]}, use ${i.min} to ${i.max}`;
-      const each = rules.channel === "x" && i.field.startsWith("caption") ? " (each post of the thread)" : rules.channel === "snapchat" && i.field.startsWith("on_screen") ? " (each snap)" : "";
+      const each = rules.channel === "x" && i.field.startsWith("caption") ? " (each post of the thread); separate posts with a blank line, and the hashtags count in the last one" : rules.channel === "snapchat" && i.field.startsWith("on_screen") ? " (each snap)" : "";
       return `${i.field} is ${i.got} ${UNITS[i.unit]}, keep it to ${i.max}${each}`;
     });
   if (channelGuide(rules.channel).kind === "blog" && rules.words)
@@ -104,7 +104,8 @@ export function calendarGaps(slots: CalendarSlot[], posts: CalendarPost[], field
     else
       for (const f of ["on_screen_ar", "on_screen_en"] as const)
         if (fields.includes(f) && text(f).split(/\s+/).length > ON_SCREEN_WORDS) out.push(`post ${p.ref}: ${f} is too long, keep it to 5 to 10 words`);
-    if (pinned && slot.category === "lead_generation" && p.category !== "engagement" && !text(pinned))
+    // A batch that was not asked for the category (an article's second language) takes the plan's.
+    if (pinned && (p.category ?? slot.category) === "lead_generation" && !text(pinned))
       out.push(`post ${p.ref}: a lead generation post needs ${pinned}`);
   }
   return out;

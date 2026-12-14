@@ -149,7 +149,7 @@ docs/superpowers/         design spec and implementation plans
 ## Hosted setup (owner steps)
 
 - Report downloads and written content calendars: on a hosted project, push migrations `20261207000100` to `20261208000200` with `npx supabase db push --remote`, and redeploy both the website and the worker. The calendar writer starts on the content specialist's model; choose a strong model for both in the admin panel for publishable copy.
-- Channel calendars: push migration `20261214000100` and redeploy both the website and the worker together (the old website would offer answers the database now refuses). The article writer starts on the content specialist's model; choose a strong one in the admin panel.
+- Channel calendars: redeploy the website and the worker first, then push migration `20261214000100` straight away (until it is pushed, a new content calendar cannot be started). Do not push it while the old worker is still running: it does not understand the new answers and would write a social calendar for a blog. The article writer starts on the content specialist's model; choose a strong one in the admin panel. Keep the quality reviewer on a model with a large context window (200,000 tokens or more): it reads every article of a blog calendar.
 
 - AI agents (M3a): set `OPENROUTER_API_KEY` in `web.env` and `worker.env` on the VPS (use a key with a spending limit), then make yourself a platform admin in the Supabase SQL editor: `insert into platform_admins (user_id) select id from auth.users where email = '<your email>';`. The admin panel is at `/en/admin`.
 - Production runs on a VPS; see "Production on a VPS" below. Supabase stays hosted.

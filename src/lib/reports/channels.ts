@@ -23,8 +23,8 @@ export type LegacyPart = "caption_social" | "caption_linkedin";
 
 export type LimitIssue = { field: string; got: number; max: number; min?: number; unit: "chars" | "words" | "tags" };
 
-// `each` applies the limit to every post of a thread (paragraphs) or every snap (lines).
-type Limit = { part: Part; unit: LimitIssue["unit"]; max: number; min?: number; each?: "paragraph" | "line" };
+// A limit on a thread or a snap story applies to each of its posts or snaps.
+type Limit = { part: Part; unit: LimitIssue["unit"]; max: number; min?: number };
 
 export type ChannelGuide = {
   key: Channel;
@@ -124,7 +124,7 @@ const GUIDES: Record<Channel, Omit<ChannelGuide, "key">> = {
       "on_screen is the text on each snap, one line per snap, at most 12 words a line.",
       "caption is one short line. There are no hashtags or comments; the call to action is in the last snap.",
     ],
-    limits: [{ part: "on_screen", unit: "words", max: 12, each: "line" }],
+    limits: [{ part: "on_screen", unit: "words", max: 12 }],
   },
   x: {
     name: "X",
@@ -139,11 +139,12 @@ const GUIDES: Record<Channel, Omit<ChannelGuide, "key">> = {
       "caption is the post itself, or a thread of 3 to 6 posts with a blank line between posts.",
       "Every post, and every post in a thread, is at most 280 characters, hashtags included.",
       "hashtags are 1 or 2 hashtags separated by spaces, never more than 2.",
-      "The pinned comment is the first reply to the post.",
+      "The pinned comment is the first reply to the post, at most 280 characters.",
     ],
     limits: [
-      { part: "caption", unit: "chars", max: 280, each: "paragraph" },
+      { part: "caption", unit: "chars", max: 280 },
       { part: "hashtags", unit: "tags", min: 0, max: 2 },
+      { part: "pinned_comment", unit: "chars", max: 280 },
     ],
   },
   youtube: {
@@ -191,6 +192,26 @@ export const channelGuide = (c: Channel): ChannelGuide => ({ key: c, ...GUIDES[c
 
 export const isChannel = (v: unknown): v is Channel => (CHANNELS as readonly unknown[]).includes(v);
 
+// The guide as the agents read it.
+export function guideText(channel: Channel): string {
+  const g = GUIDES[channel];
+  return [g.name, `Audience: ${g.audience}`, `Tone: ${g.tone}`, `Formats: ${g.formats.join(", ")}`, `Each post has: ${g.parts.join(", ")}`, ...g.rules.map((r) => `- ${r}`)].join("\n");
+}
+
+const NUMBERED = /^\s*\p{Nd}{1,2}\s*[/)]/u;
+
+// The posts of a thread, the scenes of a script or the snaps of a story; any other part is one piece.
+export function partPieces(channel: string | undefined, part: string, value: string): string[] {
+  const lines = part === "script" || (channel === "snapchat" && part === "on_screen");
+  if (!lines && !(channel === "x" && part === "caption")) return [value];
+  // A thread's posts are set apart by blank lines; a writer who numbered them may have left none.
+  const by = lines ? /\n+/ : NUMBERED.test(value) ? /\n\s*\n|\n(?=\s*\p{Nd}{1,2}\s*[/)])/u : /\n\s*\n/;
+  return value.split(by).map((p) => p.trim()).filter(Boolean);
+}
+
+const HASHTAG = /#[^\s#,،]+/g;
+const hashtags = (value: string) => value.match(HASHTAG) ?? [];
+
 const LANGUAGES = ["ar", "en"] as const;
 
 const text = (entry: Record<string, unknown>, field: string) => {
@@ -206,7 +227,7 @@ function measure(value: string, limit: Limit, channel: Channel): number {
   if (limit.unit === "chars") return [...value].length;
   // YouTube's tags are a comma list; everywhere else a tag starts with #.
   if (channel === "youtube") return value.split(/[,،\n]/).filter((t) => t.trim()).length;
-  return value.match(/#[^\s#,،]+/g)?.length ?? 0;
+  return hashtags(value).length;
 }
 
 // The parts that break the channel's limits. Only what is filled is looked at.
@@ -217,9 +238,15 @@ export function limitIssues(channel: Channel, entry: Record<string, unknown>): L
       const field = `${limit.part}_${language}`;
       const value = text(entry, field);
       if (!value) continue;
-      const pieces = limit.each ? value.split(limit.each === "line" ? /\n/ : /\n\s*\n/).filter((p) => p.trim()) : [value];
+      const pieces = partPieces(channel, limit.part, value);
+      // X counts the hashtags too: those not already written go out with the last post.
+      if (channel === "x" && limit.part === "caption") {
+        const written = new Set(hashtags(value).map((t) => t.toLowerCase()));
+        const added = hashtags(text(entry, `hashtags_${language}`)).filter((t) => !written.has(t.toLowerCase()));
+        if (added.length) pieces.push([pieces.pop(), ...added].join(" "));
+      }
       for (const piece of pieces) {
-        const got = measure(piece.trim(), limit, channel);
+        const got = measure(piece, limit, channel);
         if (got > limit.max || (limit.min !== undefined && got < limit.min))
           out.push({ field, got, ...(limit.min ? { min: limit.min } : {}), max: limit.max, unit: limit.unit });
       }

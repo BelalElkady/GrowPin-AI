@@ -115,6 +115,17 @@ describe("posts shaped for a channel", () => {
     expect(gaps("x", ["caption_en"], { caption_en: `${"a".repeat(20)}\n\n${"b".repeat(291)}` })).toMatch(/post 1: caption_en is 291 chars, keep it to 280 \(each post of the thread\)/);
   });
 
+  it("tells the writer how X posts are told apart", () => {
+    expect(gaps("x", ["caption_en"], { caption_en: "a".repeat(291) })).toContain("separate posts with a blank line");
+  });
+
+  it("asks a pinned comment of whatever the writer called a lead post, and else of the planned one", () => {
+    const lead = { category: "lead_generation" as const };
+    expect(gaps("x", ["pinned_comment_en"], { category: "lead_generation", pinned_comment_en: "" })).toContain("needs pinned_comment_en");
+    expect(gaps("x", ["pinned_comment_en"], { category: undefined, pinned_comment_en: "" }, lead)).toContain("needs pinned_comment_en");
+    expect(gaps("x", ["pinned_comment_en"], { category: "engagement", pinned_comment_en: "" }, lead)).not.toContain("needs");
+  });
+
   it("sends back an Arabic script written in English", () => {
     expect(gaps("tiktok", ["script_ar"], { script_ar: "Open on the shop door" })).toContain("script_ar must be in Arabic");
   });

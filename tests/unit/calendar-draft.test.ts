@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { completeCalendar, EMPTY_CALENDAR, withChannel, type CalendarDraft } from "@/lib/reports/calendar-draft";
+import { completeCalendar, EMPTY_CALENDAR, withChannel, writtenCount, type CalendarDraft } from "@/lib/reports/calendar-draft";
 
 const filled = (patch: Partial<CalendarDraft>): CalendarDraft => ({ ...EMPTY_CALENDAR, channel: "instagram", length: "1m", per_week: 3, language: "en", ...patch });
 
@@ -8,6 +8,14 @@ describe("answering the calendar's questions", () => {
     expect(EMPTY_CALENDAR).toMatchObject({ channel: null, length: null, per_week: null, language: null, review: true });
     expect(completeCalendar(EMPTY_CALENDAR)).toBeNull();
     expect(completeCalendar(filled({}))).toMatchObject({ channel: "instagram" });
+  });
+
+  it("counts what will be written: a blog in both languages is two articles a date", () => {
+    expect(writtenCount(EMPTY_CALENDAR)).toBeNull();
+    expect(writtenCount(filled({ language: "both" }))).toBe(12);
+    const blog = filled({ channel: "blog", length: "2w", per_week: 1, article_length: "short" });
+    expect(writtenCount(blog)).toBe(2);
+    expect(writtenCount({ ...blog, language: "both" })).toBe(4);
   });
 
   it("clears answers that do not fit a new channel", () => {

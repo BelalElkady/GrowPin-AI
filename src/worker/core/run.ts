@@ -2,7 +2,7 @@ import { calendarPlan, languageName } from "./calendar-plan";
 import { buildSnapshot, renderContext, type Snapshot } from "./context";
 import { batches, calendarSkeleton, mergePosts, plannedSlots, type CalendarPost, type CalendarSlot } from "@/lib/reports/calendar";
 import { calendarSpec, type CalendarSpec, type PostField } from "@/lib/reports/calendar-options";
-import { channelGuide } from "@/lib/reports/channels";
+import { guideText } from "@/lib/reports/channels";
 import { fillFromSpecialists } from "@/lib/reports/completeness";
 import { CALENDAR_CONTEXT_CHARS, CALENDAR_PARALLEL } from "./limits";
 import { allowedAgents, layers, type PlanInput } from "./plan";
@@ -60,10 +60,8 @@ function outputBlock(label: string, o: Output): string {
 // calendar answered before channels were chosen.
 function channelBlock(spec: CalendarSpec | null, language: "ar" | "en" | null = null): string {
   if (!spec?.channel) return "";
-  const g = channelGuide(spec.channel);
-  const guide = [g.name, `Audience: ${g.audience}`, `Tone: ${g.tone}`, `Formats: ${g.formats.join(", ")}`, `Each post has: ${g.parts.join(", ")}`, ...g.rules.map((r) => `- ${r}`)];
   return (
-    section("CHANNEL GUIDE", guide.join("\n")) +
+    section("CHANNEL GUIDE", guideText(spec.channel)) +
     (spec.audience ? section("AUDIENCE NOTE FROM THE AGENCY", spec.audience) : "") +
     (spec.words ? section("ARTICLE", `About ${spec.words} words, in ${languageName(language ?? spec.language)}.`) : "")
   );

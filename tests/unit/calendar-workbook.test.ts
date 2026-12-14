@@ -107,7 +107,23 @@ describe("a calendar made for one channel", () => {
     const header = (sheet.getRow(1).values as string[]).slice(1);
     for (const h of ["Date", "Format", "Hook (EN)", "Script (EN)", "Caption (EN)", "Sound"]) expect(header, h).toContain(h);
     expect(header.join()).not.toMatch(/LinkedIn|Hashtags|Image/);
-    expect(rows(sheet)).toContain("Scene 1\nScene 2");
+    expect(rows(sheet)).toContain("1. Scene 1\n2. Scene 2");
+  });
+
+  it("numbers a thread's posts, one to a line, keeping numbers the writer gave", async () => {
+    const sheet = await sheetOf([
+      planned({ channel_key: "x", caption_en: "First\n\nSecond\n\nThird" }),
+      planned({ date: "2027-01-07", channel_key: "x", caption_en: "1/ Own\n2/ numbers" }),
+    ]);
+    expect(rows(sheet)).toContain("1. First\n2. Second\n3. Third");
+    expect(rows(sheet)).toContain("1/ Own\n2/ numbers");
+    expect(rows(sheet)).not.toContain("1. 1/");
+  });
+
+  it("keeps a blog's featured-image prompt, after what a schedule reads first", async () => {
+    const sheet = await sheetOf([planned({ channel: "Blog", channel_key: "blog", title_en: "A guide", slug_en: "a-guide", image_prompt: "PROMPT-TEXT" })]);
+    expect((sheet.getRow(1).values as string[]).slice(1)).toEqual(["Date", "Title (EN)", "URL slug (EN)", "Featured-image prompt", "Category"]);
+    expect(rows(sheet)).toContain("PROMPT-TEXT");
   });
 
   it("lists a blog's articles without their bodies", async () => {

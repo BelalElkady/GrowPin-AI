@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Checkbox } from "@/components/ui/checkbox";
 import { textDirection } from "@/lib/i18n/direction";
-import { completeCalendar, withChannel, type CalendarDraft } from "@/lib/reports/calendar-draft";
+import { writtenCount, withChannel, type CalendarDraft } from "@/lib/reports/calendar-draft";
 import {
   ARTICLE_LENGTHS,
   ARTICLES_PER_WEEK,
@@ -11,7 +11,6 @@ import {
   LENGTHS,
   PER_WEEK,
   POST_LANGUAGES,
-  postCount,
 } from "@/lib/reports/calendar-options";
 import { CHANNELS, type Channel } from "@/lib/reports/channels";
 
@@ -57,7 +56,7 @@ export function CalendarQuestions({ draft, onChange }: { draft: CalendarDraft; o
   const set = (patch: Partial<CalendarDraft>) => onChange({ ...draft, ...patch });
   const channel = draft.channel;
   const blog = channel === "blog";
-  const count = draft.length && draft.per_week ? postCount({ length: draft.length, per_week: draft.per_week }) : null;
+  const count = writtenCount(draft);
   const switches = ["designer_notes", "image_prompts", "summary", "review"] as const;
   const picture = blog ? "featured_image" : channel && VIDEO.includes(channel) ? "cover_prompts" : "image_prompts";
 
@@ -123,7 +122,7 @@ export function CalendarQuestions({ draft, onChange }: { draft: CalendarDraft; o
         </>
       )}
       <p className="text-sm font-semibold" aria-live="polite" data-testid="cal-count">
-        {completeCalendar(draft) && count ? t(blog ? "willWriteArticles" : "willWrite", { count }) : t("answerAll")}
+        {count ? t(blog ? "willWriteArticles" : "willWrite", { count }) : t("answerAll")}
       </p>
     </div>
   );

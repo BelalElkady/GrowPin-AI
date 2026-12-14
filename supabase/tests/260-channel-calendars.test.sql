@@ -1,5 +1,5 @@
 begin;
-select plan(18);
+select plan(19);
 
 create temp table fx as select
   tests.create_user('chan-owner@x.com') as owner_a,
@@ -40,6 +40,15 @@ select tests.clear_authentication();
 select is((select cost_ceiling_usd from runs where id = (select id from ids where name = 'blog')), 14.4000, 'the largest blog has room for its articles');
 select is((select cost_ceiling_usd from runs where id = (select id from ids where name = 'small')), 4.0000, 'a small blog keeps a calendar''s ceiling');
 select is((select cost_ceiling_usd from runs where id = (select id from ids where name = 'social')), 4.0000, 'so does a social calendar');
+
+-- A re-run gets the blog's budget again on top of what was spent, not a plain calendar's.
+insert into run_steps(run_id, agency_id, client_id, step_key, agent_key, status, cost_usd)
+  select (select id from ids where name = 'blog'), f.agency_a, f.client_a, 'plan', 'qa_reviewer', 'completed', 10 from fx f;
+update runs set status = 'failed' where id = (select id from ids where name = 'blog');
+select tests.authenticate_as(owner_a) from fx;
+select rerun_run_from((select id from ids where name = 'blog'), 'plan');
+select tests.clear_authentication();
+select is((select cost_ceiling_usd from runs where id = (select id from ids where name = 'blog')), 24.4000, 'a re-run of a large blog gets its budget again');
 
 -- The agents ------------------------------------------------------------------------
 select is((select kind::text from agents where key = 'article_writer'), 'calendar', 'the article writer exists');

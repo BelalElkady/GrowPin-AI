@@ -7,6 +7,7 @@ export function blogDocumentLabels(m: typeof en) {
     ...m.share.docx,
     categories: { engagement: m.reports.posts.engagement, lead_generation: m.reports.posts.leadGeneration },
     part: m.reports.posts.part,
+    channelPart: m.reports.posts.channelPart,
   };
 }
 

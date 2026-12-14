@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { articleIssues, CHANNELS, channelGuide, entryParts, limitIssues } from "@/lib/reports/channels";
+import { articleIssues, CHANNELS, channelGuide, entryParts, limitIssues, partPieces } from "@/lib/reports/channels";
 
 const words = (n: number, word = "word") => Array.from({ length: n }, () => word).join(" ");
 
@@ -28,6 +28,34 @@ describe("limits", () => {
       { field: "caption_en", got: 281, max: 280, unit: "chars" },
     ]);
     expect(limitIssues("x", { caption_en: `${"a".repeat(200)}\n\n${"b".repeat(200)}` })).toEqual([]);
+  });
+
+  it("judges a numbered X thread post by post, blank lines or not", () => {
+    const thread = `1/ ${"a".repeat(150)}\n2/ ${"b".repeat(150)}\n3/ ${"c".repeat(150)}`;
+    expect(limitIssues("x", { caption_en: thread })).toEqual([]);
+    expect(limitIssues("x", { caption_ar: `١) ${"ا".repeat(150)}\n٢) ${"ب".repeat(281)}` })).toEqual([
+      { field: "caption_ar", got: 284, max: 280, unit: "chars" },
+    ]);
+  });
+
+  it("knows the posts, scenes and snaps a part is made of", () => {
+    expect(partPieces("x", "caption", "1/ a\nmore of a\n2/ b")).toEqual(["1/ a\nmore of a", "2/ b"]);
+    expect(partPieces("x", "caption", "One post\nwith a second line")).toEqual(["One post\nwith a second line"]);
+    expect(partPieces("snapchat", "on_screen", "a\nb")).toEqual(["a", "b"]);
+    expect(partPieces("tiktok", "script", "a\n\nb")).toEqual(["a", "b"]);
+    expect(partPieces("instagram", "caption", "a\n\nb")).toEqual(["a\n\nb"]);
+  });
+
+  it("counts X's hashtags inside the last post's 280", () => {
+    expect(limitIssues("x", { caption_en: `${"a".repeat(100)}\n\n${"b".repeat(275)}`, hashtags_en: "#Marketing" })).toEqual([
+      { field: "caption_en", got: 286, max: 280, unit: "chars" },
+    ]);
+    // Already written in the post: counted once.
+    expect(limitIssues("x", { caption_en: `${"a".repeat(260)} #Marketing`, hashtags_en: "#Marketing" })).toEqual([]);
+  });
+
+  it("holds X's first reply to 280", () => {
+    expect(limitIssues("x", { pinned_comment_en: "a".repeat(281) })).toEqual([{ field: "pinned_comment_en", got: 281, max: 280, unit: "chars" }]);
   });
 
   it("caps Instagram at five hashtags", () => {

@@ -1,7 +1,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { textDirection } from "@/lib/i18n/direction";
 import { hasPosts, monthlyMix, type CalendarEntry } from "@/lib/reports/calendar";
-import { entryParts, isChannel, limitIssues, type EntryPart, type LimitIssue } from "@/lib/reports/channels";
+import { entryParts, isChannel, limitIssues, partPieces, type EntryPart, type LimitIssue } from "@/lib/reports/channels";
 import { Bidi, Figures } from "./bidi";
 import { Narrative } from "./narrative";
 import type { Audience } from "./origin-tag";
@@ -27,12 +27,6 @@ function usePartLabel(channel: string | undefined) {
   };
 }
 
-// A thread, a script or the text of a snap story reads as numbered posts, scenes or snaps.
-function pieces(channel: string | undefined, part: string, text: string): string[] {
-  const by = part === "script" || (channel === "snapchat" && part === "on_screen") ? /\n+/ : channel === "x" && part === "caption" ? /\n\s*\n/ : null;
-  return by ? text.split(by).map((p) => p.trim()).filter(Boolean) : [text];
-}
-
 function OverLimit({ issues }: { issues: LimitIssue[] }) {
   const t = useTranslations("reports.posts");
   return issues.map((i, k) => (
@@ -44,7 +38,8 @@ function OverLimit({ issues }: { issues: LimitIssue[] }) {
 
 // A piece of post copy in the language it is written in, whatever the page's language.
 function Copy({ text, language, label, channel, part }: { text: string; language: "ar" | "en"; label: string; channel?: string; part: string }) {
-  const list = pieces(channel, part, text);
+  // A thread, a script or the text of a snap story reads as numbered posts, scenes or snaps.
+  const list = partPieces(channel, part, text);
   return (
     <div className="flex flex-col gap-1" lang={language} dir={language === "ar" ? "rtl" : "ltr"}>
       <h5 className="text-[11px] font-semibold text-muted-foreground">{label}</h5>

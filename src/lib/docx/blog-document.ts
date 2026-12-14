@@ -5,6 +5,7 @@ import { markNumbers } from "@/lib/i18n/numbers";
 import { textDirection } from "@/lib/i18n/direction";
 import type { CalendarEntry } from "@/lib/reports/calendar";
 import { parseInline, parseMarkdown } from "@/lib/reports/markdown";
+import { partLabel } from "@/lib/reports/part-labels";
 import type { BlogDocumentLabels } from "./labels";
 
 export type BlogDocumentInput = {
@@ -92,6 +93,12 @@ export async function buildBlogDocument(input: BlogDocumentInput): Promise<Uint8
           bidirectional: language === "ar",
           children: [run(`${L.part[part]}: `, input.language, true), run(value(item, `${part}_${language}`), part === "slug" ? "en" : language)],
         }),
+      );
+    // The featured-image prompt is in English whatever the article's language.
+    const prompt = value(item, "image_prompt");
+    if (prompt)
+      facts.push(
+        new Paragraph({ bidirectional: language === "ar", children: [run(`${partLabel(L, "blog", "image_prompt")}: `, input.language, true), run(prompt, "en")] }),
       );
     return [
       paragraph(titleOf(item, language) || item.topic, language, { heading: HeadingLevel.HEADING_1, pageBreakBefore: true }),

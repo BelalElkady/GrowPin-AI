@@ -174,6 +174,7 @@ test("a blog calendar writes articles and downloads them as a Word document", as
   await page.getByTestId("cal-articlelength-short").click();
   await page.getByTestId("cal-language-both").click();
   await expect(page.getByTestId("cal-both-cost")).toBeVisible();
+  await expect(page.getByTestId("cal-count")).toHaveText("4 articles will be written.");
   await page.getByTestId("cal-language-en").click();
   await expect(page.getByTestId("cal-count")).toHaveText("2 articles will be written.");
   await page.getByTestId("run-start-submit").click();

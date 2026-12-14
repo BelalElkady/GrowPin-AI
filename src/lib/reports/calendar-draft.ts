@@ -1,6 +1,6 @@
 // The calendar's answers while they are being given. Nothing required is chosen in advance, so each
 // is a choice the person made; the extras that cost more start switched off.
-import { calendarOptions, type CalendarOptions } from "./calendar-options";
+import { calendarOptions, postCount, type CalendarOptions } from "./calendar-options";
 import type { Channel } from "./channels";
 
 export type CalendarDraft = Omit<CalendarOptions, "channel" | "length" | "per_week" | "language"> & {
@@ -41,4 +41,10 @@ export function withChannel(draft: CalendarDraft, channel: Channel): CalendarDra
 export function completeCalendar(draft: CalendarDraft): CalendarOptions | null {
   const p = calendarOptions.safeParse(draft);
   return p.success ? p.data : null;
+}
+
+// How many posts or articles the answers ask for: a blog in both languages writes each date twice.
+export function writtenCount(draft: CalendarDraft): number | null {
+  const o = completeCalendar(draft);
+  return o && postCount(o) * (o.channel === "blog" && o.language === "both" ? 2 : 1);
 }

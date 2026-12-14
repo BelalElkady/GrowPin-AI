@@ -3,7 +3,7 @@
 import ExcelJS from "exceljs";
 import { markNumbers } from "@/lib/i18n/numbers";
 import { monthlyMix, weekOfMonth, type CalendarEntry } from "@/lib/reports/calendar";
-import { entryParts, type EntryPart } from "@/lib/reports/channels";
+import { entryParts, partPieces, type EntryPart } from "@/lib/reports/channels";
 import { partLabel } from "@/lib/reports/part-labels";
 import { parseMarkdown } from "@/lib/reports/markdown";
 import type { WorkbookLabels } from "./labels";
@@ -39,6 +39,15 @@ const value = (i: CalendarEntry, field: string) => String((i as Record<string, u
 
 const WIDTHS: Partial<Record<EntryPart["part"], number>> = { caption: 55, script: 60, title: 36, meta_description: 50, hashtags: 34, visual_direction: 55, image_prompt: 55 };
 
+const OWN_NUMBER = /^\p{Nd}{1,2}\s*[/)]|^\p{Nd}{1,2}\.\s/u;
+
+// A thread, a script or a snap story goes in one cell, numbered, one post, scene or snap to a line.
+function numbered(channel: string, part: string, text: string): string {
+  const list = partPieces(channel, part, text);
+  if (list.length < 2) return text;
+  return list.map((p, i) => (OWN_NUMBER.test(p) ? p : `${i + 1}. ${p}`)).join("\n");
+}
+
 // The columns of a calendar made for one channel: the planning columns, then the parts its posts
 // have, named as the channel names them. A blog lists its articles; their bodies are the document.
 function channelColumns(items: CalendarEntry[], L: WorkbookLabels, planning: Column[]): Column[] {
@@ -48,16 +57,17 @@ function channelColumns(items: CalendarEntry[], L: WorkbookLabels, planning: Col
   for (const item of items) for (const p of entryParts(item)) filled[p.field] = "x";
   const blog = channel === "blog";
   const parts = entryParts(filled)
-    .filter((p) => p.part !== "body" && !(blog && !p.language))
+    // Of an article's notes only the featured-image prompt is of use beside the schedule.
+    .filter((p) => p.part !== "body" && !(blog && !p.language && p.part !== "image_prompt"))
     .map((p): Column => ({
       header: `${partLabel(L, channel, p.part)}${p.language ? ` (${p.language.toUpperCase()})` : ""}`,
       width: WIDTHS[p.part] ?? 30,
       kind: p.language ?? (p.part === "image_prompt" || p.part === "aspect_ratio" ? "en" : "report"),
-      value: (i) => value(i, p.field),
+      value: (i) => numbered(channel, p.part, value(i, p.field)),
     }));
   const column = (header: string) => planning.find((c) => c.header === header)!;
   // A schedule reads title and keyword first, then what the search result shows.
-  const rank = (c: Column) => ["title", "focus_keyword", "meta_description", "slug"].findIndex((p) => c.header.startsWith(partLabel(L, channel, p)));
+  const rank = (c: Column) => ["title", "focus_keyword", "meta_description", "slug", "image_prompt"].findIndex((p) => c.header.startsWith(partLabel(L, channel, p)));
   if (blog) return [column(L.columns.date), ...parts.sort((a, b) => rank(a) - rank(b)), column(L.columns.category)];
   return [L.columns.month, L.columns.week, L.columns.date, L.columns.category, L.columns.pillar, L.columns.format, L.columns.idea].map(column).concat(parts);
 }

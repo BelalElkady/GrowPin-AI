@@ -48,6 +48,12 @@ describe("the blog document", () => {
     expect(doc).toContain("guide-2");
   });
 
+  it("gives each article the featured-image prompt that was asked for", async () => {
+    const doc = await xml("en", [{ ...article("2027-01-05", 1), image_prompt: "PROMPT-TEXT" }] as never);
+    expect(count(doc, /PROMPT-TEXT/g)).toBe(2);
+    expect(doc).toContain("Featured-image prompt");
+  });
+
   it("groups both languages and lays Arabic out right to left", async () => {
     const doc = await xml("ar");
     expect(count(doc, /w:pageBreakBefore/g)).toBe(4);
