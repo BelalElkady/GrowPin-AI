@@ -23,7 +23,9 @@ vi.mock("@/lib/supabase/server", () => ({
             return {
               data: filters.key === "strategy"
                 ? { key: "strategy", kind: "specialist", model: "a/b", max_tokens: 1000, temperature: "0.5" }
-                : null,
+                : filters.key === "article_writer"
+                  ? { key: "article_writer", kind: "calendar", model: "a/b", max_tokens: 8000, temperature: "0.6" }
+                  : null,
             };
           const body = versionBodies[filters.version as number];
           return { data: body ? { body } : null };
@@ -112,6 +114,16 @@ describe("testAgentAction", () => {
     expect(bodies[0]).not.toContain("ACTIVE BODY");
     expect(bodies[0]).toContain("Output contract");
     expect(bodies[0]).toContain("Modern Standard Arabic");
+  });
+
+  it("tests the article writer with an article's contract and a blog to write", async () => {
+    const written = { ref: 1, idea: "i", category: "engagement", pillar: "p", format: "guide", cta: "c", title_en: "t", meta_description_en: "m", slug_en: "s", focus_keyword_en: "k", body_en: "b" };
+    setTransportForTests(transport(200, JSON.stringify({ posts: [written] })));
+    const r = await testAgentAction("en", "article_writer", 1, "en");
+    expect(r).toMatchObject({ ok: true, data: { outcome: "ok", parsed: { posts: [{ body_en: "b" }] } } });
+    expect(bodies[0]).toContain("CHANNEL GUIDE");
+    expect(bodies[0]).toContain("body_en");
+    expect(bodies[0]).not.toContain("caption_linkedin_en");
   });
 
   it("rejects an unknown version or agent", async () => {

@@ -2,7 +2,6 @@
 // the app's language, and in the browser inside ArabicReport when the report's language differs.
 // Everything it is given is therefore plain data.
 import { useTranslations } from "next-intl";
-import type { Locale } from "@/i18n/routing";
 import { parseReportData, splitMetrics, type ReportData } from "@/lib/reports/model";
 import { CalendarPosts } from "./calendar-posts";
 import { ChartGrid } from "./chart-card";
@@ -18,10 +17,8 @@ export type ReportSectionsProps = {
   narrative: string;
   specialists: { id: string; agent: string; narrative: string; data: unknown }[];
   qaIssues: { severity: string; location: string; problem: string }[];
-  // Where the calendar spreadsheet is downloaded, for someone who may do that.
-  downloadHref?: string;
-  // The app's own language, which links keep.
-  appLocale: Locale;
+  // The calendar's downloads, for someone who may take them.
+  calendarActions?: React.ReactNode;
 };
 
 // The figures and charts a specialist produced, shown inside its own section.
@@ -38,7 +35,7 @@ function SpecialistVisuals({ data }: { data: unknown }) {
 
 // Headline figures, charts and the roadmap first, then the narrative, the specialists' sections and
 // the QA findings (spec 7.6).
-export function ReportSections({ data, unreadable, narrative, specialists, qaIssues, downloadHref, appLocale }: ReportSectionsProps) {
+export function ReportSections({ data, unreadable, narrative, specialists, qaIssues, calendarActions }: ReportSectionsProps) {
   const t = useTranslations("reports");
   const ta = useTranslations("runs.agents");
   const { tiles, rest } = splitMetrics(data?.metrics ?? []);
@@ -48,7 +45,7 @@ export function ReportSections({ data, unreadable, narrative, specialists, qaIss
       {data && <ChartGrid charts={data.charts} testId="report-charts" />}
       {data && <Roadmap items={data.roadmap} />}
       {data && <CalendarView items={data.calendar} />}
-      {data && <CalendarPosts items={data.calendar} downloadHref={downloadHref} appLocale={appLocale} />}
+      {data && <CalendarPosts items={data.calendar} actions={calendarActions} />}
       {data && <MetricList metrics={rest} />}
       {data && <EvidencePanel data={data} />}
       {unreadable && (

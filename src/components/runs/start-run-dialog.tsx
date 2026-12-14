@@ -12,7 +12,8 @@ import {
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
-import { CalendarQuestions, completeCalendar, EMPTY_CALENDAR } from "@/components/runs/calendar-questions";
+import { CalendarQuestions } from "@/components/runs/calendar-questions";
+import { completeCalendar, EMPTY_CALENDAR } from "@/lib/reports/calendar-draft";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {

@@ -1,3 +1,5 @@
+import { ARTICLE_WORDS, type CalendarOptions } from "@/lib/reports/calendar-options";
+import { guideText } from "@/lib/reports/channels";
 import type { OutputLanguage } from "./contract";
 import type { AgentKind } from "./schemas";
 
@@ -41,10 +43,18 @@ Columns: Month, Spend (EGP), Leads, Bookings. Months: 2026-06 to 2026-08. Spend 
   },
 } as const;
 
+// The blog calendar the article writer is tried on: short articles in the test's language.
+export const sampleArticleOptions = (language: OutputLanguage): CalendarOptions => ({
+  channel: "blog", audience: "", length: "2w", per_week: 1, article_length: "short", language,
+  designer_notes: false, image_prompts: false, summary: false, review: true,
+});
+
 // A fixed fictional client for admin test runs. Contains no real customer data.
-export function sampleInput(kind: AgentKind, language: OutputLanguage): string {
+export function sampleInput(kind: AgentKind, language: OutputLanguage, agent?: string): string {
   const t = T[language];
   const base = [t.profile, t.doc, t.data, t.brief].join("\n\n");
+  if (agent === "article_writer")
+    return `${base}\n\nTODAY: 2026-12-01\n\nCHANNEL GUIDE\n${guideText("blog")}\n\nARTICLE\nAbout ${ARTICLE_WORDS.short} words, in ${language === "ar" ? "Arabic" : "English"}.\n\nPOSTS TO WRITE (JSON):\n[{"ref":1,"date":"2027-01-05","category":"lead_generation","format":"guide","topic":"Is teeth whitening worth it"}]`;
   switch (kind) {
     case "planner":
       return `${base}\n\nAVAILABLE AGENTS: ${AGENT_KEYS}\nDELIVERABLE TYPE: lead_generation_90_day (core agents: strategy, paid_media, crm_automation, commercial)`;

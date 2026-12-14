@@ -34,7 +34,7 @@ insert into brand_kits(agency_id, display_name, primary_color, accent_color) sel
 
 select tests.authenticate_as(owner_a) from fx;
 select lives_ok($$ select authorize_report_download((select run_pass from fx), 1, 'pptx', true, false) $$, 'a passed report downloads');
-select throws_ok($$ select authorize_report_download((select run_pass from fx), 1, 'docx', false, false) $$, 'P0001', 'GP:invalid_input', 'only known formats');
+select throws_ok($$ select authorize_report_download((select run_pass from fx), 1, 'zip', false, false) $$, 'P0001', 'GP:invalid_input', 'only known formats');
 select throws_ok($$ select authorize_report_download((select run_pass from fx), 2, 'pptx', false, false) $$, 'P0001', 'GP:invalid_input', 'a version that does not exist');
 select throws_ok($$ select authorize_report_download((select run_revise from fx), 1, 'pptx', false, false) $$, 'P0001', 'GP:share_needs_override', 'needs the override when QA did not pass');
 select lives_ok($$ select authorize_report_download((select run_revise from fx), 1, 'xlsx', false, true) $$, 'the override is accepted');

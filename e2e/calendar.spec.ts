@@ -16,8 +16,8 @@ async function workbook(path: string) {
   };
 }
 
-async function answerCalendar(page: Page, a: { platforms: string[]; length: string; perWeek: number; language: string }) {
-  for (const p of a.platforms) await page.getByTestId(`cal-platform-${p}`).click();
+async function answerCalendar(page: Page, a: { channel: string; length: string; perWeek: number; language: string }) {
+  await page.getByTestId(`cal-channel-${a.channel}`).click();
   await page.getByTestId(`cal-length-${a.length}`).click();
   await page.getByTestId(`cal-perweek-${a.perWeek}`).click();
   await page.getByTestId(`cal-language-${a.language}`).click();
@@ -36,7 +36,8 @@ for (const language of ["en", "ar"] as const) {
     await page.getByTestId("run-type-option-content_calendar").click();
     // A calendar cannot start until its questions are answered.
     await expect(page.getByTestId("run-start-submit")).toBeDisabled();
-    await answerCalendar(page, { platforms: ["instagram_facebook", "linkedin"], length: "2w", perWeek: 2, language: "both" });
+    await answerCalendar(page, { channel: "instagram", length: "2w", perWeek: 2, language: "both" });
+    await page.getByTestId("cal-audience").fill("Young families in Cairo.");
     await page.getByTestId("cal-designer_notes").click();
     await page.getByTestId("cal-image_prompts").click();
     await expect(page.getByTestId("cal-count")).toHaveText("4 posts will be written.");
@@ -70,20 +71,25 @@ for (const language of ["en", "ar"] as const) {
     await expect(post.locator('[dir="ltr"][lang="en"]').first()).toContainText("Does your website sell");
     await expect(page.getByTestId("report-posts-mix")).toBeVisible();
 
-    // The spreadsheet needs no brand kit.
-    await page.getByTestId("report-posts-download").click();
-    // The app around the report stays in the reader's language.
-    await expect(page).toHaveURL(/\/en\/app\/.*\/report\/share/);
+    // The posts download from the report itself, and the spreadsheet needs no brand kit.
+    const downloads = page.getByTestId("report-download");
+    const [fromReport] = await Promise.all([page.waitForEvent("download"), downloads.getByTestId("download-xlsx").click()]);
+    expect(fromReport.suggestedFilename()).toBe("Nile Dental-content_calendar-v1.xlsx");
+    await expect(downloads.getByTestId("download-docx")).toHaveCount(0);
+
+    await page.goto(`${runUrl}/report/share`);
     await expect(page.getByTestId("share-needs-brand")).toBeVisible();
     await expect(page.getByTestId("download-pptx")).toHaveCount(0);
     const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("download-xlsx").click()]);
     expect(download.suggestedFilename()).toBe("Nile Dental-content_calendar-v1.xlsx");
     const book = await workbook(await download.path());
     expect(book.sheets).toBe(3);
-    // The posts tab: twenty headed columns, the post's copy, and a right-to-left view for Arabic.
+    // The posts tab: the planning columns and Instagram's parts, the post's copy, and a
+    // right-to-left view for Arabic.
     const header = /<row r="1"[\s\S]*?<\/row>/.exec(book.posts)![0];
-    expect(header.match(/<c r="[A-Z]+1"/g)).toHaveLength(20);
-    expect(book.strings).toContain("A site that looks nice is not a site that sells.");
+    expect(header.match(/<c r="[A-Z]+1"/g)).toHaveLength(18);
+    expect(book.strings).toContain("FAKE-MODEL-OUTPUT caption for the channel.");
+    expect(book.strings).not.toContain("Caption – LinkedIn");
     expect(/<sheetView[^>]*rightToLeft="1"/.test(book.posts)).toBe(language === "ar");
     expect(fs.statSync(await download.path()).size).toBeGreaterThan(5_000);
 
@@ -98,8 +104,8 @@ for (const language of ["en", "ar"] as const) {
     const url = await page.getByTestId("share-new-url").inputValue();
     const visitor = await (await browser.newContext()).newPage();
     await visitor.goto(url);
-    await expect(visitor.getByTestId("report-post").first()).toContainText("Your website is often the first touchpoint");
-    await expect(visitor.getByTestId("report-posts-download")).toHaveCount(0);
+    await expect(visitor.getByTestId("report-post").first()).toContainText("FAKE-MODEL-OUTPUT caption for the channel.");
+    await expect(visitor.getByTestId("report-download")).toHaveCount(0);
   });
 }
 
@@ -113,7 +119,7 @@ test("a small calendar writes only what was chosen, and without the quality chec
   await page.goto(clientUrl);
   await page.getByTestId("run-open").click();
   await page.getByTestId("run-type-option-content_calendar").click();
-  await answerCalendar(page, { platforms: ["linkedin"], length: "2w", perWeek: 2, language: "en" });
+  await answerCalendar(page, { channel: "linkedin", length: "2w", perWeek: 2, language: "en" });
   await page.getByTestId("cal-review").click();
   await expect(page.getByTestId("cal-no-review")).toBeVisible();
   await page.getByTestId("run-start-submit").click();
@@ -133,8 +139,8 @@ test("a small calendar writes only what was chosen, and without the quality chec
   await expect(page.getByTestId("report-post")).toHaveCount(4);
   const post = page.getByTestId("report-post").first();
   await post.locator("summary").click();
-  await expect(post).toContainText("Your website is often the first touchpoint");
-  // Nothing that was not chosen: no Instagram caption, no Arabic, no image prompt.
+  await expect(post).toContainText("FAKE-MODEL-OUTPUT caption for the channel.");
+  // Nothing that was not chosen: no other channel's caption, no Arabic, no image prompt.
   await expect(post).not.toContainText("A site that looks nice");
   await expect(post.locator('[lang="ar"]')).toHaveCount(0);
   await expect(post).not.toContainText("AI image prompt");
@@ -148,3 +154,45 @@ test("a small calendar writes only what was chosen, and without the quality chec
   expect(/<row r="1"[\s\S]*?<\/row>/.exec(book.posts)![0].match(/<c r="[A-Z]+1"/g)).toHaveLength(12);
 });
 
+
+test("a blog calendar writes articles and downloads them as a Word document", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const page = await (await browser.newContext({ acceptDownloads: true })).newPage();
+  await signUp(page, { name: "Blog Calendar", email: uniqueEmail("blogcal"), password });
+  await page.waitForURL(/\/en\/app\/new-agency$/);
+  const agencyId = await createAgency(page, { name: "Blog Agency" });
+  const clientUrl = await createClient(page, agencyId, "Delta Clinic");
+  await page.goto(clientUrl);
+  await page.getByTestId("run-open").click();
+  await page.getByTestId("run-type-option-content_calendar").click();
+  await page.getByTestId("cal-channel-blog").click();
+  // A blog counts articles and has no designer notes.
+  await expect(page.getByTestId("cal-designer_notes")).toHaveCount(0);
+  await expect(page.getByTestId("cal-perweek-3")).toHaveCount(0);
+  await page.getByTestId("cal-length-2w").click();
+  await page.getByTestId("cal-perweek-1").click();
+  await page.getByTestId("cal-articlelength-short").click();
+  await page.getByTestId("cal-language-both").click();
+  await expect(page.getByTestId("cal-both-cost")).toBeVisible();
+  await expect(page.getByTestId("cal-count")).toHaveText("4 articles will be written.");
+  await page.getByTestId("cal-language-en").click();
+  await expect(page.getByTestId("cal-count")).toHaveText("2 articles will be written.");
+  await page.getByTestId("run-start-submit").click();
+  await page.waitForURL(/\/runs\/[0-9a-f-]{36}$/);
+  const runUrl = page.url();
+  expect(runLocalJob("run", runUrl.split("/").pop()!)).toBe("done");
+
+  await page.goto(`${runUrl}/report`);
+  const articles = page.getByTestId("report-article");
+  await expect(articles).toHaveCount(2);
+  await expect(articles.first()).toContainText("A marketing audit guide");
+  await articles.first().locator("summary").click();
+  await expect(articles.first().getByTestId("article-body")).toContainText("marketing audit 1");
+
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("report-download").getByTestId("download-docx").click()]);
+  expect(download.suggestedFilename()).toBe("Delta Clinic-content_calendar-v1.docx");
+  const zip = await JSZip.loadAsync(fs.readFileSync(await download.path()));
+  const doc = await zip.file("word/document.xml")!.async("string");
+  expect(doc).toContain('w:val="Heading2"');
+  expect(doc).toContain("A marketing audit guide");
+});

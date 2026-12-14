@@ -2,21 +2,22 @@
 // post in full, a few at a time. Which posts exist, their dates, their numbering and the mix of
 // engagement and lead generation are settled here, not left to the model.
 import type { z } from "zod";
-import { type calendarOutput, type POST_CATEGORIES, reportData } from "@/lib/ai/schemas";
+import { type fullPost, type POST_CATEGORIES, reportData } from "@/lib/ai/schemas";
 import { textDirection } from "@/lib/i18n/direction";
-import { ALL_FIELDS, channelName, scheduleDates, type CalendarOptions, type PostField } from "./calendar-options";
+import { CALENDAR_BATCH, LEGACY_FIELDS, type CalendarSpec, type PostField } from "./calendar-options";
+import { articleIssues, channelGuide, entryParts, limitIssues, type Channel } from "./channels";
 import type { ReportData } from "./model";
 
 export type CalendarEntry = ReportData["calendar"][number];
-type FullPost = z.infer<typeof calendarOutput>["posts"][number];
-type Required = "ref" | "idea" | "category" | "pillar" | "format";
+type FullPost = z.infer<typeof fullPost>;
+type Required = "ref" | "idea";
 // A written post. Which parts it carries depends on what the calendar asked for.
-export type CalendarPost = Pick<FullPost, Required> & Partial<Omit<FullPost, Required>> & { pinned_comment_en?: string };
+export type CalendarPost = Pick<FullPost, Required> & Partial<Omit<FullPost, Required>>;
 export type PostCategory = (typeof POST_CATEGORIES)[number];
 export type CalendarSlot = { ref: number; date: string; channel: string; format: string; topic: string; category: PostCategory };
 
 export const CALENDAR_MAX = 60;
-export const CALENDAR_BATCH = 4;
+export { CALENDAR_BATCH };
 const ON_SCREEN_WORDS = 12;
 // Of every five posts, three engage and two ask for the lead: about 60/40.
 const MIX: PostCategory[] = ["engagement", "lead_generation", "engagement", "lead_generation", "engagement"];
@@ -45,12 +46,12 @@ export function calendarSkeleton(outputs: { agent: string; data: unknown }[]): C
 // The posts of a calendar whose questions were answered: their number, dates and channels come
 // from the answers. The specialist's entries give each its topic and format, in order; a date it
 // listed nothing for is left to the writer.
-export function plannedSlots(o: CalendarOptions, today: string, outputs: { agent: string; data: unknown }[]): CalendarSlot[] {
+export function plannedSlots(spec: Pick<CalendarSpec, "dates" | "channelName">, outputs: { agent: string; data: unknown }[]): CalendarSlot[] {
   const listed = calendarSkeleton(outputs);
-  return scheduleDates(o, today).map((date, i) => ({
+  return spec.dates.map((date, i) => ({
     ref: i + 1,
     date,
-    channel: channelName(o),
+    channel: spec.channelName,
     format: listed[i]?.format ?? "",
     topic: listed[i]?.topic ?? "",
     category: MIX[i % MIX.length],
@@ -60,39 +61,65 @@ export function plannedSlots(o: CalendarOptions, today: string, outputs: { agent
 export const batches = <T>(items: T[], size = CALENDAR_BATCH): T[][] =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
 
-const ARABIC: PostField[] = ["on_screen_ar", "caption_social_ar", "caption_linkedin_ar"];
-const ENGLISH: PostField[] = ["on_screen_en", "caption_social_en", "caption_linkedin_en", "pinned_comment_en"];
+// Parts whose language is in their name, but which may rightly be Latin in an Arabic calendar.
+const ANY_SCRIPT = /^(slug|hashtags|focus_keyword)_/;
+const UNITS = { chars: "chars", words: "words", tags: "tags" } as const;
+
+// How a batch is checked beyond being there: the channel's limits, and for an article its length.
+export type GapRules = { channel: Channel; words: number | null; language: "ar" | "en" | null };
+
+function channelGaps(post: CalendarPost, fields: readonly PostField[], rules: GapRules): string[] {
+  const out = limitIssues(rules.channel, post)
+    .filter((i) => fields.includes(i.field as PostField))
+    .map((i) => {
+      if (i.min !== undefined && i.got < i.min) return `${i.field} has ${i.got} ${UNITS[i.unit]}, use ${i.min} to ${i.max}`;
+      const each = rules.channel === "x" && i.field.startsWith("caption") ? " (each post of the thread); separate posts with a blank line, and the hashtags count in the last one" : rules.channel === "snapchat" && i.field.startsWith("on_screen") ? " (each snap)" : "";
+      return `${i.field} is ${i.got} ${UNITS[i.unit]}, keep it to ${i.max}${each}`;
+    });
+  if (channelGuide(rules.channel).kind === "blog" && rules.words)
+    for (const l of rules.language ? [rules.language] : (["ar", "en"] as const))
+      if (fields.includes(`body_${l}`)) out.push(...articleIssues(post, l, rules.words));
+  return out;
+}
 
 // What is wrong with a batch of written posts, in words the writer can act on (empty: fine).
-// `fields` are the parts this calendar asked for.
-export function calendarGaps(slots: CalendarSlot[], posts: CalendarPost[], fields: readonly PostField[] = ALL_FIELDS): string[] {
+// `fields` are the parts this calendar asked for; `rules` is there when it was made for a channel.
+export function calendarGaps(slots: CalendarSlot[], posts: CalendarPost[], fields: readonly PostField[] = LEGACY_FIELDS, rules?: GapRules): string[] {
   const out: string[] = [];
-  const pinned = fields.includes("pinned_comment_en") ? "pinned_comment_en" : "pinned_comment_ar";
+  const pinned = fields.find((f) => f.startsWith("pinned_comment_"));
   for (const slot of slots) {
     const p = posts.find((x) => x.ref === slot.ref);
     if (!p) {
       out.push(`post ${slot.ref} is missing: write every post listed, with its number in "ref"`);
       continue;
     }
-    const text = (f: PostField) => (p[f] ?? "").trim();
+    const text = (f: PostField) => String((p as Partial<Record<PostField, string>>)[f] ?? "").trim();
     for (const f of fields) if (f !== pinned && !text(f)) out.push(`post ${p.ref}: ${f} is empty`);
-    for (const f of ARABIC) if (fields.includes(f) && text(f) && textDirection(text(f)) !== "rtl") out.push(`post ${p.ref}: ${f} must be in Arabic`);
-    for (const f of ENGLISH) if (fields.includes(f) && textDirection(text(f)) === "rtl") out.push(`post ${p.ref}: ${f} must be in English`);
-    for (const f of ["on_screen_ar", "on_screen_en"] as const)
-      if (fields.includes(f) && text(f).split(/\s+/).length > ON_SCREEN_WORDS) out.push(`post ${p.ref}: ${f} is too long, keep it to 5 to 10 words`);
-    if (p.category === "lead_generation" && !text(pinned)) out.push(`post ${p.ref}: a lead generation post needs ${pinned}`);
+    for (const f of fields) {
+      if (ANY_SCRIPT.test(f) || !text(f)) continue;
+      if (f.endsWith("_ar") && textDirection(text(f)) !== "rtl") out.push(`post ${p.ref}: ${f} must be in Arabic`);
+      if (f.endsWith("_en") && textDirection(text(f)) === "rtl") out.push(`post ${p.ref}: ${f} must be in English`);
+    }
+    if (rules) out.push(...channelGaps(p, fields, rules).map((g) => `post ${p.ref}: ${g}`));
+    else
+      for (const f of ["on_screen_ar", "on_screen_en"] as const)
+        if (fields.includes(f) && text(f).split(/\s+/).length > ON_SCREEN_WORDS) out.push(`post ${p.ref}: ${f} is too long, keep it to 5 to 10 words`);
+    // A batch that was not asked for the category (an article's second language) takes the plan's.
+    if (pinned && (p.category ?? slot.category) === "lead_generation" && !text(pinned))
+      out.push(`post ${p.ref}: a lead generation post needs ${pinned}`);
   }
   return out;
 }
 
 // The finished calendar: each written post on its planned date and channel. A date whose post was
 // never written keeps what the plan said about it.
-export function mergePosts(slots: CalendarSlot[], posts: CalendarPost[]): CalendarEntry[] {
+export function mergePosts(slots: CalendarSlot[], posts: CalendarPost[], channel: Channel | null = null): CalendarEntry[] {
   return slots.map((slot) => {
-    const found = posts.find((p) => p.ref === slot.ref);
-    const plan = { date: slot.date, channel: slot.channel, format: slot.format, topic: slot.topic };
-    if (!found) return { ...plan, category: slot.category };
-    const { ref, idea, ...post } = found;
+    // An article in two languages is answered twice; the first answer wins where both say something.
+    const found = posts.filter((p) => p.ref === slot.ref);
+    const plan = { date: slot.date, channel: slot.channel, format: slot.format, topic: slot.topic, ...(channel ? { channel_key: channel } : {}) };
+    if (!found.length) return { ...plan, category: slot.category };
+    const { ref, idea, ...post } = Object.assign({}, ...[...found].reverse()) as CalendarPost;
     void ref; // The number only ties an answer to its date; the report has no use for it.
     const merged: CalendarEntry = { ...plan, ...post, topic: idea };
     // Only a lead generation post asks for a comment.
@@ -106,7 +133,14 @@ export function mergePosts(slots: CalendarSlot[], posts: CalendarPost[]): Calend
 
 // Whether the calendar holds written posts, not only a plan of dates (older reports).
 export const hasPosts = (items: CalendarEntry[]) =>
-  items.some((i) => !!(i.caption_social_en || i.caption_social_ar || i.caption_linkedin_en || i.caption_linkedin_ar));
+  items.some(
+    (i) =>
+      !!(i.caption_social_en || i.caption_social_ar || i.caption_linkedin_en || i.caption_linkedin_ar || i.caption_en || i.caption_ar || i.body_en || i.body_ar) ||
+      (!!i.channel_key && entryParts(i).length > 0),
+  );
+
+// Whether the calendar holds blog articles, which can be had as a document.
+export const hasArticles = (items: CalendarEntry[]) => items.some((i) => i.channel_key === "blog" && hasPosts([i]));
 
 export type MonthMix = { month: string; engagement: number; leadGeneration: number; total: number };
 

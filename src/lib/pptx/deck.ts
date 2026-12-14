@@ -5,8 +5,10 @@ import PptxGenJS from "pptxgenjs";
 import { markNumbers } from "@/lib/i18n/numbers";
 import { dedupeCharts, normalizeChart, sortRoadmap } from "@/lib/reports/chart-shape";
 import { hasPosts, type CalendarEntry } from "@/lib/reports/calendar";
+import { entryParts } from "@/lib/reports/channels";
 import { parseInline, parseMarkdown, type MdBlock } from "@/lib/reports/markdown";
 import { clientOrigin, splitMetrics, type ReportChart, type ReportData, type ReportMetric } from "@/lib/reports/model";
+import { partLabel } from "@/lib/reports/part-labels";
 import type { DeckLabels } from "./labels";
 
 export type DeckLogo = { data: string; width: number; height: number };
@@ -304,27 +306,26 @@ function writer(input: DeckInput) {
       ...base, x: MARGIN, y: 1.2, w: BODY_W, h: 0.55, fontSize: 13, color: MUTED, fit: "shrink",
     });
     const p = L.posts;
-    const arabic: [string, string | undefined][] = [
-      [`${p.onScreen} · ${p.arabic}`, i.on_screen_ar],
-      [p.social, i.caption_social_ar],
-      [p.linkedin, i.caption_linkedin_ar],
-      [p.hashtags, i.hashtags_ar],
-      [p.pinned, i.pinned_comment_ar],
-    ];
-    const english: [string, string | undefined][] = [
-      [`${p.onScreen} · ${p.english}`, i.on_screen_en],
-      [p.social, i.caption_social_en],
-      [p.linkedin, i.caption_linkedin_en],
-      [p.hashtags, i.hashtags_en],
-      [p.pinned, i.pinned_comment_en],
-    ];
-    const written = (parts: [string, string | undefined][]) => parts.some(([, text]) => text);
-    const both = written(arabic) && written(english);
-    // The call to action goes with the English copy, or with the Arabic when that is all there is.
-    (written(english) ? english : arabic).push([p.cta, i.cta]);
+    const value = (field: string) => (i as Record<string, unknown>)[field] as string;
+    // An article's body is far longer than a slide: the deck carries what describes it.
+    const parts = entryParts(i).filter((x) => x.part !== "body");
+    const column_ = (language: "ar" | "en"): [string, string][] =>
+      parts
+        .filter((x) => x.language === language)
+        .map((x) => {
+          const label = partLabel(p, i.channel_key, x.part);
+          return [x.part === "on_screen" ? `${label} · ${language === "ar" ? p.arabic : p.english}` : label, value(x.field)];
+        });
+    const arabic = column_("ar");
+    const english = column_("en");
+    const both = arabic.length > 0 && english.length > 0;
+    // What has no language (the call to action, the sound) goes with the English copy, or with the
+    // Arabic when that is all there is. Notes for the designer stay out of the deck.
+    for (const x of parts)
+      if (x.part === "cta" || x.part === "sound") (english.length ? english : arabic).push([partLabel(p, i.channel_key, x.part), value(x.field)]);
     const gap = 0.35;
     const w = both ? (BODY_W - gap) / 2 : BODY_W;
-    const column = (language: "ar" | "en", parts: [string, string | undefined][], x: number) => {
+    const column = (language: "ar" | "en", parts: [string, string][], x: number) => {
       const right = language === "ar";
       const own = { fontFace: right ? "Arial" : "Calibri", color: INK, rtlMode: right, align: (right ? "right" : "left") as "right" | "left", lang: right ? "ar-EG" : "en-US" };
       const runs = parts.flatMap(([label, text]) =>

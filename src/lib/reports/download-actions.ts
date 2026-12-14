@@ -6,10 +6,12 @@ import { isUuid } from "@/lib/agency/queries";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
 import { getBrandKit } from "@/lib/brand/queries";
 import { type ActionResult, toErrorCode } from "@/lib/errors";
+import { buildBlogDocument } from "@/lib/docx/blog-document";
+import { blogDocumentLabels } from "@/lib/docx/labels";
 import { buildDeck } from "@/lib/pptx/deck";
 import { deckLabels } from "@/lib/pptx/labels";
 import { deckLogo } from "@/lib/pptx/logo";
-import { hasPosts } from "@/lib/reports/calendar";
+import { hasArticles, hasPosts } from "@/lib/reports/calendar";
 import { parseReportData } from "@/lib/reports/model";
 import { listReportVersions } from "@/lib/reports/queries";
 import { getRunDetail } from "@/lib/runs/queries";
@@ -25,7 +27,7 @@ const requestSchema = z.object({
   version: z.number().int().min(1).max(10_000),
   appendices: z.boolean(),
   override: z.boolean(),
-  format: z.enum(["pptx", "xlsx"]),
+  format: z.enum(["pptx", "xlsx", "docx"]),
 });
 
 // Keeps a client's name usable as part of a file name on any system.
@@ -57,6 +59,8 @@ export async function downloadReportAction(
   const data = parseReportData({ data: picked.data });
   // The spreadsheet is the calendar's posts; a report without them has none to offer.
   if (format === "xlsx" && !hasPosts(data?.calendar ?? [])) return { ok: false, error: "invalid_input" };
+  // The Word document is a blog calendar's articles.
+  if (format === "docx" && !hasArticles(data?.calendar ?? [])) return { ok: false, error: "invalid_input" };
 
   const { error } = await supabase.rpc("authorize_report_download", {
     _run: runId,
@@ -73,6 +77,16 @@ export async function downloadReportAction(
     ok: true as const,
     data: { fileName: `${safeName(run.clientName)}-${run.typeKey}-v${version}.${format}`, base64: Buffer.from(bytes).toString("base64") },
   });
+  if (format === "docx")
+    return file(
+      await buildBlogDocument({
+        language,
+        title: `${run.clientName} · ${run.typeName[language]}`,
+        narrative: picked.narrative,
+        items: data!.calendar,
+        labels: blogDocumentLabels(m),
+      }),
+    );
   if (format === "xlsx")
     return file(
       await buildCalendarWorkbook({

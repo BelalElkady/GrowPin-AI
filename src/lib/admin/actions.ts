@@ -6,8 +6,9 @@ import { resolveLocale } from "@/lib/auth/resolve-locale";
 import { buildSystemPrompt, type OutputLanguage } from "@/lib/ai/contract";
 import type { AiErrorCode } from "@/lib/ai/errors";
 import { callModel, type ModelUsage } from "@/lib/ai/openrouter";
-import { sampleInput } from "@/lib/ai/sample-input";
-import { jsonSchemaFor } from "@/lib/ai/schemas";
+import { sampleArticleOptions, sampleInput } from "@/lib/ai/sample-input";
+import { postFields } from "@/lib/reports/calendar-options";
+import { calendarOutputFor, jsonSchemaFor } from "@/lib/ai/schemas";
 import { parseStructured } from "@/lib/ai/structured";
 import { type ActionResult, toErrorCode } from "@/lib/errors";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -130,13 +131,15 @@ export async function testAgentAction(
   if (!pv.data) return { ok: false, error: "not_found" };
 
   const kind = agent.data.kind;
+  // The article writer answers with an article's parts, not a post's.
+  const fields = key === "article_writer" ? postFields(sampleArticleOptions(language)) : undefined;
   const result = await callModel({
     model: agent.data.model,
-    system: buildSystemPrompt({ body: pv.data.body, kind, language }),
-    user: sampleInput(kind, language),
+    system: buildSystemPrompt({ body: pv.data.body, kind, language, calendarFields: fields, channel: fields ? "blog" : null }),
+    user: sampleInput(kind, language, key),
     maxTokens: agent.data.max_tokens,
     temperature: Number(agent.data.temperature),
-    jsonSchema: jsonSchemaFor(kind),
+    jsonSchema: jsonSchemaFor(kind, fields),
   });
 
   let outcome: TestOutcome["outcome"];
@@ -145,7 +148,7 @@ export async function testAgentAction(
   let issues: string[] = [];
   if (result.ok) {
     text = result.text;
-    const p = parseStructured(kind, result.text);
+    const p = parseStructured(kind, result.text, fields && calendarOutputFor(fields));
     if (p.ok) {
       outcome = "ok";
       parsed = p.data;

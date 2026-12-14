@@ -141,3 +141,21 @@ describe("PowerPoint report", () => {
     expect(body).toContain(`cx="${Math.round((13.333 - 1.2) * 914400)}"`);
   });
 });
+
+describe("a calendar made for one channel", () => {
+  const entry = (patch: Record<string, unknown>) => ({ date: "2027-01-05", channel: "Blog", format: "Guide", topic: "Idea", ...patch });
+  const deckOf = async (calendar: Record<string, unknown>[]) => open(await buildDeck(input({ data: parseReportData({ data: { ...emptyReport(), calendar } })! })));
+
+  it("shows a blog article's title and description, not its body", async () => {
+    const deck = await deckOf([
+      entry({ channel_key: "blog", title_en: "A marketing audit guide", meta_description_en: "Simple steps.", focus_keyword_en: "marketing audit", body_en: "THE-WHOLE-BODY" }),
+    ]);
+    for (const s of ["A marketing audit guide", "Simple steps.", "marketing audit", "Meta description"]) expect(deck.text, s).toContain(s);
+    expect(deck.text).not.toContain("THE-WHOLE-BODY");
+  });
+
+  it("labels the parts as the channel names them", async () => {
+    const deck = await deckOf([entry({ channel: "TikTok", channel_key: "tiktok", on_screen_en: "Stop scrolling", script_en: "Scene 1" })]);
+    for (const s of ["Hook", "Stop scrolling", "Script", "Scene 1"]) expect(deck.text, s).toContain(s);
+  });
+});

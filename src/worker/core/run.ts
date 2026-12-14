@@ -1,7 +1,8 @@
-import { calendarPlan } from "./calendar-plan";
+import { calendarPlan, languageName } from "./calendar-plan";
 import { buildSnapshot, renderContext, type Snapshot } from "./context";
 import { batches, calendarSkeleton, mergePosts, plannedSlots, type CalendarPost, type CalendarSlot } from "@/lib/reports/calendar";
-import { parseCalendarOptions, postFields } from "@/lib/reports/calendar-options";
+import { calendarSpec, type CalendarSpec, type PostField } from "@/lib/reports/calendar-options";
+import { guideText } from "@/lib/reports/channels";
 import { fillFromSpecialists } from "@/lib/reports/completeness";
 import { CALENDAR_CONTEXT_CHARS, CALENDAR_PARALLEL } from "./limits";
 import { allowedAgents, layers, type PlanInput } from "./plan";
@@ -55,9 +56,20 @@ function outputBlock(label: string, o: Output): string {
   return `### ${label}\nNarrative:\n${o.narrative ?? ""}\nData:\n${json(o.data)}`;
 }
 
+// What the planner, the writer and the check are told about the chosen channel. Nothing for a
+// calendar answered before channels were chosen.
+function channelBlock(spec: CalendarSpec | null, language: "ar" | "en" | null = null): string {
+  if (!spec?.channel) return "";
+  return (
+    section("CHANNEL GUIDE", guideText(spec.channel)) +
+    (spec.audience ? section("AUDIENCE NOTE FROM THE AGENCY", spec.audience) : "") +
+    (spec.words ? section("ARTICLE", `About ${spec.words} words, in ${languageName(language ?? spec.language)}.`) : "")
+  );
+}
+
 // What the writer of one batch reads: the client, the strategy, every planned post (so ideas are
 // not repeated) and the posts to write now.
-function writerMessage(context: string, run: RunRow, plan: PlanInput, outputs: Map<string, Output>, slots: CalendarSlot[], batch: CalendarSlot[]): string {
+function writerMessage(context: string, run: RunRow, plan: PlanInput, outputs: Map<string, Output>, slots: CalendarSlot[], batch: CalendarSlot[], channel: string): string {
   const strategy = plan.steps
     .map((s) => `### ${s.agent}\n${(outputs.get(s.agent)?.narrative ?? "").slice(0, 4_000)}`)
     .join("\n\n");
@@ -65,6 +77,7 @@ function writerMessage(context: string, run: RunRow, plan: PlanInput, outputs: M
     context.slice(0, CALENDAR_CONTEXT_CHARS) +
     answersBlock(run) +
     section("TODAY", run.created_at.slice(0, 10)) +
+    channel +
     section("CONTENT STRATEGY", strategy) +
     section(
       "CALENDAR PLAN (every post, so that no idea repeats)",
@@ -136,7 +149,7 @@ export async function advanceRun(
   };
 
   // A content calendar started with answers: they say what to make.
-  const options = run!.type_key === "content_calendar" ? parseCalendarOptions(run!.options) : null;
+  const answered = run!.type_key === "content_calendar" ? calendarSpec(run!.options, run!.created_at.slice(0, 10)) : null;
   // A step the worker settles by itself: kept like any other, with no model call and no cost.
   const record = async (stepKey: string, agentKey: string, narrative: string | null, data: unknown) => {
     const claim = await store.claimStep(runId, stepKey, agentKey, [], null);
@@ -161,8 +174,8 @@ export async function advanceRun(
 
   // 2. Plan.
   let plan = run!.plan as PlanInput | null;
-  if (!plan && options) {
-    const fixed = calendarPlan(options, run!.requested_agents, await store.listSpecialists(), run!.created_at.slice(0, 10));
+  if (!plan && answered) {
+    const fixed = calendarPlan(answered, run!.requested_agents, await store.listSpecialists());
     if (!fixed) return end({ status: "failed", error_code: "not_configured" });
     if (!(await record("plan", "director_plan", fixed.objective, fixed))) return DONE;
     plan = fixed;
@@ -238,6 +251,7 @@ export async function advanceRun(
         ctx +
         // A calendar is dated from today; no model knows the date.
         (isCalendar ? section("TODAY", run!.created_at.slice(0, 10)) : "") +
+        (s.agent === "content_social" ? channelBlock(answered) : "") +
         section("YOUR TASK", s.task) +
         (s.depends_on.length
           ? section(
@@ -266,22 +280,32 @@ export async function advanceRun(
   // A content calendar's posts are written in full from the dates the specialists planned, a few
   // posts to a step, so each is billed once and a failed batch is retried alone.
   const listed = plan.steps.map((s) => ({ agent: s.agent, data: outputs.get(s.agent)?.data }));
-  const slots = !isCalendar ? [] : options ? plannedSlots(options, run!.created_at.slice(0, 10), listed) : calendarSkeleton(listed);
-  const fields = options ? postFields(options) : undefined;
+  const slots = !isCalendar ? [] : answered ? plannedSlots(answered, listed) : calendarSkeleton(listed);
   const posts: CalendarPost[] = [];
-  const written = batches(slots);
+  // Which posts each step writes: four at a time, or for a blog one article in one language.
+  const written: { refs: number[]; fields?: PostField[]; language: "ar" | "en" | null }[] = answered
+    ? answered.batches(slots.map((s) => s.ref))
+    : batches(slots).map((b) => ({ refs: b.map((s) => s.ref), language: null }));
   for (let from = 0; from < written.length; from += CALENDAR_PARALLEL) {
     if (halted()) return LATER;
-    const specs: StepSpec[] = written.slice(from, from + CALENDAR_PARALLEL).map((batch, i) => ({
-      ...base,
-      stepKey: `cal:${from + i + 1}`,
-      agentKey: "calendar_writer",
-      kind: "calendar",
-      task: `Write posts ${batch[0].ref} to ${batch[batch.length - 1].ref} of ${slots.length}.`,
-      calendarSlots: batch,
-      calendarFields: fields,
-      userMessage: writerMessage(context, run!, plan!, outputs, slots, batch),
-    }));
+    const specs: StepSpec[] = written.slice(from, from + CALENDAR_PARALLEL).map(({ refs, fields, language }, i) => {
+      const batch = slots.filter((s) => refs.includes(s.ref));
+      return {
+        ...base,
+        stepKey: `cal:${from + i + 1}`,
+        agentKey: answered?.writer ?? "calendar_writer",
+        kind: "calendar",
+        task: language
+          ? `Write the ${languageName(language)} article ${refs[0]} of ${slots.length}.`
+          : `Write posts ${refs[0]} to ${refs[refs.length - 1]} of ${slots.length}.`,
+        calendarSlots: batch,
+        calendarFields: fields,
+        channel: answered?.channel,
+        words: answered?.words,
+        postLanguage: language,
+        userMessage: writerMessage(context, run!, plan!, outputs, slots, batch, channelBlock(answered, language)),
+      };
+    });
     const results = await deps.runner.runSpecialists(specs);
     if (!(await reread())) return DONE;
     if (results.some((r) => r.status !== "completed")) return settle(results);
@@ -312,7 +336,7 @@ export async function advanceRun(
       plan!.steps.map((x) => outputs.get(x.agent)?.data),
     );
     // The written posts are the calendar; whatever the consolidation listed gives way to them.
-    const data = slots.length ? { ...merged.data, calendar: mergePosts(slots, posts) } : merged.data;
+    const data = slots.length ? { ...merged.data, calendar: mergePosts(slots, posts, answered?.channel ?? null) } : merged.data;
     return { ...r, data: { ...(r.data as object), data } };
   };
   // A draft sent back for revision leaves the posts out: they are not the consolidation's to rewrite.
@@ -328,6 +352,7 @@ export async function advanceRun(
       kind: "qa",
       userMessage:
         ctx +
+        channelBlock(answered) +
         section("CONSOLIDATED DELIVERABLE", outputBlock("deliverable", o)),
     });
 
@@ -342,7 +367,7 @@ export async function advanceRun(
         appendix: plan!.steps.map((s) => ({ agent: s.agent, step_key: `spec:${s.agent}` })),
       },
     });
-  const summarize = !options || options.summary;
+  const summarize = !answered || answered.summary;
 
   if (halted()) return LATER;
   let c: Extract<StepResult, { status: "completed" }>;
@@ -357,7 +382,7 @@ export async function advanceRun(
     if (!(await record("consolidate", "director_consolidate", c.narrative, withoutPosts(c).data))) return DONE;
     if (!(await reread())) return DONE;
   }
-  if (options && !options.review) return finishWith(c, "not_checked");
+  if (answered && !answered.review) return finishWith(c, "not_checked");
   if (halted()) return LATER;
   let q = await review("qa", c);
   if (q.status !== "completed") return settle([q]);

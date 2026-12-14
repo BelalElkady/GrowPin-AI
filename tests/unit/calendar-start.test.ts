@@ -9,7 +9,8 @@ vi.mock("@/lib/supabase/server", () => ({
 import { startRunAction } from "@/lib/runs/actions";
 
 const CLIENT = "11111111-1111-1111-1111-111111111111";
-const answers = { platforms: ["linkedin"], length: "2w", per_week: 2, language: "en", designer_notes: false, image_prompts: false, summary: false, review: true };
+const answers = { channel: "linkedin", audience: "", length: "2w", per_week: 2, article_length: null, language: "en", designer_notes: false, image_prompts: false, summary: false, review: true };
+const old = { platforms: ["linkedin"], length: "2w", per_week: 2, language: "en", designer_notes: false, image_prompts: false, summary: false, review: true };
 const calendar = { typeKey: "content_calendar", language: "en", brief: "", requested: [], calendar: answers };
 
 beforeEach(() => rpc.mockReset().mockResolvedValue({ data: "33333333-3333-3333-3333-333333333333", error: null }));
@@ -21,8 +22,13 @@ describe("starting a content calendar", () => {
   });
 
   it("refuses a calendar with a question unanswered, and answers on anything else", async () => {
-    for (const bad of [{ ...calendar, calendar: undefined }, { ...calendar, calendar: { ...answers, platforms: [] } }, { ...calendar, typeKey: "custom" }])
+    for (const bad of [{ ...calendar, calendar: undefined }, { ...calendar, calendar: { ...answers, channel: undefined } }, { ...calendar, typeKey: "custom" }])
       expect(await startRunAction("en", CLIENT, bad)).toEqual({ ok: false, error: "invalid_input" });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("refuses the old answers", async () => {
+    expect(await startRunAction("en", CLIENT, { ...calendar, calendar: old })).toEqual({ ok: false, error: "invalid_input" });
     expect(rpc).not.toHaveBeenCalled();
   });
 
