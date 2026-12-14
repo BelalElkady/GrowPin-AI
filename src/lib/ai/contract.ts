@@ -1,4 +1,5 @@
-import { ALL_FIELDS, type PostField } from "@/lib/reports/calendar-options";
+import { LEGACY_FIELDS, type PostField } from "@/lib/reports/calendar-options";
+import { channelGuide, type Channel } from "@/lib/reports/channels";
 import type { AgentKind } from "./schemas";
 
 export type OutputLanguage = "en" | "ar";
@@ -12,19 +13,31 @@ const METRIC_FIELDS = `metric = { label, value (number or null), unit, period, o
 const REPORT_DATA = `"data": { "metrics": [metric], "charts": [{ "type": "funnel"|"bar"|"stacked_bar"|"line"|"donut"|"table", "title", "series": [{ "name", "origin", "points": [{ "label", "value" }] }] }], "roadmap": [{ "workstream", "item", "start_week" (1-52), "end_week", "owner", "depends_on" }], "calendar": [{ "date" (YYYY-MM-DD), "channel", "format", "topic" }], "risks": [string], "assumptions": [string], "data_gaps": [string] }`;
 
 // The calendar writer's contract names exactly the parts of a post this calendar asked for.
-function calendarContract(fields: readonly PostField[]): string {
+function calendarContract(fields: readonly PostField[], channel?: Channel): string {
   const has = (f: PostField) => fields.includes(f);
   const shape = ['"ref": integer (the post\'s number in POSTS TO WRITE)', '"idea"']
     .concat(fields.map((f) => (f === "category" ? '"category": "engagement"|"lead_generation"' : `"${f}"`)))
     .join(", ");
   const pinned = has("pinned_comment_en") ? "pinned_comment_en" : "pinned_comment_ar";
+  const answered = "Answer every post in POSTS TO WRITE, once each, and no others. Every field is a single string and none is empty";
+  // A channel's own guide says what its parts are; without one the planning sheet's rules apply.
+  const suffixed = (l: string) => fields.some((f) => f.endsWith(`_${l}`));
   const rules = [
-    `Answer every post in POSTS TO WRITE, once each, and no others. Every field is a single string and none is empty, except "${pinned}" on engagement posts, which is "".`,
-    fields.some((f) => f.startsWith("on_screen")) && "On-screen text is 5 to 10 words.",
-    fields.some((f) => f.startsWith("hashtags")) && "Hashtags are 5 to 8 hashtags separated by spaces.",
-    has("pinned_comment_ar") && has("on_screen_en") && '"cta" is "<Arabic> / <English>".',
-    has("pinned_comment_ar") && !has("on_screen_en") && '"cta" is in Arabic.',
-    has("pinned_comment_en") && '"cta" is in English.',
+    channel && !has(pinned) ? `${answered}.` : `${answered}, except "${pinned}" on engagement posts, which is "".`,
+    ...(channel
+      ? [
+          ...channelGuide(channel).rules,
+          has("cta") && suffixed("ar") && suffixed("en") && '"cta" is "<Arabic> / <English>".',
+          has("cta") && suffixed("ar") && !suffixed("en") && '"cta" is in Arabic.',
+          has("cta") && !suffixed("ar") && '"cta" is in English.',
+        ]
+      : [
+          fields.some((f) => f.startsWith("on_screen")) && "On-screen text is 5 to 10 words.",
+          fields.some((f) => f.startsWith("hashtags")) && "Hashtags are 5 to 8 hashtags separated by spaces.",
+          has("pinned_comment_ar") && has("on_screen_en") && '"cta" is "<Arabic> / <English>".',
+          has("pinned_comment_ar") && !has("on_screen_en") && '"cta" is in Arabic.',
+          has("pinned_comment_en") && '"cta" is in English.',
+        ]),
     has("image_prompt") && '"image_prompt" is English and asks for no text in the image.',
     "Use only facts present in the input. Never invent testimonials, results, statistics, prices, discounts or offers.",
   ];
@@ -49,7 +62,7 @@ ${EVIDENCE}`,
   qa: `Output contract. Reply with exactly one JSON object and nothing else:
 { "verdict": "pass"|"needs_revision"|"blocked", "summary": string, "issues": [{ "severity": "critical"|"major"|"minor", "location": string, "problem": string, "fix": string }], "number_checks": [{ "label": string, "claimed_origin": string, "verified": boolean, "note": string }] }
 ${EVIDENCE}`,
-  calendar: calendarContract(ALL_FIELDS),
+  calendar: calendarContract(LEGACY_FIELDS),
   digest: `Output contract. Reply with exactly one JSON object and nothing else:
 { "facts": [{ "text": string, "source": { "page": number|null, "sheet": string|null, "column": string|null, "url": string|null } }] }
 Every fact must come from the provided text and carry its source location. Add nothing that is not in the text.`,
@@ -61,14 +74,14 @@ export const LANGUAGE_RULE: Record<OutputLanguage, string> = {
 };
 
 // Posts are written in both languages whatever the report's language; only the working notes follow it.
-const POST_LANGUAGES = `Output language: fields ending "_ar" are written in Arabic, as a native copywriter of the client's market would (Egyptian Arabic for Egypt, Gulf Arabic for the GCC, Modern Standard Arabic when the market is unknown), not translated word for word. Keep brand, product and platform names in their original form. Fields ending "_en" are written in English. JSON keys and enum values stay exactly as specified, in English.`;
+const POST_LANGUAGES = `Output language: fields ending "_ar" are written in Arabic, as a native copywriter of the client's market would (Egyptian Arabic for Egypt, Gulf Arabic for the GCC, Modern Standard Arabic when the market is unknown), not translated word for word. Keep brand, product and platform names in their original form. Fields ending "_en" are written in English. JSON keys and enum values stay exactly as specified, in English. Exceptions: "slug_ar" and "slug_en" are lowercase Latin words, and "sound" is written in English.`;
 export const CALENDAR_LANGUAGE_RULE: Record<OutputLanguage, string> = {
   en: `${POST_LANGUAGES} Write "pillar", "format", "idea", "visual_direction" and "aspect_ratio" in English.`,
   ar: `${POST_LANGUAGES} Write "pillar", "idea" and "visual_direction" in Arabic, and "format" and "aspect_ratio" with their usual English platform terms.`,
 };
 
-export function buildSystemPrompt(o: { body: string; kind: AgentKind; language: OutputLanguage; calendarFields?: readonly PostField[] }): string {
+export function buildSystemPrompt(o: { body: string; kind: AgentKind; language: OutputLanguage; calendarFields?: readonly PostField[]; channel?: Channel | null }): string {
   const language = (o.kind === "calendar" ? CALENDAR_LANGUAGE_RULE : LANGUAGE_RULE)[o.language];
-  const contract = o.kind === "calendar" && o.calendarFields ? calendarContract(o.calendarFields) : OUTPUT_CONTRACT[o.kind];
+  const contract = o.kind === "calendar" && o.calendarFields ? calendarContract(o.calendarFields, o.channel ?? undefined) : OUTPUT_CONTRACT[o.kind];
   return `${o.body.trim()}\n\n${contract}\n\n${language}`;
 }

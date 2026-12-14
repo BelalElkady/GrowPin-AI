@@ -770,20 +770,55 @@
       "total": "Total",
       "engagement": "Engagement & Education",
       "leadGeneration": "Lead Generation",
-      "onScreen": "On-screen text",
-      "social": "Caption: Instagram and Facebook",
-      "linkedin": "Caption: LinkedIn",
       "arabic": "Arabic",
       "english": "English",
-      "cta": "Call to action",
-      "hashtags": "Hashtags",
-      "pinned": "Pinned comment / lead capture",
-      "designer": "Visual direction (for the designer)",
-      "prompt": "AI image prompt",
-      "ratio": "Aspect ratio",
       "format": "Format",
-      "download": "Download as Excel",
-      "count": "{count, plural, one {# post} other {# posts}}"
+      "count": "{count, plural, one {# post} other {# posts}}",
+      "part": {
+        "on_screen": "On-screen text",
+        "caption": "Caption",
+        "caption_social": "Caption: Instagram and Facebook",
+        "caption_linkedin": "Caption: LinkedIn",
+        "hashtags": "Hashtags",
+        "script": "Script",
+        "title": "Title",
+        "meta_description": "Meta description",
+        "slug": "URL slug",
+        "focus_keyword": "Focus keyword",
+        "body": "Article",
+        "pinned_comment": "Pinned comment / lead capture",
+        "cta": "Call to action",
+        "sound": "Sound",
+        "visual_direction": "Visual direction (for the designer)",
+        "image_prompt": "AI image prompt",
+        "aspect_ratio": "Aspect ratio"
+      },
+      "channelPart": {
+        "tiktok": {
+          "on_screen": "Hook"
+        },
+        "snapchat": {
+          "on_screen": "Snap text"
+        },
+        "x": {
+          "caption": "Post or thread",
+          "pinned_comment": "First reply"
+        },
+        "youtube": {
+          "caption": "Description",
+          "hashtags": "Tags"
+        },
+        "blog": {
+          "image_prompt": "Featured-image prompt"
+        }
+      },
+      "limit": "Over the channel's limit: {got} / {max} {unit}",
+      "units": {
+        "chars": "characters",
+        "words": "words",
+        "tags": "tags"
+      },
+      "countArticles": "{count, plural, one {# article} other {# articles}}"
     },
     "notChecked": "This report was not quality-checked. Read it carefully before using it."
   },
@@ -947,11 +982,6 @@
     },
     "calendar": {
       "intro": "Answer these first. Only what you choose here is produced, so a smaller calendar costs less.",
-      "platforms": "Platforms",
-      "platform": {
-        "instagram_facebook": "Instagram & Facebook",
-        "linkedin": "LinkedIn"
-      },
       "length": "How long should it cover?",
       "lengths": {
         "2w": "2 weeks",
@@ -984,11 +1014,50 @@
         "review": {
           "title": "Quality check",
           "hint": "An independent reviewer checks the posts against the client's facts."
+        },
+        "featured_image": {
+          "title": "Featured-image prompt",
+          "hint": "A ready-to-paste prompt for each article's featured image."
+        },
+        "cover_prompts": {
+          "title": "Cover prompts",
+          "hint": "A ready-to-paste prompt for each video's cover or thumbnail."
         }
       },
       "noReview": "Without the quality check the calendar is marked \"Not checked\". Read it carefully: sharing or downloading it will ask you to confirm.",
       "willWrite": "{count, plural, one {# post will be written.} other {# posts will be written.}}",
-      "answerAll": "Answer the four questions above to continue."
+      "answerAll": "Answer the questions above to continue.",
+      "channelLabel": "Channel",
+      "channel": {
+        "instagram": "Instagram",
+        "facebook": "Facebook",
+        "linkedin": "LinkedIn",
+        "tiktok": "TikTok",
+        "snapchat": "Snapchat",
+        "x": "X",
+        "youtube": "YouTube",
+        "blog": "Blog article"
+      },
+      "audience": "Who follows this client here? (optional)",
+      "audienceHint": {
+        "instagram": "Usually younger, visual browsers. Say who follows this client.",
+        "facebook": "Usually a broader, older community. Say who follows this client.",
+        "linkedin": "Usually professionals and decision makers. Say who follows this client.",
+        "tiktok": "Usually young, here to be entertained. Say who follows this client.",
+        "snapchat": "Usually young, everyday sharers. Say who follows this client.",
+        "x": "Usually quick readers of news and opinion. Say who follows this client.",
+        "youtube": "Usually people searching for an answer. Say who watches this client.",
+        "blog": "Usually people searching for depth. Say who reads this client."
+      },
+      "articlesPerWeek": "Articles a week",
+      "articles": "{count, plural, one {# article} other {# articles}}",
+      "articleLength": "Article length",
+      "articleLengths": {
+        "short": "Short (about 800 words)",
+        "long": "Long (about 1,500 words)"
+      },
+      "bothCost": "Both languages means two articles for every date, each written on its own. It costs about twice as much.",
+      "willWriteArticles": "{count, plural, one {# article will be written.} other {# articles will be written.}}"
     }
   },
   "liveRuns": {
@@ -1177,7 +1246,8 @@
       "intro": "Files in your brand and the report's language: an editable PowerPoint deck with native charts and tables, and for a content calendar an Excel sheet with every post.",
       "pptx": "Download PowerPoint",
       "creating": "Preparing...",
-      "xlsx": "Download calendar (Excel)"
+      "xlsx": "Download calendar (Excel)",
+      "docx": "Download articles (Word)"
     },
     "xlsx": {
       "sheets": {
@@ -1219,7 +1289,16 @@
       "arabicOnly": "Arabic",
       "englishOnly": "English"
     },
-    "notCheckedWarning": "This report was not quality-checked. Make sure you have read it before your client does."
+    "notCheckedWarning": "This report was not quality-checked. Make sure you have read it before your client does.",
+    "docx": {
+      "overview": "Overview",
+      "schedule": "Schedule",
+      "date": "Date",
+      "title": "Title",
+      "keyword": "Focus keyword",
+      "category": "Category",
+      "period": "{from} to {to}"
+    }
   },
   "support": {
     "banner": {

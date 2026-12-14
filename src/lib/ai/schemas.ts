@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { PostField } from "@/lib/reports/calendar-options";
+import { LEGACY_FIELDS, type PostField } from "@/lib/reports/calendar-options";
+import { CHANNELS } from "@/lib/reports/channels";
 
 export const AGENT_KINDS = [
   "planner",
@@ -115,22 +116,39 @@ const postContent = {
   visual_direction: written,
   image_prompt: written,
   aspect_ratio: written,
+  // What the channels of a calendar made for one channel are made of (see reports/channels.ts).
+  caption_ar: written,
+  caption_en: written,
+  script_ar: written,
+  script_en: written,
+  title_ar: written,
+  title_en: written,
+  meta_description_ar: written,
+  meta_description_en: written,
+  slug_ar: written,
+  slug_en: written,
+  focus_keyword_ar: written,
+  focus_keyword_en: written,
+  body_ar: written,
+  body_en: written,
+  sound: written,
 };
 
 // The calendar writer's answer: a batch of posts, each tied to its place in the plan by `ref`.
-const fullPost = z.object({ ref: z.number().int(), idea: written, ...postContent });
-export const calendarOutput = z.object({
-  posts: z.array(fullPost.omit({ pinned_comment_en: true })),
-});
+export const fullPost = z.object({ ref: z.number().int(), idea: written, ...postContent });
+const pick = (fields: readonly PostField[]) => Object.fromEntries(["ref", "idea", ...fields].map((k) => [k, true])) as { ref: true };
+// A calendar with no answers is written as the whole planning sheet.
+export const calendarOutput = z.object({ posts: z.array(fullPost.pick(pick(LEGACY_FIELDS))) });
 // The answer for a calendar that asked for only some parts of a post.
 export function calendarOutputFor(fields: readonly PostField[]) {
-  const keep = Object.fromEntries(["ref", "idea", ...fields].map((k) => [k, true])) as { ref: true };
-  return z.object({ posts: z.array(fullPost.pick(keep)) });
+  return z.object({ posts: z.array(fullPost.pick(pick(fields))) });
 }
 
 // A calendar entry in a saved report: the plan's four fields, plus the written post when there is
 // one. Specialists and the consolidation answer with `calendarItem` alone.
-export const calendarEntry = calendarItem.extend(z.object(postContent).partial().shape).extend({ format: z.string() });
+export const calendarEntry = calendarItem
+  .extend(z.object(postContent).partial().shape)
+  .extend({ format: z.string(), channel_key: z.enum(CHANNELS).optional() });
 
 const buildReportData = <C extends z.ZodType>(o: typeof origin | typeof reportOrigin, entry: C) =>
   z.object({

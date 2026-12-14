@@ -1,5 +1,5 @@
 begin;
-select plan(17);
+select plan(18);
 
 create temp table fx as select
   tests.create_user('opt-owner@x.com') as owner_a,
@@ -12,7 +12,7 @@ insert into clients(id, agency_id, name, created_by) select client_a, agency_a, 
 insert into brand_kits(agency_id, display_name, primary_color, accent_color) select agency_a, 'Nile Studio', '#112233', '#ffaa00' from fx;
 
 create temp table good(o jsonb);
-insert into good values ('{"platforms":["linkedin"],"length":"2w","per_week":2,"language":"en","designer_notes":false,"image_prompts":false,"summary":false,"review":false}');
+insert into good values ('{"channel":"linkedin","audience":"","length":"2w","per_week":2,"article_length":null,"language":"en","designer_notes":false,"image_prompts":false,"summary":false,"review":false}');
 grant select on good to authenticated, anon, service_role;
 create temp table ids(name text, id uuid);
 grant all on ids to authenticated, anon, service_role;
@@ -24,7 +24,8 @@ select is((select options ->> 'length' from runs where id = (select id from ids 
 select lives_ok($$ insert into ids select 'plain', start_run((select client_a from fx), 'custom', 'en', '', '{}') $$, 'other runs start as before');
 select throws_ok($$ select start_run((select client_a from fx), 'custom', 'en', '', '{}', (select o from good)) $$, 'P0001', 'GP:invalid_input', 'only a calendar takes answers');
 select throws_ok($$ select start_run((select client_a from fx), 'content_calendar', 'en', '', '{}', (select o - 'length' from good)) $$, 'P0001', 'GP:invalid_input', 'every answer is needed');
-select throws_ok($$ select start_run((select client_a from fx), 'content_calendar', 'en', '', '{}', (select o || '{"platforms":[]}' from good)) $$, 'P0001', 'GP:invalid_input', 'at least one platform');
+select throws_ok($$ select start_run((select client_a from fx), 'content_calendar', 'en', '', '{}', (select o - 'channel' from good)) $$, 'P0001', 'GP:invalid_input', 'a channel is chosen');
+select throws_ok($$ select start_run((select client_a from fx), 'content_calendar', 'en', '', '{}', '{"platforms":["linkedin"],"length":"2w","per_week":2,"language":"en","designer_notes":false,"image_prompts":false,"summary":false,"review":false}') $$, 'P0001', 'GP:invalid_input', 'the old answers are refused');
 select throws_ok($$ select start_run((select client_a from fx), 'content_calendar', 'en', '', '{}', (select o || '{"per_week":9}' from good)) $$, 'P0001', 'GP:invalid_input', 'a pace that is offered');
 select throws_ok($$ select start_run((select client_a from fx), 'content_calendar', 'en', '', '{}', (select o || '{"review":"no"}' from good)) $$, 'P0001', 'GP:invalid_input', 'a switch is true or false');
 select throws_ok($$ select start_run((select client_a from fx), 'content_calendar', 'en', '', '{}', (select o || '{"more":1}' from good)) $$, 'P0001', 'GP:invalid_input', 'and nothing else');

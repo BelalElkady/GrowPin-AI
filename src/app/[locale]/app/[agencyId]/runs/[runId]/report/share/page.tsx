@@ -9,7 +9,7 @@ import { getMembership } from "@/lib/agency/queries";
 import { requireUser } from "@/lib/auth/require-user";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
 import { getBrandKit } from "@/lib/brand/queries";
-import { hasPosts } from "@/lib/reports/calendar";
+import { hasArticles, hasPosts } from "@/lib/reports/calendar";
 import { parseReportData } from "@/lib/reports/model";
 import { listReportVersions } from "@/lib/reports/queries";
 import { listPdfExports } from "@/lib/pdf/queries";
@@ -62,8 +62,9 @@ export default async function SharePage({
   ]);
   const numbers = versions.map((v) => v.version);
   const calendarVersions = versions.filter((v) => hasPosts(parseReportData({ data: v.data })?.calendar ?? [])).map((v) => v.version);
+  const articleVersions = versions.filter((v) => hasArticles(parseReportData({ data: v.data })?.calendar ?? [])).map((v) => v.version);
   const download = (deck: boolean) => (
-    <DownloadPanel runId={run.id} versions={numbers} qaVerdict={run.qaVerdict} calendarVersions={calendarVersions} deck={deck} />
+    <DownloadPanel runId={run.id} versions={numbers} qaVerdict={run.qaVerdict} calendarVersions={calendarVersions} articleVersions={articleVersions} deck={deck} />
   );
   if (!kit)
     return (

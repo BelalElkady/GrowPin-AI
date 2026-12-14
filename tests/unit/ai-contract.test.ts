@@ -44,3 +44,18 @@ describe("sampleInput", () => {
     expect(sampleInput("planner", "en")).toContain("paid_media");
   });
 });
+
+describe("the writer's contract for a channel", () => {
+  const fields = ["category", "pillar", "format", "cta", "caption_en", "hashtags_en", "pinned_comment_en"] as const;
+  const prompt = (channel?: "x" | "snapchat") => buildSystemPrompt({ body: "B", kind: "calendar", language: "en", calendarFields: fields, channel });
+
+  it("gives the writer the channel's rules in place of the fixed ones", () => {
+    expect(prompt("x")).toContain("280");
+    expect(prompt("x")).not.toContain("5 to 8 hashtags");
+    expect(prompt()).toContain("5 to 8 hashtags");
+  });
+
+  it("writes slugs and sound in English whatever the language", () => {
+    expect(CALENDAR_LANGUAGE_RULE.ar).toMatch(/slug[\s\S]*English/);
+  });
+});

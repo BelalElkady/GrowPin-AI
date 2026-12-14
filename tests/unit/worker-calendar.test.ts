@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { ModelRequest, ModelResult } from "@/lib/ai/openrouter";
-import type { CalendarOptions } from "@/lib/reports/calendar-options";
+import type { CalendarOptions as ChannelOptions, LegacyCalendarOptions as CalendarOptions } from "@/lib/reports/calendar-options";
 import { cannedOutput } from "@/lib/ai/schemas";
+import { fakeCalendarAnswer } from "@/lib/ai/transport";
+import { CHANNELS } from "@/lib/reports/channels";
 import { advanceRun } from "@/worker/core/run";
 import { executeStep } from "@/worker/core/step";
 import type { Deps, RunRow, StepSpec } from "@/worker/core/types";
@@ -37,7 +39,7 @@ function harness(o: { run?: Partial<RunRow>; entries?: number; writer?: (req: Mo
     if (a === "director_plan") return okJson(PLAN);
     if (a === "qa_reviewer") return okJson({ ...(cannedOutput("qa") as object), verdict: verdicts.shift() ?? "pass" });
     if (a === "director_consolidate") return okJson({ ...specialist(a, []), narrative: "CONSOLIDATED" });
-    if (a === "calendar_writer") return (o.writer ?? ((r) => write(r)))(req, ++writes);
+    if (a === "calendar_writer" || a === "article_writer") return (o.writer ?? ((r) => write(r)))(req, ++writes);
     return okJson(specialist(a, a === "content_social" ? plan(o.entries ?? 10) : []));
   });
   const deps: Deps = {
@@ -183,3 +185,77 @@ describe("a content calendar started with answers", () => {
   });
 });
 
+
+const CHANNEL: ChannelOptions = { channel: "instagram", audience: "", length: "2w", per_week: 2, article_length: null, language: "en", designer_notes: false, image_prompts: false, summary: false, review: true };
+const forChannel = (patch: Partial<ChannelOptions> = {}) =>
+  harness({
+    run: { options: { ...CHANNEL, ...patch }, created_at: "2026-12-01T09:00:00Z" },
+    entries: 1,
+    writer: (req) => okJson(fakeCalendarAnswer(req.user, cannedOutput("calendar"))),
+  });
+
+describe("a calendar made for one channel", () => {
+  it("gives the planner, the writer and the check the channel guide and the audience note", async () => {
+    const h = forChannel({ audience: "Clinic owners in Cairo" });
+    await advanceRun(h.deps, "run-1");
+    expect(h.run().status).toBe("completed");
+    for (const agent of ["content_social", "calendar_writer", "qa_reviewer"]) {
+      expect(h.requests(agent)[0].user, agent).toContain("CHANNEL GUIDE\nInstagram");
+      expect(h.requests(agent)[0].user, agent).toContain("Clinic owners in Cairo");
+    }
+    expect(h.requests("content_social")[0].user).toContain("choose each format from: Reel");
+    expect(h.calendar()).toHaveLength(4);
+    expect(h.calendar()[0]).toMatchObject({ channel: "Instagram", channel_key: "instagram" });
+    expect(h.calendar()[0].caption_en).toBeTruthy();
+  });
+
+  it("asks a TikTok writer for scripts and an X writer for no on-screen text", async () => {
+    const tiktok = forChannel({ channel: "tiktok" });
+    await advanceRun(tiktok.deps, "run-1");
+    expect(tiktok.requests("calendar_writer")[0].system).toContain('"script_en"');
+    const x = forChannel({ channel: "x" });
+    await advanceRun(x.deps, "run-1");
+    expect(x.requests("calendar_writer")[0].system).not.toContain('"on_screen_en"');
+    expect(x.run().status).toBe("completed");
+  });
+
+  it("writes a blog one article per step with the article writer", async () => {
+    const h = forChannel({ channel: "blog", per_week: 1, article_length: "short", language: "both" });
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "done" });
+    expect(h.run().status).toBe("completed");
+    const steps = await h.f.store.listSteps("run-1");
+    expect(steps.filter((s) => s.step_key.startsWith("cal:")).map((s) => [s.step_key, s.agent_key]).sort()).toEqual([
+      ["cal:1", "article_writer"],
+      ["cal:2", "article_writer"],
+      ["cal:3", "article_writer"],
+      ["cal:4", "article_writer"],
+    ]);
+    expect(h.requests("article_writer")[0].user).toContain("About 800 words, in Arabic");
+    expect(h.calendar()).toHaveLength(2);
+    for (const c of h.calendar()) {
+      expect(c.channel_key).toBe("blog");
+      expect(c.title_ar).toBeTruthy();
+      expect(c.title_en).toBeTruthy();
+    }
+  });
+
+  it("finishes a run started with the old answers the old way", async () => {
+    const h = answered();
+    await advanceRun(h.deps, "run-1");
+    expect(h.run().status).toBe("completed");
+    expect(h.requests("calendar_writer")[0].system).toContain('"caption_linkedin_en"');
+    expect(h.requests("calendar_writer")[0].user).not.toContain("CHANNEL GUIDE");
+    expect(h.calendar()[0].channel_key).toBeUndefined();
+  });
+});
+
+// The canned writer must satisfy every channel's own checks, in both languages, or e2e would only
+// pass after retries.
+describe("the canned writer", () => {
+  it.each(CHANNELS)("writes a %s calendar that passes the checks first time", async (channel) => {
+    const blog = channel === "blog";
+    const h = forChannel({ channel, language: "both", per_week: blog ? 1 : 2, article_length: blog ? "long" : null, designer_notes: !blog, image_prompts: true });
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "done" });
+    expect(h.run().status).toBe("completed");
+  });
+});

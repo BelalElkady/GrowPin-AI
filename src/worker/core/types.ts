@@ -3,6 +3,7 @@ import type { callModel } from "@/lib/ai/openrouter";
 import type { AgentKind } from "@/lib/ai/schemas";
 import type { CalendarSlot } from "@/lib/reports/calendar";
 import type { PostField } from "@/lib/reports/calendar-options";
+import type { Channel } from "@/lib/reports/channels";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import type { StepError } from "./limits";
 import type { EmailJob } from "./notify-email";
@@ -156,6 +157,10 @@ export type StepSpec = {
   calendarSlots?: CalendarSlot[];
   /** Calendar writer: the parts of each post to write, when the calendar asked for only some. */
   calendarFields?: PostField[];
+  /** Calendar writer: the channel the posts are for, and for an article its length and language. */
+  channel?: Channel | null;
+  words?: number | null;
+  postLanguage?: "ar" | "en" | null;
   /** Specialists: the first two attempts must come back with figures and something to draw. */
   requireVisuals?: boolean;
 };

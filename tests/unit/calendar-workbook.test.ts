@@ -92,3 +92,30 @@ describe("spreadsheet of a smaller calendar", () => {
     expect(overview).not.toContain("Bilingual");
   });
 });
+
+async function sheetOf(entries: Record<string, unknown>[]) {
+  const bytes = await buildCalendarWorkbook({ language: "en", title: "T", narrative: "n", items: entries as never, labels: workbookLabels(en) });
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
+  return book.getWorksheet("Content Calendar")!;
+}
+const planned = (patch: Record<string, unknown>) => ({ date: "2027-01-05", channel: "X", format: "Post", topic: "Idea", category: "engagement", ...patch });
+
+describe("a calendar made for one channel", () => {
+  it("shows only that channel's columns, named as the channel names them", async () => {
+    const sheet = await sheetOf([planned({ channel: "TikTok", channel_key: "tiktok", on_screen_en: "Stop", script_en: "Scene 1\nScene 2", caption_en: "C", sound: "beat" })]);
+    const header = (sheet.getRow(1).values as string[]).slice(1);
+    for (const h of ["Date", "Format", "Hook (EN)", "Script (EN)", "Caption (EN)", "Sound"]) expect(header, h).toContain(h);
+    expect(header.join()).not.toMatch(/LinkedIn|Hashtags|Image/);
+    expect(rows(sheet)).toContain("Scene 1\nScene 2");
+  });
+
+  it("lists a blog's articles without their bodies", async () => {
+    const sheet = await sheetOf([
+      planned({ channel: "Blog", channel_key: "blog", title_en: "A guide", focus_keyword_en: "guide", meta_description_en: "Short.", slug_en: "a-guide", body_en: "THE-BODY" }),
+    ]);
+    expect((sheet.getRow(1).values as string[]).slice(1)).toEqual(["Date", "Title (EN)", "Focus keyword (EN)", "Meta description (EN)", "URL slug (EN)", "Category"]);
+    expect(rows(sheet)).toContain("A guide");
+    expect(rows(sheet)).not.toContain("THE-BODY");
+  });
+});

@@ -120,6 +120,7 @@ export async function executeStep(
         kind: agent.kind,
         language: spec.language,
         calendarFields: spec.calendarFields,
+        channel: spec.channel,
       }),
       user: spec.userMessage + feedbackBlock(step.data),
       maxTokens: agent.maxTokens,
@@ -150,7 +151,8 @@ export async function executeStep(
   // A batch of posts that is short, in the wrong language or missing a lead capture is asked again
   // the same way; the last attempt keeps whatever was written.
   if (spec.calendarSlots && !lastAttempt) {
-    const gaps = calendarGaps(spec.calendarSlots, (parsed.data as { posts: CalendarPost[] }).posts, spec.calendarFields);
+    const rules = spec.channel ? { channel: spec.channel, words: spec.words ?? null, language: spec.postLanguage ?? null } : undefined;
+    const gaps = calendarGaps(spec.calendarSlots, (parsed.data as { posts: CalendarPost[] }).posts, spec.calendarFields, rules);
     if (gaps.length) return failWith("invalid_output", billed, { feedback: gaps });
   }
   if (agent.kind === "planner" && spec.planCheck) {

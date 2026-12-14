@@ -26,6 +26,7 @@ export function DownloadPanel({
   versions,
   qaVerdict,
   calendarVersions,
+  articleVersions,
   deck = true,
 }: {
   runId: string;
@@ -33,6 +34,8 @@ export function DownloadPanel({
   qaVerdict: string | null;
   // Versions that hold written calendar posts, and so can be had as a spreadsheet.
   calendarVersions: number[];
+  // Versions that hold blog articles, and so can be had as a Word document.
+  articleVersions: number[];
   // False until the agency has a brand kit, which the deck carries.
   deck?: boolean;
 }) {
@@ -51,7 +54,7 @@ export function DownloadPanel({
 
   const sheet = calendarVersions.includes(version);
 
-  function download(format: "pptx" | "xlsx") {
+  function download(format: "pptx" | "xlsx" | "docx") {
     setError(null);
     startTransition(async () => {
       const res = await downloadReportAction(locale, runId, { version, appendices, override, format });
@@ -108,6 +111,12 @@ export function DownloadPanel({
           <Button type="button" disabled={disabled} onClick={() => download("pptx")} data-testid="download-pptx">
             <DownloadIcon className="size-4" aria-hidden />
             {pending ? t("creating") : t("pptx")}
+          </Button>
+        )}
+        {articleVersions.includes(version) && (
+          <Button type="button" variant={deck ? "outline" : "default"} disabled={disabled} onClick={() => download("docx")} data-testid="download-docx">
+            <DownloadIcon className="size-4" aria-hidden />
+            {pending ? t("creating") : t("docx")}
           </Button>
         )}
         {sheet && (

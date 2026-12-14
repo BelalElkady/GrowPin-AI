@@ -8,12 +8,14 @@ import type { RunDetail } from "@/lib/runs/queries";
 import { parseReportData } from "@/lib/reports/model";
 import type { ReportVersion } from "@/lib/reports/queries";
 import { RunStatusBadge } from "@/components/runs/run-status-badge";
+import { DownloadPanel } from "@/components/share/download-panel";
+import { hasArticles, hasPosts } from "@/lib/reports/calendar";
 import ar from "../../../messages/ar.json";
 import { ArabicReport } from "./arabic-report";
 import { ReportSections, type ReportSectionsProps } from "./report-sections";
 
 // What ArabicReport needs of the Arabic messages.
-const ARABIC = { reports: ar.reports, runs: { agents: ar.runs.agents } };
+const ARABIC = { reports: ar.reports, runs: { agents: ar.runs.agents }, share: ar.share, errors: ar.errors };
 
 // The report page (spec 7.6). Read-only; every reader who can see the run sees it.
 export function ReportView({
@@ -49,8 +51,19 @@ export function ReportView({
       .filter((s) => s.stepKey.startsWith("spec:") && s.status === "completed" && s.narrative)
       .map((s) => ({ id: s.id, agent: s.stepKey.slice("spec:".length), narrative: s.narrative!, data: s.data })),
     qaIssues: run.qaIssues.map((i) => ({ severity: i.severity, location: i.location, problem: i.problem })),
-    downloadHref: canEdit ? `${base}/share#download` : undefined,
-    appLocale: locale,
+    // The posts of the version being read, downloaded from the calendar itself.
+    calendarActions: canEdit ? (
+      <div data-testid="report-download">
+        <DownloadPanel
+          runId={run.id}
+          versions={[version.version]}
+          qaVerdict={run.qaVerdict}
+          calendarVersions={hasPosts(data?.calendar ?? []) ? [version.version] : []}
+          articleVersions={hasArticles(data?.calendar ?? []) ? [version.version] : []}
+          deck={false}
+        />
+      </div>
+    ) : undefined,
   };
 
   return (

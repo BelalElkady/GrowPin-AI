@@ -3,6 +3,7 @@ import { calendarOutput, cannedOutput, jsonSchemaFor } from "@/lib/ai/schemas";
 import { parseStructured } from "@/lib/ai/structured";
 import { calendarGaps, calendarSkeleton, hasPosts, mergePosts, monthlyMix, type CalendarPost, type CalendarSlot } from "@/lib/reports/calendar";
 import { applyEdits, editsFromReport } from "@/lib/reports/edit";
+import type { PostField } from "@/lib/reports/calendar-options";
 import { emptyReport, parseReportData } from "@/lib/reports/model";
 
 const entry = (date: string, topic: string) => ({ date, channel: "Instagram & Facebook + LinkedIn", format: "Reel", topic });
@@ -101,5 +102,55 @@ describe("content calendar in a saved report", () => {
     expect(item.required.sort()).toEqual(Object.keys(item.properties).sort());
     expect(calendarOutput.safeParse(cannedOutput("calendar")).success).toBe(true);
     expect(parseStructured("calendar", JSON.stringify({ posts: [{ ref: 1 }] })).ok).toBe(false);
+  });
+});
+
+describe("posts shaped for a channel", () => {
+  const slot: CalendarSlot = { ref: 1, date: "2027-01-05", channel: "X", format: "Thread", topic: "T", category: "engagement" };
+  const written = (patch: Record<string, unknown>) => ({ ref: 1, idea: "Idea", category: "engagement", ...patch }) as unknown as CalendarPost;
+  const gaps = (channel: "x" | "tiktok" | "snapchat" | "blog", fields: PostField[], patch: Record<string, unknown>, extra: Partial<CalendarSlot> = {}) =>
+    calendarGaps([{ ...slot, ...extra }], [written(patch)], fields, { channel, words: null, language: null }).join("; ");
+
+  it("sends back an X thread post over 280 characters", () => {
+    expect(gaps("x", ["caption_en"], { caption_en: `${"a".repeat(20)}\n\n${"b".repeat(291)}` })).toMatch(/post 1: caption_en is 291 chars, keep it to 280 \(each post of the thread\)/);
+  });
+
+  it("sends back an Arabic script written in English", () => {
+    expect(gaps("tiktok", ["script_ar"], { script_ar: "Open on the shop door" })).toContain("script_ar must be in Arabic");
+  });
+
+  it("does not check a slug's or hashtags' direction", () => {
+    expect(gaps("blog", ["slug_ar", "hashtags_ar"], { slug_ar: "seo-guide", hashtags_ar: "#SEO" })).toBe("");
+  });
+
+  it("asks no pinned comment of a Snapchat lead post", () => {
+    expect(gaps("snapchat", ["caption_en"], { category: "lead_generation", caption_en: "Swipe up" }, { category: "lead_generation" })).toBe("");
+  });
+
+  it("checks an article's length and headings", () => {
+    const out = calendarGaps([slot], [written({ body_en: "Too short" })], ["body_en"], { channel: "blog", words: 800, language: "en" }).join("; ");
+    expect(out).toContain("post 1: body_en is 2 words");
+    expect(out).toContain("heading");
+  });
+
+  it("merges the Arabic and English article of one date", () => {
+    const merged = mergePosts(
+      [slot],
+      [written({ title_ar: "عنوان", body_ar: "نص", category: "engagement" }), { ref: 1, idea: "Other", title_en: "Title", body_en: "Body" } as unknown as CalendarPost],
+      "blog",
+    );
+    expect(merged).toHaveLength(1);
+    expect(merged[0]).toMatchObject({ channel_key: "blog", topic: "Idea", category: "engagement", title_ar: "عنوان", body_ar: "نص", title_en: "Title", body_en: "Body" });
+  });
+
+  it("counts article bodies and generic captions as written posts", () => {
+    const base = { date: "2027-01-03", channel: "Blog", format: "Guide", topic: "Idea" };
+    for (const f of ["caption_en", "caption_ar", "body_en", "body_ar"]) expect(hasPosts([{ ...base, [f]: "Copy" }]), f).toBe(true);
+  });
+
+  it("keeps the channel and every part of a saved entry", () => {
+    const entry = { date: "2027-01-03", channel: "X", format: "Post", topic: "Idea", channel_key: "x", caption_en: "Copy", script_ar: "نص", sound: "beat" };
+    const report = parseReportData({ data: { ...emptyReport(), calendar: [entry] } });
+    expect(report?.calendar[0]).toEqual(entry);
   });
 });

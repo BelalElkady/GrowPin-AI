@@ -6,6 +6,7 @@ const logoDownload = vi.fn();
 const getRunDetail = vi.fn();
 const buildDeck = vi.fn();
 const buildCalendarWorkbook = vi.fn();
+const buildBlogDocument = vi.fn();
 let reportData: unknown;
 let user: { id: string } | null = { id: "u1" };
 let kit: Record<string, unknown> | null = null;
@@ -24,6 +25,7 @@ vi.mock("@/lib/reports/queries", () => ({
 vi.mock("@/lib/brand/queries", () => ({ getBrandKit: async () => kit }));
 vi.mock("@/lib/pptx/deck", () => ({ buildDeck: (i: unknown) => buildDeck(i) }));
 vi.mock("@/lib/xlsx/calendar-workbook", () => ({ buildCalendarWorkbook: (i: unknown) => buildCalendarWorkbook(i) }));
+vi.mock("@/lib/docx/blog-document", () => ({ buildBlogDocument: (i: unknown) => buildBlogDocument(i) }));
 
 import { downloadReportAction } from "@/lib/reports/download-actions";
 
@@ -34,6 +36,7 @@ beforeEach(() => {
   user = { id: "u1" };
   reportData = undefined;
   buildCalendarWorkbook.mockReset().mockResolvedValue(new Uint8Array([80, 75]));
+  buildBlogDocument.mockReset().mockResolvedValue(new Uint8Array([80, 75]));
   kit = { displayName: "Nile Digital", primaryColor: "#112233", accentColor: "#ffaa00", contactLine: "", footerText: "", logoLight: null, logoDark: null };
   rpc.mockReset().mockResolvedValue({ error: null });
   logoDownload.mockReset();
@@ -79,6 +82,24 @@ describe("downloadReportAction", () => {
     expect(rpc).toHaveBeenCalledWith("authorize_report_download", expect.objectContaining({ _format: "xlsx" }));
     expect(buildCalendarWorkbook.mock.calls[0][0]).toMatchObject({ language: "ar", title: "Nile/Dental · تقويم المحتوى", narrative: "Original text" });
     expect(buildDeck).not.toHaveBeenCalled();
+  });
+
+  const saved = (calendar: object[]) => ({ narrative: "n", data: { metrics: [], charts: [], roadmap: [], calendar, risks: [], assumptions: [], data_gaps: [] } });
+  const planned = { date: "2027-01-03", channel: "Blog", format: "Guide", topic: "Idea" };
+
+  it("builds a Word file for a blog calendar", async () => {
+    reportData = saved([{ ...planned, channel_key: "blog", title_en: "A guide", body_en: "Text" }]);
+    const res = await downloadReportAction("en", RUN, { ...input, format: "docx" });
+    expect(res).toEqual({ ok: true, data: { fileName: "Nile-Dental-content_calendar-v1.docx", base64: "UEs=" } });
+    expect(rpc).toHaveBeenCalledWith("authorize_report_download", expect.objectContaining({ _format: "docx" }));
+    expect(buildBlogDocument.mock.calls[0][0]).toMatchObject({ language: "ar", title: "Nile/Dental · تقويم المحتوى", narrative: "Original text" });
+    expect(buildDeck).not.toHaveBeenCalled();
+  });
+
+  it("refuses a Word file for a social calendar", async () => {
+    reportData = saved([{ ...planned, channel: "Instagram", channel_key: "instagram", caption_en: "Caption" }]);
+    expect(await downloadReportAction("en", RUN, { ...input, format: "docx" })).toEqual({ ok: false, error: "invalid_input" });
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it("offers no spreadsheet, and records no download, for a report without written posts", async () => {

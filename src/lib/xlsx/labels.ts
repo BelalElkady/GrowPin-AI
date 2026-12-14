@@ -9,6 +9,8 @@ export function workbookLabels(m: typeof en) {
     mix: m.reports.posts.mix,
     month: m.reports.posts.month,
     total: m.reports.posts.total,
+    part: m.reports.posts.part,
+    channelPart: m.reports.posts.channelPart,
   };
 }
 
