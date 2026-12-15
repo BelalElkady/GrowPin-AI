@@ -147,6 +147,14 @@ export interface RunStore {
   ): Promise<{ id: string; externalId: string; handle: string; status: "connected" | "expired"; token: string } | null>;
   /** Meta rejected the token: the account needs connecting again. */
   markAccountExpired(id: string): Promise<void>;
+  /** Instagram accounts whose token is more than 24 hours old and within 10 days of expiry, with the token (service role only). */
+  accountsToRefresh(): Promise<{ id: string; token: string }[]>;
+  /** Stores a refreshed token and its new expiry; a null expiry is refused. */
+  updateAccountToken(id: string, token: string, expiresAt: string): Promise<void>;
+  /** Pending Meta data-deletion requests, oldest first. */
+  claimMetaDeletions(limit: number): Promise<{ id: string; signedRequest: string }[]>;
+  /** A null user marks the request invalid (returns 0); otherwise that Meta user's accounts are deleted and counted. A request no longer pending returns 0. */
+  finishMetaDeletion(id: string, metaUserId: string | null): Promise<number>;
   /** The newest other finished content calendar for this client and channel, at its newest version (60 entries at most). */
   pastCalendar(clientId: string, channel: string, excludeRunId: string): Promise<{ date: string; format: string; topic: string }[]>;
 }

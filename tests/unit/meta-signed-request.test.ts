@@ -41,4 +41,10 @@ describe("verifySignedRequest", () => {
   it("returns null when the user id is missing", () => {
     expect(verifySignedRequest(sign({ algorithm: "HMAC-SHA256" }), SECRET)).toBeNull();
   });
+
+  it("never verifies with an empty or blank secret", () => {
+    for (const secret of ["", "   "]) {
+      expect(verifySignedRequest(sign({ algorithm: "HMAC-SHA256", user_id: "1" }, secret), secret)).toBeNull();
+    }
+  });
 });

@@ -309,6 +309,32 @@ export function createSupabaseStore(env: WorkerEnv): RunStore {
       if (error) fail("markAccountExpired", error);
     },
 
+    async accountsToRefresh() {
+      const { data, error } = await db.rpc("worker_accounts_to_refresh");
+      if (error) fail("accountsToRefresh", error);
+      return (data ?? []).map((r) => ({ id: r.account_id, token: r.token }));
+    },
+
+    async updateAccountToken(id, token, expiresAt) {
+      const { error } = await db.rpc("worker_update_account_token", { _id: id, _token: token, _expires_at: expiresAt });
+      if (error) fail("updateAccountToken", error);
+    },
+
+    async claimMetaDeletions(limit) {
+      const { data, error } = await db.rpc("worker_claim_meta_deletions", { _limit: limit });
+      if (error) fail("claimMetaDeletions", error);
+      return (data ?? []).map((r) => ({ id: r.id, signedRequest: r.signed_request }));
+    },
+
+    async finishMetaDeletion(id, metaUserId) {
+      const { data, error } = await db.rpc("worker_finish_meta_deletion", {
+        _id: id,
+        _meta_user_id: metaUserId ?? "", // the generated types have no null argument; a blank user means invalid
+      });
+      if (error) fail("finishMetaDeletion", error);
+      return Number(data ?? 0);
+    },
+
     async pastCalendar(clientId, channel, excludeRunId) {
       const { data: run, error } = await db
         .from("runs")

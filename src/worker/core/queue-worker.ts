@@ -1,3 +1,6 @@
+import type { MetaEnv } from "@/lib/meta/env";
+import type { Fetch } from "@/lib/meta/oauth";
+import { accountsUpkeep } from "./accounts-upkeep";
 import { digestSource } from "./digest";
 import { buildRunEmail, type Mailer } from "./notify-email";
 import { advanceRun } from "./run";
@@ -16,6 +19,8 @@ export type QueueWorkerOptions = {
   pdf?: { runOnce: () => Promise<string> };
   /** A send that takes longer counts as failed (default 15 s). */
   emailTimeoutMs?: number;
+  /** Housekeeping renews Instagram tokens and honours Meta deletion requests when `env` is set. */
+  meta?: { env: MetaEnv | null; fetch?: Fetch; now?: () => Date };
   /** One line per event; never receives model output, prompts or secrets. */
   log?: (line: string) => void;
 };
@@ -210,9 +215,24 @@ export function createQueueWorker(base: Pick<Deps, "store" | "callModel" | "acco
       while (inFlight.size) await Promise.all([...inFlight]);
     },
     async housekeeping() {
+      // Upkeep is separate work: its failure (named, never its message) must not stop the rest, nor the rest it.
+      let up = { refreshed: 0, expired: 0, deletions: 0 };
+      try {
+        up = await accountsUpkeep({
+          store,
+          env: o.meta?.env ?? null,
+          fetch: o.meta?.fetch ?? ((url, init) => fetch(url, init)),
+          now: o.meta?.now ?? (() => new Date()),
+        });
+      } catch (e) {
+        log(`account upkeep failed: ${errorName(e)}`);
+      }
       const r = await store.housekeeping();
-      if (r.expiredRuns || r.failedDigests)
-        log(`housekeeping: ${r.expiredRuns} unanswered runs cancelled, ${r.failedDigests} digests failed`);
+      if (r.expiredRuns || r.failedDigests || up.refreshed || up.expired || up.deletions)
+        log(
+          `housekeeping: ${r.expiredRuns} unanswered runs cancelled, ${r.failedDigests} digests failed, ` +
+            `${up.refreshed} tokens refreshed, ${up.expired} expired, ${up.deletions} Meta deletions`,
+        );
     },
     /**
      * Stops claiming. Passes finish the stage they are in (at most one round of model calls),

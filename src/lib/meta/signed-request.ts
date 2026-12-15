@@ -3,6 +3,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 // Verifies the `signed_request` Meta posts to the deauthorize and data-deletion callbacks:
 // `<base64url signature>.<base64url JSON payload>`, signed with HMAC-SHA256 over the payload part.
 export function verifySignedRequest(signed: string, appSecret: string): { userId: string } | null {
+  if (!appSecret.trim()) return null;
   const parts = signed.split(".");
   if (parts.length !== 2) return null;
   const [sig, payload] = parts;

@@ -156,6 +156,27 @@ export async function exchangeInstagramCode(
   };
 }
 
+// Instagram answers with a new token and its lifetime in seconds. The old token goes in the query, as Meta
+// documents it; MetaError never carries the URL.
+export async function refreshInstagramToken(
+  env: MetaEnv,
+  token: string,
+  f: Fetch,
+  now: Date = new Date(),
+): Promise<{ token: string; expiresAt: string }> {
+  const body = parse(
+    z.object({ access_token: z.string().min(1), expires_in: z.number() }),
+    await call(
+      f,
+      withParams(metaUrl(env, "graph.instagram.com", "/refresh_access_token"), {
+        grant_type: "ig_refresh_token",
+        access_token: token,
+      }),
+    ),
+  );
+  return { token: body.access_token, expiresAt: new Date(now.getTime() + body.expires_in * 1000).toISOString() };
+}
+
 export async function instagramProfile(
   env: MetaEnv,
   token: string,
