@@ -30,6 +30,8 @@ export async function runAgentLoop(o: {
   temperature: number;
   tools: ReturnType<typeof accountTools>;
   costCapUsd: number;
+  // The longest one model turn may take; the caller sizes it so MAX_MODEL_TURNS of them fit its time.
+  turnTimeoutMs?: number;
 }): Promise<{
   expired: boolean;
   output: z.infer<typeof analystOutput> | null;
@@ -74,7 +76,7 @@ export async function runAgentLoop(o: {
         tools: o.tools.defs,
         toolChoice: force ? { name: SUBMIT_FINDINGS } : "auto",
       },
-      { timeoutMs: MODEL_TIMEOUT_MS },
+      { timeoutMs: o.turnTimeoutMs ?? MODEL_TIMEOUT_MS },
     );
     turns++;
     usage.latencyMs += res.latencyMs;

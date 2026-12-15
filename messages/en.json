@@ -933,7 +933,8 @@
         "consolidate_r1": "Director: revision",
         "qa_r1": "QA review of the revision",
         "calendar": "Writing the posts",
-        "calendarBatch": "Writing posts, batch {n}"
+        "calendarBatch": "Writing posts, batch {n}",
+        "accountCheck": "Account check"
       },
       "noSteps": "No steps have run yet.",
       "attempts": "{count, plural, one {# attempt} other {# attempts}}",
@@ -1083,7 +1084,8 @@
       "idle": "Getting the next step ready",
       "answer": "Open the run and answer the questions",
       "queued": "It will start as soon as a worker is free",
-      "writing": "Writing the posts"
+      "writing": "Writing the posts",
+      "checking": "Checking the client's account"
     }
   },
   "plans": {

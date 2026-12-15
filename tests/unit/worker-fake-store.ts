@@ -37,6 +37,7 @@ const KINDS: Record<string, AgentKind> = {
   digest: "digest",
   calendar_writer: "calendar",
   article_writer: "calendar",
+  account_analyst: "analyst",
   ...Object.fromEntries(SPECIALISTS.map((k) => [k, "specialist" as const])),
 };
 
@@ -89,12 +90,25 @@ export function makeRun(over: Partial<RunRow> = {}): RunRow {
 
 export type FakeCall = { stepId: string | null; runId: string | null; purpose: "run_step" | "digest"; model: string; costUsd: number };
 
+export type FakeAccount = {
+  id: string;
+  clientId: string;
+  platform: "instagram" | "facebook";
+  externalId: string;
+  handle: string;
+  status: "connected" | "expired";
+  token: string;
+};
+
 export function createFakeStore(seed: {
   runs?: RunRow[];
   knowledge?: ClientKnowledge;
   agents?: Partial<Record<string, Partial<AgentConfig>>>;
   digests?: DigestSource[];
   emails?: EmailJob[];
+  accounts?: FakeAccount[];
+  /** What pastCalendar answers, by channel. */
+  past?: Record<string, { date: string; format: string; topic: string }[]>;
 } = {}) {
   const runs = new Map<string, RunRow>((seed.runs ?? [makeRun()]).map((r) => [r.id, { ...r }]));
   const steps = new Map<string, StepRow>();
@@ -117,6 +131,9 @@ export function createFakeStore(seed: {
     (seed.emails ?? []).map((e) => [e.id, { sent: false, attempts: 0, lastMs: null }]),
   );
   let tokens = 0;
+  const accounts = new Map<string, FakeAccount>((seed.accounts ?? []).map((a) => [a.id, { ...a }]));
+  const expired: string[] = [];
+  const tokenReads: string[] = [];
 
   const agent = (key: string): AgentConfig | null => {
     const kind = KINDS[key];
@@ -335,6 +352,19 @@ export function createFakeStore(seed: {
       const st = emailState.get(id);
       if (st) st.sent = true;
     },
+    async getAccountToken(clientId, platform) {
+      tokenReads.push(`${clientId}:${platform}`);
+      const a = [...accounts.values()].find((x) => x.clientId === clientId && x.platform === platform);
+      return a ? { id: a.id, externalId: a.externalId, handle: a.handle, status: a.status, token: a.token } : null;
+    },
+    async markAccountExpired(id) {
+      expired.push(id);
+      const a = accounts.get(id);
+      if (a) a.status = "expired";
+    },
+    async pastCalendar(_clientId, channel) {
+      return seed.past?.[channel] ?? [];
+    },
     async recordDigest(digestId, rec) {
       digests.set(digestId, rec);
       const q = queue.get(digestId);
@@ -362,7 +392,7 @@ export function createFakeStore(seed: {
     nowMs += ms;
   }
 
-  return { store, runs, steps, calls, digests, finishes, cancel, answer, advance, queue, renewals, releases, emailState, get emailClaims() { return emailClaims; } };
+  return { store, runs, steps, calls, digests, finishes, cancel, answer, advance, queue, renewals, releases, emailState, accounts, expired, tokenReads, get emailClaims() { return emailClaims; } };
 }
 
 export type ModelReply = ModelResult | ((req: ModelRequest) => ModelResult);

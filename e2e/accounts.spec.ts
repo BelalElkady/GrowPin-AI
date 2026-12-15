@@ -5,6 +5,7 @@ import {
   createAgency,
   createClient,
   inviteMember,
+  runLocalJob,
   signUp,
   uniqueEmail,
 } from "./helpers";
@@ -86,4 +87,45 @@ test("connected accounts: connect Instagram and a Facebook Page, disconnect, rea
   const visitor = await (await browser.newContext()).newPage();
   await visitor.goto("/en/meta/deletion/zzzzzzzzzzzz");
   await expect(visitor.getByText(en.metaDeletion.unknown)).toBeVisible();
+});
+
+// The worker reads the connected account (through the same fake Meta server) before the calendar is planned.
+test("an Instagram calendar checks the connected account first, and the check cannot be re-run on its own", async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const owner = await (await browser.newContext()).newPage();
+  await signUp(owner, { name: "Sara Owner", email: uniqueEmail("check"), password });
+  await owner.waitForURL(/\/en\/app\/new-agency$/);
+  const agencyId = await createAgency(owner, { name: "Nile Digital" });
+  const clientUrl = await createClient(owner, agencyId, "Nile Dental");
+  await owner.getByTestId("account-connect-instagram").click();
+  await owner.waitForURL(`${clientUrl}#client-accounts`);
+  await expect(owner.locator('[data-testid="account-item"][data-platform="instagram"]')).toHaveAttribute("data-status", "connected");
+
+  await owner.goto(clientUrl);
+  await owner.getByTestId("run-open").click();
+  await owner.getByTestId("run-type-option-content_calendar").click();
+  await owner.getByTestId("cal-channel-instagram").click();
+  await owner.getByTestId("cal-length-2w").click();
+  await owner.getByTestId("cal-perweek-2").click();
+  await owner.getByTestId("cal-language-en").click();
+  await owner.locator("#runBrief").fill("Plan the next two weeks.");
+  await owner.getByTestId("run-start-submit").click();
+  await owner.waitForURL(/\/runs\/[0-9a-f-]{36}$/);
+  const runId = owner.url().split("/").pop()!;
+  expect(runLocalJob("run", runId)).toBe("done");
+
+  // The run page shows the check as a step of its own, between the plan and the specialists.
+  await owner.reload();
+  const check = owner.getByTestId("flow-node-check:account");
+  await expect(check).toHaveAttribute("data-status", "completed");
+  await expect(check).toContainText(en.runs.detail.steps.accountCheck);
+  await check.click();
+  await expect(owner.getByTestId("flow-details")).toHaveAttribute("data-step", "check:account");
+  await expect(owner.getByTestId("flow-details-narrative")).toContainText("FAKE-MODEL-OUTPUT account summary.");
+  // Re-running from the check is not offered (a re-run from the plan checks again); other boxes still offer it.
+  await expect(owner.getByTestId("flow-rerun-open")).toHaveCount(0);
+  await owner.getByTestId("flow-node-plan").click();
+  await expect(owner.getByTestId("flow-rerun-open")).toBeVisible();
 });

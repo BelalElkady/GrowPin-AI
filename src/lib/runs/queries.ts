@@ -66,6 +66,8 @@ const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is
 
 function stepOrder(key: string, plan: RunDetail["plan"]): number {
   if (key === "plan") return 0;
+  // A calendar's account check comes right after the plan.
+  if (key === "check:account") return 0.5;
   if (key.startsWith("spec:")) {
     const i = plan?.steps?.findIndex((s) => `spec:${s.agent}` === key) ?? -1;
     return 1 + (i < 0 ? 99 : i) / 100;

@@ -15,6 +15,7 @@ import type { Locale } from "@/i18n/routing";
 import { rerunFromAction } from "@/lib/runs/actions";
 import {
   buildFlow,
+  canRerunFrom,
   defaultNode,
   unfinishedBefore,
   NODE_H,
@@ -142,7 +143,9 @@ export function RunFlow({
       ? ta.has(n.agent!)
         ? ta(n.agent!)
         : n.agent!
-      : t(`steps.${n.key}`);
+      : n.kind === "check"
+        ? t("steps.accountCheck")
+        : t(`steps.${n.key}`);
   const status = (s: string) =>
     s === "pending" ? tf("pending") : ts.has(s) ? ts(s) : s;
   const dependsOn =
@@ -308,7 +311,7 @@ export function RunFlow({
               </p>
             </div>
           )}
-          {canEdit && FINISHED.includes(runStatus) && (
+          {canEdit && FINISHED.includes(runStatus) && canRerunFrom(selected.key) && (
             <div
               className="flex flex-col gap-2 border-t pt-3"
               data-testid="flow-rerun"

@@ -32,7 +32,7 @@ type Pass = { token: string; lost: boolean };
  * next stage and leaves the run to its new holder. On stop, passes halt at the next stage and give
  * their runs back. The database decides what may be claimed (leases, delays, 2 runs per agency).
  */
-export function createQueueWorker(base: Pick<Deps, "store" | "callModel">, o: QueueWorkerOptions) {
+export function createQueueWorker(base: Pick<Deps, "store" | "callModel" | "accountReader">, o: QueueWorkerOptions) {
   const { store } = base;
   const log = o.log ?? (() => {});
   const inFlight = new Set<Promise<void>>();

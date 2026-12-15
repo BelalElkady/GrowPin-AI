@@ -21,6 +21,11 @@ export const MAX_TOOL_CALLS = 8;
 export const MAX_MODEL_TURNS = 10;
 export const CHECK_COST_CAP_USD = 0.15;
 export const TOOL_RESULT_CHARS = 8_000;
+// A running step is reclaimed after STALE_STEP_MINUTES and nothing renews it, so a whole check must fit
+// in that: MAX_MODEL_TURNS turns of CHECK_TURN_TIMEOUT_MS, and MAX_TOOL_CALLS tools that each make at most
+// two reads of CHECK_READ_TIMEOUT_MS, come to 9.3 minutes. (A turn is a few hundred tokens: seconds.)
+export const CHECK_TURN_TIMEOUT_MS = 40_000;
+export const CHECK_READ_TIMEOUT_MS = 10_000;
 
 // A step left running with no finish for this long is taken over (worker_claim_step, keep in step).
 export const STALE_STEP_MINUTES = 10;

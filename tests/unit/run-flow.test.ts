@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ancestorsOf, buildFlow, defaultNode, NODE_W, unfinishedBefore } from "@/lib/runs/flow";
+import { ancestorsOf, buildFlow, canRerunFrom, defaultNode, NODE_W, unfinishedBefore } from "@/lib/runs/flow";
 
 const plan = {
   steps: [
@@ -166,5 +166,48 @@ describe("a run with the quality check switched off", () => {
     const f = buildFlow(plan, [{ stepKey: "plan", status: "completed" }]);
     expect(f.nodes.map((n) => n.key)).toEqual(["plan", "spec:content_social", "consolidate"]);
     expect(f.edges.map((e) => e.to)).not.toContain("qa");
+  });
+});
+
+describe("a calendar's account check", () => {
+  const cal = { steps: [{ agent: "content_social", depends_on: [] }, { agent: "creative", depends_on: [] }] };
+  const steps = (...s: [string, string][]) => s.map(([stepKey, status]) => ({ stepKey, status }));
+  const checked = steps(["plan", "completed"], ["check:account", "completed"], ["spec:content_social", "running"]);
+
+  it("is a box between the plan and the specialists, once the step exists", () => {
+    const f = buildFlow(cal, checked);
+    expect(f.nodes.find((n) => n.key === "check:account")).toMatchObject({ kind: "check", status: "completed" });
+    expect(col(f, "plan")).toBe(0);
+    expect(col(f, "check:account")).toBe(1);
+    expect(col(f, "spec:content_social")).toBe(2);
+    expect(col(f, "consolidate")).toBe(3);
+    const pairs = f.edges.map((e) => `${e.from}>${e.to}`).sort();
+    expect(pairs).toEqual(
+      ["plan>check:account", "check:account>spec:content_social", "check:account>spec:creative", "spec:content_social>consolidate", "spec:creative>consolidate", "consolidate>qa"].sort(),
+    );
+  });
+
+  it("is not drawn for a run without one", () => {
+    const f = buildFlow(cal, steps(["plan", "completed"]));
+    expect(f.nodes.map((n) => n.key)).not.toContain("check:account");
+    expect(col(f, "spec:content_social")).toBe(1);
+    expect(f.edges.map((e) => `${e.from}>${e.to}`)).toContain("plan>spec:content_social");
+  });
+
+  it("keeps its edges between dependent specialists", () => {
+    const dep = { steps: [{ agent: "strategy", depends_on: [] }, { agent: "paid_media", depends_on: ["strategy"] }] };
+    const f = buildFlow(dep, steps(["plan", "completed"], ["check:account", "completed"]));
+    expect(f.edges.map((e) => `${e.from}>${e.to}`)).toEqual(
+      expect.arrayContaining(["plan>check:account", "check:account>spec:strategy", "spec:strategy>spec:paid_media"]),
+    );
+    expect(f.edges.map((e) => `${e.from}>${e.to}`)).not.toContain("check:account>spec:paid_media");
+  });
+
+  it("offers no re-run from the check (the database rejects it), and does not hold a specialist's re-run back", () => {
+    expect(canRerunFrom("check:account")).toBe(false);
+    for (const key of ["plan", "spec:content_social", "calendar", "consolidate", "qa", "consolidate_r1", "qa_r1"]) expect(canRerunFrom(key)).toBe(true);
+    const f = buildFlow(cal, steps(["plan", "completed"], ["check:account", "failed"]));
+    expect(ancestorsOf("spec:content_social", f.edges)).toContain("check:account");
+    expect(unfinishedBefore("spec:content_social", f)).toEqual([]);
   });
 });

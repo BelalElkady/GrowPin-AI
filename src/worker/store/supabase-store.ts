@@ -3,6 +3,7 @@ import type { AgentKind } from "@/lib/ai/schemas";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import type { ClientKnowledge, DigestFact, RunStore } from "../core/types";
 import type { WorkerEnv } from "../env";
+import { pastEntries } from "./past-calendar";
 
 type Db = SupabaseClient<Database>;
 
@@ -286,6 +287,52 @@ export function createSupabaseStore(env: WorkerEnv): RunStore {
     async markNotificationEmailed(id) {
       const { error } = await db.rpc("worker_mark_notification_emailed", { _id: id });
       if (error) fail("markNotificationEmailed", error);
+    },
+
+    async getAccountToken(clientId, platform) {
+      const { data, error } = await db.rpc("worker_account_token", { _client: clientId, _platform: platform });
+      if (error) fail("getAccountToken", error);
+      const row = data?.[0];
+      return row
+        ? {
+            id: row.account_id,
+            externalId: row.external_id,
+            handle: row.handle,
+            status: row.status === "expired" ? ("expired" as const) : ("connected" as const),
+            token: row.token,
+          }
+        : null;
+    },
+
+    async markAccountExpired(id) {
+      const { error } = await db.rpc("worker_mark_account_expired", { _id: id });
+      if (error) fail("markAccountExpired", error);
+    },
+
+    async pastCalendar(clientId, channel, excludeRunId) {
+      const { data: run, error } = await db
+        .from("runs")
+        .select("id, result")
+        .eq("client_id", clientId)
+        .eq("type_key", "content_calendar")
+        .eq("status", "completed")
+        .eq("options->>channel", channel)
+        .neq("id", excludeRunId)
+        .order("finished_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) fail("pastCalendar", error);
+      if (!run) return [];
+      // Version 1 is the run's own result; an agency's edits are later rows.
+      const { data: edit, error: e2 } = await db
+        .from("report_versions")
+        .select("data")
+        .eq("run_id", run.id)
+        .order("version", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (e2) fail("pastCalendar.version", e2);
+      return pastEntries(edit ? edit.data : (run.result as { data?: unknown } | null)?.data);
     },
 
     async recordDigest(digestId, r) {

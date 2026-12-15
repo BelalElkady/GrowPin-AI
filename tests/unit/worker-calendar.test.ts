@@ -7,7 +7,9 @@ import { CHANNELS } from "@/lib/reports/channels";
 import { advanceRun } from "@/worker/core/run";
 import { executeStep } from "@/worker/core/step";
 import type { Deps, RunRow, StepSpec } from "@/worker/core/types";
-import { createFakeStore, makeRun, modelError, okJson, scriptedModel } from "./worker-fake-store";
+import type { AccountReader } from "@/worker/meta/reader";
+import { MetaError } from "@/lib/meta/oauth";
+import { createFakeStore, makeRun, modelError, okJson, scriptedModel, type FakeAccount, type ModelReply } from "./worker-fake-store";
 
 const agentOf = (req: ModelRequest) => /^PROMPT-([a-z0-9_]+)/.exec(req.system)?.[1] ?? "?";
 const step = (agent: string) => ({ agent, task: `Do ${agent}`, depends_on: [], rationale: "r" });
@@ -30,13 +32,28 @@ const write = (req: ModelRequest, drop: number[] = []) =>
       .map((s) => ({ ...FAKE, ref: s.ref, category: s.category, idea: `Idea ${s.ref}`, caption_social_en: `CAPTION-${s.ref}`, pinned_comment_ar: "اكتب عايز" })),
   });
 
-function harness(o: { run?: Partial<RunRow>; entries?: number; writer?: (req: ModelRequest, n: number) => ModelResult; verdicts?: ("pass" | "needs_revision")[]; specialists?: string[] } = {}) {
-  const f = createFakeStore({ runs: [makeRun({ type_key: "content_calendar", ...o.run })] });
+function harness(o: {
+  run?: Partial<RunRow>;
+  entries?: number;
+  writer?: (req: ModelRequest, n: number) => ModelResult;
+  verdicts?: ("pass" | "needs_revision")[];
+  specialists?: string[];
+  accounts?: FakeAccount[];
+  reader?: AccountReader;
+  analyst?: ModelReply[];
+} = {}) {
+  const f = createFakeStore({ runs: [makeRun({ type_key: "content_calendar", ...o.run })], accounts: o.accounts });
+  const analyst = [...(o.analyst ?? [])];
   let writes = 0;
   const verdicts = [...(o.verdicts ?? ["pass"])];
   const model = scriptedModel((req) => {
     const a = agentOf(req);
     if (a === "director_plan") return okJson(PLAN);
+    if (a === "account_analyst") {
+      const r = analyst.shift();
+      if (!r) throw new Error("no analyst reply left");
+      return typeof r === "function" ? r(req) : r;
+    }
     if (a === "qa_reviewer") return okJson({ ...(cannedOutput("qa") as object), verdict: verdicts.shift() ?? "pass" });
     if (a === "director_consolidate") return okJson({ ...specialist(a, []), narrative: "CONSOLIDATED" });
     if (a === "calendar_writer" || a === "article_writer") return (o.writer ?? ((r) => write(r)))(req, ++writes);
@@ -47,6 +64,7 @@ function harness(o: { run?: Partial<RunRow>; entries?: number; writer?: (req: Mo
     callModel: model.fn,
     runner: { runSpecialists: (specs: StepSpec[]) => Promise.all(specs.map((s) => executeStep(deps, s))) },
     waitForAnswers: async () => "pending",
+    accountReader: o.reader ? () => o.reader! : undefined,
   };
   const requests = (agent: string) => model.requests.filter((r) => agentOf(r) === agent);
   const run = () => f.runs.get("run-1")!;
@@ -257,5 +275,126 @@ describe("the canned writer", () => {
     const h = forChannel({ channel, language: "both", per_week: blog ? 1 : 2, article_length: blog ? "long" : null, designer_notes: !blog, image_prompts: true });
     expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "done" });
     expect(h.run().status).toBe("completed");
+  });
+});
+
+// Before an Instagram or Facebook calendar is planned, the client's own account is read.
+const IG: FakeAccount = { id: "acc-ig", clientId: "client-1", platform: "instagram", externalId: "17841400000000001", handle: "niledental", status: "connected", token: "IGQ-token" };
+const FB: FakeAccount = { id: "acc-fb", clientId: "client-1", platform: "facebook", externalId: "100000000000001", handle: "Nile Dental", status: "connected", token: "EAA-token" };
+const READER: AccountReader = {
+  profile: async () => ({ handle: "niledental", followers: 4200 }),
+  recentPosts: async () => ({
+    posts: [{ id: "17895432101234561", date: "2026-12-10T10:00:00.000Z", format: "reel", caption: "Tips", likes: 312, comments: 41, views: null }],
+    next: null,
+  }),
+  postInsights: async () => ({}),
+  accountInsights: async () => ({}),
+};
+const toolTurn = (calls: [string, unknown][], costUsd = 0.01): ModelResult => ({
+  ok: true,
+  text: "",
+  toolCalls: calls.map(([name, args], i) => ({ id: `c-${i}`, name, arguments: JSON.stringify(args) })),
+  usage: { tokensIn: 100, tokensOut: 50, costUsd },
+  latencyMs: 5,
+});
+const ANALYST: ModelReply[] = [
+  toolTurn([["get_profile", {}], ["list_recent_posts", { limit: 10 }]]),
+  toolTurn([["submit_findings", { summary: "Reels lead.", findings: [{ text: "ACCOUNT-FINDING-ONE reels get 312 likes.", post_ids: ["17895432101234561"] }], missing: [] }]]),
+];
+const checked = (patch: Partial<ChannelOptions> = {}, o: { accounts?: FakeAccount[]; analyst?: ModelReply[]; reader?: AccountReader } = {}) =>
+  harness({
+    run: { options: { ...CHANNEL, ...patch }, created_at: "2026-12-15T09:00:00Z" },
+    entries: 1,
+    writer: (req) => okJson(fakeCalendarAnswer(req.user, cannedOutput("calendar"))),
+    accounts: o.accounts ?? [IG, FB],
+    analyst: o.analyst ?? ANALYST,
+    reader: o.reader ?? READER,
+  });
+
+describe("an Instagram or Facebook calendar", () => {
+  it("checks the account first, and the content plan is built on what it found", async () => {
+    const h = checked();
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "done" });
+    expect(h.run().status).toBe("completed");
+    const order = h.order();
+    expect(order.indexOf("account_analyst")).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf("account_analyst")).toBeLessThan(order.indexOf("content_social"));
+    const user = h.requests("content_social")[0].user;
+    expect(user).toContain("ACCOUNT CHECK");
+    expect(user).toContain("ACCOUNT-FINDING-ONE");
+    // After the channel guide, as the brief says.
+    expect(user.indexOf("CHANNEL GUIDE")).toBeLessThan(user.indexOf("ACCOUNT CHECK"));
+    expect(await h.steps()).toContain("check:account");
+    // The writer is not given it.
+    expect(h.requests("calendar_writer")[0].user).not.toContain("ACCOUNT CHECK");
+  });
+
+  it("checks a Facebook calendar against the Page", async () => {
+    const h = checked({ channel: "facebook" });
+    await advanceRun(h.deps, "run-1");
+    expect(h.run().status).toBe("completed");
+    expect(h.f.tokenReads).toEqual(["client-1:facebook"]);
+    expect(h.requests("content_social")[0].user).toContain("ACCOUNT-FINDING-ONE");
+  });
+
+  it("does not check the account again when the run is advanced again", async () => {
+    const h = checked();
+    await advanceRun(h.deps, "run-1");
+    const analyst = h.requests("account_analyst").length;
+    await advanceRun(h.deps, "run-1");
+    expect(h.requests("account_analyst")).toHaveLength(analyst);
+  });
+
+  it("records no check for a LinkedIn calendar", async () => {
+    const h = checked({ channel: "linkedin" });
+    await advanceRun(h.deps, "run-1");
+    expect(h.run().status).toBe("completed");
+    expect(await h.steps()).not.toContain("check:account");
+    expect(h.requests("account_analyst")).toHaveLength(0);
+    expect(h.f.tokenReads).toEqual([]);
+  });
+
+  it("records no check for a calendar answered before channels were chosen", async () => {
+    const h = answered();
+    await advanceRun(h.deps, "run-1");
+    expect(h.run().status).toBe("completed");
+    expect(await h.steps()).not.toContain("check:account");
+  });
+
+  it("completes without the check when the account has expired, and says so", async () => {
+    const h = checked(
+      {},
+      {
+        reader: {
+          ...READER,
+          recentPosts: async () => {
+            throw new MetaError("token", "Meta rejected the access token");
+          },
+        },
+        analyst: [toolTurn([["get_profile", {}], ["list_recent_posts", { limit: 10 }]])],
+      },
+    );
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "done" });
+    expect(h.run().status).toBe("completed");
+    expect(h.f.expired).toEqual(["acc-ig"]);
+    const step = (await h.f.store.listSteps("run-1")).find((s) => s.step_key === "check:account")!;
+    expect(step).toMatchObject({ status: "completed", data: { status: "skipped", reason: "expired" } });
+    expect(h.requests("content_social")[0].user).not.toContain("ACCOUNT CHECK");
+  });
+
+  it("completes when the client has no account connected", async () => {
+    const h = checked({}, { accounts: [] });
+    await advanceRun(h.deps, "run-1");
+    expect(h.run().status).toBe("completed");
+    expect(h.requests("account_analyst")).toHaveLength(0);
+    expect(h.requests("content_social")[0].user).not.toContain("ACCOUNT CHECK");
+  });
+
+  it("asks again later while another worker holds the check", async () => {
+    const h = checked();
+    await h.f.store.claimStep("run-1", "check:account", "account_analyst", [], null);
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "retry_later" });
+    expect(h.requests("content_social")).toHaveLength(0);
+    expect(h.requests("account_analyst")).toHaveLength(0);
   });
 });
