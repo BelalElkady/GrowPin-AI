@@ -101,6 +101,16 @@ function withParams(url: string, params: Record<string, string>): string {
   return u.toString();
 }
 
+const MAX_PAGE_REQUESTS = 5;
+
+function isOnOrigin(url: string, origin: string): boolean {
+  try {
+    return new URL(url).origin === origin;
+  } catch {
+    return false;
+  }
+}
+
 const idSchema = z.union([z.string().min(1), z.number()]).transform(String);
 
 function parse<T>(schema: z.ZodType<T>, body: unknown): T {
@@ -127,6 +137,7 @@ export async function exchangeInstagramCode(
     z.object({ access_token: z.string().min(1), user_id: idSchema }),
     await call(f, metaUrl(env, "api.instagram.com", "/oauth/access_token"), { method: "POST", body: form }),
   );
+  // GET with client_secret in the query: Meta documents this exchange as GET only. MetaError never carries the URL.
   const long = parse(
     z.object({ access_token: z.string().min(1), expires_in: z.number() }),
     await call(
@@ -175,6 +186,7 @@ export async function exchangeFacebookCode(
   f: Fetch,
 ): Promise<{ userToken: string; metaUserId: string; pages: { id: string; name: string; token: string }[] }> {
   const tokenSchema = z.object({ access_token: z.string().min(1) });
+  // The Facebook token exchanges are documented by Meta as GET with client_secret in the query; MetaError never carries the URL.
   const graph = (path: string, params: Record<string, string>) =>
     call(f, withParams(metaUrl(env, "graph.facebook.com", `/${META_GRAPH_VERSION}${path}`), params));
 
@@ -197,13 +209,26 @@ export async function exchangeFacebookCode(
     }),
   );
   const me = parse(z.object({ id: idSchema }), await graph("/me", { fields: "id", access_token: long.access_token }));
-  const accounts = parse(
-    z.object({ data: z.array(z.object({ id: idSchema, name: z.string(), access_token: z.string().min(1) })) }),
-    await graph("/me/accounts", { fields: "id,name,access_token", access_token: long.access_token }),
+  const accountsSchema = z.object({
+    data: z.array(z.object({ id: idSchema, name: z.string(), access_token: z.string().min(1) })),
+    paging: z.object({ next: z.string().nullish() }).nullish(),
+  });
+  // `paging.next` is untrusted: follow it only on the Graph host of this env, and for at most MAX_PAGE_REQUESTS pages.
+  const graphOrigin = new URL(metaUrl(env, "graph.facebook.com", "/")).origin;
+  const pages: { id: string; name: string; token: string }[] = [];
+  let accounts = parse(
+    accountsSchema,
+    await graph("/me/accounts", { fields: "id,name,access_token", limit: "100", access_token: long.access_token }),
   );
+  for (let requests = 1; ; requests++) {
+    for (const p of accounts.data) pages.push({ id: p.id, name: p.name, token: p.access_token });
+    const next = accounts.paging?.next;
+    if (!next || requests >= MAX_PAGE_REQUESTS || !isOnOrigin(next, graphOrigin)) break;
+    accounts = parse(accountsSchema, await call(f, next));
+  }
   return {
     userToken: long.access_token,
     metaUserId: me.id,
-    pages: accounts.data.map((p) => ({ id: p.id, name: p.name, token: p.access_token })),
+    pages,
   };
 }

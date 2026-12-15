@@ -208,6 +208,110 @@ describe("exchangeFacebookCode", () => {
   });
 });
 
+describe("exchangeFacebookCode paging", () => {
+  const page = (ids: string[], next?: string) =>
+    json({
+      data: ids.map((id) => ({ id, name: `Page ${id}`, access_token: `pt-${id}` })),
+      ...(next ? { paging: { next } } : {}),
+    });
+  const head = () => [json({ access_token: "short" }), json({ access_token: "long" }), json({ id: "u" })];
+
+  it("asks for 100 per page and combines two pages in order", async () => {
+    const next = "https://graph.facebook.com/v25.0/me/accounts?limit=100&after=CURSOR&access_token=long";
+    const { f, calls } = script(...head(), page(["p1", "p2"], next), page(["p3"]));
+    const out = await exchangeFacebookCode(env, "c", "https://gp.test/cb", f);
+    expect(out.pages.map((p) => p.id)).toEqual(["p1", "p2", "p3"]);
+    expect(new URL(calls[3].url).searchParams.get("limit")).toBe("100");
+    expect(calls).toHaveLength(5);
+    expect(calls[4].url).toBe(next);
+  });
+
+  it("follows a next link under the fake base URL", async () => {
+    const fake = { ...env, fakeBaseUrl: "http://127.0.0.1:4010" };
+    const next = "http://127.0.0.1:4010/graph.facebook.com/v25.0/me/accounts?after=X";
+    const { f, calls } = script(...head(), page(["p1"], next), page(["p2"]));
+    const out = await exchangeFacebookCode(fake, "c", "https://gp.test/cb", f);
+    expect(out.pages.map((p) => p.id)).toEqual(["p1", "p2"]);
+    expect(calls[4].url).toBe(next);
+  });
+
+  it("does not fetch a next link that points at another host", async () => {
+    const { f, calls } = script(...head(), page(["p1"], "https://evil.example/me/accounts?after=X"));
+    const out = await exchangeFacebookCode(env, "c", "https://gp.test/cb", f);
+    expect(out.pages.map((p) => p.id)).toEqual(["p1"]);
+    expect(calls).toHaveLength(4);
+  });
+
+  it("stops after 5 pages", async () => {
+    const next = "https://graph.facebook.com/v25.0/me/accounts?after=X";
+    const { f, calls } = script(
+      ...head(),
+      ...["a", "b", "c", "d", "e", "f", "g"].map((id) => page([id], next)),
+    );
+    const out = await exchangeFacebookCode(env, "c", "https://gp.test/cb", f);
+    expect(out.pages.map((p) => p.id)).toEqual(["a", "b", "c", "d", "e"]);
+    expect(calls).toHaveLength(3 + 5);
+  });
+});
+
+describe("the app secret never leaks from a failed exchange", () => {
+  const redirect = "https://gp.test/cb";
+
+  // What a log line or a serialised error would show: message, name, kind and every own property.
+  function exposed(err: unknown): string {
+    expect(err).toBeInstanceOf(MetaError);
+    const e = err as MetaError;
+    return JSON.stringify({ ...Object.fromEntries(Object.entries(e)), message: e.message, name: e.name, cause: e.cause });
+  }
+  function expectClean(err: unknown) {
+    const text = exposed(err);
+    expect(text).not.toContain(env.appSecret);
+    expect(text).not.toContain("client_secret");
+  }
+
+  const leakyUrl = `https://graph.facebook.com/x?client_secret=${env.appSecret}`;
+  const failures: [string, () => Response | Promise<Response>, string][] = [
+    ["a fetch that throws", () => Promise.reject(new Error(`getaddrinfo failed for ${leakyUrl}`)), "unavailable"],
+    ["a 2xx answer that is not JSON", () => new Response("<html>ok</html>", { status: 200 }), "unavailable"],
+    ["a 2xx answer with the wrong shape", () => json({ unexpected: true }), "unavailable"],
+    [
+      "a 400 body that contains the secret",
+      () => json({ error: { code: 1, message: `bad client_secret=${env.appSecret}`, fbtrace_id: env.appSecret } }, 400),
+      "unavailable",
+    ],
+    ["a 190 body that contains the secret", () => json({ error: { code: 190, message: env.appSecret } }, 400), "token"],
+    ["a rate limit", () => json({ error: { code: 4, message: env.appSecret } }, 400), "rate_limit"],
+  ];
+
+  for (const [name, respond, kind] of failures) {
+    it(`instagram, first call: ${name}`, async () => {
+      const f: Fetch = async () => respond();
+      const err = await exchangeInstagramCode(env, "c", redirect, f).catch((e: unknown) => e);
+      expectClean(err);
+      expect((err as MetaError).kind).toBe(kind);
+    });
+
+    it(`instagram, long-lived call: ${name}`, async () => {
+      let n = 0;
+      const f: Fetch = async () => (n++ === 0 ? json({ access_token: "short", user_id: "1" }) : respond());
+      const err = await exchangeInstagramCode(env, "c", redirect, f).catch((e: unknown) => e);
+      expectClean(err);
+      expect((err as MetaError).kind).toBe(kind);
+    });
+
+    for (const step of [0, 1, 2, 3]) {
+      it(`facebook, call ${step + 1}: ${name}`, async () => {
+        const good = [{ access_token: "short" }, { access_token: "long" }, { id: "u" }];
+        let n = 0;
+        const f: Fetch = async () => (n < step ? json(good[n++]) : respond());
+        const err = await exchangeFacebookCode(env, "c", redirect, f).catch((e: unknown) => e);
+        expectClean(err);
+        expect((err as MetaError).kind).toBe(kind);
+      });
+    }
+  }
+});
+
 describe("metaError", () => {
   it("maps the Graph error codes", () => {
     expect(metaError(400, { error: { code: 190 } }).kind).toBe("token");
