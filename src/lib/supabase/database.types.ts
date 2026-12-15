@@ -189,6 +189,32 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"client_accounts": {
+                  Row: {
+                    "agency_id": string,"client_id": string,"connected_at": string,"connected_by": string | null,"display_name": string | null,"external_id": string,"handle": string,"id": string,"meta_user_id": string,"platform": string,"secret_id": string,"status": string,"token_expires_at": string | null,"token_refreshed_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agency_id": string,"client_id": string,"connected_at"?: string,"connected_by"?: string | null,"display_name"?: string | null,"external_id": string,"handle": string,"id"?: string,"meta_user_id": string,"platform": string,"secret_id": string,"status"?: string,"token_expires_at"?: string | null,"token_refreshed_at"?: string
+                  }
+                  Update: {
+                    "agency_id"?: string,"client_id"?: string,"connected_at"?: string,"connected_by"?: string | null,"display_name"?: string | null,"external_id"?: string,"handle"?: string,"id"?: string,"meta_user_id"?: string,"platform"?: string,"secret_id"?: string,"status"?: string,"token_expires_at"?: string | null,"token_refreshed_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "client_accounts_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "client_accounts_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"client_data_files": {
                   Row: {
                     "agency_id": string,"client_id": string,"created_at": string,"file_name": string,"id": string,"kind": string,"masked_columns": (string)[] | null,"mime": string | null,"parse_error": string | null,"parse_status": string,"parsed_preview": Json | null,"period_end": string | null,"period_start": string | null,"size_bytes": number | null,"storage_path": string,"summary": Json | null,"uploaded_by": string | null
@@ -855,11 +881,17 @@ isOneToOne: false
 "change_member_role":
 { Args: { "_agency": string,"_role": string,"_user": string }; Returns: undefined
                            },
+"choose_page":
+{ Args: { "_id": string,"_page_id": string }; Returns: string
+                           },
 "clear_client_fact":
 { Args: { "_client": string,"_field": string }; Returns: undefined
                            },
 "client_file_allowed":
 { Args: { "_name": string,"_write": boolean }; Returns: boolean
+                           },
+"connect_client_account":
+{ Args: { "_client": string,"_display_name": string,"_expires_at": string,"_external_id": string,"_handle": string,"_meta_user_id": string,"_platform": string,"_token": string }; Returns: string
                            },
 "create_agency":
 { Args: { "_country"?: string,"_name": string }; Returns: string
@@ -875,6 +907,9 @@ isOneToOne: false
                            },
 "delete_client_document":
 { Args: { "_id": string }; Returns: string
+                           },
+"disconnect_client_account":
+{ Args: { "_id": string }; Returns: undefined
                            },
 "fail_client_data_file":
 { Args: { "_error": string,"_id": string }; Returns: undefined
@@ -916,6 +951,14 @@ isOneToOne: false
 "mark_notifications_read":
 { Args: { "_ids": (string)[] }; Returns: undefined
                            },
+"meta_deletion_status":
+{ Args: { "_code": string }; Returns: string
+                           },
+"page_choice":
+{ Args: { "_id": string }; Returns: {
+              "client_id": string,"pages": Json
+            }[]
+                           },
 "record_support_view":
 { Args: { "_agency": string }; Returns: undefined
                            },
@@ -936,6 +979,9 @@ isOneToOne: false
                            },
 "request_digest":
 { Args: { "_id": string,"_kind": string }; Returns: string
+                           },
+"request_meta_deletion":
+{ Args: { "_signed_request": string }; Returns: string
                            },
 "request_pdf_export":
 { Args: { "_appendices": boolean,"_override": boolean,"_run": string,"_version": number }; Returns: string
@@ -967,6 +1013,9 @@ isOneToOne: false
 "set_client_members":
 { Args: { "_client": string,"_user_ids": (string)[] }; Returns: undefined
                            },
+"stage_page_choice":
+{ Args: { "_client": string,"_meta_user_id": string,"_pages": Json }; Returns: string
+                           },
 "start_run":
 { Args: { "_brief": string,"_client": string,"_language": string,"_options"?: Json,"_requested": (string)[],"_type": string }; Returns: string
                            },
@@ -978,12 +1027,27 @@ isOneToOne: false
 "update_agency":
 { Args: { "_agency": string,"_country": string,"_name": string }; Returns: undefined
                            },
+"worker_account_token":
+{ Args: { "_client": string,"_platform": string }; Returns: {
+              "account_id": string,"external_id": string,"handle": string,"status": string,"token": string
+            }[]
+                           },
+"worker_accounts_to_refresh":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "account_id": string,"token": string
+            }[]
+                           },
 "worker_apply_subscription":
 { Args: { "_agency": string,"_cancel_at_period_end": boolean,"_grace_ends_at": string,"_period_end": string,"_period_start": string,"_plan": string,"_provider": string,"_ref": string,"_status": string }; Returns: string
                            },
 "worker_claim_digest":
 { Args: { "_lease_seconds": number }; Returns: {
               "attempt": number,"digest_id": string,"lease_token": string
+            }[]
+                           },
+"worker_claim_meta_deletions":
+{ Args: { "_limit": number }; Returns: {
+              "id": string,"signed_request": string
             }[]
                            },
 "worker_claim_notification_emails":
@@ -1009,6 +1073,9 @@ isOneToOne: false
 "worker_fail_pdf":
 { Args: { "_error": string,"_id": string,"_retry": boolean,"_token": string }; Returns: boolean
                            },
+"worker_finish_meta_deletion":
+{ Args: { "_id": string,"_meta_user_id": string }; Returns: number
+                           },
 "worker_finish_pdf":
 { Args: { "_id": string,"_path": string,"_size": number,"_token": string }; Returns: boolean
                            },
@@ -1020,6 +1087,9 @@ isOneToOne: false
                            },
 "worker_housekeeping":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"worker_mark_account_expired":
+{ Args: { "_id": string }; Returns: undefined
                            },
 "worker_mark_notification_emailed":
 { Args: { "_id": string }; Returns: undefined
@@ -1041,6 +1111,9 @@ isOneToOne: false
                            },
 "worker_renew_run":
 { Args: { "_lease_seconds": number,"_run": string,"_token": string }; Returns: boolean
+                           },
+"worker_update_account_token":
+{ Args: { "_expires_at": string,"_id": string,"_token": string }; Returns: undefined
                            },
 "worker_update_run":
 { Args: { "_patch": Json,"_run": string }; Returns: undefined
