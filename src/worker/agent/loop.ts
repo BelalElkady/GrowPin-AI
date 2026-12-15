@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import type { callModel as CallModel, ChatMessage, ToolCall } from "@/lib/ai/openrouter";
 import { analystOutput } from "@/lib/ai/schemas";
+import { MetaError } from "@/lib/meta/oauth";
 import { MAX_MODEL_TURNS, MAX_TOOL_CALLS, MODEL_TIMEOUT_MS } from "@/worker/core/limits";
 import type { PostSummary } from "@/worker/meta/reader";
 import { SUBMIT_FINDINGS, type accountTools } from "./account-tools";
@@ -12,7 +13,8 @@ import { SUBMIT_FINDINGS, type accountTools } from "./account-tools";
 //   would pass the cost cap, the model is asked once, by name, for submit_findings; if that turn does
 //   not give findings that parse, the loop ends without them;
 // - a model error ends it without findings;
-// - a MetaError of kind `token` from a tool is rethrown (the account is marked expired by the caller).
+// - a MetaError of kind `token` from a tool ends it with `expired: true` and no findings (the caller marks
+//   the account expired), keeping the usage of every turn so far so their cost is still recorded.
 
 const NUDGE = "Use the tools to read the account, then call submit_findings with your findings.";
 const LIMIT_REACHED = "Error: the tool call limit is reached. Call submit_findings with your findings now.";
@@ -29,6 +31,7 @@ export async function runAgentLoop(o: {
   tools: ReturnType<typeof accountTools>;
   costCapUsd: number;
 }): Promise<{
+  expired: boolean;
   output: z.infer<typeof analystOutput> | null;
   turns: number;
   usage: Usage;
@@ -46,7 +49,8 @@ export async function runAgentLoop(o: {
   let calls = 0;
   let costliestTurn = 0;
 
-  const done = (output: z.infer<typeof analystOutput> | null) => ({
+  const done = (output: z.infer<typeof analystOutput> | null, expired = false) => ({
+    expired,
     output,
     turns,
     usage,
@@ -98,7 +102,14 @@ export async function runAgentLoop(o: {
         continue;
       }
       calls++;
-      const r = await o.tools.run(call);
+      let r: Awaited<ReturnType<typeof o.tools.run>>;
+      try {
+        r = await o.tools.run(call);
+      } catch (e) {
+        if (!(e instanceof MetaError && e.kind === "token")) throw e;
+        log.push({ name: call.name, ok: false, chars: 0 });
+        return done(null, true);
+      }
       log.push({ name: call.name, ok: r.ok, chars: r.content.length });
       numbers.push(...r.numbers);
       for (const p of r.posts) posts.set(p.id, p);

@@ -326,14 +326,41 @@ describe("runAgentLoop", () => {
     expect(out.usage).toEqual({ tokensIn: 100, tokensOut: 20, costUsd: 0.01, latencyMs: 8 });
   });
 
-  it("a token error from a tool rejects", async () => {
+  it("a token error from a tool ends the loop as expired, keeping the usage of every turn before it", async () => {
     const { reader } = fakeReader({ recentPosts: async () => Promise.reject(new MetaError("token", "Meta rejected the access token")) });
-    const m = scripted(turn([call("list_recent_posts", { limit: 5 })]), turn([call("submit_findings", findings)]));
-    await expect(runAgentLoop({ ...base, callModel: m.fn, tools: accountTools(reader, past) })).rejects.toMatchObject({
-      name: "MetaError",
-      kind: "token",
-    });
-    expect(m.requests).toHaveLength(1);
+    const m = scripted(
+      turn([call("get_profile", {}, "a")], 0.02),
+      turn([call("get_account_insights", { period: "week" }, "b")], 0.03),
+      turn([call("list_recent_posts", { limit: 5 }, "c")], 0.04),
+      turn([call("submit_findings", findings)]),
+    );
+    const out = await runAgentLoop({ ...base, callModel: m.fn, tools: accountTools(reader, past) });
+    expect(out.expired).toBe(true);
+    expect(out.output).toBeNull();
+    expect(out.turns).toBe(3);
+    expect(m.requests).toHaveLength(3);
+    expect(out.usage.tokensIn).toBe(300);
+    expect(out.usage.tokensOut).toBe(60);
+    expect(out.usage.costUsd).toBeCloseTo(0.09);
+    expect(out.usage.latencyMs).toBe(15);
+    expect(out.tools).toEqual([
+      expect.objectContaining({ name: "get_profile", ok: true }),
+      expect.objectContaining({ name: "get_account_insights", ok: true }),
+      { name: "list_recent_posts", ok: false, chars: 0 },
+    ]);
+    expect(out.numbers).toContain("4200");
+  });
+
+  it("is not expired when it ends any other way", async () => {
+    const submit = scripted(turn([call("submit_findings", findings)]));
+    expect((await runAgentLoop({ ...base, callModel: submit.fn, tools: accountTools(fakeReader().reader, past) })).expired).toBe(false);
+    const failing = scripted({ ok: false, error: "upstream", usage: null, latencyMs: 1 });
+    expect((await runAgentLoop({ ...base, callModel: failing.fn, tools: accountTools(fakeReader().reader, past) })).expired).toBe(false);
+    const limited = fakeReader({ profile: async () => Promise.reject(new MetaError("rate_limit", "Meta rate limit (code 4)")) });
+    const rate = scripted(turn([call("get_profile")]), turn([call("submit_findings", findings)]));
+    const out = await runAgentLoop({ ...base, callModel: rate.fn, tools: accountTools(limited.reader, past) });
+    expect(out).toMatchObject({ expired: false, output: findings });
+    expect(out.tools[0]).toMatchObject({ name: "get_profile", ok: false });
   });
 
   it("a caption telling the model to disconnect is data: no tool can write, and the check finishes", async () => {
