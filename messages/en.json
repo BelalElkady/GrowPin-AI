@@ -1247,7 +1247,9 @@
       "pptx": "Download PowerPoint",
       "creating": "Preparing...",
       "xlsx": "Download calendar (Excel)",
-      "docx": "Download articles (Word)"
+      "docx": "Download articles (Word)",
+      "ics": "Download calendar file",
+      "icsNote": "Opens in Google Calendar, Outlook and Apple Calendar. Importing a newer version into Google Calendar may add the posts again."
     },
     "xlsx": {
       "sheets": {

@@ -7,6 +7,7 @@ const getRunDetail = vi.fn();
 const buildDeck = vi.fn();
 const buildCalendarWorkbook = vi.fn();
 const buildBlogDocument = vi.fn();
+const buildCalendarFile = vi.fn();
 let reportData: unknown;
 let user: { id: string } | null = { id: "u1" };
 let kit: Record<string, unknown> | null = null;
@@ -26,8 +27,10 @@ vi.mock("@/lib/brand/queries", () => ({ getBrandKit: async () => kit }));
 vi.mock("@/lib/pptx/deck", () => ({ buildDeck: (i: unknown) => buildDeck(i) }));
 vi.mock("@/lib/xlsx/calendar-workbook", () => ({ buildCalendarWorkbook: (i: unknown) => buildCalendarWorkbook(i) }));
 vi.mock("@/lib/docx/blog-document", () => ({ buildBlogDocument: (i: unknown) => buildBlogDocument(i) }));
+vi.mock("@/lib/ics/calendar-file", () => ({ buildCalendarFile: (i: unknown) => buildCalendarFile(i) }));
 
 import { downloadReportAction } from "@/lib/reports/download-actions";
+import ar from "../../messages/ar.json";
 
 const RUN = "11111111-1111-4111-8111-111111111111";
 const input = { version: 1, appendices: true, override: false, format: "pptx" as const };
@@ -37,6 +40,7 @@ beforeEach(() => {
   reportData = undefined;
   buildCalendarWorkbook.mockReset().mockResolvedValue(new Uint8Array([80, 75]));
   buildBlogDocument.mockReset().mockResolvedValue(new Uint8Array([80, 75]));
+  buildCalendarFile.mockReset().mockReturnValue("BEGIN:VCALENDAR\r\nSUMMARY:تقويم\r\nEND:VCALENDAR\r\n");
   kit = { displayName: "Nile Digital", primaryColor: "#112233", accentColor: "#ffaa00", contactLine: "", footerText: "", logoLight: null, logoDark: null };
   rpc.mockReset().mockResolvedValue({ error: null });
   logoDownload.mockReset();
@@ -105,6 +109,44 @@ describe("downloadReportAction", () => {
   it("offers no spreadsheet, and records no download, for a report without written posts", async () => {
     expect(await downloadReportAction("en", RUN, { ...input, format: "xlsx" })).toEqual({ ok: false, error: "invalid_input" });
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("builds the calendar file from the written posts, in the report's language", async () => {
+    kit = null;
+    const calendar = [{ date: "2027-01-03", channel: "Instagram", format: "Reel", topic: "Idea", caption_social_en: "Caption" }];
+    reportData = saved(calendar);
+    const res = await downloadReportAction("en", RUN, { ...input, format: "ics" });
+    expect(res).toEqual({ ok: true, data: { fileName: "Nile-Dental-content_calendar-v1.ics", base64: expect.any(String) } });
+    // The file's text travels as UTF-8, so Arabic reaches the calendar intact.
+    expect(Buffer.from((res as { data: { base64: string } }).data.base64, "base64").toString("utf8")).toBe("BEGIN:VCALENDAR\r\nSUMMARY:تقويم\r\nEND:VCALENDAR\r\n");
+    expect(rpc).toHaveBeenCalledWith("authorize_report_download", { _run: RUN, _version: 1, _format: "ics", _appendices: true, _override: false });
+    expect(buildCalendarFile.mock.calls[0][0]).toMatchObject({
+      runId: RUN,
+      language: "ar",
+      title: "Nile/Dental · تقويم المحتوى",
+      items: calendar,
+      categories: { engagement: ar.reports.posts.engagement, lead_generation: ar.reports.posts.leadGeneration },
+    });
+    expect(buildCalendarFile.mock.calls[0][0].now).toBeInstanceOf(Date);
+    expect(buildDeck).not.toHaveBeenCalled();
+    expect(buildCalendarWorkbook).not.toHaveBeenCalled();
+  });
+
+  it("offers a calendar file for a blog calendar too", async () => {
+    reportData = saved([{ ...planned, channel_key: "blog", title_en: "A guide", body_en: "Text" }]);
+    expect((await downloadReportAction("en", RUN, { ...input, format: "ics" })).ok).toBe(true);
+  });
+
+  it("offers no calendar file, and records no download, for a report without written posts", async () => {
+    expect(await downloadReportAction("en", RUN, { ...input, format: "ics" })).toEqual({ ok: false, error: "invalid_input" });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("builds no calendar file when the database refuses it", async () => {
+    reportData = saved([{ ...planned, channel: "Instagram", channel_key: "instagram", caption_en: "Caption" }]);
+    rpc.mockResolvedValue({ error: { message: "GP:share_needs_override" } });
+    expect(await downloadReportAction("en", RUN, { ...input, format: "ics" })).toEqual({ ok: false, error: "share_needs_override" });
+    expect(buildCalendarFile).not.toHaveBeenCalled();
   });
 
   it("returns the database's refusal and builds nothing", async () => {

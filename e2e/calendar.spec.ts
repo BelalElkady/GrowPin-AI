@@ -77,6 +77,15 @@ for (const language of ["en", "ar"] as const) {
     expect(fromReport.suggestedFilename()).toBe("Nile Dental-content_calendar-v1.xlsx");
     await expect(downloads.getByTestId("download-docx")).toHaveCount(0);
 
+    // The same posts as a calendar file: one all-day event for each, named like the spreadsheet.
+    const posts = await page.getByTestId("report-post").count();
+    const [calendarFile] = await Promise.all([page.waitForEvent("download"), downloads.getByTestId("download-ics").click()]);
+    expect(calendarFile.suggestedFilename()).toBe("Nile Dental-content_calendar-v1.ics");
+    const ics = fs.readFileSync(await calendarFile.path(), "utf8").replace(/\r\n /g, "");
+    expect(ics.startsWith("BEGIN:VCALENDAR\r\n")).toBe(true);
+    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(posts);
+    expect(ics).toContain("SUMMARY:Instagram: ");
+
     await page.goto(`${runUrl}/report/share`);
     await expect(page.getByTestId("share-needs-brand")).toBeVisible();
     await expect(page.getByTestId("download-pptx")).toHaveCount(0);
@@ -195,4 +204,11 @@ test("a blog calendar writes articles and downloads them as a Word document", as
   const doc = await zip.file("word/document.xml")!.async("string");
   expect(doc).toContain('w:val="Heading2"');
   expect(doc).toContain("A marketing audit guide");
+
+  // A blog's schedule can go into a calendar too, each article under its title.
+  const [calendarFile] = await Promise.all([page.waitForEvent("download"), page.getByTestId("report-download").getByTestId("download-ics").click()]);
+  expect(calendarFile.suggestedFilename()).toBe("Delta Clinic-content_calendar-v1.ics");
+  const ics = fs.readFileSync(await calendarFile.path(), "utf8").replace(/\r\n /g, "");
+  expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(2);
+  expect(ics).toContain("SUMMARY:A marketing audit guide");
 });

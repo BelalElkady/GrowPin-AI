@@ -32,7 +32,7 @@ export function DownloadPanel({
   runId: string;
   versions: number[];
   qaVerdict: string | null;
-  // Versions that hold written calendar posts, and so can be had as a spreadsheet.
+  // Versions that hold written calendar posts, and so can be had as a spreadsheet or a calendar file.
   calendarVersions: number[];
   // Versions that hold blog articles, and so can be had as a Word document.
   articleVersions: number[];
@@ -54,7 +54,7 @@ export function DownloadPanel({
 
   const sheet = calendarVersions.includes(version);
 
-  function download(format: "pptx" | "xlsx" | "docx") {
+  function download(format: "pptx" | "xlsx" | "docx" | "ics") {
     setError(null);
     startTransition(async () => {
       const res = await downloadReportAction(locale, runId, { version, appendices, override, format });
@@ -125,7 +125,14 @@ export function DownloadPanel({
             {pending ? t("creating") : t("xlsx")}
           </Button>
         )}
+        {sheet && (
+          <Button type="button" variant="outline" disabled={disabled} onClick={() => download("ics")} data-testid="download-ics">
+            <DownloadIcon className="size-4" aria-hidden />
+            {pending ? t("creating") : t("ics")}
+          </Button>
+        )}
       </div>
+      {sheet && <p className="text-xs text-muted-foreground">{t("icsNote")}</p>}
     </section>
   );
 }
