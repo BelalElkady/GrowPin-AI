@@ -84,6 +84,7 @@ export function makeRun(over: Partial<RunRow> = {}): RunRow {
     crashes: 0,
     lease_token: null,
     counts_toward_usage: true,
+    account_check_visible: false,
     ...over,
   };
 }

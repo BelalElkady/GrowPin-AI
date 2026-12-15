@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import en from "../messages/en.json" with { type: "json" };
 import {
   acceptInvite,
@@ -11,6 +11,37 @@ import {
 } from "./helpers";
 
 const password = "Passw0rd!x";
+
+async function saveBrandKit(page: Page, agencyId: string) {
+  await page.goto(`/en/app/${agencyId}/brand-kit`);
+  await page.locator("#displayName").fill("Nile Studio");
+  await page.locator("#contactLine").fill("hello@nile.test");
+  await page.getByTestId("brand-save").click();
+  await expect(page.getByTestId("brand-saved")).toBeVisible();
+}
+
+// A share link for the run's latest version; returns its address.
+async function shareLink(page: Page, agencyId: string, runId: string): Promise<string> {
+  await page.goto(`/en/app/${agencyId}/runs/${runId}/report/share`);
+  await page.getByTestId("share-create").click();
+  return page.getByTestId("share-new-url").inputValue();
+}
+
+async function startCalendar(page: Page, clientUrl: string): Promise<string> {
+  await page.goto(clientUrl);
+  await page.getByTestId("run-open").click();
+  await page.getByTestId("run-type-option-content_calendar").click();
+  await page.getByTestId("cal-channel-instagram").click();
+  await page.getByTestId("cal-length-2w").click();
+  await page.getByTestId("cal-perweek-2").click();
+  await page.getByTestId("cal-language-en").click();
+  await page.locator("#runBrief").fill("Plan the next two weeks.");
+  await page.getByTestId("run-start-submit").click();
+  await page.waitForURL(/\/runs\/[0-9a-f-]{36}$/);
+  const runId = page.url().split("/").pop()!;
+  expect(runLocalJob("run", runId)).toBe("done");
+  return runId;
+}
 
 // Meta's sign-in is played by the fake server on :3998 (e2e/fixtures/meta-server.mjs).
 test("connected accounts: connect Instagram and a Facebook Page, disconnect, read-only viewers, Arabic", async ({
@@ -103,18 +134,7 @@ test("an Instagram calendar checks the connected account first, and the check ca
   await owner.waitForURL(`${clientUrl}#client-accounts`);
   await expect(owner.locator('[data-testid="account-item"][data-platform="instagram"]')).toHaveAttribute("data-status", "connected");
 
-  await owner.goto(clientUrl);
-  await owner.getByTestId("run-open").click();
-  await owner.getByTestId("run-type-option-content_calendar").click();
-  await owner.getByTestId("cal-channel-instagram").click();
-  await owner.getByTestId("cal-length-2w").click();
-  await owner.getByTestId("cal-perweek-2").click();
-  await owner.getByTestId("cal-language-en").click();
-  await owner.locator("#runBrief").fill("Plan the next two weeks.");
-  await owner.getByTestId("run-start-submit").click();
-  await owner.waitForURL(/\/runs\/[0-9a-f-]{36}$/);
-  const runId = owner.url().split("/").pop()!;
-  expect(runLocalJob("run", runId)).toBe("done");
+  const runId = await startCalendar(owner, clientUrl);
 
   // The run page shows the check as a step of its own, between the plan and the specialists.
   await owner.reload();
@@ -128,4 +148,57 @@ test("an Instagram calendar checks the connected account first, and the check ca
   await expect(owner.getByTestId("flow-rerun-open")).toHaveCount(0);
   await owner.getByTestId("flow-node-plan").click();
   await expect(owner.getByTestId("flow-rerun-open")).toBeVisible();
+
+  // The report shows what the check found, tagged as coming from the account. The share page does not,
+  // until the agency ticks the box.
+  await saveBrandKit(owner, agencyId);
+  await owner.goto(`/en/app/${agencyId}/runs/${runId}/report`);
+  const section = owner.getByTestId("report-account-check");
+  await expect(section).toBeVisible();
+  await expect(section).toContainText("FAKE-MODEL-OUTPUT finding");
+  await expect(section).toContainText(en.reports.accountCheck.origin);
+  const url = await shareLink(owner, agencyId, runId);
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto(url);
+  await expect(visitor.getByTestId("shared-report")).toBeVisible();
+  await expect(visitor.getByTestId("report-account-check")).toHaveCount(0);
+
+  await owner.goto(`/en/app/${agencyId}/runs/${runId}/report`);
+  const visible = owner.getByTestId("account-check-visible");
+  await expect(visible).not.toBeChecked();
+  // The change is saved by a server action; wait for its whole response before reloading.
+  const [resp] = await Promise.all([owner.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/report")), visible.check()]);
+  await resp.finished();
+  await expect(visible).toBeChecked();
+  await owner.reload();
+  await expect(owner.getByTestId("account-check-visible")).toBeChecked();
+  await visitor.reload();
+  await expect(visitor.getByTestId("report-account-check")).toContainText("FAKE-MODEL-OUTPUT finding");
+  // A skip line is for the agency, so it is never on the share page.
+  await expect(visitor.getByTestId("report-account-check-skipped")).toHaveCount(0);
+});
+
+test("a calendar for a client with no account shows the skip to the agency only", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const owner = await (await browser.newContext()).newPage();
+  await signUp(owner, { name: "Sara Owner", email: uniqueEmail("noacct"), password });
+  await owner.waitForURL(/\/en\/app\/new-agency$/);
+  const agencyId = await createAgency(owner, { name: "Nile Digital" });
+  const clientUrl = await createClient(owner, agencyId, "Nile Dental");
+  const runId = await startCalendar(owner, clientUrl);
+  await saveBrandKit(owner, agencyId);
+
+  await owner.goto(`/en/app/${agencyId}/runs/${runId}/report`);
+  const skipped = owner.getByTestId("report-account-check-skipped");
+  await expect(skipped).toContainText(en.reports.accountCheck.skipped.no_account);
+  await expect(skipped.getByRole("link")).toHaveAttribute("href", /\/clients\/[0-9a-f-]{36}#client-accounts$/);
+  // Nothing to show the client, so no checkbox.
+  await expect(owner.getByTestId("account-check-visible")).toHaveCount(0);
+
+  const url = await shareLink(owner, agencyId, runId);
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto(url);
+  await expect(visitor.getByTestId("shared-report")).toBeVisible();
+  await expect(visitor.getByTestId("report-account-check")).toHaveCount(0);
+  await expect(visitor.getByTestId("report-account-check-skipped")).toHaveCount(0);
 });

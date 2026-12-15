@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { z } from "zod";
 import { isUuid } from "@/lib/agency/queries";
+import { parseAccountCheck, type AccountCheck } from "@/lib/reports/account-check";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { TOKEN_PATTERN } from "./status";
 
@@ -56,9 +57,10 @@ const sharedReport = z.object({
   narrative: z.string().nullable(),
   data: z.unknown(),
   appendices: z.array(z.object({ agent: z.string(), narrative: z.string() })),
+  account_check: z.unknown().nullable(),
 });
 
-export type SharedReport = z.infer<typeof sharedReport>;
+export type SharedReport = Omit<z.infer<typeof sharedReport>, "account_check"> & { account_check: AccountCheck | null };
 
 // The public read: works without a session. Unknown, revoked and expired links all give null.
 // Cached per request: the page and its metadata both ask, and every successful read counts as an
@@ -69,5 +71,7 @@ export const getSharedReport = cache(async function getSharedReport(token: strin
   const { data, error } = await supabase.rpc("get_shared_report", { _token: token });
   if (error || !data) return null;
   const parsed = sharedReport.safeParse(data);
-  return parsed.success ? parsed.data : null;
+  if (!parsed.success) return null;
+  // The database sends a check only when it was checked and the agency chose to show it.
+  return { ...parsed.data, account_check: parseAccountCheck(parsed.data.account_check) };
 });

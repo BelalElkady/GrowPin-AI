@@ -701,6 +701,29 @@
     "narrative": "Summary",
     "specialists": "Specialist sections",
     "qaFindings": "QA findings",
+    "accountCheck": {
+      "title": "Account check",
+      "origin": "From account",
+      "readLine": "{platform} account {handle}, read on {date}",
+      "findings": "What the check found",
+      "noFindings": "No finding could be backed by what the check read.",
+      "rate": "{n} posts a week over the last 30 days",
+      "formats": "Formats, best first by median likes plus comments",
+      "format": "{format}: {posts} posts, median {engagement}",
+      "platform": {
+        "instagram": "Instagram",
+        "facebook": "Facebook"
+      },
+      "skipped": {
+        "not_configured": "The account check did not run: connecting accounts is not set up for this workspace.",
+        "no_account": "The account check was skipped: no account is connected for this channel.",
+        "expired": "The account check was skipped: the connected account's access has expired.",
+        "budget": "The account check was skipped: this run's budget had no room for it.",
+        "failed": "The account check could not finish, so the calendar was planned without it."
+      },
+      "connectLink": "Open the client's connected accounts",
+      "visible": "Show the account check to the client"
+    },
     "origin": {
       "edited": "Edited by agency",
       "client_data": "From client data",
