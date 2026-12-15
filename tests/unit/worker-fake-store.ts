@@ -370,6 +370,7 @@ export type ModelReply = ModelResult | ((req: ModelRequest) => ModelResult);
 export const okJson = (data: unknown, costUsd = 0.01): ModelResult => ({
   ok: true,
   text: JSON.stringify(data),
+  toolCalls: [],
   usage: { tokensIn: 100, tokensOut: 50, costUsd },
   latencyMs: 5,
 });

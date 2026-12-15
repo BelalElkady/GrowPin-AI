@@ -251,7 +251,7 @@ const UNSUPPORTED = new Set([
 ]);
 
 // `properties` maps field names (a field may be called "format"), so its keys are never filtered.
-function sanitize(node: unknown, isPropertyMap = false): unknown {
+export function sanitize(node: unknown, isPropertyMap = false): unknown {
   if (Array.isArray(node)) return node.map((n) => sanitize(n));
   if (node && typeof node === "object")
     return Object.fromEntries(
