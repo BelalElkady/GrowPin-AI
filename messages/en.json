@@ -709,7 +709,7 @@
       "noFindings": "No finding could be backed by what the check read.",
       "rate": "{n} posts a week over the last 30 days",
       "formats": "Formats, best first by median likes plus comments",
-      "format": "{format}: {posts} posts, median {engagement}",
+      "format": "<f>{format}</f>: <n>{posts}</n> posts, median <n>{engagement}</n>",
       "platform": {
         "instagram": "Instagram",
         "facebook": "Facebook"

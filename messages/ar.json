@@ -709,7 +709,7 @@
       "noFindings": "لم يُعثر على أي ملاحظة يسندها ما قرأه الفحص.",
       "rate": "{n} منشورات في الأسبوع خلال آخر 30 يومًا",
       "formats": "الأشكال، الأفضل أولًا حسب وسيط الإعجابات والتعليقات",
-      "format": "{format}: {posts} منشورات، الوسيط {engagement}",
+      "format": "<f>{format}</f>: <n>{posts}</n> منشورات، الوسيط <n>{engagement}</n>",
       "platform": {
         "instagram": "إنستغرام",
         "facebook": "فيسبوك"

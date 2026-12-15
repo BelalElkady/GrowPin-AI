@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 import type { AccountCheck } from "@/lib/reports/account-check";
-import { Bidi } from "./bidi";
+import { Bidi, Figures } from "./bidi";
 import type { Audience } from "./origin-tag";
 
 // A skip is explained to the agency only; these two can be fixed on the client page.
@@ -75,7 +75,7 @@ export function AccountCheckSection({ check, audience, clientHref }: { check: Ac
       </div>
       {check.postsPerWeek !== null && (
         <p className="text-sm" data-testid="report-account-check-rate">
-          <bdi dir="ltr">{t("rate", { n: String(check.postsPerWeek) })}</bdi>
+          <Figures text={t("rate", { n: String(check.postsPerWeek) })} />
         </p>
       )}
       {check.formats.length > 0 && (
@@ -84,7 +84,13 @@ export function AccountCheckSection({ check, audience, clientHref }: { check: Ac
           <ul className="list-disc ps-5 text-sm" data-testid="report-account-check-formats">
             {check.formats.map((f) => (
               <li key={f.format}>
-                <bdi dir="ltr">{t("format", { format: f.format, posts: String(f.posts), engagement: String(f.medianEngagement) })}</bdi>
+                {t.rich("format", {
+                  format: f.format,
+                  posts: String(f.posts),
+                  engagement: String(f.medianEngagement),
+                  f: (name) => <bdi dir="ltr">{name}</bdi>,
+                  n: (figure) => <bdi dir="ltr">{figure}</bdi>,
+                })}
               </li>
             ))}
           </ul>
