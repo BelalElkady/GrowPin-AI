@@ -304,8 +304,8 @@
     - Arguments are checked with zod. An unknown tool or bad arguments gives `ok: false` and an error message.
     - Content is `<account_data>` + JSON with `<` replaced by `<`, cut to `TOOL_RESULT_CHARS`, + `</account_data>`.
     - Captions are cut to 300 characters. No comment text and no commenter is ever requested.
-    - `MetaError` of kind `token` is rethrown and ends the loop. Other kinds become `ok: false` results.
-  - **Loop:** `runAgentLoop(o: { callModel; model: string; system: string; user: string; maxTokens: number; temperature: number; tools: ReturnType<typeof accountTools>; costCapUsd: number }): Promise<{ output: z.infer<typeof analystOutput> | null; turns: number; usage: { tokensIn: number; tokensOut: number; costUsd: number | null; latencyMs: number }; tools: { name: string; ok: boolean; chars: number }[]; numbers: string[]; posts: PostSummary[]; model: string }>` (`numbers` = every tool result's `numbers`, joined)
+    - `MetaError` of kind `token` is rethrown by the tool and ends the loop (the loop catches it; see the loop's `expired` result below). Other kinds become `ok: false` results.
+  - **Loop:** `runAgentLoop(o: { callModel; model: string; system: string; user: string; maxTokens: number; temperature: number; tools: ReturnType<typeof accountTools>; costCapUsd: number }): Promise<{ output: z.infer<typeof analystOutput> | null; turns: number; usage: { tokensIn: number; tokensOut: number; costUsd: number | null; latencyMs: number }; tools: { name: string; ok: boolean; chars: number }[]; numbers: string[]; posts: PostSummary[]; model: string; expired: boolean }>` (`numbers` = every tool result's `numbers`, joined; `expired` is true only when a tool raised a `token` error)
     - Every tool call counts toward `MAX_TOOL_CALLS`.
     - On the last allowed turn, or when the next turn would pass the cost cap, it sends `toolChoice: { name: "submit_findings" }` once.
     - A `submit_findings` call whose arguments parse ends the loop with `output`. One that doesn't parse gets an error result and counts as a call.
@@ -331,7 +331,7 @@
     - 9 tool calls never happen (the 9th turn is forced to submit);
     - a cost of 0.10 per turn with a 0.15 cap forces submit on turn 2;
     - a model error gives `output: null`;
-    - a `token` error from a tool rejects.
+    - a `token` error from a tool ends the loop with `expired: true`, `output: null` and the usage, turns and tool log of the turns already made (nothing rejects).
   - Findings:
     - "Reels average 2,400 views" with seen `["2300"]` is dropped, and kept with seen `["2400"]`;
     - "3 of the last 5 posts" is kept with nothing seen;
@@ -367,7 +367,7 @@
       - `expired`;
       - `budget`: `runCost + CHECK_COST_CAP_USD > cost_ceiling_usd`.
     - The loop runs with the system prompt from `buildSystemPrompt({ body, kind: "analyst", language })`. The user message gives today's date, the channel, the handle and the tool rules.
-    - A `token` error marks the account expired and is recorded as skipped `expired`. A null `output` is recorded as skipped `failed`, with its cost.
+    - A loop result with `expired: true` marks the account expired and is recorded as skipped `expired`, with the loop's usage (its cost counts). A null `output` without `expired` is recorded as skipped `failed`, with its cost.
     - Otherwise the result is `checked`, with findings from `checkFindings`, `postsPerWeek`, `formatRanking`, `missing`, `dropped` and the tool log. It is finished with the summed usage, the agent's version and model, and outcome `ok`.
     - `block` is empty for a skip. For a check it is `section("ACCOUNT CHECK", …)` with the summary, numbered findings, the posting rate, the formats ranking and the line `Build the plan on these findings, and say in the narrative which finding each choice follows.`
   - `advanceRun`: on a content calendar whose `answered.channel` is `instagram` or `facebook`, it calls `accountCheck` before the specialist layers (`busy` → `LATER`) and appends the block to `content_social`'s user message after `channelBlock`.
