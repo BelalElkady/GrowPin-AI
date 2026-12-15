@@ -162,8 +162,9 @@ their data underneath; the loop decides which of them to call.
   check ends without findings.
 - A tool call with an unknown name or arguments that fail validation returns an error message to
   the model and counts toward the cap.
-- Each model turn is recorded in `ai_calls` like any other call. Tool calls are recorded on the
-  step (name, arguments, size of the result, whether it failed), never the token.
+- The check's model turns are added up and recorded as one `ai_calls` row for the step, like any
+  other step, so the run's cost and ceiling count them. Tool calls are recorded on the step (name,
+  whether it failed, size of the result), never the token.
 - The fake transport scripts a short sequence (posts, one insight, submit) so e2e can run the
   loop.
 
@@ -195,25 +196,28 @@ Comment text and commenters are never fetched; only counts.
 - Skipped, with a recorded reason and no model call, when no account is connected, the account
   is `expired`, or the agent is not configured. The calendar continues either way, and a failed
   check (API down, caps hit without findings) never fails the run.
-- Findings schema: a summary of at most 80 words; 3 to 6 findings, each a sentence with its
-  evidence (post ids and the metric values it rests on); posting rate per week over the last 30
-  days; formats ranked by median engagement; and what the account lacks data for.
+- Findings schema: a summary of at most 80 words; 1 to 6 findings (a new account cannot give
+  three), each a sentence with the post ids it rests on; and what the account lacks data for.
+  Posting rate per week over the last 30 days and formats ranked by median engagement are
+  worked out by code from the posts the check read, not by the model.
 - After the loop, code checks every number in a finding against the tool results the loop saw.
-  A finding whose number appears in none of them is dropped, and the drop is recorded on the
-  step.
+  A finding with a number above 31 that appears in none of them is dropped, and the drop is
+  recorded on the step. Numbers up to 31 pass, because they are counts of posts or days.
 - The planner's message gets an `ACCOUNT CHECK` section with the findings, and its task says to
   build on them and name which finding each choice follows. The writers do not get them.
-- The step counts toward the run's cost and cost ceiling. Re-running a calendar from the planner
-  keeps the existing check; re-running from the check runs it again.
+- The step counts toward the run's cost and cost ceiling; it is skipped when less than the
+  check's cost cap is left. Re-running a calendar from its plan checks the account again;
+  re-running from the content specialist keeps the check it has.
 
 ### In the report
 
 - A short **What the account shows** section at the top of the calendar report: the summary, the
   findings, posting rate and the best formats, each figure tagged with its origin (`from account`,
   with the date it was read).
-- It appears on the agency report. On the shared page and in downloads it appears only when the
-  agency ticks **Show the account check to the client** (default off), because some agencies will
-  not want clients to see their own numbers laid out.
+- It appears on the agency report. On the shared page, and so in its PDF, it appears only when
+  the agency ticks **Show the account check to the client** (default off), because some agencies
+  will not want clients to see their own numbers laid out. The spreadsheet, calendar file and
+  Word document hold posts only, so they never include it.
   The choice is stored on the run, set through an RPC, and `get_shared_report` and
   `authorize_report_download` read it, so the page code never decides it (rule 21).
 - When the check was skipped, the agency report says why in one line ("No Instagram account is
