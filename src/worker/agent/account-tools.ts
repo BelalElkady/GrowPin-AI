@@ -4,13 +4,15 @@ import { analystOutput, jsonSchemaFor } from "@/lib/ai/schemas";
 import { MetaError } from "@/lib/meta/oauth";
 import { TOOL_RESULT_CHARS } from "@/worker/core/limits";
 import type { AccountReader, PostSummary } from "@/worker/meta/reader";
-import { digitRuns } from "./account-findings";
+import { seenNumbers } from "./account-findings";
 
 // The account check's tools. Every one only reads, and only the one connected account its reader holds.
 // Arguments are checked here, never trusted. Results reach the model as data: JSON inside <account_data>
 // with every `<` escaped, so text from the account (a caption) can never close the block.
 
-export type ToolResult = { content: string; ok: boolean; numbers: string[]; posts: PostSummary[] };
+// `listEnded` is true when a post listing came back with no next page: the posts read then reach the
+// account's oldest post.
+export type ToolResult = { content: string; ok: boolean; numbers: string[]; posts: PostSummary[]; listEnded: boolean };
 
 const MAX_POSTS = 30;
 const CAPTION_CHARS = 300;
@@ -40,13 +42,18 @@ const DESCRIPTIONS: Record<ReadTool, string> = {
 
 const params = (schema: z.ZodType) => z.toJSONSchema(schema, { io: "input" }) as object;
 
+// Text that came from the account (a caption, a Page name, a finding quoting them) reaches a model only
+// inside <account_data>, with every `<` escaped so it can never close the block.
+export const escapeData = (text: string): string => text.replaceAll("<", "\\u003c");
+export const wrapData = (text: string): string => `<account_data>${escapeData(text)}</account_data>`;
+
 // Cut by characters after escaping, so a cut never brings a `<` back.
 function asData(value: unknown): string {
-  const json = (JSON.stringify(value) ?? "null").replaceAll("<", "\\u003c");
+  const json = escapeData(JSON.stringify(value) ?? "null");
   return `<account_data>${json.slice(0, TOOL_RESULT_CHARS)}</account_data>`;
 }
 
-const failed = (message: string): ToolResult => ({ content: `Error: ${message}`, ok: false, numbers: [], posts: [] });
+const failed = (message: string): ToolResult => ({ content: `Error: ${message}`, ok: false, numbers: [], posts: [], listEnded: false });
 
 const excerpt = (text: string) => Array.from(text).slice(0, CAPTION_CHARS).join("");
 
@@ -76,7 +83,7 @@ export function accountTools(
     },
   ];
 
-  async function read(name: ReadTool, args: unknown): Promise<{ data: unknown; posts: PostSummary[] }> {
+  async function read(name: ReadTool, args: unknown): Promise<{ data: unknown; posts: PostSummary[]; listEnded?: boolean }> {
     switch (name) {
       case "get_profile":
         return { data: await reader.profile(), posts: [] };
@@ -84,7 +91,7 @@ export function accountTools(
         const a = args as z.infer<(typeof ARGS)["list_recent_posts"]>;
         const out = await reader.recentPosts(a.limit, a.before);
         const posts = out.posts.slice(0, MAX_POSTS).map((p) => ({ ...p, caption: excerpt(p.caption) }));
-        return { data: { posts, next: out.next }, posts };
+        return { data: { posts, next: out.next }, posts, listEnded: out.next === null };
       }
       case "get_post_insights":
         return { data: await reader.postInsights((args as { post_id: string }).post_id), posts: [] };
@@ -102,7 +109,7 @@ export function accountTools(
     if (call.name === SUBMIT_FINDINGS) {
       const parsed = analystOutput.safeParse(args);
       return parsed.success
-        ? { content: "Findings received.", ok: true, numbers: [], posts: [] }
+        ? { content: "Findings received.", ok: true, numbers: [], posts: [], listEnded: false }
         : failed(`the findings do not match the schema: ${z.prettifyError(parsed.error)}`);
     }
 
@@ -113,9 +120,9 @@ export function accountTools(
     if (!parsed.success) return failed(`bad arguments for ${name}: ${z.prettifyError(parsed.error)}`);
 
     try {
-      const { data, posts } = await read(name, parsed.data);
+      const { data, posts, listEnded } = await read(name, parsed.data);
       const content = asData(data);
-      return { content, ok: true, numbers: digitRuns(content), posts };
+      return { content, ok: true, numbers: seenNumbers(content), posts, listEnded: listEnded ?? false };
     } catch (e) {
       // A rejected token ends the check (the account is marked expired). Nothing else does, and no
       // error's own message reaches the model: it could hold a URL, and so the token.

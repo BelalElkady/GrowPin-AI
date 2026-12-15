@@ -1,13 +1,34 @@
 import { describe, expect, it } from "vitest";
-import { metaUrl, readMetaEnv } from "@/lib/meta/env";
+import { metaSecrets, metaUrl, readMetaEnv } from "@/lib/meta/env";
 
 describe("readMetaEnv", () => {
   it("trims the app id and secret", () => {
     expect(readMetaEnv({ META_APP_ID: " 123 ", META_APP_SECRET: " s3cret " })).toEqual({
       appId: "123",
       appSecret: "s3cret",
+      instagramAppId: "123",
+      instagramAppSecret: "s3cret",
       fakeBaseUrl: null,
     });
+  });
+
+  it("uses the main app's id and secret for Instagram when META_INSTAGRAM_APP_ID and _SECRET are not set", () => {
+    const env = readMetaEnv({ META_APP_ID: "1", META_APP_SECRET: "s", META_INSTAGRAM_APP_ID: "  ", META_INSTAGRAM_APP_SECRET: "" });
+    expect(env).toMatchObject({ appId: "1", appSecret: "s", instagramAppId: "1", instagramAppSecret: "s" });
+  });
+
+  it("reads a separate Instagram app id and secret, and leaves the Facebook pair alone", () => {
+    const env = readMetaEnv({ META_APP_ID: "1", META_APP_SECRET: "s", META_INSTAGRAM_APP_ID: " 2 ", META_INSTAGRAM_APP_SECRET: " t " });
+    expect(env).toMatchObject({ appId: "1", appSecret: "s", instagramAppId: "2", instagramAppSecret: "t" });
+  });
+
+  it("still returns null without the main pair, even with an Instagram pair", () => {
+    expect(readMetaEnv({ META_INSTAGRAM_APP_ID: "2", META_INSTAGRAM_APP_SECRET: "t" })).toBeNull();
+  });
+
+  it("lists every distinct secret a signed request may carry", () => {
+    expect(metaSecrets(readMetaEnv({ META_APP_ID: "1", META_APP_SECRET: "s" })!)).toEqual(["s"]);
+    expect(metaSecrets(readMetaEnv({ META_APP_ID: "1", META_APP_SECRET: "s", META_INSTAGRAM_APP_SECRET: "t" })!)).toEqual(["s", "t"]);
   });
 
   it("returns null unless both are set", () => {
@@ -31,8 +52,8 @@ describe("readMetaEnv", () => {
 });
 
 describe("metaUrl", () => {
-  const real = { appId: "1", appSecret: "s", fakeBaseUrl: null };
-  const fake = { appId: "1", appSecret: "s", fakeBaseUrl: "http://127.0.0.1:4010" };
+  const real = { appId: "1", appSecret: "s", instagramAppId: "1", instagramAppSecret: "s", fakeBaseUrl: null };
+  const fake = { appId: "1", appSecret: "s", instagramAppId: "1", instagramAppSecret: "s", fakeBaseUrl: "http://127.0.0.1:4010" };
 
   it("builds the real URL", () => {
     expect(metaUrl(real, "graph.facebook.com", "/v25.0/me")).toBe("https://graph.facebook.com/v25.0/me");

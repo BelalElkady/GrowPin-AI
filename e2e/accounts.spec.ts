@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import en from "../messages/en.json" with { type: "json" };
 import {
@@ -118,6 +119,20 @@ test("connected accounts: connect Instagram and a Facebook Page, disconnect, rea
   const visitor = await (await browser.newContext()).newPage();
   await visitor.goto("/en/meta/deletion/zzzzzzzzzzzz");
   await expect(visitor.getByText(en.metaDeletion.unknown)).toBeVisible();
+
+  // The deletion callback files only a request really signed with the Meta app's secret (the e2e app's is
+  // playwright.config.ts's META_APP_SECRET).
+  const signedBy = (secret: string) => {
+    const payload = Buffer.from(JSON.stringify({ algorithm: "HMAC-SHA256", user_id: "e2e-nobody" })).toString("base64url");
+    return `${createHmac("sha256", secret).update(payload).digest("base64url")}.${payload}`;
+  };
+  const forged = await visitor.request.post("/api/meta/data-deletion", { form: { signed_request: signedBy("not-the-secret") } });
+  expect(forged.status()).toBe(400);
+  const real = await visitor.request.post("/api/meta/data-deletion", { form: { signed_request: signedBy("test-secret") } });
+  expect(real.status()).toBe(200);
+  const { confirmation_code: code } = (await real.json()) as { confirmation_code: string };
+  await visitor.goto(`/en/meta/deletion/${code}`);
+  await expect(visitor.getByText(en.metaDeletion.pending)).toBeVisible();
 });
 
 // The worker reads the connected account (through the same fake Meta server) before the calendar is planned.

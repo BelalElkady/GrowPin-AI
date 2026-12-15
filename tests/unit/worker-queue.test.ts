@@ -276,7 +276,7 @@ describe("queue worker", () => {
 });
 
 describe("queue worker housekeeping: Meta upkeep", () => {
-  const meta = { appId: "app-1", appSecret: "app-secret-value", fakeBaseUrl: null };
+  const meta = { appId: "app-1", appSecret: "app-secret-value", instagramAppId: "app-1", instagramAppSecret: "app-secret-value", fakeBaseUrl: null };
   const stale = (id: string) => ({
     id,
     clientId: `client-${id}`,
@@ -301,7 +301,7 @@ describe("queue worker housekeeping: Meta upkeep", () => {
     await w.housekeeping();
     expect(f.accounts.get("a1")!.token).toBe("new-token");
     expect(f.deletions.get("d1")!.status).toBe("invalid");
-    expect(lines.join("\n")).toContain("1 tokens refreshed, 0 expired, 0 Meta deletions");
+    expect(lines.join("\n")).toContain("1 tokens refreshed, 0 expired, 0 Meta deletions, 1 invalid deletion requests, 0 unfinished Page choices cleared");
   });
 
   it("does nothing about Meta when it is not configured", async () => {

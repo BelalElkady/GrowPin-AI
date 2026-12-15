@@ -216,7 +216,7 @@ export function createQueueWorker(base: Pick<Deps, "store" | "callModel" | "acco
     },
     async housekeeping() {
       // Upkeep is separate work: its failure (named, never its message) must not stop the rest, nor the rest it.
-      let up = { refreshed: 0, expired: 0, deletions: 0 };
+      let up = { refreshed: 0, expired: 0, deletions: 0, invalid: 0, choices: 0 };
       try {
         up = await accountsUpkeep({
           store,
@@ -228,10 +228,11 @@ export function createQueueWorker(base: Pick<Deps, "store" | "callModel" | "acco
         log(`account upkeep failed: ${errorName(e)}`);
       }
       const r = await store.housekeeping();
-      if (r.expiredRuns || r.failedDigests || up.refreshed || up.expired || up.deletions)
+      if (r.expiredRuns || r.failedDigests || up.refreshed || up.expired || up.deletions || up.invalid || up.choices)
         log(
           `housekeeping: ${r.expiredRuns} unanswered runs cancelled, ${r.failedDigests} digests failed, ` +
-            `${up.refreshed} tokens refreshed, ${up.expired} expired, ${up.deletions} Meta deletions`,
+            `${up.refreshed} tokens refreshed, ${up.expired} expired, ${up.deletions} Meta deletions, ` +
+            `${up.invalid} invalid deletion requests, ${up.choices} unfinished Page choices cleared`,
         );
     },
     /**

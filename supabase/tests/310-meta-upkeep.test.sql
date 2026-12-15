@@ -1,5 +1,5 @@
 begin;
-select plan(17);
+select plan(28);
 
 create temp table fx as select
   tests.create_user('mu-owner@x.com') as owner_a,
@@ -53,6 +53,10 @@ insert into delid select d.k, m.id from del d join private.meta_deletions m on m
 select tests.authenticate_service();
 select is((select worker_finish_meta_deletion((select id from delid where k = 'first'), 'meta-up')), 1, 'finishing a pending request deletes the user''s account and reports it');
 select tests.clear_authentication();
+select is((select count(*)::int from audit_events where action = 'account.disconnected' and agency_id = (select agency_a from fx)
+            and target_id = (select c1::text from fx)), 1, 'a Meta deletion leaves an audit row for the account it removed');
+select is((select metadata from audit_events where action = 'account.disconnected' and agency_id = (select agency_a from fx) and target_id = (select c1::text from fx)),
+  '{"platform":"instagram","handle":"one","reason":"meta_deletion"}'::jsonb, 'saying which account and why');
 
 -- The same Meta user connects again before the request is finished a second time.
 select tests.authenticate_as(owner_a) from fx;
@@ -64,6 +68,7 @@ select is((select worker_finish_meta_deletion((select id from delid where k = 'f
 select tests.clear_authentication();
 select is((select count(*)::int from client_accounts where id = (select v from res where k = 'ig2')), 1, 'and deletes nothing');
 select is(meta_deletion_status((select code from del where k = 'first')), 'done', 'it stays done');
+select is((select count(*)::int from audit_events where action = 'account.disconnected' and agency_id = (select agency_a from fx)), 1, 'finishing it again audits nothing more');
 
 select tests.authenticate_service();
 select is((select worker_finish_meta_deletion((select id from delid where k = 'second'), null)), 0, 'an unverifiable request is finished with 0');
@@ -76,6 +81,26 @@ select tests.authenticate_service();
 select is((select worker_finish_meta_deletion('00000000-0000-0000-0000-000000000000', 'meta-up')), 0, 'an unknown request reports 0');
 select tests.clear_authentication();
 select is((select count(*)::int from client_accounts where id = (select v from res where k = 'ig2')), 1, 'and deletes nothing');
+
+-- Choices nobody finished ---------------------------------------------------------------------------------
+select tests.authenticate_as(owner_a) from fx;
+insert into res select 'live', stage_page_choice((select c2 from fx), 'meta-ch1', '[{"id":"p1","name":"One","token":"t1"},{"id":"p2","name":"Two","token":"t2"}]'::jsonb);
+insert into res select 'old', stage_page_choice((select c1 from fx), 'meta-ch2', '[{"id":"p3","name":"Three","token":"t3"},{"id":"p4","name":"Four","token":"t4"}]'::jsonb);
+select tests.clear_authentication();
+update private.account_choices set expires_at = now() - interval '1 minute' where id = (select v from res where k = 'old');
+select is((select count(*)::int from vault.secrets where name like 'account_choice:%'), 2, 'two choices wait, each with its Page tokens in Vault');
+
+select tests.authenticate_as(owner_a) from fx;
+select throws_ok($$ select worker_clear_expired_choices() $$, '42501', null, 'a user cannot clear choices');
+select tests.clear_authentication();
+select tests.authenticate_service();
+select is((select worker_clear_expired_choices()), 1, 'the worker clears the one that expired');
+select is((select worker_clear_expired_choices()), 0, 'and has nothing more to clear');
+select tests.clear_authentication();
+select is((select array_agg(id) from private.account_choices), array[(select v from res where k = 'live')], 'the live choice stays');
+select is((select count(*)::int from vault.secrets where name like 'account_choice:%'), 1, 'and only its secret: the expired one''s Page tokens are gone');
+select is((select has_function_privilege('anon', 'public.worker_clear_expired_choices()', 'execute') or has_function_privilege('authenticated', 'public.worker_clear_expired_choices()', 'execute')), false, 'not executable by users or visitors');
+select is((select has_function_privilege('service_role', 'public.worker_clear_expired_choices()', 'execute')), true, 'the service role may run it');
 
 -- Grants stay as they were -------------------------------------------------------------------------
 select is((select count(*)::int from unnest(array['worker_update_account_token(uuid,text,timestamptz)', 'worker_finish_meta_deletion(uuid,text)']) f

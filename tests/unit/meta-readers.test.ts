@@ -6,7 +6,7 @@ import { facebookReader } from "@/worker/meta/facebook";
 import { instagramReader } from "@/worker/meta/instagram";
 import { FB_PAGE_METRICS, FB_POST_METRICS, IG_ACCOUNT_METRICS, IG_POST_METRICS } from "@/worker/meta/metrics";
 
-const env: MetaEnv = { appId: "app-1", appSecret: "secret-1", fakeBaseUrl: null };
+const env: MetaEnv = { appId: "app-1", appSecret: "secret-1", instagramAppId: "app-1", instagramAppSecret: "secret-1", fakeBaseUrl: null };
 const TOKEN = "IGQ-secret-token-123";
 const PAGE = "102938475610001";
 

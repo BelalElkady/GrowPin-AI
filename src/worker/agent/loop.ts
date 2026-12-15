@@ -40,6 +40,8 @@ export async function runAgentLoop(o: {
   tools: { name: string; ok: boolean; chars: number }[];
   numbers: string[];
   posts: PostSummary[];
+  // A post listing reached its last page: the posts cover the account's whole history.
+  listEnded: boolean;
   model: string;
 }> {
   const messages: ChatMessage[] = [];
@@ -50,6 +52,7 @@ export async function runAgentLoop(o: {
   let turns = 0;
   let calls = 0;
   let costliestTurn = 0;
+  let listEnded = false;
 
   const done = (output: z.infer<typeof analystOutput> | null, expired = false) => ({
     expired,
@@ -59,6 +62,7 @@ export async function runAgentLoop(o: {
     tools: log,
     numbers,
     posts: [...posts.values()],
+    listEnded,
     model: o.model,
   });
 
@@ -114,6 +118,7 @@ export async function runAgentLoop(o: {
       }
       log.push({ name: call.name, ok: r.ok, chars: r.content.length });
       numbers.push(...r.numbers);
+      if (r.listEnded) listEnded = true;
       for (const p of r.posts) posts.set(p.id, p);
       if (call.name === SUBMIT_FINDINGS && r.ok) return done(submitted(call));
       messages.push({ role: "tool", toolCallId: call.id, content: r.content });

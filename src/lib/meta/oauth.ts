@@ -74,7 +74,7 @@ export function authorizeUrl(env: MetaEnv, platform: MetaPlatform, redirectUri: 
       ? metaUrl(env, "www.instagram.com", "/oauth/authorize")
       : metaUrl(env, "www.facebook.com", `/${META_GRAPH_VERSION}/dialog/oauth`),
   );
-  url.searchParams.set("client_id", env.appId);
+  url.searchParams.set("client_id", instagram ? env.instagramAppId : env.appId);
   url.searchParams.set("redirect_uri", redirectUri);
   url.searchParams.set("response_type", "code");
   url.searchParams.set("scope", instagram ? INSTAGRAM_SCOPES : FACEBOOK_SCOPES);
@@ -127,8 +127,8 @@ export async function exchangeInstagramCode(
   f: Fetch,
 ): Promise<{ token: string; expiresAt: string; userId: string }> {
   const form = new URLSearchParams({
-    client_id: env.appId,
-    client_secret: env.appSecret,
+    client_id: env.instagramAppId,
+    client_secret: env.instagramAppSecret,
     grant_type: "authorization_code",
     redirect_uri: redirectUri,
     code,
@@ -144,7 +144,7 @@ export async function exchangeInstagramCode(
       f,
       withParams(metaUrl(env, "graph.instagram.com", "/access_token"), {
         grant_type: "ig_exchange_token",
-        client_secret: env.appSecret,
+        client_secret: env.instagramAppSecret,
         access_token: short.access_token,
       }),
     ),

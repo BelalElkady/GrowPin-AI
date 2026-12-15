@@ -1,5 +1,5 @@
 begin;
-select plan(14);
+select plan(18);
 
 create temp table fx as select
   tests.create_user('av-owner@x.com') as owner_a,
@@ -28,7 +28,7 @@ insert into runs(id, agency_id, client_id, type_key, language, status, qa_verdic
     from fx, lateral (values (run_checked), (run_skipped), (run_plain)) r(id);
 insert into run_steps(run_id, agency_id, client_id, step_key, agent_key, status, narrative, data)
   select run_checked, agency_a, c1, 'check:account', 'account_analyst', 'completed'::step_status, 'Summary',
-         '{"status":"checked","reason":null,"platform":"instagram","handle":"sahel","summary":"Summary","findings":[{"text":"Reels lead","postIds":["1"]}]}'::jsonb from fx union all
+         '{"status":"checked","reason":null,"platform":"instagram","handle":"sahel","readAt":"2026-12-15T10:00:00.000Z","summary":"Summary","findings":[{"text":"Reels lead","postIds":["1"]}],"postsPerWeek":1.4,"formats":[{"format":"reel","posts":3,"medianEngagement":120}],"missing":["Story views"],"dropped":2,"tools":[{"name":"get_profile","ok":true,"chars":90}]}'::jsonb from fx union all
   select run_skipped, agency_a, c1, 'check:account', 'account_analyst', 'completed'::step_status, null,
          '{"status":"skipped","reason":"no_account","platform":"instagram","handle":null,"summary":null,"findings":[]}'::jsonb from fx;
 
@@ -67,6 +67,12 @@ select tests.clear_authentication();
 
 select tests.authenticate_anon();
 select is((select get_shared_report((select t from tok where k = 'checked')) -> 'account_check' -> 'findings' -> 0 ->> 'text'), 'Reels lead', 'a visible, checked account check is on the shared page');
+-- Rule 21: the shared page gets what the section shows and none of the step's internals.
+select is((select array(select jsonb_object_keys(get_shared_report((select t from tok where k = 'checked')) -> 'account_check') order by 1)),
+  array['findings','formats','handle','platform','postsPerWeek','readAt','status','summary'], 'the shared check has only the keys the section shows');
+select ok(not (get_shared_report((select t from tok where k = 'checked')) -> 'account_check') ?| array['tools','dropped','missing','postIds','reason'], 'no tools, dropped, missing, postIds or reason on the shared check');
+select is((select get_shared_report((select t from tok where k = 'checked')) -> 'account_check' -> 'findings' -> 0), '{"text":"Reels lead"}'::jsonb, 'a shared finding is its text only (no post ids)');
+select is((select get_shared_report((select t from tok where k = 'checked')) -> 'account_check' -> 'formats' -> 0 ->> 'medianEngagement'), '120', 'the formats and the posting rate are shared as they are');
 select is((select get_shared_report((select t from tok where k = 'skipped')) -> 'account_check'), 'null'::jsonb, 'a skipped check is never shared, even when visible');
 select is((select get_shared_report((select t from tok where k = 'plain')) -> 'account_check'), 'null'::jsonb, 'a run without a check shares none');
 select tests.clear_authentication();

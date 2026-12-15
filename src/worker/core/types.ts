@@ -155,6 +155,8 @@ export interface RunStore {
   claimMetaDeletions(limit: number): Promise<{ id: string; signedRequest: string }[]>;
   /** A null user marks the request invalid (returns 0); otherwise that Meta user's accounts are deleted and counted. A request no longer pending returns 0. */
   finishMetaDeletion(id: string, metaUserId: string | null): Promise<number>;
+  /** Deletes the Page choices nobody finished (their Page tokens go with them) and returns how many. */
+  clearExpiredChoices(): Promise<number>;
   /** The newest other finished content calendar for this client and channel, at its newest version (60 entries at most). */
   pastCalendar(clientId: string, channel: string, excludeRunId: string): Promise<{ date: string; format: string; topic: string }[]>;
 }

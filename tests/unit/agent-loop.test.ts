@@ -99,6 +99,13 @@ describe("accountTools", () => {
     expect(unwrap(r.content).posts[0].caption).toBe(hostile);
   });
 
+  it("says whether a listing ended (no next page), so the caller knows the posts cover the whole account", async () => {
+    const more = fakeReader({ recentPosts: async () => ({ posts: [post("1")], next: "QVFI" }) }).reader;
+    expect((await accountTools(more, past).run(call("list_recent_posts", { limit: 5 }))).listEnded).toBe(false);
+    expect((await accountTools(fakeReader().reader, past).run(call("list_recent_posts", { limit: 5 }))).listEnded).toBe(true);
+    expect((await accountTools(fakeReader().reader, past).run(call("get_profile"))).listEnded).toBe(false);
+  });
+
   it("returns the posts it listed, captions cut to 300 characters", async () => {
     const { reader, calls } = fakeReader({
       recentPosts: async (limit, before) => {
@@ -222,6 +229,7 @@ describe("runAgentLoop", () => {
     expect(out.posts.map((p) => p.id)).toEqual(["17895432101234561", "17895432101234562"]);
     expect(out.numbers).toContain("17895432101234561");
     expect(out.numbers).toContain("4200");
+    expect(out.listEnded).toBe(true);
 
     // The history grows turn by turn: each request carries the earlier calls and their results.
     expect(m.requests[0].messages).toEqual([]);

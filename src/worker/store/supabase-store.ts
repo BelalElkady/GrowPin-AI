@@ -335,6 +335,12 @@ export function createSupabaseStore(env: WorkerEnv): RunStore {
       return Number(data ?? 0);
     },
 
+    async clearExpiredChoices() {
+      const { data, error } = await db.rpc("worker_clear_expired_choices");
+      if (error) fail("clearExpiredChoices", error);
+      return Number(data ?? 0);
+    },
+
     async pastCalendar(clientId, channel, excludeRunId) {
       const { data: run, error } = await db
         .from("runs")

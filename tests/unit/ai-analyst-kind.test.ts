@@ -76,4 +76,32 @@ describe("parseAccountCheck", () => {
     expect(parseAccountCheck(null)).toBeNull();
     expect(parseAccountCheck("checked")).toBeNull();
   });
+
+  it("accepts what the shared page gets: only the keys the section shows, none of the step's internals", () => {
+    const shared = {
+      status: "checked",
+      platform: "instagram",
+      handle: "sahel",
+      readAt: "2026-12-15T10:00:00.000Z",
+      summary: "Summary",
+      findings: [{ text: "Reels lead" }],
+      postsPerWeek: 1.4,
+      formats: [{ format: "reel", posts: 3, medianEngagement: 120 }],
+    };
+    expect(parseAccountCheck(shared)).toEqual({
+      ...shared,
+      reason: null,
+      findings: [{ text: "Reels lead", postIds: [] }],
+      missing: [],
+      dropped: 0,
+      tools: [],
+    });
+  });
+
+  it("accepts a check whose posting rate is absent or null (not known)", () => {
+    const without: Record<string, unknown> = { ...checked };
+    delete without.postsPerWeek;
+    expect(parseAccountCheck(without)?.postsPerWeek).toBeNull();
+    expect(parseAccountCheck({ ...checked, postsPerWeek: null })?.postsPerWeek).toBeNull();
+  });
 });

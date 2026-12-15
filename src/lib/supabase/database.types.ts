@@ -1073,6 +1073,9 @@ isOneToOne: false
               "attempt": number,"claimed": boolean,"status": Database["public"]['Enums']["step_status"],"step_id": string
             }[]
                            },
+"worker_clear_expired_choices":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "worker_fail_pdf":
 { Args: { "_error": string,"_id": string,"_retry": boolean,"_token": string }; Returns: boolean
                            },

@@ -51,7 +51,19 @@ begin
      where s.run_id = _l.run_id and s.step_key like 'spec:%' and s.status = 'completed' and s.narrative is not null;
   end if;
   if _r.account_check_visible then
-    select s.data into _check from public.run_steps s
+    -- Rule 21: only what the section shows, built here key by key. The step's tools, dropped count, missing
+    -- list, post ids and reason never leave the database.
+    select jsonb_build_object(
+             'status', s.data -> 'status', 'platform', s.data -> 'platform', 'handle', s.data -> 'handle',
+             'readAt', s.data -> 'readAt', 'summary', s.data -> 'summary',
+             'findings', coalesce((select jsonb_agg(jsonb_build_object('text', f.v -> 'text') order by f.n)
+                                     from jsonb_array_elements(case when jsonb_typeof(s.data -> 'findings') = 'array' then s.data -> 'findings' else '[]'::jsonb end)
+                                          with ordinality as f(v, n)), '[]'::jsonb),
+             'postsPerWeek', s.data -> 'postsPerWeek',
+             'formats', coalesce((select jsonb_agg(jsonb_build_object('format', g.v -> 'format', 'posts', g.v -> 'posts', 'medianEngagement', g.v -> 'medianEngagement') order by g.n)
+                                    from jsonb_array_elements(case when jsonb_typeof(s.data -> 'formats') = 'array' then s.data -> 'formats' else '[]'::jsonb end)
+                                         with ordinality as g(v, n)), '[]'::jsonb))
+      into _check from public.run_steps s
      where s.run_id = _l.run_id and s.step_key = 'check:account' and s.status = 'completed' and s.data ->> 'status' = 'checked';
   end if;
   update public.share_links set last_opened_at = now(), open_count = open_count + 1 where id = _l.id;

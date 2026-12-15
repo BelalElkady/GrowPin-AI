@@ -13,7 +13,9 @@ import {
   type Fetch,
 } from "@/lib/meta/oauth";
 
-const env: MetaEnv = { appId: "app-1", appSecret: "secret-1", fakeBaseUrl: null };
+const env: MetaEnv = { appId: "app-1", appSecret: "secret-1", instagramAppId: "app-1", instagramAppSecret: "secret-1", fakeBaseUrl: null };
+// A deployment whose Instagram login has its own app id and secret.
+const split: MetaEnv = { ...env, instagramAppId: "ig-app-9", instagramAppSecret: "ig-secret-9" };
 const AGENCY = "11111111-1111-4111-8111-111111111111";
 const CLIENT = "22222222-2222-4222-8222-222222222222";
 const state = { nonce: "n-123", agencyId: AGENCY, clientId: CLIENT, platform: "instagram", locale: "ar" } as const;
@@ -322,5 +324,36 @@ describe("metaError", () => {
     expect(metaError(404, null).kind).toBe("not_found");
     expect(metaError(500, { error: { code: 1 } }).kind).toBe("unavailable");
     expect(metaError(400, "garbage").kind).toBe("unavailable");
+  });
+});
+
+describe("Instagram login with its own app id and secret", () => {
+  it("authorizes Instagram with the Instagram app id and Facebook with the main one", () => {
+    expect(new URL(authorizeUrl(split, "instagram", "https://gp.test/cb", "st")).searchParams.get("client_id")).toBe("ig-app-9");
+    expect(new URL(authorizeUrl(split, "facebook", "https://gp.test/cb", "st")).searchParams.get("client_id")).toBe("app-1");
+  });
+
+  it("exchanges an Instagram code (both steps) with the Instagram pair, and never the main secret", async () => {
+    const { f, calls } = script(
+      json({ access_token: "short", user_id: "1" }),
+      json({ access_token: "long", token_type: "bearer", expires_in: 5_184_000 }),
+    );
+    await exchangeInstagramCode(split, "code", "https://gp.test/cb", f);
+    const form = new URLSearchParams(String(calls[0].init?.body));
+    expect(form.get("client_id")).toBe("ig-app-9");
+    expect(form.get("client_secret")).toBe("ig-secret-9");
+    expect(new URL(calls[1].url).searchParams.get("client_secret")).toBe("ig-secret-9");
+    expect(JSON.stringify(calls)).not.toContain("secret-1");
+  });
+
+  it("exchanges a Facebook code with the main pair, and never the Instagram secret", async () => {
+    const { f, calls } = script(json({ access_token: "s" }), json({ access_token: "l" }), json({ id: "9" }), json({ data: [] }));
+    await exchangeFacebookCode(split, "code", "https://gp.test/cb", f);
+    for (const c of calls.slice(0, 2)) {
+      const q = new URL(c.url).searchParams;
+      expect(q.get("client_id")).toBe("app-1");
+      expect(q.get("client_secret")).toBe("secret-1");
+    }
+    expect(JSON.stringify(calls)).not.toContain("ig-secret-9");
   });
 });

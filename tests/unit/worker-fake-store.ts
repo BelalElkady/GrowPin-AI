@@ -114,6 +114,8 @@ export function createFakeStore(seed: {
   accounts?: FakeAccount[];
   /** Pending Meta data-deletion requests. */
   deletions?: { id: string; signedRequest: string }[];
+  /** Page choices nobody finished, by id: when each expires (ISO). */
+  choices?: { id: string; expiresAt: string }[];
   /** What pastCalendar answers, by channel. */
   past?: Record<string, { date: string; format: string; topic: string }[]>;
 } = {}) {
@@ -144,6 +146,7 @@ export function createFakeStore(seed: {
     (seed.deletions ?? []).map((d) => [d.id, { signedRequest: d.signedRequest, status: "pending" as const }]),
   );
   const tokenReads: string[] = [];
+  const choices = new Map<string, { expiresAt: string }>((seed.choices ?? []).map((c) => [c.id, { expiresAt: c.expiresAt }]));
 
   const agent = (key: string): AgentConfig | null => {
     const kind = KINDS[key];
@@ -414,6 +417,15 @@ export function createFakeStore(seed: {
       d.status = "done";
       return n;
     },
+    async clearExpiredChoices() {
+      let n = 0;
+      for (const [id, c] of choices) {
+        if (Date.parse(c.expiresAt) > nowMs) continue;
+        choices.delete(id);
+        n++;
+      }
+      return n;
+    },
     async pastCalendar(_clientId, channel) {
       return seed.past?.[channel] ?? [];
     },
@@ -444,7 +456,7 @@ export function createFakeStore(seed: {
     nowMs += ms;
   }
 
-  return { store, runs, steps, calls, digests, finishes, cancel, answer, advance, queue, renewals, releases, emailState, accounts, expired, deletions, tokenReads, get emailClaims() { return emailClaims; } };
+  return { store, runs, steps, calls, digests, finishes, cancel, answer, advance, queue, renewals, releases, emailState, accounts, expired, deletions, choices, tokenReads, get emailClaims() { return emailClaims; } };
 }
 
 export type ModelReply = ModelResult | ((req: ModelRequest) => ModelResult);

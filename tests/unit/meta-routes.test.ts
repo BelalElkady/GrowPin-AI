@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -253,11 +254,23 @@ describe("GET /api/meta/callback/[platform]", () => {
 });
 
 describe("POST /api/meta/data-deletion", () => {
-  it("files the request and answers with the status page and code", async () => {
+  const signedBy = (secret: string, payload: object = { algorithm: "HMAC-SHA256", user_id: "17841400000000000" }) => {
+    const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
+    return `${createHmac("sha256", secret).update(body).digest("base64url")}.${body}`;
+  };
+  const post = (signed?: string) =>
+    dataDeletion(
+      new NextRequest(`${SITE}/api/meta/data-deletion`, {
+        method: "POST",
+        body: signed === undefined ? new URLSearchParams() : new URLSearchParams({ signed_request: signed }),
+      }),
+    );
+
+  it("files a request signed with the app secret and answers with the status page and code", async () => {
     rpc.mockResolvedValue({ data: "abc123def456", error: null });
-    const body = new URLSearchParams({ signed_request: "sig.payload" });
-    const res = await dataDeletion(new NextRequest(`${SITE}/api/meta/data-deletion`, { method: "POST", body }));
-    expect(rpc).toHaveBeenCalledWith("request_meta_deletion", { _signed_request: "sig.payload" });
+    const signed = signedBy("secret-1");
+    const res = await post(signed);
+    expect(rpc).toHaveBeenCalledWith("request_meta_deletion", { _signed_request: signed });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       url: `${SITE}/en/meta/deletion/abc123def456`,
@@ -265,8 +278,41 @@ describe("POST /api/meta/data-deletion", () => {
     });
   });
 
+  it("files a request signed with the Instagram app's secret when Instagram has its own", async () => {
+    vi.stubEnv("META_INSTAGRAM_APP_ID", "ig-app");
+    vi.stubEnv("META_INSTAGRAM_APP_SECRET", "ig-secret");
+    rpc.mockResolvedValue({ data: "abc123def456", error: null });
+    expect((await post(signedBy("ig-secret"))).status).toBe(200);
+    expect((await post(signedBy("secret-1"))).status).toBe(200);
+    expect((await post(signedBy("a-third-secret"))).status).toBe(400);
+    vi.stubEnv("META_INSTAGRAM_APP_ID", "");
+    vi.stubEnv("META_INSTAGRAM_APP_SECRET", "");
+  });
+
+  it("files nothing for a request that is not validly signed (400)", async () => {
+    for (const signed of [
+      "sig.payload",
+      signedBy("not-the-secret"),
+      signedBy("secret-1", { algorithm: "HMAC-SHA1", user_id: "1" }),
+      signedBy("secret-1", { algorithm: "HMAC-SHA256" }),
+      "no-dot",
+    ]) {
+      const res = await post(signed);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "invalid_request" });
+    }
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("answers 503 and files nothing when Meta is not set up", async () => {
+    vi.stubEnv("META_APP_SECRET", "");
+    const res = await post(signedBy("secret-1"));
+    expect(res.status).toBe(503);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it("refuses a request with no signed_request", async () => {
-    const res = await dataDeletion(new NextRequest(`${SITE}/api/meta/data-deletion`, { method: "POST", body: new URLSearchParams() }));
+    const res = await post();
     expect(res.status).toBe(400);
     expect(rpc).not.toHaveBeenCalled();
   });

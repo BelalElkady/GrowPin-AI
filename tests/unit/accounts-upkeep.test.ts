@@ -5,7 +5,7 @@ import type { Fetch } from "@/lib/meta/oauth";
 import { accountsUpkeep } from "@/worker/core/accounts-upkeep";
 import { createFakeStore, type FakeAccount } from "./worker-fake-store";
 
-const ENV: MetaEnv = { appId: "app-1", appSecret: "app-secret-value", fakeBaseUrl: null };
+const ENV: MetaEnv = { appId: "app-1", appSecret: "app-secret-value", instagramAppId: "app-1", instagramAppSecret: "app-secret-value", fakeBaseUrl: null };
 const NOW = new Date("2026-11-23T12:00:00Z");
 const DAY = 86_400_000;
 
@@ -48,7 +48,7 @@ describe("accountsUpkeep: token refresh", () => {
     const f = createFakeStore({ accounts: [account("a1")] });
     const net = fakeFetch(refreshOk);
     const r = await run(f, net.fn);
-    expect(r).toEqual({ refreshed: 1, expired: 0, deletions: 0 });
+    expect(r).toEqual({ refreshed: 1, expired: 0, deletions: 0, invalid: 0, choices: 0 });
     expect(net.urls).toHaveLength(1);
     const url = new URL(net.urls[0]);
     expect(url.origin + url.pathname).toBe("https://graph.instagram.com/refresh_access_token");
@@ -72,7 +72,7 @@ describe("accountsUpkeep: token refresh", () => {
       ],
     });
     const net = fakeFetch(refreshOk);
-    expect(await run(f, net.fn)).toEqual({ refreshed: 0, expired: 0, deletions: 0 });
+    expect(await run(f, net.fn)).toEqual({ refreshed: 0, expired: 0, deletions: 0, invalid: 0, choices: 0 });
     expect(net.urls).toHaveLength(0);
   });
 
@@ -82,7 +82,7 @@ describe("accountsUpkeep: token refresh", () => {
       url.includes("old-token-bad") ? json({ error: { code: 190, message: "Invalid OAuth access token" } }, 400) : refreshOk(),
     );
     const r = await run(f, net.fn);
-    expect(r).toEqual({ refreshed: 1, expired: 1, deletions: 0 });
+    expect(r).toEqual({ refreshed: 1, expired: 1, deletions: 0, invalid: 0, choices: 0 });
     expect(f.expired).toEqual(["bad"]);
     expect(f.accounts.get("bad")!.token).toBe("old-token-bad");
     expect(f.accounts.get("good")!.token).toBe("new-token");
@@ -93,7 +93,7 @@ describe("accountsUpkeep: token refresh", () => {
     let n = 0;
     const net = fakeFetch(() => (++n === 1 ? json({}, 500) : refreshOk()));
     const r = await run(f, net.fn);
-    expect(r).toEqual({ refreshed: 1, expired: 0, deletions: 0 });
+    expect(r).toEqual({ refreshed: 1, expired: 0, deletions: 0, invalid: 0, choices: 0 });
     expect(f.expired).toEqual([]);
   });
 
@@ -108,7 +108,7 @@ describe("accountsUpkeep: token refresh", () => {
     console.error = (...a: unknown[]) => spy.push(a.join(" "));
     console.log = (...a: unknown[]) => spy.push(a.join(" "));
     try {
-      await expect(run(f, net.fn)).resolves.toEqual({ refreshed: 0, expired: 0, deletions: 0 });
+      await expect(run(f, net.fn)).resolves.toEqual({ refreshed: 0, expired: 0, deletions: 0, invalid: 0, choices: 0 });
     } finally {
       console.error = origError;
       console.log = origLog;
@@ -128,7 +128,7 @@ describe("accountsUpkeep: deletion requests", () => {
       deletions: [{ id: "d1", signedRequest: sign({ algorithm: "HMAC-SHA256", user_id: "meta-77" }) }],
     });
     const r = await run(f, fakeFetch(refreshOk).fn);
-    expect(r).toEqual({ refreshed: 0, expired: 0, deletions: 2 });
+    expect(r).toEqual({ refreshed: 0, expired: 0, deletions: 2, invalid: 0, choices: 0 });
     expect([...f.accounts.keys()]).toEqual(["a3"]);
     expect(f.deletions.get("d1")!.status).toBe("done");
   });
@@ -143,9 +143,32 @@ describe("accountsUpkeep: deletion requests", () => {
     });
     const r = await run(f, fakeFetch(refreshOk).fn);
     expect(r.deletions).toBe(0);
+    expect(r.invalid).toBe(2);
     expect(f.deletions.get("forged")!.status).toBe("invalid");
     expect(f.deletions.get("junk")!.status).toBe("invalid");
     expect(f.accounts.has("a1")).toBe(true);
+  });
+
+  it("does not count a verified request for a user with no accounts as invalid", async () => {
+    const f = createFakeStore({ deletions: [{ id: "d1", signedRequest: sign({ algorithm: "HMAC-SHA256", user_id: "nobody" }) }] });
+    const r = await run(f, fakeFetch(refreshOk).fn);
+    expect(r).toMatchObject({ deletions: 0, invalid: 0 });
+    expect(f.deletions.get("d1")!.status).toBe("done");
+  });
+
+  it("verifies a request signed with the Instagram app's secret when Instagram has its own", async () => {
+    const f = createFakeStore({
+      accounts: [account("a1", { metaUserId: "meta-77", tokenExpiresAt: null })],
+      deletions: [
+        { id: "ig", signedRequest: sign({ algorithm: "HMAC-SHA256", user_id: "meta-77" }, "ig-secret") },
+        { id: "forged", signedRequest: sign({ algorithm: "HMAC-SHA256", user_id: "meta-77" }, "third-secret") },
+      ],
+    });
+    const env: MetaEnv = { ...ENV, instagramAppId: "ig-app", instagramAppSecret: "ig-secret" };
+    const r = await run(f, fakeFetch(refreshOk).fn, env);
+    expect(r).toMatchObject({ deletions: 1, invalid: 1 });
+    expect(f.deletions.get("ig")!.status).toBe("done");
+    expect(f.deletions.get("forged")!.status).toBe("invalid");
   });
 
   it("handles at most 20 pending requests in one run", async () => {
@@ -175,6 +198,36 @@ describe("accountsUpkeep: deletion requests", () => {
   });
 });
 
+describe("accountsUpkeep: Page choices nobody finished", () => {
+  const choices = [
+    { id: "old", expiresAt: new Date(NOW.getTime() - 60_000).toISOString() },
+    { id: "live", expiresAt: new Date(NOW.getTime() + 60_000).toISOString() },
+  ];
+
+  it("clears the expired ones every run, counts them, and leaves the live ones", async () => {
+    const f = createFakeStore({ choices });
+    const r = await run(f, fakeFetch(refreshOk).fn);
+    expect(r.choices).toBe(1);
+    expect([...f.choices.keys()]).toEqual(["live"]);
+    expect((await run(f, fakeFetch(refreshOk).fn)).choices).toBe(0);
+  });
+
+  it("clears them even when Meta is not configured any more", async () => {
+    const f = createFakeStore({ choices });
+    await run(f, fakeFetch(refreshOk).fn, null);
+    expect([...f.choices.keys()]).toEqual(["live"]);
+  });
+
+  it("does not stop the deletions and refreshes when it fails", async () => {
+    const f = createFakeStore({ choices, accounts: [account("a1")] });
+    f.store.clearExpiredChoices = async () => {
+      throw new Error("database down");
+    };
+    const r = await run(f, fakeFetch(refreshOk).fn);
+    expect(r).toMatchObject({ refreshed: 1, choices: 0 });
+  });
+});
+
 describe("accountsUpkeep: without Meta", () => {
   it("does nothing and reads nothing when there is no Meta env", async () => {
     const f = createFakeStore({
@@ -182,7 +235,7 @@ describe("accountsUpkeep: without Meta", () => {
       deletions: [{ id: "d1", signedRequest: "x.y" }],
     });
     const net = fakeFetch(refreshOk);
-    expect(await run(f, net.fn, null)).toEqual({ refreshed: 0, expired: 0, deletions: 0 });
+    expect(await run(f, net.fn, null)).toEqual({ refreshed: 0, expired: 0, deletions: 0, invalid: 0, choices: 0 });
     expect(net.urls).toHaveLength(0);
     expect(f.deletions.get("d1")!.status).toBe("pending");
     expect(f.accounts.get("a1")!.token).toBe("old-token-a1");
