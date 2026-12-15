@@ -112,8 +112,10 @@ their data underneath; the loop decides which of them to call.
 - Built on request by the website in `src/lib/ics/`, like `src/lib/xlsx/`. One all-day event per
   post on its date. Title: `<Channel>: <topic>` (blog: the article title). Description: the
   format, the category, and the post's main text in the report's language, cut to 1,000
-  characters, ending with the report link for agency readers.
-- Each event has a stable `UID` (`<run id>-<post ref>@growpin`) so importing a newer version
+  characters. No link to the report: the file goes to clients, and it holds only what their
+  shared page holds (rule 25).
+- Each event has a stable `UID` (`<run id>-<date>-<n>@growpin`, `n` counting the posts on that
+  date from 1; entries keep no post number once written) so importing a newer version
   updates the events in calendars that honour it; Google Calendar's one-off import may add
   duplicates instead, and the download note says so.
 - Text is escaped per RFC 5545 (commas, semicolons, backslashes, new lines) and lines are folded
