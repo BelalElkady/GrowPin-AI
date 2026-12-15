@@ -22,7 +22,7 @@
 - Facebook page choice expires after 10 minutes.
 - Instagram token refresh: tokens more than 24 hours old and within 10 days of expiry.
 - Loop caps: `MAX_TOOL_CALLS = 8`, `MAX_MODEL_TURNS = 10`, `CHECK_COST_CAP_USD = 0.15`, `TOOL_RESULT_CHARS = 8_000`. `list_recent_posts` accepts at most 30 posts; caption excerpts are 300 characters.
-- Number check: a finding is dropped when it has a number above 31 that is not among the numeric values the tools returned. Arabic-Indic (U+0660–0669) and Extended Arabic-Indic (U+06F0–06F9) digits count as digits, and thousands separators are ignored.
+- Number check: numbers are compared as digit strings. `digitRuns(text)` turns Arabic-Indic (U+0660–0669) and Extended Arabic-Indic (U+06F0–06F9) digits into 0–9, removes thousands separators (`,` and U+066C between digits), and returns each maximal run of digits without leading zeros. The values a check has seen are the digit runs of every tool result in full (post ids, dates and counts included). A finding is dropped when one of its digit runs is longer than 2 digits or above 31, and is not among the values seen.
 - Audit actions: `account.connected`, `account.disconnected`, `account.expired`, `report.account_check_shown`.
 - New `GP:` code: none. Connect errors are redirect query codes (`account_error=`): `denied`, `state`, `not_allowed`, `personal_account`, `no_page`, `exchange_failed`, `expired_choice`.
 - Gate before each commit that touches code: `npx supabase db reset && npx supabase test db`, `npm run check`, and from Task 3 on `npm run e2e`.
@@ -242,14 +242,14 @@
   - 1 → call `list_recent_posts` with `{"limit":10}`.
   - 2 or more, or a named `toolChoice` → call `submit_findings` with:
     - `summary` = `"FAKE-MODEL-OUTPUT account summary."`;
-    - one finding `"FAKE-MODEL-OUTPUT finding: post <id> had <like_count> likes."`, citing that post, taken from the first post in the last `list_recent_posts` result;
+    - one finding `"FAKE-MODEL-OUTPUT finding: post <id> had <likes> likes."`, citing that post (`post_ids: [<id>]`), taken from the first entry of `posts` in the last `list_recent_posts` tool message, whose content is `<account_data>` + JSON (with `<` written `\u003c`) + `</account_data>`;
     - `missing: []`.
 - [ ] **Step 1: Write failing tests:**
   - the request body carries tools, a named `tool_choice` and the history in order, and has no `response_format`;
   - a scripted tool-call response comes back as `toolCalls`;
   - a malformed tool call gives `invalid_output`;
   - a call without tools is unchanged (`toolCalls: []`);
-  - `fakeAgentTurn` follows the three turns above and cites the first post's real like count.
+  - `fakeAgentTurn` follows the three turns above and cites the first post's real `likes` count.
 - [ ] **Step 2: Run** `npx vitest run tests/unit/openrouter-tools.test.ts`. Expected: FAIL.
 - [ ] **Step 3: Implement.** Export `sanitize` from `schemas.ts` if `openrouter.ts` needs it, rather than copying it.
 - [ ] **Step 4: Run** `npm run check`. Expected: PASS.
@@ -299,21 +299,21 @@
     - `instagramReader(env, token, f: Fetch): AccountReader` and `facebookReader(env, pageId, token, f): AccountReader`.
     - Metric names come only from `metrics.ts`, marked "confirm against the Graph API changelog". A metric the API rejects (error code 100) is retried once without it and reported as `null`, never 0.
   - **Tools:**
-    - `accountTools(reader: AccountReader, past: () => Promise<unknown>): { defs: ToolDef[]; run(call: ToolCall): Promise<{ content: string; ok: boolean; numbers: number[]; posts: PostSummary[] }> }`.
+    - `accountTools(reader: AccountReader, past: () => Promise<unknown>): { defs: ToolDef[]; run(call: ToolCall): Promise<{ content: string; ok: boolean; numbers: string[]; posts: PostSummary[] }> }` (`numbers` = `digitRuns` of the result text).
     - The tools are `get_profile`, `list_recent_posts` (`limit` 1–30, optional `before`), `get_post_insights` (`post_id`), `get_account_insights` (`period`), `get_past_calendar` and `submit_findings` (parameters = `jsonSchemaFor("analyst").schema`).
     - Arguments are checked with zod. An unknown tool or bad arguments gives `ok: false` and an error message.
     - Content is `<account_data>` + JSON with `<` replaced by `<`, cut to `TOOL_RESULT_CHARS`, + `</account_data>`.
     - Captions are cut to 300 characters. No comment text and no commenter is ever requested.
     - `MetaError` of kind `token` is rethrown and ends the loop. Other kinds become `ok: false` results.
-  - **Loop:** `runAgentLoop(o: { callModel; model: string; system: string; user: string; maxTokens: number; temperature: number; tools: ReturnType<typeof accountTools>; costCapUsd: number }): Promise<{ output: z.infer<typeof analystOutput> | null; turns: number; usage: { tokensIn: number; tokensOut: number; costUsd: number | null; latencyMs: number }; tools: { name: string; ok: boolean; chars: number }[]; numbers: number[]; posts: PostSummary[]; model: string }>`
+  - **Loop:** `runAgentLoop(o: { callModel; model: string; system: string; user: string; maxTokens: number; temperature: number; tools: ReturnType<typeof accountTools>; costCapUsd: number }): Promise<{ output: z.infer<typeof analystOutput> | null; turns: number; usage: { tokensIn: number; tokensOut: number; costUsd: number | null; latencyMs: number }; tools: { name: string; ok: boolean; chars: number }[]; numbers: string[]; posts: PostSummary[]; model: string }>` (`numbers` = every tool result's `numbers`, joined)
     - Every tool call counts toward `MAX_TOOL_CALLS`.
     - On the last allowed turn, or when the next turn would pass the cost cap, it sends `toolChoice: { name: "submit_findings" }` once.
     - A `submit_findings` call whose arguments parse ends the loop with `output`. One that doesn't parse gets an error result and counts as a call.
     - A model error ends with `output: null`.
     - Usage is summed across turns.
   - **Findings:**
-    - `numbersIn(text: string): number[]`.
-    - `checkFindings(findings, numbers: number[]): { kept; dropped: number }`.
+    - `digitRuns(text: string): string[]` (see Global Constraints).
+    - `checkFindings(findings, seen: string[]): { kept; dropped: number }`: a finding is dropped when `digitRuns` of its text has a run that is longer than 2 digits or above 31 and is not in `seen`.
     - `postsPerWeek(posts: PostSummary[], now: Date): number | null`: posts in the last 30 days ÷ (30/7), to 1 decimal place; null when there are no posts.
     - `formatRanking(posts): AccountCheck["formats"]`: formats with at least 2 posts, by median of `likes + comments` (nulls as 0), highest first.
 - [ ] **Step 1: Write failing tests.**
@@ -333,9 +333,10 @@
     - a model error gives `output: null`;
     - a `token` error from a tool rejects.
   - Findings:
-    - "Reels average 2,400 views" with numbers `[2300]` is dropped;
-    - "3 of the last 5 posts" is kept;
-    - `٢٤٠٠` matches `2400`;
+    - "Reels average 2,400 views" with seen `["2300"]` is dropped, and kept with seen `["2400"]`;
+    - "3 of the last 5 posts" is kept with nothing seen;
+    - a finding citing "post 17895432101" is kept when the tool result held that id as text;
+    - `٢٤٠٠` matches `2400`, and `2,400` matches `2400`;
     - `postsPerWeek` of 6 posts in 30 days is `1.4`;
     - `formatRanking` drops a format with one post.
 - [ ] **Step 2: Run** `npx vitest run tests/unit/meta-readers.test.ts tests/unit/agent-loop.test.ts tests/unit/account-findings.test.ts`. Expected: FAIL.
