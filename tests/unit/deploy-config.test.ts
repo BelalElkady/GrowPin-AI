@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { MODEL_TIMEOUT_MS } from "@/worker/core/limits";
+import { CHECK_READ_TIMEOUT_MS, CHECK_TURN_TIMEOUT_MS, MAX_MODEL_TURNS, MAX_TOOL_CALLS, MODEL_TIMEOUT_MS } from "@/worker/core/limits";
 
 const read = (p: string) => readFileSync(p, "utf8");
 const compose = read("deploy/compose.yaml");
@@ -20,6 +20,12 @@ describe("deployment configuration", () => {
     const m = /stop_grace_period:\s*(\d+)s/.exec(service("worker"));
     expect(m).not.toBeNull();
     expect(Number(m![1]) * 1000).toBeGreaterThan(MODEL_TIMEOUT_MS + 10_000);
+  });
+
+  it("gives the worker longer to stop than the longest account check stage (every turn, and every tool making two reads)", () => {
+    const worstCheck = MAX_MODEL_TURNS * CHECK_TURN_TIMEOUT_MS + MAX_TOOL_CALLS * 2 * CHECK_READ_TIMEOUT_MS;
+    const m = /stop_grace_period:\s*(\d+)s/.exec(service("worker"));
+    expect(Number(m![1]) * 1000).toBeGreaterThan(worstCheck + 10_000);
   });
 
   it("rotates every container's logs", () => {

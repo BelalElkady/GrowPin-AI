@@ -4,6 +4,8 @@
 // non-local database, so it can never touch the hosted project.
 import { pathToFileURL } from "node:url";
 import { callModel } from "@/lib/ai/openrouter";
+import { readMetaEnv } from "@/lib/meta/env";
+import { accountReaderFor } from "@/worker/core/account-check";
 import { digestSource } from "@/worker/core/digest";
 import { driveRun } from "@/worker/core/host";
 import { executeStep } from "@/worker/core/step";
@@ -57,6 +59,7 @@ async function main(): Promise<string> {
   const deps: Deps = {
     store,
     callModel,
+    accountReader: accountReaderFor(readMetaEnv(process.env)),
     runner: { runSpecialists: (specs) => Promise.all(specs.map((s) => executeStep(deps, s))) },
     // No durable wait here: the run stays waiting_for_input and is resumed by running again.
     waitForAnswers: async (runId) => ((await store.getRun(runId))?.answers ? "answered" : "pending"),

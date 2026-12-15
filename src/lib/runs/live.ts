@@ -1,10 +1,13 @@
 // What a running workflow is doing right now, worked out from its plan and its steps. Used by the
 // "running now" card, so a person sees progress without opening the run.
 
+const CHECK = "check:account";
+
 export type LiveStep = { stepKey: string; status: string };
 export type LivePlan = { steps?: { agent: string }[]; review?: boolean } | null;
 export type LivePhase =
   | { kind: "planning" }
+  | { kind: "checking" }
   | { kind: "agent"; agent: string }
   | { kind: "writing" }
   | { kind: "consolidating" }
@@ -13,22 +16,25 @@ export type LivePhase =
 
 export type LiveSummary = { done: number; total: number | null; phase: LivePhase };
 
-// The job is the plan, each specialist, the consolidation and the review. Until the Director has
-// planned it the total is not known. A revision round adds steps, but progress never passes the total.
+// The job is the plan, the account check (a calendar for Instagram or Facebook has one), each specialist, the
+// consolidation and the review. Until the Director has planned it the total is not known. A revision round
+// adds steps, but progress never passes the total.
 export function summarizeRun(plan: LivePlan, steps: LiveStep[]): LiveSummary {
   // A content calendar's writing batches count as one step, finished once the consolidation starts.
   const batches = steps.filter((s) => s.stepKey.startsWith("cal:"));
   const rest = steps.filter((s) => !s.stepKey.startsWith("cal:"));
   // The consolidation, and the quality check unless it was switched off.
   const closing = plan?.review === false ? 1 : 2;
-  const total = plan?.steps ? 1 + plan.steps.length + (batches.length ? 1 : 0) + closing : null;
+  const checked = rest.some((s) => s.stepKey === CHECK) ? 1 : 0;
+  const total = plan?.steps ? 1 + checked + plan.steps.length + (batches.length ? 1 : 0) + closing : null;
   const written = batches.length && rest.some((s) => s.stepKey.startsWith("consolidate")) ? 1 : 0;
   const completed = rest.filter((s) => s.status === "completed").length + written;
   const done = total == null ? completed : Math.min(completed, total);
   const running = steps.find((s) => s.status === "running");
   let phase: LivePhase;
   if (running) {
-    if (running.stepKey.startsWith("spec:")) phase = { kind: "agent", agent: running.stepKey.slice("spec:".length) };
+    if (running.stepKey === CHECK) phase = { kind: "checking" };
+    else if (running.stepKey.startsWith("spec:")) phase = { kind: "agent", agent: running.stepKey.slice("spec:".length) };
     else if (running.stepKey.startsWith("cal:")) phase = { kind: "writing" };
     else if (running.stepKey.startsWith("consolidate")) phase = { kind: "consolidating" };
     else if (running.stepKey.startsWith("qa")) phase = { kind: "review" };

@@ -37,6 +37,7 @@ const KINDS: Record<string, AgentKind> = {
   digest: "digest",
   calendar_writer: "calendar",
   article_writer: "calendar",
+  account_analyst: "analyst",
   ...Object.fromEntries(SPECIALISTS.map((k) => [k, "specialist" as const])),
 };
 
@@ -83,11 +84,26 @@ export function makeRun(over: Partial<RunRow> = {}): RunRow {
     crashes: 0,
     lease_token: null,
     counts_toward_usage: true,
+    account_check_visible: false,
     ...over,
   };
 }
 
 export type FakeCall = { stepId: string | null; runId: string | null; purpose: "run_step" | "digest"; model: string; costUsd: number };
+
+export type FakeAccount = {
+  id: string;
+  clientId: string;
+  platform: "instagram" | "facebook";
+  externalId: string;
+  handle: string;
+  status: "connected" | "expired";
+  token: string;
+  /** Upkeep only: the Meta user who connected it, and when its token expires / was last refreshed. */
+  metaUserId?: string;
+  tokenExpiresAt?: string | null;
+  tokenRefreshedAt?: string;
+};
 
 export function createFakeStore(seed: {
   runs?: RunRow[];
@@ -95,6 +111,13 @@ export function createFakeStore(seed: {
   agents?: Partial<Record<string, Partial<AgentConfig>>>;
   digests?: DigestSource[];
   emails?: EmailJob[];
+  accounts?: FakeAccount[];
+  /** Pending Meta data-deletion requests. */
+  deletions?: { id: string; signedRequest: string }[];
+  /** Page choices nobody finished, by id: when each expires (ISO). */
+  choices?: { id: string; expiresAt: string }[];
+  /** What pastCalendar answers, by channel. */
+  past?: Record<string, { date: string; format: string; topic: string }[]>;
 } = {}) {
   const runs = new Map<string, RunRow>((seed.runs ?? [makeRun()]).map((r) => [r.id, { ...r }]));
   const steps = new Map<string, StepRow>();
@@ -117,6 +140,13 @@ export function createFakeStore(seed: {
     (seed.emails ?? []).map((e) => [e.id, { sent: false, attempts: 0, lastMs: null }]),
   );
   let tokens = 0;
+  const accounts = new Map<string, FakeAccount>((seed.accounts ?? []).map((a) => [a.id, { ...a }]));
+  const expired: string[] = [];
+  const deletions = new Map<string, { signedRequest: string; status: "pending" | "done" | "invalid" }>(
+    (seed.deletions ?? []).map((d) => [d.id, { signedRequest: d.signedRequest, status: "pending" as const }]),
+  );
+  const tokenReads: string[] = [];
+  const choices = new Map<string, { expiresAt: string }>((seed.choices ?? []).map((c) => [c.id, { expiresAt: c.expiresAt }]));
 
   const agent = (key: string): AgentConfig | null => {
     const kind = KINDS[key];
@@ -335,6 +365,70 @@ export function createFakeStore(seed: {
       const st = emailState.get(id);
       if (st) st.sent = true;
     },
+    async getAccountToken(clientId, platform) {
+      tokenReads.push(`${clientId}:${platform}`);
+      const a = [...accounts.values()].find((x) => x.clientId === clientId && x.platform === platform);
+      return a ? { id: a.id, externalId: a.externalId, handle: a.handle, status: a.status, token: a.token } : null;
+    },
+    async markAccountExpired(id) {
+      expired.push(id);
+      const a = accounts.get(id);
+      if (a) a.status = "expired";
+    },
+    // The rule of worker_accounts_to_refresh: Instagram, connected, within 10 days of expiry, refreshed over 24 hours ago.
+    async accountsToRefresh() {
+      return [...accounts.values()]
+        .filter(
+          (a) =>
+            a.platform === "instagram" &&
+            a.status === "connected" &&
+            !!a.tokenExpiresAt &&
+            Date.parse(a.tokenExpiresAt) < nowMs + 10 * 86_400_000 &&
+            !!a.tokenRefreshedAt &&
+            Date.parse(a.tokenRefreshedAt) < nowMs - 86_400_000,
+        )
+        .map((a) => ({ id: a.id, token: a.token }));
+    },
+    async updateAccountToken(id, token, expiresAt) {
+      if (!expiresAt) throw new Error("GP:invalid_input");
+      const a = accounts.get(id);
+      if (!a) throw new Error("GP:not_found");
+      Object.assign(a, { token, tokenExpiresAt: expiresAt, tokenRefreshedAt: iso(nowMs), status: "connected" });
+    },
+    async claimMetaDeletions(limit) {
+      return [...deletions.entries()]
+        .filter(([, d]) => d.status === "pending")
+        .slice(0, limit)
+        .map(([id, d]) => ({ id, signedRequest: d.signedRequest }));
+    },
+    async finishMetaDeletion(id, metaUserId) {
+      const d = deletions.get(id);
+      if (!d || d.status !== "pending") return 0;
+      if (!metaUserId) {
+        d.status = "invalid";
+        return 0;
+      }
+      let n = 0;
+      for (const [key, a] of accounts) {
+        if (a.metaUserId !== metaUserId) continue;
+        accounts.delete(key);
+        n++;
+      }
+      d.status = "done";
+      return n;
+    },
+    async clearExpiredChoices() {
+      let n = 0;
+      for (const [id, c] of choices) {
+        if (Date.parse(c.expiresAt) > nowMs) continue;
+        choices.delete(id);
+        n++;
+      }
+      return n;
+    },
+    async pastCalendar(_clientId, channel) {
+      return seed.past?.[channel] ?? [];
+    },
     async recordDigest(digestId, rec) {
       digests.set(digestId, rec);
       const q = queue.get(digestId);
@@ -362,7 +456,7 @@ export function createFakeStore(seed: {
     nowMs += ms;
   }
 
-  return { store, runs, steps, calls, digests, finishes, cancel, answer, advance, queue, renewals, releases, emailState, get emailClaims() { return emailClaims; } };
+  return { store, runs, steps, calls, digests, finishes, cancel, answer, advance, queue, renewals, releases, emailState, accounts, expired, deletions, choices, tokenReads, get emailClaims() { return emailClaims; } };
 }
 
 export type ModelReply = ModelResult | ((req: ModelRequest) => ModelResult);
@@ -370,6 +464,7 @@ export type ModelReply = ModelResult | ((req: ModelRequest) => ModelResult);
 export const okJson = (data: unknown, costUsd = 0.01): ModelResult => ({
   ok: true,
   text: JSON.stringify(data),
+  toolCalls: [],
   usage: { tokensIn: 100, tokensOut: 50, costUsd },
   latencyMs: 5,
 });

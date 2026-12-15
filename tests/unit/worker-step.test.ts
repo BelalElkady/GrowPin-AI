@@ -48,7 +48,7 @@ describe("executeStep", () => {
 
   it("marks invalid JSON incomplete and asks for a retry, then fails on the third attempt", async () => {
     const f = running();
-    const bad = { ok: true as const, text: "not json", usage: { tokensIn: 1, tokensOut: 1, costUsd: 0.001 }, latencyMs: 1 };
+    const bad = { ok: true as const, text: "not json", toolCalls: [], usage: { tokensIn: 1, tokensOut: 1, costUsd: 0.001 }, latencyMs: 1 };
     const m = scriptedModel([bad, bad, bad]);
     const deps = { store: f.store, callModel: m.fn };
     expect(await executeStep(deps, spec())).toEqual({ status: "retry", error: "invalid_output" });

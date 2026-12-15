@@ -34,9 +34,10 @@ services:
       PDF_BASE_URL: http://web:3000
     restart: unless-stopped
     <<: *logging
-    # On a deploy or restart, passes finish the stage they are in (at most one model call, 300 s)
-    # and give their runs back; this must outlast that.
-    stop_grace_period: 330s
+    # On a deploy or restart, passes finish the stage they are in and give their runs back; this must outlast
+    # the longest stage: the account check, up to 560 s (CHECK_* in src/worker/core/limits.ts; a model call
+    # alone is at most 300 s).
+    stop_grace_period: 600s
 
   caddy:
     image: caddy:2

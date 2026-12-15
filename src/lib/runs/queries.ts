@@ -60,12 +60,16 @@ export type RunDetail = {
   startedAt: string | null;
   finishedAt: string | null;
   steps: StepView[];
+  // Whether the client's shared page shows the account check.
+  accountCheckVisible: boolean;
 };
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 
 function stepOrder(key: string, plan: RunDetail["plan"]): number {
   if (key === "plan") return 0;
+  // A calendar's account check comes right after the plan.
+  if (key === "check:account") return 0.5;
   if (key.startsWith("spec:")) {
     const i = plan?.steps?.findIndex((s) => `spec:${s.agent}` === key) ?? -1;
     return 1 + (i < 0 ? 99 : i) / 100;
@@ -89,7 +93,7 @@ export async function getRunDetail(runId: string): Promise<RunDetail | null> {
   const { data: r } = await supabase
     .from("runs")
     .select(
-      "id, agency_id, client_id, type_key, language, brief, requested_agents, status, error_code, plan, questions, answers, result, qa_verdict, revision_count, created_at, started_at, finished_at",
+      "id, agency_id, client_id, type_key, language, brief, requested_agents, status, error_code, plan, questions, answers, result, qa_verdict, revision_count, created_at, started_at, finished_at, account_check_visible",
     )
     .eq("id", runId)
     .maybeSingle();
@@ -146,6 +150,7 @@ export async function getRunDetail(runId: string): Promise<RunDetail | null> {
     startedAt: r.started_at,
     finishedAt: r.finished_at,
     steps: views,
+    accountCheckVisible: r.account_check_visible,
   };
 }
 

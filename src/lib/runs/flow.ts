@@ -1,12 +1,13 @@
 // The run as a flow of boxes and arrows (like a build pipeline): the Director's plan, the
 // specialists in the order the plan needs them, the consolidation and the QA review, then a
-// revision when QA asked for one. Pure layout, so it is tested without a browser.
+// revision when QA asked for one. A calendar for Instagram or Facebook has an account check between the plan
+// and the specialists. Pure layout, so it is tested without a browser.
 
 export type FlowStep = { stepKey: string; status: string };
 // `review` is false for a run started with the quality check switched off.
 export type FlowPlan = { steps?: { agent: string; depends_on: string[] }[]; review?: boolean } | null;
 
-export type FlowNodeKind = "plan" | "spec" | "calendar" | "consolidate" | "qa";
+export type FlowNodeKind = "plan" | "check" | "spec" | "calendar" | "consolidate" | "qa";
 export type FlowNode = {
   key: string;
   kind: FlowNodeKind;
@@ -21,6 +22,7 @@ export type FlowNode = {
 export type FlowEdge = { from: string; to: string; path: string };
 export type Flow = { nodes: FlowNode[]; edges: FlowEdge[]; width: number; height: number };
 
+export const CHECK_KEY = "check:account";
 export const NODE_W = 220;
 export const NODE_H = 64;
 const COL_GAP = 62;
@@ -59,6 +61,9 @@ export function buildFlow(plan: FlowPlan, steps: FlowStep[], o: { rtl?: boolean 
   const st = (key: string) => status.get(key) ?? "pending";
   const specs = plan?.steps ?? [];
   const depth = depthOf(specs);
+  // Only when the step exists: a calendar for another channel has none.
+  const hasCheck = status.has(CHECK_KEY);
+  const shift = hasCheck ? 1 : 0;
   const layerCount = specs.length ? Math.max(...specs.map((s) => depth.get(s.agent) ?? 0)) + 1 : 0;
 
   type Draft = Omit<FlowNode, "x" | "y">;
@@ -70,12 +75,13 @@ export function buildFlow(plan: FlowPlan, steps: FlowStep[], o: { rtl?: boolean 
     return r;
   };
   rows.set(0, 1);
+  if (hasCheck) drafts.push({ key: CHECK_KEY, kind: "check", status: st(CHECK_KEY), col: 1, row: 0 });
   for (const s of specs) {
-    const col = 1 + (depth.get(s.agent) ?? 0);
+    const col = 1 + shift + (depth.get(s.agent) ?? 0);
     drafts.push({ key: `spec:${s.agent}`, kind: "spec", agent: s.agent, status: st(`spec:${s.agent}`), col, row: nextRow(col) });
   }
   // After the specialists: consolidation and QA, once the plan exists (before it, only the plan box).
-  let col = 1 + layerCount;
+  let col = 1 + shift + layerCount;
   const chain: [string, FlowNodeKind][] = [["consolidate", "consolidate"]];
   if (plan?.review !== false) chain.push(["qa", "qa"]);
   if (writing) chain.unshift(["calendar", "calendar"]);
@@ -101,15 +107,18 @@ export function buildFlow(plan: FlowPlan, steps: FlowStep[], o: { rtl?: boolean 
   const at = new Map(nodes.map((n) => [n.key, n]));
 
   const pairs: [string, string][] = [];
+  // The specialists with nothing to wait for start from the check when there is one.
+  const root = hasCheck ? CHECK_KEY : "plan";
+  if (hasCheck) pairs.push(["plan", CHECK_KEY]);
   const hasDependents = new Set(specs.flatMap((s) => s.depends_on));
   for (const s of specs) {
     const key = `spec:${s.agent}`;
     const deps = s.depends_on.filter((d) => specs.some((x) => x.agent === d));
     if (deps.length) for (const d of deps) pairs.push([`spec:${d}`, key]);
-    else pairs.push(["plan", key]);
+    else pairs.push([root, key]);
     if (!hasDependents.has(s.agent)) pairs.push([key, first]);
   }
-  if (!specs.length && at.has(first)) pairs.push(["plan", first]);
+  if (!specs.length && at.has(first)) pairs.push([root, first]);
   for (let i = 0; i + 1 < chain.length; i++) if (at.has(chain[i][0]) && at.has(chain[i + 1][0])) pairs.push([chain[i][0], chain[i + 1][0]]);
 
   const edges: FlowEdge[] = [];
@@ -157,8 +166,15 @@ export function ancestorsOf(key: string, edges: FlowEdge[]): string[] {
 }
 
 // The earlier boxes that have not finished successfully. A re-run from `key` is only allowed when
-// this is empty (the database applies the same rule).
+// this is empty (the database applies the same rule). The account check never holds a re-run back: a
+// calendar goes on without it.
 export function unfinishedBefore(key: string, flow: Flow): string[] {
   const status = new Map(flow.nodes.map((n) => [n.key, n.status]));
-  return ancestorsOf(key, flow.edges).filter((k) => status.get(k) !== "completed");
+  return ancestorsOf(key, flow.edges).filter((k) => k !== CHECK_KEY && status.get(k) !== "completed");
+}
+
+// The database cannot re-run from the account check (rerun_run_from rejects it): a re-run from the plan
+// checks again, and one from a specialist keeps the check it has.
+export function canRerunFrom(key: string): boolean {
+  return key !== CHECK_KEY;
 }

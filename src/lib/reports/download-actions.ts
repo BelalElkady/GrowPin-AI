@@ -8,6 +8,7 @@ import { getBrandKit } from "@/lib/brand/queries";
 import { type ActionResult, toErrorCode } from "@/lib/errors";
 import { buildBlogDocument } from "@/lib/docx/blog-document";
 import { blogDocumentLabels } from "@/lib/docx/labels";
+import { buildCalendarFile } from "@/lib/ics/calendar-file";
 import { buildDeck } from "@/lib/pptx/deck";
 import { deckLabels } from "@/lib/pptx/labels";
 import { deckLogo } from "@/lib/pptx/logo";
@@ -27,7 +28,7 @@ const requestSchema = z.object({
   version: z.number().int().min(1).max(10_000),
   appendices: z.boolean(),
   override: z.boolean(),
-  format: z.enum(["pptx", "xlsx", "docx"]),
+  format: z.enum(["pptx", "xlsx", "docx", "ics"]),
 });
 
 // Keeps a client's name usable as part of a file name on any system.
@@ -57,8 +58,8 @@ export async function downloadReportAction(
   const picked = (await listReportVersions(run)).find((v) => v.version === version);
   if (!picked) return { ok: false, error: "invalid_input" };
   const data = parseReportData({ data: picked.data });
-  // The spreadsheet is the calendar's posts; a report without them has none to offer.
-  if (format === "xlsx" && !hasPosts(data?.calendar ?? [])) return { ok: false, error: "invalid_input" };
+  // The spreadsheet and the calendar file are the calendar's posts; a report without them has none to offer.
+  if ((format === "xlsx" || format === "ics") && !hasPosts(data?.calendar ?? [])) return { ok: false, error: "invalid_input" };
   // The Word document is a blog calendar's articles.
   if (format === "docx" && !hasArticles(data?.calendar ?? [])) return { ok: false, error: "invalid_input" };
 
@@ -77,6 +78,20 @@ export async function downloadReportAction(
     ok: true as const,
     data: { fileName: `${safeName(run.clientName)}-${run.typeKey}-v${version}.${format}`, base64: Buffer.from(bytes).toString("base64") },
   });
+  if (format === "ics")
+    return file(
+      Buffer.from(
+        buildCalendarFile({
+          runId,
+          language,
+          title: `${run.clientName} · ${run.typeName[language]}`,
+          items: data!.calendar,
+          categories: { engagement: m.reports.posts.engagement, lead_generation: m.reports.posts.leadGeneration },
+          now: new Date(),
+        }),
+        "utf8",
+      ),
+    );
   if (format === "docx")
     return file(
       await buildBlogDocument({

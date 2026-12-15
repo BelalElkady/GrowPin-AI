@@ -5,12 +5,14 @@ import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { getDirection } from "@/lib/i18n/direction";
 import type { RunDetail } from "@/lib/runs/queries";
+import { parseAccountCheck } from "@/lib/reports/account-check";
 import { parseReportData } from "@/lib/reports/model";
 import type { ReportVersion } from "@/lib/reports/queries";
 import { RunStatusBadge } from "@/components/runs/run-status-badge";
 import { DownloadPanel } from "@/components/share/download-panel";
 import { hasArticles, hasPosts } from "@/lib/reports/calendar";
 import ar from "../../../messages/ar.json";
+import { AccountCheckVisibility } from "./account-check-visibility";
 import { ArabicReport } from "./arabic-report";
 import { ReportSections, type ReportSectionsProps } from "./report-sections";
 
@@ -43,7 +45,10 @@ export function ReportView({
   // An Arabic report reads RTL, in Arabic, whatever the app's language; any other report
   // follows the app, as its headings are the app's.
   const reading = language === "ar" ? "ar" : locale;
+  const step = run.steps.find((s) => s.stepKey === "check:account" && s.status === "completed");
+  const accountCheck = step ? parseAccountCheck(step.data) : null;
   const sections: ReportSectionsProps = {
+    accountCheck: accountCheck && { check: accountCheck, clientHref: `/${locale}/app/${agencyId}/clients/${run.clientId}#client-accounts` },
     data,
     unreadable: !data && version.data != null,
     narrative: version.narrative,
@@ -146,6 +151,7 @@ export function ReportView({
               </Link>
             ))}
         </div>
+        {canEdit && accountCheck?.status === "checked" && <AccountCheckVisibility runId={run.id} visible={run.accountCheckVisible} />}
         {version.version > 1 && (
           <p
             className="text-sm text-violet-700 dark:text-violet-300"

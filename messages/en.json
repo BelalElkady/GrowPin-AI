@@ -491,7 +491,8 @@
       "consolidator": "Consolidator",
       "qa": "QA",
       "digest": "Digest",
-      "calendar": "Calendar writer"
+      "calendar": "Calendar writer",
+      "analyst": "Analyst"
     },
     "agents": {
       "title": "Agents",
@@ -700,6 +701,29 @@
     "narrative": "Summary",
     "specialists": "Specialist sections",
     "qaFindings": "QA findings",
+    "accountCheck": {
+      "title": "Account check",
+      "origin": "From account",
+      "readLine": "{platform} account {handle}, read on {date}",
+      "findings": "What the check found",
+      "noFindings": "No finding could be backed by what the check read.",
+      "rate": "{n} posts a week over the last 30 days",
+      "formats": "Formats, best first by median likes plus comments",
+      "format": "<f>{format}</f>: <n>{posts}</n> posts, median <n>{engagement}</n>",
+      "platform": {
+        "instagram": "Instagram",
+        "facebook": "Facebook"
+      },
+      "skipped": {
+        "not_configured": "The account check did not run: connecting accounts is not set up for this workspace.",
+        "no_account": "The account check was skipped: no account is connected for this channel.",
+        "expired": "The account check was skipped: the connected account's access has expired.",
+        "budget": "The account check was skipped: this run's budget had no room for it.",
+        "failed": "The account check could not finish, so the calendar was planned without it."
+      },
+      "connectLink": "Open the client's connected accounts",
+      "visible": "Show the account check to the client"
+    },
     "origin": {
       "edited": "Edited by agency",
       "client_data": "From client data",
@@ -864,7 +888,8 @@
       "b2b_sales": "B2B Sales",
       "analytics": "Analytics",
       "cro": "Conversion (CRO)",
-      "creative": "Creative"
+      "creative": "Creative",
+      "account_analyst": "Account analyst"
     },
     "start": {
       "open": "Run a deliverable",
@@ -931,7 +956,8 @@
         "consolidate_r1": "Director: revision",
         "qa_r1": "QA review of the revision",
         "calendar": "Writing the posts",
-        "calendarBatch": "Writing posts, batch {n}"
+        "calendarBatch": "Writing posts, batch {n}",
+        "accountCheck": "Account check"
       },
       "noSteps": "No steps have run yet.",
       "attempts": "{count, plural, one {# attempt} other {# attempts}}",
@@ -1081,7 +1107,8 @@
       "idle": "Getting the next step ready",
       "answer": "Open the run and answer the questions",
       "queued": "It will start as soon as a worker is free",
-      "writing": "Writing the posts"
+      "writing": "Writing the posts",
+      "checking": "Checking the client's account"
     }
   },
   "plans": {
@@ -1247,7 +1274,9 @@
       "pptx": "Download PowerPoint",
       "creating": "Preparing...",
       "xlsx": "Download calendar (Excel)",
-      "docx": "Download articles (Word)"
+      "docx": "Download articles (Word)",
+      "ics": "Download calendar file",
+      "icsNote": "Opens in Google Calendar, Outlook and Apple Calendar. Importing a newer version into Google Calendar may add the posts again."
     },
     "xlsx": {
       "sheets": {
@@ -1525,5 +1554,41 @@
       "social": "Social",
       "seo": "SEO"
     }
+  },
+  "accounts": {
+    "title": "Connected accounts",
+    "intro": "Connect the client's Instagram business or creator account, or their Facebook Page. Before an Instagram or Facebook content calendar is planned, GrowPin reads the account to see what works. It never posts or changes anything.",
+    "notConfigured": "Connecting accounts is not set up for this workspace yet. Content calendars still run without it.",
+    "connectInstagram": "Connect Instagram",
+    "connectFacebook": "Connect Facebook Page",
+    "connected": "Connected",
+    "expired": "Needs reconnecting",
+    "reconnect": "Reconnect",
+    "disconnect": "Disconnect",
+    "disconnectConfirm": "Disconnect <bdi>{handle}</bdi>? GrowPin stops reading this account and deletes its access.",
+    "platform": {
+      "instagram": "Instagram",
+      "facebook": "Facebook"
+    },
+    "choosePage": {
+      "title": "Choose the client's Facebook Page",
+      "choose": "Connect this Page"
+    },
+    "errors": {
+      "denied": "The sign-in was cancelled at Meta, so nothing was connected.",
+      "state": "The sign-in could not be matched to this page, or it took longer than 10 minutes. Please try again.",
+      "not_allowed": "You cannot connect accounts for this client.",
+      "personal_account": "This is a personal Instagram account. Switch it to a business or creator account in Instagram, then connect again.",
+      "no_page": "This Facebook login manages no Page. Sign in as someone who manages the client's Page.",
+      "exchange_failed": "Meta did not complete the connection. Please try again.",
+      "expired_choice": "The Page choice expired after 10 minutes. Please connect again."
+    }
+  },
+  "metaDeletion": {
+    "title": "Data deletion request",
+    "pending": "We received your request. The connected account data will be deleted shortly.",
+    "done": "The connected account data has been deleted.",
+    "invalid": "This request could not be verified, so nothing was deleted.",
+    "unknown": "We could not find a deletion request with this code."
   }
 }

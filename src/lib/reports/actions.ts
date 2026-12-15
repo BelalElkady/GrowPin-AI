@@ -54,3 +54,17 @@ export async function saveReportEditsAction(
   revalidatePath(`/${locale}/app`, "layout");
   return { ok: true, data: { version } };
 }
+
+// Shows or hides the account check on the shared page of a run. The database checks the right to edit the
+// client and writes the audit event.
+export async function setAccountCheckVisibilityAction(rawLocale: Locale, runId: string, visible: boolean): Promise<ActionResult> {
+  const locale = resolveLocale(rawLocale);
+  if (!isUuid(runId) || typeof visible !== "boolean") return { ok: false, error: "invalid_input" };
+  const supabase = await createSupabaseServerClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return { ok: false, error: "not_authenticated" };
+  const { error } = await supabase.rpc("set_account_check_visibility", { _run: runId, _visible: visible });
+  if (error) return { ok: false, error: toErrorCode(error) };
+  revalidatePath(`/${locale}/app`, "layout");
+  return { ok: true, data: undefined };
+}

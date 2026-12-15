@@ -3,6 +3,7 @@ import type { AgentKind } from "@/lib/ai/schemas";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import type { ClientKnowledge, DigestFact, RunStore } from "../core/types";
 import type { WorkerEnv } from "../env";
+import { pastEntries } from "./past-calendar";
 
 type Db = SupabaseClient<Database>;
 
@@ -286,6 +287,84 @@ export function createSupabaseStore(env: WorkerEnv): RunStore {
     async markNotificationEmailed(id) {
       const { error } = await db.rpc("worker_mark_notification_emailed", { _id: id });
       if (error) fail("markNotificationEmailed", error);
+    },
+
+    async getAccountToken(clientId, platform) {
+      const { data, error } = await db.rpc("worker_account_token", { _client: clientId, _platform: platform });
+      if (error) fail("getAccountToken", error);
+      const row = data?.[0];
+      return row
+        ? {
+            id: row.account_id,
+            externalId: row.external_id,
+            handle: row.handle,
+            status: row.status === "expired" ? ("expired" as const) : ("connected" as const),
+            token: row.token,
+          }
+        : null;
+    },
+
+    async markAccountExpired(id) {
+      const { error } = await db.rpc("worker_mark_account_expired", { _id: id });
+      if (error) fail("markAccountExpired", error);
+    },
+
+    async accountsToRefresh() {
+      const { data, error } = await db.rpc("worker_accounts_to_refresh");
+      if (error) fail("accountsToRefresh", error);
+      return (data ?? []).map((r) => ({ id: r.account_id, token: r.token }));
+    },
+
+    async updateAccountToken(id, token, expiresAt) {
+      const { error } = await db.rpc("worker_update_account_token", { _id: id, _token: token, _expires_at: expiresAt });
+      if (error) fail("updateAccountToken", error);
+    },
+
+    async claimMetaDeletions(limit) {
+      const { data, error } = await db.rpc("worker_claim_meta_deletions", { _limit: limit });
+      if (error) fail("claimMetaDeletions", error);
+      return (data ?? []).map((r) => ({ id: r.id, signedRequest: r.signed_request }));
+    },
+
+    async finishMetaDeletion(id, metaUserId) {
+      const { data, error } = await db.rpc("worker_finish_meta_deletion", {
+        _id: id,
+        _meta_user_id: metaUserId ?? "", // the generated types have no null argument; a blank user means invalid
+      });
+      if (error) fail("finishMetaDeletion", error);
+      return Number(data ?? 0);
+    },
+
+    async clearExpiredChoices() {
+      const { data, error } = await db.rpc("worker_clear_expired_choices");
+      if (error) fail("clearExpiredChoices", error);
+      return Number(data ?? 0);
+    },
+
+    async pastCalendar(clientId, channel, excludeRunId) {
+      const { data: run, error } = await db
+        .from("runs")
+        .select("id, result")
+        .eq("client_id", clientId)
+        .eq("type_key", "content_calendar")
+        .eq("status", "completed")
+        .eq("options->>channel", channel)
+        .neq("id", excludeRunId)
+        .order("finished_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) fail("pastCalendar", error);
+      if (!run) return [];
+      // Version 1 is the run's own result; an agency's edits are later rows.
+      const { data: edit, error: e2 } = await db
+        .from("report_versions")
+        .select("data")
+        .eq("run_id", run.id)
+        .order("version", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (e2) fail("pastCalendar.version", e2);
+      return pastEntries(edit ? edit.data : (run.result as { data?: unknown } | null)?.data);
     },
 
     async recordDigest(digestId, r) {

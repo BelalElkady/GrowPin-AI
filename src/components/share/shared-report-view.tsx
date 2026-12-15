@@ -1,5 +1,6 @@
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { BrandFooter, BrandHeader } from "@/components/brand/brand-preview";
+import { AccountCheckSection } from "@/components/reports/account-check-section";
 import { CalendarPosts } from "@/components/reports/calendar-posts";
 import { ChartGrid } from "@/components/reports/chart-card";
 import { ClientLimitations } from "@/components/reports/client-limitations";
@@ -38,6 +39,7 @@ export function SharedReportView({ shared }: { shared: SharedReport }) {
         {data && <KpiTiles metrics={tiles} audience="client" />}
         {data && <ChartGrid charts={data.charts} audience="client" />}
         {data && <Roadmap items={data.roadmap} />}
+        {shared.account_check && <AccountCheckSection check={shared.account_check} audience="client" />}
         {data && <CalendarView items={data.calendar} />}
         {data && <CalendarPosts items={data.calendar} audience="client" />}
         {data && <MetricList metrics={rest} audience="client" />}

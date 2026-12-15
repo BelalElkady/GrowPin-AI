@@ -5,7 +5,9 @@ import { calendarSpec, type CalendarSpec, type PostField } from "@/lib/reports/c
 import { guideText } from "@/lib/reports/channels";
 import { fillFromSpecialists } from "@/lib/reports/completeness";
 import { CALENDAR_CONTEXT_CHARS, CALENDAR_PARALLEL } from "./limits";
+import { accountCheck } from "./account-check";
 import { allowedAgents, layers, type PlanInput } from "./plan";
+import { section } from "./section";
 import { executeStep } from "./step";
 import type { Deps, RunPatch, RunRow, StepResult, StepSpec } from "./types";
 
@@ -37,10 +39,6 @@ type QaData = {
 };
 
 const json = (v: unknown) => JSON.stringify(v ?? null, null, 1);
-
-function section(title: string, body: string): string {
-  return `\n\n${title}\n${body}`;
-}
 
 function answersBlock(run: RunRow): string {
   const qs = Array.isArray(run.questions) ? (run.questions as string[]) : [];
@@ -235,6 +233,16 @@ export async function advanceRun(
 
   const isCalendar = run!.type_key === "content_calendar";
 
+  // A calendar for an Instagram account or a Facebook Page is planned from what that account shows.
+  let accountBlock = "";
+  if (answered && (answered.channel === "instagram" || answered.channel === "facebook")) {
+    if (halted()) return LATER;
+    const check = await accountCheck(deps, run!, answered.channel);
+    if (check.state === "busy") return settle([{ status: "busy" }]);
+    if (!(await reread())) return DONE;
+    accountBlock = check.block;
+  }
+
   // 4. Specialists, layer by layer; independent ones run in parallel.
   const outputs = new Map<string, Output>();
   for (const layer of layers(plan.steps)) {
@@ -251,7 +259,7 @@ export async function advanceRun(
         ctx +
         // A calendar is dated from today; no model knows the date.
         (isCalendar ? section("TODAY", run!.created_at.slice(0, 10)) : "") +
-        (s.agent === "content_social" ? channelBlock(answered) : "") +
+        (s.agent === "content_social" ? channelBlock(answered) + accountBlock : "") +
         section("YOUR TASK", s.task) +
         (s.depends_on.length
           ? section(

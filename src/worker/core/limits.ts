@@ -15,6 +15,18 @@ export const CALENDAR_CONTEXT_CHARS = 24_000;
 // request's time limit, so it gives the model far longer than the admin test panel does.
 export const MODEL_TIMEOUT_MS = 300_000;
 
+// The account check's agent loop (src/worker/agent/loop.ts): tool calls and model turns per check, its
+// cost cap, and the most characters of one tool result the model is given.
+export const MAX_TOOL_CALLS = 8;
+export const MAX_MODEL_TURNS = 10;
+export const CHECK_COST_CAP_USD = 0.15;
+export const TOOL_RESULT_CHARS = 8_000;
+// A running step is reclaimed after STALE_STEP_MINUTES and nothing renews it, so a whole check must fit
+// in that: MAX_MODEL_TURNS turns of CHECK_TURN_TIMEOUT_MS, and MAX_TOOL_CALLS tools that each make at most
+// two reads of CHECK_READ_TIMEOUT_MS, come to 9.3 minutes. (A turn is a few hundred tokens: seconds.)
+export const CHECK_TURN_TIMEOUT_MS = 40_000;
+export const CHECK_READ_TIMEOUT_MS = 10_000;
+
 // A step left running with no finish for this long is taken over (worker_claim_step, keep in step).
 export const STALE_STEP_MINUTES = 10;
 // A run released this many times with a delay (retry later) fails as stalled: 40 x 30 s outlasts

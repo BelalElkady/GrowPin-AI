@@ -9,6 +9,7 @@ export const AGENT_KINDS = [
   "qa",
   "digest",
   "calendar",
+  "analyst",
 ] as const;
 export type AgentKind = (typeof AGENT_KINDS)[number];
 
@@ -224,6 +225,17 @@ export const digestOutput = z.object({
   ),
 });
 
+// What the account analyst submits through its submit_findings tool. The worker checks each finding's
+// numbers against what the tools returned before anything is kept.
+export const analystOutput = z.object({
+  summary: z.string().min(1).max(600),
+  findings: z
+    .array(z.object({ text: z.string().min(1).max(400), post_ids: z.array(z.string()).max(10) }))
+    .min(1)
+    .max(6),
+  missing: z.array(z.string().max(200)).max(6),
+});
+
 const SCHEMAS: Record<AgentKind, z.ZodType> = {
   planner: plannerOutput,
   specialist: specialistOutput,
@@ -231,6 +243,7 @@ const SCHEMAS: Record<AgentKind, z.ZodType> = {
   qa: qaOutput,
   digest: digestOutput,
   calendar: calendarOutput,
+  analyst: analystOutput,
 };
 
 export function outputSchemaFor(kind: AgentKind): z.ZodType {
@@ -251,7 +264,7 @@ const UNSUPPORTED = new Set([
 ]);
 
 // `properties` maps field names (a field may be called "format"), so its keys are never filtered.
-function sanitize(node: unknown, isPropertyMap = false): unknown {
+export function sanitize(node: unknown, isPropertyMap = false): unknown {
   if (Array.isArray(node)) return node.map((n) => sanitize(n));
   if (node && typeof node === "object")
     return Object.fromEntries(
@@ -464,6 +477,12 @@ export function cannedOutput(kind: AgentKind): unknown {
             source: { page: 1, sheet: null, column: null, url: null },
           },
         ],
+      };
+    case "analyst":
+      return {
+        summary: "FAKE-MODEL-OUTPUT summary",
+        findings: [{ text: "FAKE-MODEL-OUTPUT finding", post_ids: ["1"] }],
+        missing: [],
       };
     case "calendar":
       return {

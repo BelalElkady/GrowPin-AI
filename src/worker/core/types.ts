@@ -1,10 +1,12 @@
 import type { OutputLanguage } from "@/lib/ai/contract";
+import type { MetaPlatform } from "@/lib/meta/oauth";
 import type { callModel } from "@/lib/ai/openrouter";
 import type { AgentKind } from "@/lib/ai/schemas";
 import type { CalendarSlot } from "@/lib/reports/calendar";
 import type { PostField } from "@/lib/reports/calendar-options";
 import type { Channel } from "@/lib/reports/channels";
 import type { Database, Json } from "@/lib/supabase/database.types";
+import type { AccountReader } from "../meta/reader";
 import type { StepError } from "./limits";
 import type { EmailJob } from "./notify-email";
 
@@ -138,6 +140,25 @@ export interface RunStore {
   /** Run emails waiting to be sent (each claim counts an attempt); false from the mailer leaves them for a retry. */
   claimNotificationEmails(limit: number): Promise<EmailJob[]>;
   markNotificationEmailed(id: string): Promise<void>;
+  /** The client's connected account on a platform with its token (service role only), or null when there is none. */
+  getAccountToken(
+    clientId: string,
+    platform: MetaPlatform,
+  ): Promise<{ id: string; externalId: string; handle: string; status: "connected" | "expired"; token: string } | null>;
+  /** Meta rejected the token: the account needs connecting again. */
+  markAccountExpired(id: string): Promise<void>;
+  /** Instagram accounts whose token is more than 24 hours old and within 10 days of expiry, with the token (service role only). */
+  accountsToRefresh(): Promise<{ id: string; token: string }[]>;
+  /** Stores a refreshed token and its new expiry; a null expiry is refused. */
+  updateAccountToken(id: string, token: string, expiresAt: string): Promise<void>;
+  /** Pending Meta data-deletion requests, oldest first. */
+  claimMetaDeletions(limit: number): Promise<{ id: string; signedRequest: string }[]>;
+  /** A null user marks the request invalid (returns 0); otherwise that Meta user's accounts are deleted and counted. A request no longer pending returns 0. */
+  finishMetaDeletion(id: string, metaUserId: string | null): Promise<number>;
+  /** Deletes the Page choices nobody finished (their Page tokens go with them) and returns how many. */
+  clearExpiredChoices(): Promise<number>;
+  /** The newest other finished content calendar for this client and channel, at its newest version (60 entries at most). */
+  pastCalendar(clientId: string, channel: string, excludeRunId: string): Promise<{ date: string; format: string; topic: string }[]>;
 }
 
 export type PlanCheck = { specialists: string[]; core: string[]; requested: string[]; /** When set, steps for any other agent are dropped from the Director's plan. */ allowed?: string[] };
@@ -183,4 +204,6 @@ export type Deps = {
   waitForAnswers(runId: string): Promise<"answered" | "timeout" | "pending">;
   /** True when the host is stopping or lost the run's lease: stop at the next stage. */
   shouldStop?: () => boolean;
+  /** A reader for a connected account, or null (or absent) when Meta is not set up: the account check is skipped. */
+  accountReader?: (platform: MetaPlatform, account: { externalId: string; token: string }) => AccountReader | null;
 };

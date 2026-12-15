@@ -59,3 +59,19 @@ describe("summarizeRun with the quality check switched off", () => {
     expect(summarizeRun(plan, []).total).toBe(3);
   });
 });
+
+describe("summarizeRun with an account check", () => {
+  const s = (stepKey: string, status: string) => ({ stepKey, status });
+  const cal = { steps: [{ agent: "content_social" }] };
+
+  it("counts the check as one more step once it exists, and not before", () => {
+    expect(summarizeRun(cal, [s("plan", "completed")]).total).toBe(4);
+    expect(summarizeRun(cal, [s("plan", "completed"), s("check:account", "running")]).total).toBe(5);
+    expect(summarizeRun(cal, [s("plan", "completed"), s("check:account", "completed")])).toMatchObject({ done: 2, total: 5 });
+  });
+
+  it("says the account is being checked while the check runs", () => {
+    expect(summarizeRun(cal, [s("plan", "completed"), s("check:account", "running")]).phase).toEqual({ kind: "checking" });
+    expect(summarizeRun(cal, [s("plan", "completed"), s("check:account", "completed")]).phase).toEqual({ kind: "idle" });
+  });
+});

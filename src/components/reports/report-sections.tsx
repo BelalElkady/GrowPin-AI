@@ -2,7 +2,9 @@
 // the app's language, and in the browser inside ArabicReport when the report's language differs.
 // Everything it is given is therefore plain data.
 import { useTranslations } from "next-intl";
+import type { AccountCheck } from "@/lib/reports/account-check";
 import { parseReportData, splitMetrics, type ReportData } from "@/lib/reports/model";
+import { AccountCheckSection } from "./account-check-section";
 import { CalendarPosts } from "./calendar-posts";
 import { ChartGrid } from "./chart-card";
 import { EvidencePanel } from "./evidence-panel";
@@ -19,6 +21,8 @@ export type ReportSectionsProps = {
   qaIssues: { severity: string; location: string; problem: string }[];
   // The calendar's downloads, for someone who may take them.
   calendarActions?: React.ReactNode;
+  // What the account check read, with the client page to send a skip to.
+  accountCheck?: { check: AccountCheck; clientHref: string } | null;
 };
 
 // The figures and charts a specialist produced, shown inside its own section.
@@ -35,7 +39,7 @@ function SpecialistVisuals({ data }: { data: unknown }) {
 
 // Headline figures, charts and the roadmap first, then the narrative, the specialists' sections and
 // the QA findings (spec 7.6).
-export function ReportSections({ data, unreadable, narrative, specialists, qaIssues, calendarActions }: ReportSectionsProps) {
+export function ReportSections({ data, unreadable, narrative, specialists, qaIssues, calendarActions, accountCheck }: ReportSectionsProps) {
   const t = useTranslations("reports");
   const ta = useTranslations("runs.agents");
   const { tiles, rest } = splitMetrics(data?.metrics ?? []);
@@ -44,6 +48,7 @@ export function ReportSections({ data, unreadable, narrative, specialists, qaIss
       {data && <KpiTiles metrics={tiles} />}
       {data && <ChartGrid charts={data.charts} testId="report-charts" />}
       {data && <Roadmap items={data.roadmap} />}
+      {accountCheck && <AccountCheckSection check={accountCheck.check} audience="agency" clientHref={accountCheck.clientHref} />}
       {data && <CalendarView items={data.calendar} />}
       {data && <CalendarPosts items={data.calendar} actions={calendarActions} />}
       {data && <MetricList metrics={rest} />}
