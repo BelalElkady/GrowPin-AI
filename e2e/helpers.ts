@@ -115,6 +115,10 @@ export function runLocalJob(kind: "run" | "digest" | "pdf", id: string): string 
       SUPABASE_URL: "http://127.0.0.1:55321",
       SUPABASE_SERVICE_ROLE_KEY: localServiceKey,
       AI_FAKE_TRANSPORT: "1",
+      // The same test Meta app as the e2e web server, answered by e2e/fixtures/meta-server.mjs.
+      META_APP_ID: "test-app",
+      META_APP_SECRET: "test-secret",
+      META_FAKE_BASE_URL: "http://127.0.0.1:3998",
       // Only the pdf job uses these: the browser Playwright installed, and the e2e web server.
       CHROMIUM_PATH: chromium.executablePath(),
       PDF_BASE_URL: "http://localhost:3000",

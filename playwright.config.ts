@@ -51,6 +51,13 @@ export default defineConfig({
       timeout: 30_000,
     },
     {
+      // Fake Meta (Instagram and Facebook sign-in and Graph API) for e2e/accounts.spec.ts and runs.
+      command: "node e2e/fixtures/meta-server.mjs",
+      url: "http://127.0.0.1:3998/",
+      reuseExistingServer: !process.env.CI,
+      timeout: 30_000,
+    },
+    {
       command: "npm run build && npm run start",
       url: "http://localhost:3000/en",
       reuseExistingServer: !process.env.CI,
@@ -62,6 +69,11 @@ export default defineConfig({
       env: {
         WEBSITE_FETCH_ALLOW_HOSTS: "127.0.0.1:3999",
         AI_FAKE_TRANSPORT: "1",
+        // A test Meta app whose sign-in and Graph API are the fake server above (ignored on a
+        // production host).
+        META_APP_ID: "test-app",
+        META_APP_SECRET: "test-secret",
+        META_FAKE_BASE_URL: "http://127.0.0.1:3998",
         NEXT_PUBLIC_SUPABASE_URL: supabase.url,
         NEXT_PUBLIC_SUPABASE_ANON_KEY: supabase.anonKey,
         NEXT_PUBLIC_SITE_URL: "http://localhost:3000",

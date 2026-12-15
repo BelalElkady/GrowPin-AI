@@ -2,6 +2,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { AssignMembersDialog } from "@/components/clients/assign-members-dialog";
 import { ClientEditor } from "@/components/clients/client-editor";
+import { ConnectedAccounts } from "@/components/clients/connected-accounts";
 import { ClientSetup } from "@/components/clients/client-setup";
 import { MemberAvatars } from "@/components/clients/member-avatars";
 import { DataFilesPanel } from "@/components/knowledge/data-files-panel";
@@ -17,9 +18,11 @@ import { canWrite, isManager } from "@/lib/agency/permissions";
 import { getMembership } from "@/lib/agency/queries";
 import { requireUser } from "@/lib/auth/require-user";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
+import { listClientAccounts } from "@/lib/clients/accounts";
 import { getClient } from "@/lib/clients/queries";
 import { computeGaps } from "@/lib/knowledge/gaps";
 import { getClientKnowledge } from "@/lib/knowledge/queries";
+import { readMetaEnv } from "@/lib/meta/env";
 import { countClientRuns, listDeliverableTypes } from "@/lib/runs/queries";
 import { listSupportGrants } from "@/lib/support/queries";
 
@@ -40,13 +43,15 @@ export default async function ClientPage({
   );
   const membership = await getMembership(agencyId);
   if (!membership) return null;
-  const [t, tk, client, knowledge, types, runCount] = await Promise.all([
+  const [t, tk, ta, client, knowledge, types, runCount, accounts] = await Promise.all([
     getTranslations("clients"),
     getTranslations("knowledge"),
+    getTranslations("accounts"),
     getClient(clientId),
     getClientKnowledge(clientId),
     listDeliverableTypes(),
     countClientRuns(clientId),
+    listClientAccounts(clientId),
   ]);
 
   // A client of another agency is treated as not found.
@@ -159,6 +164,18 @@ export default async function ClientPage({
           initialUrl={client.website}
           website={knowledge.website}
           canEdit={canWrite(membership.role)}
+        />
+      </section>
+
+      <section id="client-accounts" className="flex scroll-mt-6 flex-col gap-3">
+        <h2 className="text-lg font-semibold">{ta("title")}</h2>
+        <ConnectedAccounts
+          agencyId={agencyId}
+          clientId={client.id}
+          accounts={accounts}
+          // Support access is read-only: it never connects or disconnects (rule 7).
+          canEdit={canWrite(membership.role) && !membership.support}
+          configured={readMetaEnv(process.env) !== null}
         />
       </section>
 
