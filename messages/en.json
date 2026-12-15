@@ -491,7 +491,8 @@
       "consolidator": "Consolidator",
       "qa": "QA",
       "digest": "Digest",
-      "calendar": "Calendar writer"
+      "calendar": "Calendar writer",
+      "analyst": "Analyst"
     },
     "agents": {
       "title": "Agents",
@@ -864,7 +865,8 @@
       "b2b_sales": "B2B Sales",
       "analytics": "Analytics",
       "cro": "Conversion (CRO)",
-      "creative": "Creative"
+      "creative": "Creative",
+      "account_analyst": "Account analyst"
     },
     "start": {
       "open": "Run a deliverable",
