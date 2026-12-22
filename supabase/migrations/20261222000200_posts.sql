@@ -156,13 +156,17 @@ begin
   perform private.log_audit(_p.agency_id, 'post.review_approved', 'post', _post::text);
 end $$;
 
+-- Also takes the client's approval away. That is a new edit, so a page that still shows the approved
+-- post cannot save, send or record over it.
 create function public.return_to_draft(_post uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 declare _p public.posts;
 begin
   _p := private.lock_post(_post);
-  if _p.status not in ('internal_review', 'ready') then raise exception 'GP:post_locked'; end if;
-  update public.posts set status = 'draft' where id = _post;
+  if _p.status not in ('internal_review', 'ready', 'approved') then raise exception 'GP:post_locked'; end if;
+  update public.posts
+     set status = 'draft', edit_version = edit_version + case when status = 'approved' then 1 else 0 end
+   where id = _post;
   perform private.log_audit(_p.agency_id, 'post.returned', 'post', _post::text);
 end $$;
 

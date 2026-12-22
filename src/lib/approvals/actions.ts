@@ -130,7 +130,8 @@ export async function approvalStateAction(token: string): Promise<"preparing" | 
   }
 }
 
-// Public: whoever holds the link answers, signed in or not. A malformed token gets the same answer
+// Public: whoever holds the link answers, signed in or not, but not the agency's own team, which the
+// database refuses (not_allowed). A malformed token gets the same answer
 // as an unknown, withdrawn or expired one.
 export async function decideApprovalAction(
   rawLocale: Locale,

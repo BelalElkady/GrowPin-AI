@@ -98,7 +98,9 @@ begin
   end loop;
 end $$;
 
--- As in 20261222000500_approvals.sql; tells the person who sent the link.
+-- As in 20261222000500_approvals.sql; tells the person who sent the link, and refuses whoever can see
+-- the client in the app, in any role or as support: a colleague's tap is not the client's answer. They
+-- have record_approval. Someone signed in who cannot see the client answers like a signed-out visitor.
 create or replace function public.decide_approval(_token text, _items uuid[], _decision text, _note text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -108,6 +110,7 @@ begin
   if _token is null or _token !~ '^[0-9a-f]{64}$' then raise exception 'GP:link_unavailable'; end if;
   select * into _l from public.approval_links l where l.token = _token for update;
   if not found or not private.link_is_live(_l) or _l.preview_status <> 'ready' then raise exception 'GP:link_unavailable'; end if;
+  if public.can_access_client(_l.client_id) then raise exception 'GP:not_allowed'; end if;
   if _decision is null or _decision not in ('approved', 'changes')
      or coalesce(cardinality(_items), 0) = 0
      or (select count(distinct x) from unnest(_items) x) <> cardinality(_items)

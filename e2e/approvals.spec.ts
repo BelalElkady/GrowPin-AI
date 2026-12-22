@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { acceptInvite, ageApprovalLinkForTest, expireApprovalLinkForTest, inviteMember, localServiceClient, runLocalJob, signIn, signUp, uniqueEmail } from "./helpers";
+import { acceptInvite, ageApprovalLinkForTest, expireApprovalLinkForTest, inviteMember, localServiceClient, runLocalJob, signIn, signUp, sizeWorkFileForTest, uniqueEmail } from "./helpers";
 
 const password = "Passw0rd!x";
 const mp4 = readFileSync("e2e/fixtures/sample.mp4");
@@ -53,7 +53,7 @@ async function agencyWithClient(browser: Browser, o: { brandKit?: boolean } = {}
   const page = await context.newPage();
   await signIn(page, { email, password });
   await page.waitForURL(/\/app\/[0-9a-f-]{36}/);
-  return { api, agency, client, contact, post, send, page, content: (locale: string) => `/${locale}/app/${agency}/content` };
+  return { api, email, agency, client, contact, post, send, page, content: (locale: string) => `/${locale}/app/${agency}/content` };
 }
 
 const status = (page: Page) => page.getByTestId("post-status");
@@ -234,6 +234,10 @@ for (const locale of ["en", "ar"] as const) {
     await team.reload();
     await team.getByTestId("post-markPosted").click();
     await expect(status(team)).toHaveAttribute("data-status", "posted");
+    await expect(status(team)).toHaveText(locale === "en" ? "Posted" : "تم النشر");
+    // The status filter calls it the same.
+    await team.goto(`${board}&status=posted`);
+    await expect(team.getByTestId("filter-status").locator("option:checked")).toHaveText(locale === "en" ? "Posted" : "تم النشر");
   });
 }
 
@@ -441,6 +445,22 @@ test("the team's side: what stops sending, recorded approvals, moved dates, wait
   await team.getByTestId("post-record").click();
   await team.getByTestId("record-submit").click();
   await expect(status(team)).toHaveAttribute("data-status", "approved");
+
+  // The approval is taken away again, after a question. A page that still shows it cannot post it.
+  const stale = await team.context().newPage();
+  await stale.goto(`${a.content("en")}/${changed}`);
+  await expect(stale.getByTestId("post-markPosted")).toBeEnabled();
+  await team.getByTestId("post-return").click();
+  await expect(team.getByRole("dialog")).toContainText("takes the client's approval away");
+  await team.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  await expect(team.getByRole("dialog")).toHaveCount(0);
+  await expect(status(team)).toHaveAttribute("data-status", "approved");
+  await team.getByTestId("post-return").click();
+  await team.getByTestId("post-confirm").click();
+  await expect(status(team)).toHaveAttribute("data-status", "draft");
+  await stale.getByTestId("post-markPosted").click();
+  await expect(stale.getByTestId("post-error")).toContainText("Only a post the client has approved can be marked as posted");
+  expect(ok(await a.api.from("posts").select("status").eq("id", changed).single())!.status).toBe("draft");
 
   // A viewer follows the approval, and is never handed the link.
   const waiting = await a.post("With Mona", "en");
@@ -757,4 +777,191 @@ test("the look of it: the tab icon, short values beside their labels, and one cl
     expect(text).not.toContain("18:45");
   }
   await expect(icon(team).first()).toHaveAttribute("href", /icon\.ico/);
+});
+
+test("the agency's team sees what the client sees and cannot answer; a signed-in stranger can", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const a = await agencyWithClient(browser);
+  const posts = [await a.post("One", "en"), await a.post("Two", "en")];
+  const statuses = async () => {
+    const rows = ok(await a.api.from("posts").select("id, status").in("id", posts))!;
+    return posts.map((id) => rows.find((p) => p.id === id)!.status);
+  };
+  const { token } = await a.send(await a.contact("Mona", "en"), posts);
+  const answers = ["approval-approve", "approval-changes", "approval-approve-all"];
+
+  // The owner opens the client's link while signed in.
+  await a.page.goto(`/en/a/${token}`);
+  await expect(items(a.page)).toHaveCount(2);
+  await expect(a.page.getByTestId("approval-team-note")).toContainText("signed in as part of the agency's team");
+  for (const id of answers) await expect(a.page.getByTestId(id)).toHaveCount(0);
+  expect(await a.page.locator("body").innerText()).not.toMatch(/growpin/i);
+  // And one for a client who reads Arabic.
+  const arabic = await a.send(await a.contact("منى", "ar"), [await a.post("ثلاثة", "ar")]);
+  await a.page.goto(`/ar/a/${arabic.token}`);
+  await expect(a.page.getByTestId("approval-team-note")).toContainText("فريق الوكالة");
+  for (const id of answers) await expect(a.page.getByTestId(id)).toHaveCount(0);
+
+  // Someone who signs in after opening it is told why, not that the connection failed, and keeps the text.
+  const phone = await browser.newContext({ ...PHONE, permissions: ["clipboard-read", "clipboard-write"] });
+  const early = await phone.newPage();
+  await early.goto(`/en/a/${token}`);
+  await expect(early.getByTestId("approval-team-note")).toHaveCount(0);
+  await items(early).first().getByTestId("approval-changes").click();
+  await early.getByTestId("approval-note").fill("Typed before signing in.");
+  const other = await phone.newPage();
+  await signIn(other, { email: a.email, password });
+  await other.waitForURL(/\/app\/[0-9a-f-]{36}/);
+  await early.getByTestId("approval-note-send").click();
+  await expect(early.getByTestId("approval-team-note")).toBeInViewport();
+  await expect(early.getByTestId("approval-unsent-note")).toHaveValue("Typed before signing in.");
+  await expect(early.locator("body")).not.toContainText("connection");
+  for (const id of answers) await expect(early.getByTestId(id)).toHaveCount(0);
+  expect(await statuses()).toEqual(["with_client", "with_client"]);
+
+  // Someone with an account of their own and no part in the agency answers like any client.
+  const stranger = await (await browser.newContext(PHONE)).newPage();
+  await signUp(stranger, { name: "Mona Client", email: uniqueEmail("stranger"), password });
+  await stranger.waitForURL(/\/app\/new-agency$/);
+  await stranger.goto(`/en/a/${token}`);
+  await expect(stranger.getByTestId("approval-team-note")).toHaveCount(0);
+  await items(stranger).first().getByTestId("approval-approve").click();
+  await decision(stranger, 0).toHaveAttribute("data-decision", "approved");
+  expect(await statuses()).toEqual(["approved", "with_client"]);
+});
+
+// What a new build does to a page that is already open: the ids of its server actions are gone. The
+// request goes to the real server with an id it does not have, so the answer is Next's own.
+async function forgetActions(page: Page) {
+  const refused: { status: number; marker: string | undefined }[] = [];
+  page.on("response", (r) => {
+    if (r.request().method() === "POST" && r.url().includes("/a/")) refused.push({ status: r.status(), marker: r.headers()["x-nextjs-action-not-found"] });
+  });
+  await page.route("**/a/*", (route) =>
+    route.request().method() === "POST" ? route.continue({ headers: { ...route.request().headers(), "next-action": "7f".padEnd(42, "0") } }) : route.continue(),
+  );
+  return refused;
+}
+
+test("a page from before a deploy says it must be reloaded, and keeps what was typed", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const a = await agencyWithClient(browser);
+  const posts = [await a.post("One", "en"), await a.post("Two", "en")];
+  const { token } = await a.send(await a.contact("Mona", "en"), posts);
+  const visitor = await (await browser.newContext({ ...PHONE, permissions: ["clipboard-read", "clipboard-write"] })).newPage();
+  await visitor.goto(`/en/a/${token}`);
+  await items(visitor).nth(1).getByTestId("approval-changes").click();
+  await visitor.getByTestId("approval-note").fill("The price is wrong.");
+  const refused = await forgetActions(visitor);
+  await visitor.getByTestId("approval-note-send").click();
+  await expect(visitor.getByTestId("approval-stale")).toContainText("updated");
+  expect(refused).toEqual([{ status: 409, marker: "1" }]);
+  await expect(visitor.locator("body")).not.toContainText("connection");
+  await expect(visitor.getByTestId("approval-unsent-note")).toHaveValue("The price is wrong.");
+  await visitor.getByTestId("approval-unsent-copy").click();
+  await expect.poll(() => visitor.evaluate(() => navigator.clipboard.readText())).toBe("The price is wrong.");
+  // No answer from this page can arrive, so none is offered; it never reloads by itself here.
+  for (const id of ["approval-approve", "approval-changes", "approval-approve-all"]) await expect(visitor.getByTestId(id)).toHaveCount(0);
+
+  // Reloaded, it answers.
+  await visitor.unroute("**/a/*");
+  await visitor.getByTestId("approval-reload").click();
+  await expect(visitor.getByTestId("approval-stale")).toHaveCount(0);
+  await items(visitor).nth(1).getByTestId("approval-approve").click();
+  await decision(visitor, 1).toHaveAttribute("data-decision", "approved");
+});
+
+test("a page left on Preparing across a deploy reloads itself, once", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const a = await agencyWithClient(browser);
+  const image = await a.page.screenshot();
+  const { link, token } = await a.send(await a.contact("Mona", "en"), [await a.post("One", "en", [{ name: "design.png", mime: "image/png", bytes: image }])]);
+  const visitor = await (await browser.newContext(PHONE)).newPage();
+  let loads = 0;
+  visitor.on("request", (r) => {
+    if (r.isNavigationRequest() && r.url().includes("/a/")) loads++;
+  });
+  await visitor.goto(`/en/a/${token}`);
+  await expect(visitor.getByTestId("approval-preparing")).toBeVisible();
+  const refused = await forgetActions(visitor);
+  await expect.poll(() => loads, { timeout: 20_000 }).toBe(2);
+  // The reloaded page is refused too: it says so, goes on asking, and does not reload again.
+  await expect(visitor.getByTestId("approval-stale")).toBeVisible();
+  const before = refused.length;
+  await expect.poll(() => refused.length, { timeout: 20_000 }).toBeGreaterThanOrEqual(before + 2);
+  expect(loads).toBe(2);
+  await expect(visitor.getByTestId("approval-preparing")).toBeVisible();
+
+  // Once its questions are understood again, it carries on by itself.
+  await visitor.unroute("**/a/*");
+  expect(runLocalJob("previews", link)).toBe("ready");
+  await expect(items(visitor)).toHaveCount(1);
+  await expect(visitor.getByTestId("approval-stale")).toHaveCount(0);
+  await expect(visitor.getByTestId("approval-approve")).toBeEnabled();
+});
+
+test("a request typed on a link that ends is still there to copy", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const a = await agencyWithClient(browser);
+  const posts = [await a.post("One", "en"), await a.post("Two", "en")];
+  const { link, token } = await a.send(await a.contact("Mona", "en"), posts);
+  const visitor = await (await browser.newContext({ ...PHONE, permissions: ["clipboard-read", "clipboard-write"] })).newPage();
+  await visitor.goto(`/en/a/${token}`);
+  await items(visitor).first().getByTestId("approval-changes").click();
+  await items(visitor).first().getByTestId("approval-note").fill("Shorter, please.");
+  await items(visitor).nth(1).getByTestId("approval-changes").click();
+  await items(visitor).nth(1).getByTestId("approval-note").fill("Warmer colours.");
+  ok(await a.api.rpc("withdraw_approval_link", { _link: link }));
+  await items(visitor).first().getByTestId("approval-note-send").click();
+  const gone = visitor.getByTestId("approval-unavailable");
+  await expect(gone).toContainText("This link is no longer available");
+  const notes = gone.getByTestId("approval-unsent-note");
+  await expect(notes).toHaveCount(2);
+  await expect(notes.first()).toHaveValue("Shorter, please.");
+  await expect(notes.nth(1)).toHaveValue("Warmer colours.");
+  await gone.getByTestId("approval-unsent-copy").first().click();
+  await expect.poll(() => visitor.evaluate(() => navigator.clipboard.readText())).toBe("Shorter, please.");
+  // Opened again it is the same page as for any link that ended.
+  await visitor.reload();
+  await expect(gone).toBeVisible();
+  await expect(notes).toHaveCount(0);
+});
+
+test("the plan page shows the storage used, and says when it is nearly full and full", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const a = await agencyWithClient(browser);
+  const image = await a.page.screenshot();
+  const post = await a.post("One", "en", [{ name: "design.png", mime: "image/png", bytes: image }]);
+  const file = ok(await a.api.from("work_files").select("id").eq("post_id", post).single())!.id as string;
+  const GB = 1024 ** 3;
+  const meter = a.page.getByTestId("meter-storage");
+  const open = (locale: string) => a.page.goto(`/${locale}/app/${a.agency}/billing`);
+
+  for (const [bytes, state, en, ar] of [
+    [GB * 2, "ok", "2 GB of 5 GB", "2 غ.ب من 5 غ.ب"],
+    [GB * 4, "near", "4 GB of 5 GB", "4 غ.ب من 5 غ.ب"],
+    [GB * 5 - 1, "near", "4.9 GB of 5 GB", "4.9 غ.ب من 5 غ.ب"],
+    [GB * 5, "full", "5 GB of 5 GB", "5 غ.ب من 5 غ.ب"],
+  ] as const) {
+    sizeWorkFileForTest(file, bytes);
+    for (const [locale, text] of [["en", en], ["ar", ar]] as const) {
+      await open(locale);
+      await expect(meter).toHaveAttribute("data-state", state);
+      expect((await a.page.getByTestId("meter-storage-numbers").innerText()).replace(/[\u00a0\u202f]/g, " ")).toBe(text);
+      await expect(a.page.getByTestId("meter-storage-note")).toHaveCount(state === "ok" ? 0 : 1);
+    }
+  }
+  await open("en");
+  await expect(a.page.getByTestId("meter-storage-note")).toContainText("never sent to a client can be removed");
+  expect(await a.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  // An upload is refused with the same advice, and following it frees the space.
+  await a.page.goto(`${a.content("en")}/${post}`);
+  await a.page.getByTestId("file-upload").setInputFiles({ name: "more.png", mimeType: "image/png", buffer: image });
+  await expect(a.page.getByTestId("files-error")).toContainText("never sent to a client can be removed");
+  await a.page.getByTestId("file-remove").click();
+  await a.page.getByTestId("files-confirm").click();
+  await expect(a.page.getByTestId("post-file")).toHaveCount(0);
+  await open("en");
+  await expect(meter).toHaveAttribute("data-state", "ok");
 });

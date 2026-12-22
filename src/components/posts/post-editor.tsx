@@ -113,7 +113,7 @@ export function PostEditor({
   const fromPost = () => ({ base: post.editVersion, stored: post.content, values: post.content });
   const [draft, setDraft] = useState(fromPost);
   const [unlocked, setUnlocked] = useState(false);
-  const [asking, setAsking] = useState<"edit" | "delete" | null>(null);
+  const [asking, setAsking] = useState<"edit" | "return" | "delete" | null>(null);
   const [sending, setSending] = useState<SendRequest | null>(null);
   const [recording, setRecording] = useState<RecordRequest | null>(null);
   const [error, setError] = useState<ErrorCode | null>(null);
@@ -148,6 +148,8 @@ export function PostEditor({
       else setError(res.error);
     });
   }
+
+  const returnToDraft = () => step(() => returnToDraftAction(locale, post.id));
 
   function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -255,7 +257,7 @@ export function PostEditor({
           {post.internalReview && (post.status === "draft" || post.status === "changes_requested") &&
             button("submit", () => step(() => submitForReviewAction(locale, post.id)), "default")}
           {manager && post.status === "internal_review" && button("approve", () => step(() => approveInternalAction(locale, post.id, draft.base)), "default")}
-          {(post.status === "internal_review" || post.status === "ready") && button("return", () => step(() => returnToDraftAction(locale, post.id)))}
+          {(post.status === "internal_review" || post.status === "ready") && button("return", returnToDraft)}
           {canSend && (
             <Button
               type="button"
@@ -280,6 +282,7 @@ export function PostEditor({
             </Button>
           )}
           {post.status === "approved" && button("markPosted", () => step(() => markPostedAction(locale, post.id)), "default")}
+          {post.status === "approved" && button("return", () => setAsking("return"))}
           {post.status === "posted" && button("unmarkPosted", () => step(() => unmarkPostedAction(locale, post.id)))}
           {post.revision === 0 && (
             <Button type="button" size="sm" variant="destructive" className="ms-auto" disabled={pending} onClick={() => setAsking("delete")} data-testid="post-delete">
@@ -366,8 +369,8 @@ export function PostEditor({
       <Dialog open={asking !== null} onOpenChange={(open) => !open && setAsking(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t(asking === "delete" ? "actions.delete" : "actions.edit")}</DialogTitle>
-            <DialogDescription>{t(asking === "delete" ? "deleteConfirm" : "editApproved")}</DialogDescription>
+            <DialogTitle>{t(`actions.${asking ?? "edit"}`)}</DialogTitle>
+            <DialogDescription>{t(asking === "delete" ? "deleteConfirm" : asking === "return" ? "returnConfirm" : "editApproved")}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <DialogClose asChild>
@@ -383,10 +386,11 @@ export function PostEditor({
                 const what = asking;
                 setAsking(null);
                 if (what === "edit") setUnlocked(true);
+                else if (what === "return") returnToDraft();
                 else step(() => deletePostAction(locale, post.id), () => router.push(`/app/${post.agencyId}/content`));
               }}
             >
-              {t(asking === "delete" ? "actions.delete" : "actions.edit")}
+              {t(`actions.${asking ?? "edit"}`)}
             </Button>
           </DialogFooter>
         </DialogContent>

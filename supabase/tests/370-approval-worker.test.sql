@@ -1,5 +1,5 @@
 begin;
-select plan(112);
+select plan(117);
 
 create temp table fx as select
   tests.create_user('aw-owner@x.com') as owner_a,
@@ -76,7 +76,7 @@ select is(pg_temp.st('one'), 'queued:0', 'its previews are queued');
 select throws_ok($$ select retry_approval_previews(pg_temp.link('one')) $$, 'P0001', 'GP:invalid_input', 'there is nothing to retry yet');
 select tests.clear_authentication();
 select tests.authenticate_anon();
-select is((select get_approval_page(pg_temp.tok('one')) - 'brand'), '{"client_name":"Sahel Dental","contact_name":"Mona","language":"en","time_zone":"UTC","preparing":true,"items":[]}'::jsonb, 'the page is preparing and shows no item');
+select is((select get_approval_page(pg_temp.tok('one')) - 'brand'), '{"client_name":"Sahel Dental","contact_name":"Mona","language":"en","time_zone":"UTC","preparing":true,"team":false,"items":[]}'::jsonb, 'the page is preparing and shows no item');
 select throws_ok($$ select decide_approval(pg_temp.tok('one'), pg_temp.items('one'), 'approved', null) $$, 'P0001', 'GP:link_unavailable', 'no answer is taken before the files are there');
 select tests.clear_authentication();
 
@@ -276,6 +276,26 @@ select tests.clear_authentication();
 update storage.objects set created_at = now() where name like pg_temp.link('one') || '/%';
 select tests.authenticate_service();
 select is_empty($$ select 1 from worker_orphan_objects(100) where path like pg_temp.link('one') || '/%' $$, 'nor a late copy younger than an hour');
+select tests.clear_authentication();
+
+-- Removing files while a link is copied -------------------------------------------------------------
+insert into storage.objects (bucket_id, name, metadata) select 'work-files', pg_temp.fpath(n, 'png'), '{"size":1000}'::jsonb from generate_series(10, 11) n;
+select tests.authenticate_as(owner_a) from fx;
+select pg_temp.make('busy', 10);
+select pg_temp.send('busy', 'busy');
+select tests.clear_authentication();
+select tests.authenticate_service();
+select is(pg_temp.claim(20), 1, 'the worker starts copying a link');
+select tests.clear_authentication();
+select tests.authenticate_as(owner_a) from fx;
+select withdraw_approval_link(pg_temp.link('busy'));
+select lives_ok($$ select register_work_file(pg_temp.post('busy'), pg_temp.fpath(11, 'png'), 'late.png', 'image/png') $$, 'the link is withdrawn meanwhile and the post gets another file');
+select lives_ok($$ select remove_work_file(f.id) from work_files f where f.post_id = pg_temp.post('busy') $$, 'both files are removed');
+select tests.clear_authentication();
+select results_eq($$ select name, removed_at is not null from work_files where post_id = pg_temp.post('busy') $$, $$ values ('busy.png', true) $$, 'the one being copied keeps its row, the one never sent does not');
+update storage.objects set created_at = now() - interval '2 hours' where bucket_id = 'work-files';
+select tests.authenticate_service();
+select set_eq($$ select path from worker_orphan_objects(100) where path in (pg_temp.fpath(10, 'png'), pg_temp.fpath(11, 'png')) $$, $$ select pg_temp.fpath(11, 'png') $$, 'so the sweep takes only the one no copy can need');
 select tests.clear_authentication();
 
 select * from finish();

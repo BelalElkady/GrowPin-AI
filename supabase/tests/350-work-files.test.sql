@@ -1,5 +1,5 @@
 begin;
-select plan(77);
+select plan(81);
 
 create temp table fx as select
   tests.create_user('wf-owner@x.com') as owner_a,
@@ -50,7 +50,7 @@ select tests.authenticate_as(strat_a) from fx;
 insert into p select create_post((select client_a from fx), 'instagram', 'en', '{"topic":"Launch"}', null, null);
 select lives_ok($$ insert into storage.objects (bucket_id, name, metadata)
   select 'work-files', pg_temp.path(n, e), jsonb_build_object('size', 1000)
-    from (values (1,'png'),(2,'mp4'),(3,'pdf'),(4,'jpg'),(5,'gif'),(6,'webp'),(7,'png'),(8,'png'),(9,'png'),(10,'png'),(11,'png'),(12,'png'),(13,'png'),(14,'png')) v(n, e) $$,
+    from (values (1,'png'),(2,'mp4'),(3,'pdf'),(4,'jpg'),(5,'gif'),(6,'webp'),(7,'png'),(8,'png'),(9,'png'),(10,'png'),(11,'png'),(12,'png'),(13,'png'),(14,'png'),(15,'png')) v(n, e) $$,
   'an editor uploads for their client');
 select throws_ok($$ insert into storage.objects (bucket_id, name) select 'work-files', pg_temp.path(20, 'svg') $$, '42501', null, 'not an SVG name');
 select throws_ok($$ insert into storage.objects (bucket_id, name) select 'work-files', pg_temp.path(20, 'mov') $$, '42501', null, 'nor a MOV name');
@@ -136,14 +136,19 @@ select throws_ok($$ select add_work_link((select id from p), 'https://example.co
 select lives_ok($$ select remove_work_file((select id from work_files where kind = 'link')) $$, 'an editor removes an item of a post never sent');
 select is((select count(*)::int from work_files), 9, 'its row is gone');
 select tests.clear_authentication();
+-- As if the post was sent with two of its files: only its versions say which.
 update posts set revision = 1 where id = (select id from p);
+insert into post_revisions(agency_id, client_id, post_id, number, content, files)
+  select agency_a, client_a, (select id from p), 1, '{}',
+         (select jsonb_agg(jsonb_build_object('id', f.id, 'kind', f.kind, 'name', f.name)) from work_files f where f.name in ('deck.pdf', 'a.gif')) from fx;
 select tests.authenticate_as(strat_a) from fx;
-select lives_ok($$ select remove_work_file((select id from work_files where name = 'deck.pdf')) $$, 'and one of a sent post');
+select lives_ok($$ select remove_work_file((select id from work_files where name = 'deck.pdf')) $$, 'and one that was sent');
 select isnt((select removed_at from work_files where name = 'deck.pdf'), null, 'whose row is kept, marked removed');
 select throws_ok($$ select remove_work_file((select id from work_files where name = 'deck.pdf')) $$, 'P0001', 'GP:not_found', 'it is removed once');
 select lives_ok($$ select register_work_file((select id from p), pg_temp.path(10, 'png'), 'x.png', 'image/png') from generate_series(1, 1) $$, 'a removed item does not count toward the ten');
 select lives_ok($$ select add_work_link((select id from p), 'https://example.com', 'x') $$, 'two places were free');
 select lives_ok($$ select remove_work_file((select id from work_files where kind = 'link')) $$, 'make room again');
+select is_empty($$ select 1 from work_files where kind = 'link' $$, 'an item added after the post was sent, and never sent itself, leaves no row');
 
 -- Storage per plan -----------------------------------------------------------
 select tests.clear_authentication();
@@ -167,8 +172,11 @@ select tests.clear_authentication();
 update work_files set size_bytes = 1073741824 - 9000 - 1000 where name = 'تصميم.png';
 select tests.authenticate_as(strat_a) from fx;
 select lives_ok($$ select register_work_file((select id from p), pg_temp.path(11, 'png'), 'last.png', 'image/png') $$, 'a file that takes the last space fits');
-select lives_ok($$ select remove_work_file((select id from work_files where name = 'x.png' order by position limit 1)) $$, 'removing from a sent post');
-select throws_ok($$ select register_work_file((select id from p), pg_temp.path(12, 'png'), 'over.png', 'image/png') $$, 'P0001', 'GP:limit_storage', 'frees no storage while the file exists, so the next is refused');
+select lives_ok($$ select remove_work_file((select id from work_files where name = 'a.gif')) $$, 'removing a file that was sent');
+select throws_ok($$ select register_work_file((select id from p), pg_temp.path(12, 'png'), 'over.png', 'image/png') $$, 'P0001', 'GP:limit_storage', 'frees no storage, so the next is refused');
+select lives_ok($$ select remove_work_file((select id from work_files where storage_path = pg_temp.path(7, 'png'))) $$, 'removing one of the same post that was never sent');
+select is((select limit_bytes - used_bytes from agency_storage((select agency_a from fx))), 1000::bigint, 'frees its storage at once');
+select lives_ok($$ select register_work_file((select id from p), pg_temp.path(15, 'png'), 'fits.png', 'image/png') $$, 'and the next one fits');
 
 -- Status ---------------------------------------------------------------------
 select tests.clear_authentication();
@@ -213,7 +221,7 @@ select tests.authenticate_as(owner_a) from fx;
 delete from storage.objects where bucket_id = 'work-files';
 update storage.objects set name = name || '.x' where bucket_id = 'work-files';
 select tests.clear_authentication();
-select is((select count(*)::int from storage.objects where bucket_id = 'work-files' and name not like '%.x'), 17, 'no signed-in user can delete or rename an object');
+select is((select count(*)::int from storage.objects where bucket_id = 'work-files' and name not like '%.x'), 18, 'no signed-in user can delete or rename an object');
 
 -- Orphans --------------------------------------------------------------------
 update storage.objects set created_at = now() - interval '2 hours' where bucket_id = 'work-files' and name <> pg_temp.path(14, 'png');
@@ -222,9 +230,9 @@ select throws_ok($$ select * from worker_orphan_objects(10) $$, '42501', null, '
 select tests.clear_authentication();
 select tests.authenticate_service();
 select set_eq($$ select path from worker_orphan_objects(100) where bucket = 'work-files' $$,
-  $$ select pg_temp.path(13, 'png') union all select pg_temp.path(32, 'png')
+  $$ select pg_temp.path(n, 'png') from unnest(array[7, 12, 13, 32]) n
      union all select pg_temp.path(30, 'png', client_a2) from fx union all select pg_temp.path(31, 'png', client_a, agency_b) from fx $$,
-  'old objects with no row: never a removed file''s, never a new upload');
+  'old objects with no row, removed ones that were never sent included: never a sent file''s, never a new upload');
 select is((select count(*)::int from worker_orphan_objects(2)), 2, 'as many as asked');
 select tests.clear_authentication();
 

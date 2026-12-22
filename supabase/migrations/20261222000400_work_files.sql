@@ -48,7 +48,7 @@ create table public.work_files (
   size_bytes bigint,
   url text check (char_length(url) <= 2000 and url ~ '^https://[^[:space:]]+$'),
   position int not null,
-  -- Set instead of deleting when the post was sent, so what the client saw keeps its files.
+  -- Set instead of deleting when a version of the post holds the file, so what the client saw keeps it.
   removed_at timestamptz,
   uploaded_by uuid references auth.users on delete set null,
   created_at timestamptz not null default now(),
@@ -205,7 +205,7 @@ begin
 end $$;
 
 -- A sent post keeps the row (and so the object); an item of an unsent one goes altogether, and the
--- worker then sweeps its object.
+-- worker then sweeps its object. 20261222000500_approvals.sql asks the post's versions instead.
 create function public.remove_work_file(_id uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 declare _p public.posts; _post uuid;

@@ -41,6 +41,8 @@ export type ApprovalPage = {
   language: Locale;
   timeZone: string;
   preparing: boolean;
+  // The visitor is signed in and can see this client in the app, so their answer is refused.
+  team: boolean;
   posts: ApprovalPost[];
 };
 
@@ -88,6 +90,7 @@ export const getApprovalPage = cache(async function getApprovalPage(token: strin
     language: p.language,
     timeZone: p.time_zone,
     preparing: p.preparing,
+    team: p.team,
     posts: p.items.map((i) => ({
       id: i.id,
       channel: i.channel,

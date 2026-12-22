@@ -398,7 +398,8 @@ end $$;
 -- Null for an unknown, withdrawn or expired link, so a visitor cannot tell them apart. Stable, so
 -- that opening it, or a chat app previewing it, cannot record anything. The parts left out of the
 -- text are INTERNAL_FIELDS in src/lib/posts/content.ts. A note is shown only when the client wrote
--- it: the note on a recorded approval is the team's.
+-- it: the note on a recorded approval is the team's. `team` is true for a signed-in visitor who can
+-- see the client in the app, whose answer decide_approval refuses; anyone else gets false.
 create function public.get_approval_page(_token text) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare _l public.approval_links; _k public.brand_kits; _items jsonb := '[]'::jsonb;
@@ -438,6 +439,7 @@ begin
     'language', _l.language,
     'time_zone', coalesce((select a.time_zone from public.agencies a where a.id = _l.agency_id), 'UTC'),
     'preparing', _l.preview_status <> 'ready',
+    'team', public.can_access_client(_l.client_id),
     'items', _items
   );
 end $$;
@@ -711,6 +713,28 @@ begin
     end if;
   end if;
   return _count;
+end $$;
+
+-- As in 20261222000400_work_files.sql, but only an item that a version holds keeps its row (and so its
+-- object). Anything else goes altogether, which frees its storage; the worker then sweeps the object.
+-- Versions are made with the post locked, as it is here, and a link's files are copied from its
+-- versions, so nothing that is being copied, or will be, can go.
+create or replace function public.remove_work_file(_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare _p public.posts; _post uuid;
+begin
+  if auth.uid() is null then raise exception 'GP:not_authenticated'; end if;
+  select f.post_id into _post from public.work_files f where f.id = _id;
+  -- An unknown item and someone else's look the same: lock_post refuses both.
+  _p := private.lock_post(_post);
+  perform private.touch_post_files(_p);
+  if exists (select 1 from public.post_revisions r
+              where r.post_id = _p.id and r.files @> jsonb_build_array(jsonb_build_object('id', _id))) then
+    update public.work_files set removed_at = now() where id = _id and removed_at is null;
+  else
+    delete from public.work_files where id = _id and removed_at is null;
+  end if;
+  if not found then raise exception 'GP:not_found'; end if;
 end $$;
 
 -- A comment says something.

@@ -2,7 +2,8 @@
 
 import { CheckIcon, ExternalLinkIcon, FileTextIcon, MessageSquareIcon } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+import { tapClass, UnsentNote } from "@/components/approvals/unsent-note";
 import { Figures } from "@/components/reports/bidi";
 import { Copy, Note, usePartLabel } from "@/components/reports/calendar-posts";
 import { Narrative } from "@/components/reports/narrative";
@@ -12,11 +13,11 @@ import { type Decision, NOTE_MAX } from "@/lib/approvals/validate";
 import { textDirection } from "@/lib/i18n/direction";
 import { entryParts } from "@/lib/reports/channels";
 
-// At least 44 px high, for a thumb.
-export const tapClass = "h-auto min-h-12 min-w-0 px-3 py-2 text-base leading-tight whitespace-normal";
 const cardClass = "flex min-h-12 items-center gap-3 rounded-xl border px-3 py-2 text-sm";
 
 export type Answer = { decision: Decision; note: string | null };
+// A change request being written. Cancelling closes it and keeps the text.
+export type Draft = { open: boolean; text: string };
 
 function FileCard({ file }: { file: ApprovalFile }) {
   const t = useTranslations("approvals.page");
@@ -97,65 +98,38 @@ function PostText({ post }: { post: ApprovalPost }) {
   );
 }
 
-// What the client typed when another answer came first: theirs to copy and send some other way.
-function UnsentNote({ text }: { text: string }) {
-  const t = useTranslations("approvals.page");
-  const box = useRef<HTMLTextAreaElement>(null);
-  const [copied, setCopied] = useState(false);
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-    } catch {
-      // No clipboard access: select it so it can be copied by hand.
-      box.current?.select();
-    }
-  }
-  return (
-    <div className="flex flex-col gap-2 border-t pt-2 text-sm">
-      <p className="font-medium">{t("unsentNote")}</p>
-      <textarea
-        ref={box}
-        readOnly
-        rows={3}
-        dir={textDirection(text)}
-        value={text}
-        aria-label={t("unsentNote")}
-        className="w-full rounded-xl border border-input bg-background px-3 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-        data-testid="approval-unsent-note"
-      />
-      <Button type="button" variant="outline" className={`${tapClass} self-start`} onClick={() => void copy()} data-testid="approval-unsent-copy">
-        <span aria-live="polite">{t(copied ? "noteCopied" : "copyNote")}</span>
-      </Button>
-    </div>
-  );
-}
-
-// One post as the client was sent it, with its two buttons or the answer it was given.
+// One post as the client was sent it, with its two buttons or the answer it was given. Without
+// `canAnswer` it has neither until it is answered.
 export function ApprovalItem({
   post,
   answer,
+  draft,
+  unsent,
+  canAnswer,
   problem,
   sending,
   busy,
   approveStyle,
+  onDraft,
   onDecide,
 }: {
   post: ApprovalPost;
   answer: Answer | null;
+  draft: Draft;
+  // What was written here and can no longer be sent from this page.
+  unsent: string | null;
+  canAnswer: boolean;
   problem: string | null;
   // This post's own answer is on its way, or any answer is.
   sending: boolean;
   busy: boolean;
   approveStyle: React.CSSProperties;
+  onDraft: (draft: Draft) => void;
   onDecide: (decision: Decision, note: string | null) => void;
 }) {
   const t = useTranslations("approvals.page");
   const tch = useTranslations("runs.calendar.channel");
   const format = useFormatter();
-  const [asking, setAsking] = useState(false);
-  // Kept until the answer is in, so a failed request loses nothing.
-  const [note, setNote] = useState("");
   const outcome = useRef<HTMLDivElement>(null);
   const answered = answer !== null;
   const wasAnswered = useRef(answered);
@@ -215,14 +189,16 @@ export function ApprovalItem({
             </div>
           )}
           {/* Somebody answered while this was being written. */}
-          {asking && note.trim() && note.trim() !== answer.note && <UnsentNote text={note.trim()} />}
+          {unsent && <UnsentNote text={unsent} />}
         </div>
-      ) : asking ? (
+      ) : !canAnswer ? (
+        unsent && <UnsentNote text={unsent} />
+      ) : draft.open ? (
         <form
           className="flex flex-col gap-3"
           onSubmit={(e) => {
             e.preventDefault();
-            onDecide("changes", note);
+            onDecide("changes", draft.text);
           }}
         >
           <label htmlFor={noteId} className="font-medium">
@@ -235,17 +211,17 @@ export function ApprovalItem({
             rows={4}
             maxLength={NOTE_MAX}
             readOnly={busy}
-            dir={textDirection(note)}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
+            dir={textDirection(draft.text)}
+            value={draft.text}
+            onChange={(e) => onDraft({ open: true, text: e.target.value })}
             className="w-full rounded-xl border border-input bg-background px-3 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
             data-testid="approval-note"
           />
           <div className="grid grid-cols-2 gap-2">
-            <Button type="submit" className={tapClass} style={approveStyle} disabled={busy || !note.trim()} data-testid="approval-note-send">
+            <Button type="submit" className={tapClass} style={approveStyle} disabled={busy || !draft.text.trim()} data-testid="approval-note-send">
               {t(sending ? "sending" : "noteSend")}
             </Button>
-            <Button type="button" variant="outline" className={tapClass} disabled={busy} onClick={() => setAsking(false)}>
+            <Button type="button" variant="outline" className={tapClass} disabled={busy} onClick={() => onDraft({ ...draft, open: false })}>
               {t("cancel")}
             </Button>
           </div>
@@ -255,7 +231,7 @@ export function ApprovalItem({
           <Button type="button" className={tapClass} style={approveStyle} disabled={busy} onClick={() => onDecide("approved", null)} data-testid="approval-approve">
             {t(sending ? "sending" : "approve")}
           </Button>
-          <Button type="button" variant="outline" className={tapClass} disabled={busy} onClick={() => setAsking(true)} data-testid="approval-changes">
+          <Button type="button" variant="outline" className={tapClass} disabled={busy} onClick={() => onDraft({ ...draft, open: true })} data-testid="approval-changes">
             {t("requestChanges")}
           </Button>
         </div>

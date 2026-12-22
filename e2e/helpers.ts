@@ -237,6 +237,13 @@ export function changeCalendarForTest(runId: string, change: "rewritten" | "mixe
   execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", `update public.runs set ${set} where id = '${runId}'`], { encoding: "utf8" });
 }
 
+// Test only: makes a file on a post count as this many bytes of the agency's storage, on the LOCAL stack.
+export function sizeWorkFileForTest(fileId: string, bytes: number): void {
+  if (!/^[0-9a-f-]{36}$/.test(fileId) || !Number.isSafeInteger(bytes) || bytes < 1) throw new Error("bad input");
+  const sql = `update public.work_files set size_bytes = ${bytes} where id = '${fileId}'`;
+  execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
+}
+
 // Test only: deletes the stored object behind a file of a post on the LOCAL stack, leaving its row.
 export function loseWorkObjectForTest(postId: string, name: string): void {
   if (!/^[0-9a-f-]{36}$/.test(postId) || !/^[a-z0-9._-]+$/.test(name)) throw new Error("bad input");

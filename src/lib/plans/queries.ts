@@ -18,6 +18,16 @@ export type Entitlements = {
   seatsUsed: number;
 };
 
+// What the agency's files take and what its plan allows, in bytes, for its members. Null when it could
+// not be read.
+export async function getStorage(agencyId: string): Promise<{ used: number; limit: number } | null> {
+  if (!isUuid(agencyId)) return null;
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.rpc("agency_storage", { _agency: agencyId });
+  const s = data?.[0];
+  return error || !s ? null : { used: s.used_bytes, limit: s.limit_bytes };
+}
+
 // The plan and usage of an agency, for its members (the database refuses anyone else).
 export async function getEntitlements(agencyId: string): Promise<Entitlements | null> {
   if (!isUuid(agencyId)) return null;

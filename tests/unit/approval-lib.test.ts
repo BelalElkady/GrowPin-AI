@@ -241,6 +241,7 @@ describe("getApprovalPage", () => {
     language: "ar",
     time_zone: "Africa/Cairo",
     preparing: false,
+    team: false,
     items: [{ id: POST, channel: "instagram", language: "en", content: { caption_en: "Hi" }, scheduled_on: "2027-01-04", scheduled_time: "18:45:00", files, decision: null, note: null }],
   });
   const files = async (...given: object[]) => {
@@ -265,6 +266,13 @@ describe("getApprovalPage", () => {
   it("keeps the wall clock as stored", async () => {
     rpc.mockResolvedValue({ data: page([]), error: null });
     expect((await getApprovalPage(token))!.posts[0]).toMatchObject({ scheduledOn: "2027-01-04", scheduledTime: "18:45" });
+  });
+
+  it("knows a visitor from the agency's team", async () => {
+    rpc.mockResolvedValue({ data: page([]), error: null });
+    expect((await getApprovalPage(token))!.team).toBe(false);
+    rpc.mockResolvedValue({ data: { ...page([]), team: true }, error: null });
+    expect((await getApprovalPage(token))!.team).toBe(true);
   });
 
   it("is null for a malformed or unknown token", async () => {

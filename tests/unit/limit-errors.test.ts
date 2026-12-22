@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { toErrorCode } from "@/lib/errors";
-import { usageRatio } from "@/lib/plans/usage";
+import { storageState, usageRatio } from "@/lib/plans/usage";
 import en from "../../messages/en.json";
 import ar from "../../messages/ar.json";
 
@@ -26,5 +26,11 @@ describe("usageRatio", () => {
   it("is full when the limit is zero and empty when nothing is used", () => {
     expect(usageRatio(0, 0)).toBe(0);
     expect(usageRatio(2, 0)).toBe(1);
+  });
+});
+
+describe("storageState", () => {
+  it("is near from 80% and full at the limit or over it", () => {
+    expect([0, 799, 800, 999, 1000, 1200].map((used) => storageState(used, 1000))).toEqual(["ok", "ok", "near", "near", "full", "full"]);
   });
 });

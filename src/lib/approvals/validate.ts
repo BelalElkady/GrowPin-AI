@@ -55,6 +55,7 @@ export const approvalPageSchema = z.object({
   language: z.enum(["ar", "en"]),
   time_zone: z.string(),
   preparing: z.boolean(),
+  team: z.boolean(),
   items: z.array(
     z.object({
       id: z.guid(),

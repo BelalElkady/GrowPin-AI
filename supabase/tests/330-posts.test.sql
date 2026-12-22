@@ -1,5 +1,5 @@
 begin;
-select plan(89);
+select plan(95);
 
 create temp table fx as select
   tests.create_user('po-owner@x.com') as owner_a,
@@ -115,6 +115,7 @@ select throws_ok($$ select mark_posted((select id from p)) $$, 'P0001', 'GP:not_
 select throws_ok($$ select save_post((select id from p), 5, '{"topic":"x"}') $$, 'P0001', 'GP:post_locked', 'a post with the client cannot be edited');
 select lives_ok($$ select schedule_post((select id from p), '2027-01-04', '18:30') $$, 'but it can be scheduled');
 select is((select status || '|' || edit_version || '|' || scheduled_on || '|' || scheduled_time from posts), 'with_client|5|2027-01-04|18:30:00', 'status and edit version unchanged');
+select throws_ok($$ select return_to_draft((select id from p)) $$, 'P0001', 'GP:post_locked', 'or taken back to draft');
 select tests.clear_authentication();
 update posts set status = 'changes_requested';
 select tests.authenticate_as(strat_a) from fx;
@@ -138,8 +139,15 @@ select is((select status from posts where posted_at = now()), 'posted', 'with th
 select throws_ok($$ select mark_posted((select id from p)) $$, 'P0001', 'GP:not_approved', 'nor a posted post again');
 select throws_ok($$ select save_post((select id from p), 7, '{}') $$, 'P0001', 'GP:post_locked', 'a posted post cannot be edited');
 select throws_ok($$ select schedule_post((select id from p), '2027-01-06', null) $$, 'P0001', 'GP:post_locked', 'or rescheduled');
+select throws_ok($$ select return_to_draft((select id from p)) $$, 'P0001', 'GP:post_locked', 'or returned to draft');
 select lives_ok($$ select unmark_posted((select id from p)) $$, 'it is unmarked');
 select is((select count(*)::int from posts where status = 'approved' and posted_at is null), 1, 'and approved again');
+
+-- Taking an approval away ------------------------------------------------------
+select lives_ok($$ select return_to_draft((select id from p)) $$, 'an approved post returns to draft');
+select is((select status || '|' || edit_version from posts), 'draft|8', 'in a new edit version');
+select throws_ok($$ select mark_posted((select id from p)) $$, 'P0001', 'GP:not_approved', 'a page that still shows it as approved cannot mark it as posted');
+select throws_ok($$ select save_post((select id from p), 7, '{"topic":"Stale"}') $$, 'P0001', 'GP:post_conflict', 'or save over it');
 
 -- Comments --------------------------------------------------------------------
 select lives_ok($$ select add_post_comment((select id from p), '  Looks good  ') $$, 'an editor comments');
@@ -192,7 +200,7 @@ select is((select count(*)::int from posts) + (select count(*)::int from work_co
 select tests.clear_authentication();
 select results_eq(
   $$ select action, count(*)::int from audit_events where action like 'post.%' and agency_id = (select agency_a from fx) group by action order by action $$,
-  $$ values ('post.created', 1), ('post.deleted', 1), ('post.posted', 1), ('post.returned', 2), ('post.review_approved', 2), ('post.review_requested', 4), ('post.unposted', 1) $$,
+  $$ values ('post.created', 1), ('post.deleted', 1), ('post.posted', 1), ('post.returned', 3), ('post.review_approved', 2), ('post.review_requested', 4), ('post.unposted', 1) $$,
   'every status action is audited');
 
 select * from finish();

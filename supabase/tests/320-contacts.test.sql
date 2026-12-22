@@ -1,5 +1,5 @@
 begin;
-select plan(38);
+select plan(42);
 
 create temp table fx as select
   tests.create_user('ct-owner@x.com') as owner_a,
@@ -71,9 +71,13 @@ select tests.clear_authentication();
 
 select tests.authenticate_as(strat_other) from fx;
 select is((select count(*)::int from client_contacts) + (select count(*)::int from client_contact_details), 0, 'an unassigned strategist reads nothing');
+select throws_ok($$ select save_client_contact((select client_a from fx), (select id from c), 'X', '', 'en', null, null) $$, 'P0001', 'GP:not_allowed', 'and saves nothing');
+select throws_ok($$ select delete_client_contact((select id from c)) $$, 'P0001', 'GP:not_allowed', 'or deletes');
 select tests.clear_authentication();
 select tests.authenticate_as(owner_b) from fx;
 select is((select count(*)::int from client_contacts) + (select count(*)::int from client_contact_details), 0, 'another agency reads nothing');
+select throws_ok($$ select save_client_contact((select client_a from fx), (select id from c), 'X', '', 'en', null, null) $$, 'P0001', 'GP:not_allowed', 'its owner cannot save a contact of this client');
+select throws_ok($$ select delete_client_contact((select id from c)) $$, 'P0001', 'GP:not_allowed', 'or delete it');
 select throws_ok($$ select save_client_contact((select client_b from fx), (select id from c), 'X', '', 'en', null, null) $$, 'P0001', 'GP:not_found', 'a contact cannot be moved to another client');
 select tests.clear_authentication();
 select tests.authenticate_anon();

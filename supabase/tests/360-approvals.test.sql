@@ -1,5 +1,5 @@
 begin;
-select plan(234);
+select plan(256);
 
 create temp table fx as select
   tests.create_user('ap-owner@x.com') as owner_a,
@@ -158,8 +158,8 @@ select tests.clear_authentication();
 select tests.authenticate_anon();
 create temp table page as select get_approval_page(pg_temp.tok('one')) as j;
 grant all on page to authenticated, anon;
-select is((select array(select jsonb_object_keys(j) order by 1) from page), array['brand','client_name','contact_name','items','language','preparing','time_zone'], 'the page has exactly these parts');
-select is((select j - 'items' - 'brand' from page), '{"client_name":"Sahel Dental","contact_name":"Mona","language":"ar","time_zone":"UTC","preparing":false}'::jsonb, 'names, language and time zone');
+select is((select array(select jsonb_object_keys(j) order by 1) from page), array['brand','client_name','contact_name','items','language','preparing','team','time_zone'], 'the page has exactly these parts');
+select is((select j - 'items' - 'brand' from page), '{"client_name":"Sahel Dental","contact_name":"Mona","language":"ar","time_zone":"UTC","preparing":false,"team":false}'::jsonb, 'names, language and time zone');
 select is((select j -> 'brand' ->> 'display_name' from page), 'Nile Studio', 'the agency brand');
 select is((select array(select jsonb_object_keys(j #> '{items,1}') order by 1) from page),
   array['channel','content','decision','files','id','language','note','scheduled_on','scheduled_time'], 'an item has exactly these parts');
@@ -459,6 +459,60 @@ select tests.authenticate_as(strat_a) from fx;
 select lives_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('s1'), '{2}') $$, 'a post of an expired link is sent with the number it had');
 select lives_ok($$ select record_approval(pg_temp.post('s2'), pg_temp.contact('mona'), 3, null) $$, 'and the other one recorded');
 select is(pg_temp.st('s1') || ' ' || pg_temp.st('s2'), 'with_client|2 approved|2', 'each in a new version');
+select tests.clear_authentication();
+
+-- The client answers, not the agency's team ---------------------------------------------------
+select tests.authenticate_as(strat_a) from fx;
+select pg_temp.make(n) from unnest(array['t1', 't2', 't3']) n;
+select pg_temp.send('t', 't1', 't2', 't3');
+select tests.clear_authentication();
+truncate seen;
+insert into seen select pg_temp.everything();
+grant all on seen to anon;
+create temp table reader(place int, name text, id uuid);
+insert into reader select x.place, x.name, x.id from fx, lateral (values (1, 'the owner', owner_a), (2, 'an assigned strategist', strat_a),
+  (3, 'an assigned viewer', viewer_a), (4, 'support with a grant', support)) x(place, name, id);
+create temp table told(name text, page jsonb, refusal text);
+grant all on reader, told to authenticated, anon;
+do $$ declare _r record; _refusal text; begin
+  for _r in select * from reader order by place loop
+    perform tests.authenticate_as(_r.id);
+    foreach _refusal in array array['approved', 'changes'] loop
+      begin
+        perform public.decide_approval(pg_temp.tok('t'), array[pg_temp.item('t', 't1')], _refusal, 'Tapped by a colleague');
+        insert into told values (_r.name, public.get_approval_page(pg_temp.tok('t')), 'none');
+      exception when raise_exception then
+        insert into told values (_r.name, public.get_approval_page(pg_temp.tok('t')), sqlerrm);
+      end;
+    end loop;
+    perform tests.clear_authentication();
+  end loop;
+end $$;
+select is((select array_agg(refusal) from told t where t.name = r.name), array['GP:not_allowed', 'GP:not_allowed'], r.name || ' cannot answer for the client') from reader r order by place;
+select is((select array_agg(distinct page -> 'team') from told t where t.name = r.name), array['true'::jsonb], 'and the page knows it') from reader r order by place;
+select is(pg_temp.everything(), (select sum from seen), 'nothing was recorded');
+select tests.authenticate_anon();
+select is((select get_approval_page(pg_temp.tok('t')) - 'team'), (select page - 'team' from told limit 1), 'a visitor sees the same posts');
+select is((select get_approval_page(pg_temp.tok('t')) -> 'team'), 'false'::jsonb, 'and is not the team');
+select lives_ok($$ select decide_approval(pg_temp.tok('t'), array[pg_temp.item('t', 't1')], 'approved', null) $$, 'who is signed out answers');
+select tests.clear_authentication();
+select tests.authenticate_as(owner_b) from fx;
+select is((select get_approval_page(pg_temp.tok('t')) -> 'team'), 'false'::jsonb, 'another agency''s owner is not the team');
+select lives_ok($$ select decide_approval(pg_temp.tok('t'), array[pg_temp.item('t', 't2')], 'approved', null) $$, 'and answers like any holder of the link');
+select tests.clear_authentication();
+select tests.authenticate_as(strat_other) from fx;
+select is((select get_approval_page(pg_temp.tok('t')) -> 'team'), 'false'::jsonb, 'nor is a colleague who cannot see this client');
+select lives_ok($$ select decide_approval(pg_temp.tok('t'), array[pg_temp.item('t', 't3')], 'changes', 'Brighter') $$, 'who answers too');
+select tests.clear_authentication();
+select is(pg_temp.st('t1') || ' ' || pg_temp.st('t2') || ' ' || pg_temp.st('t3'), 'approved|1 approved|1 changes_requested|1', 'all three count');
+
+-- An approval taken away -----------------------------------------------------------------------
+select tests.authenticate_as(strat_a) from fx;
+select lives_ok($$ select return_to_draft(pg_temp.post('t1')) $$, 'the team takes a post back to draft after the client approved it');
+select throws_ok($$ select record_approval(pg_temp.post('t1'), pg_temp.contact('mona'), 3, null) $$, 'P0001', 'GP:post_conflict', 'a page from before cannot record an approval');
+select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('t1'), '{3}') $$, 'P0001', 'GP:post_conflict', 'or send it');
+select throws_ok($$ select mark_posted(pg_temp.post('t1')) $$, 'P0001', 'GP:not_approved', 'or mark it as posted');
+select is((select decision from approval_items where id = pg_temp.item('t', 't1')), 'approved', 'what the client answered stays on record');
 select tests.clear_authentication();
 
 -- A contact that is deleted leaves the record ------------------------------------------------

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatSize, sizeUnit } from "@/lib/files/format-size";
+import { formatSize, formatUsed, sizeUnit } from "@/lib/files/format-size";
 import { PARSE_ERROR_CODES, parseErrorKey } from "@/lib/files/constants";
 
 describe("sizeUnit", () => {
@@ -13,6 +13,10 @@ describe("sizeUnit", () => {
   });
   it("uses MB from 1 MB", () => {
     expect(sizeUnit(9 * 1024 * 1024)).toEqual({ value: 9, unit: "megabyte" });
+    expect(sizeUnit(1024 ** 3 - 1).unit).toBe("megabyte");
+  });
+  it("uses GB from 1 GB", () => {
+    expect(sizeUnit(5 * 1024 ** 3)).toEqual({ value: 5, unit: "gigabyte" });
   });
 });
 
@@ -24,6 +28,12 @@ describe("formatSize", () => {
   it("formats small and large files", () => {
     expect(formatSize(format, 17)).toBe("17 byte");
     expect(formatSize(format, 9 * 1024 * 1024)).toBe("9 MB");
+  });
+  it("rounds what is used down, so that nearly full never reads as full", () => {
+    expect(formatSize(format, 5 * 1024 ** 3 - 1)).toBe("5 GB");
+    expect(formatUsed(format, 5 * 1024 ** 3 - 1)).toBe("4.9 GB");
+    expect(formatUsed(format, 5 * 1024 ** 3)).toBe("5 GB");
+    expect(formatUsed(format, 0)).toBe("0 byte");
   });
 });
 
