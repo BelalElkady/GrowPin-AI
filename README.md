@@ -152,7 +152,7 @@ docs/superpowers/         design spec and implementation plans
 
 ## Hosted setup (owner steps)
 
-- Posts and approval links: push migrations `20261222000100` to `20261222000600` (`npx supabase db push --remote`), then deploy the website and the worker together.
+- Posts and approval links: push migrations `20261222000100` to `20261222000700` (`npx supabase db push --remote`), then deploy the website and the worker together.
   - The new worker must be running with or before the new website: an old worker sends the notifications about posts as broken run emails. The same applies to rolling the image back while some are still unsent.
   - Rolling the image back to one from before this feature makes the links clients already have show a not-found page, until a newer image runs again.
   - In the Supabase dashboard, Storage's global upload file size limit must be at least 50 MB.

@@ -398,8 +398,8 @@ end $$;
 -- Null for an unknown, withdrawn or expired link, so a visitor cannot tell them apart. Stable, so
 -- that opening it, or a chat app previewing it, cannot record anything. The parts left out of the
 -- text are INTERNAL_FIELDS in src/lib/posts/content.ts. A note is shown only when the client wrote
--- it: the note on a recorded approval is the team's. `team` is true for a signed-in member of the
--- agency, or support with a grant, whose answer decide_approval refuses; anyone else gets false.
+-- it: the note on a recorded approval is the team's. `team` is true for a signed-in visitor who can
+-- see the client in the app, whose answer decide_approval refuses; anyone else gets false.
 create function public.get_approval_page(_token text) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare _l public.approval_links; _k public.brand_kits; _items jsonb := '[]'::jsonb;
@@ -439,7 +439,7 @@ begin
     'language', _l.language,
     'time_zone', coalesce((select a.time_zone from public.agencies a where a.id = _l.agency_id), 'UTC'),
     'preparing', _l.preview_status <> 'ready',
-    'team', public.is_agency_member(_l.agency_id) or public.can_access_client(_l.client_id),
+    'team', public.can_access_client(_l.client_id),
     'items', _items
   );
 end $$;
