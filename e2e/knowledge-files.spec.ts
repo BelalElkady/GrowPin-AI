@@ -25,7 +25,8 @@ test("client documents and data files: upload, parse, mask, cite, delete", async
   });
   await owner.waitForURL(/\/en\/app\/new-agency$/);
   const agencyId = await createAgency(owner, { name: "Delta Digital" });
-  const clientUrl = await createClient(owner, agencyId, "Delta Foods");
+  const clientUrl = `${await createClient(owner, agencyId, "Delta Foods")}?tab=profile`;
+  await owner.goto(clientUrl);
 
   // A server call that fails mid-flight surfaces an error instead of failing silently
   const dropActions = (route: import("@playwright/test").Route) =>

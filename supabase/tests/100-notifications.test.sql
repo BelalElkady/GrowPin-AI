@@ -1,5 +1,5 @@
 begin;
-select plan(33);
+select plan(35);
 
 -- Notifications and emails left in the database by other tests must not be picked up here.
 update notifications set email_sent_at = now() where email_sent_at is null;
@@ -115,12 +115,18 @@ select tests.authenticate_as(strat1) from fx;
 select throws_ok($$ select * from worker_claim_notification_emails(5) $$, '42501', null, 'users cannot claim emails');
 select tests.clear_authentication();
 select tests.authenticate_service();
-create temp table claimed(id uuid, to_email text, locale text, kind text);
+create temp table claimed(id uuid, to_email text, locale text, kind text, run_id uuid, type_name_en text, link_id uuid, counted int);
 grant all on claimed to service_role;
-insert into claimed select c.id, c.to_email, c.locale, c.kind from worker_claim_notification_emails(10) c;
+insert into claimed select c.id, c.to_email, c.locale, c.kind, c.run_id, c.type_name_en, c.link_id, c.approved + c.changes + c.unanswered + c.waiting from worker_claim_notification_emails(10) c;
 select results_eq($$ select count(*)::int, min(to_email), min(locale) from claimed $$, $$ values (6, 'nt-strat1@x.com', 'ar') $$, 'all six are claimed with the creator''s email and language');
+select is_empty($$ select 1 from claimed where run_id is null or type_name_en is null or link_id is not null or counted <> 0 $$, 'each with its run, and no link or posts to count');
 select is((select count(*)::int from worker_claim_notification_emails(10)), 0, 'an immediate second claim returns nothing');
 select tests.clear_authentication();
+update notifications set email_last_attempt_at = null, email_after = now() + interval '1 second';
+select tests.authenticate_service();
+select is((select count(*)::int from worker_claim_notification_emails(10)), 0, 'an email is not claimed before its time');
+select tests.clear_authentication();
+update notifications set email_after = now();
 update notifications set email_last_attempt_at = now() - interval '2 minutes';
 select tests.authenticate_service();
 select is((select count(*)::int from worker_claim_notification_emails(2)), 2, 'after a minute they can be retried, up to the limit');

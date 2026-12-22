@@ -31,7 +31,8 @@ test("website reading: pages, citation, failures, cooldown, viewer and Arabic", 
   });
   await owner.waitForURL(/\/en\/app\/new-agency$/);
   const agencyId = await createAgency(owner, { name: "Nile Digital" });
-  const clientUrl = await createClient(owner, agencyId, "Nile Foods", `${SITE}/`);
+  const clientUrl = `${await createClient(owner, agencyId, "Nile Foods", `${SITE}/`)}?tab=profile`;
+  await owner.goto(clientUrl);
 
   // The address is prefilled from the client; reading it lists the three pages as plain text
   await expect(owner.getByTestId("website-url")).toHaveValue(`${SITE}/`);
@@ -97,7 +98,8 @@ test("website reading: pages, citation, failures, cooldown, viewer and Arabic", 
   await expect(viewer.getByTestId("website-read")).toHaveCount(0);
 
   // A site that errors is recorded as a failed read with the translated reason only
-  const down = await createClient(owner, agencyId, "Down Foods", `${SITE}/down`);
+  const down = `${await createClient(owner, agencyId, "Down Foods", `${SITE}/down`)}?tab=profile`;
+  await owner.goto(down);
   await owner.getByTestId("website-read").click();
   await expect(owner.getByTestId("website-error")).toContainText(
     "could not reach",
@@ -106,7 +108,8 @@ test("website reading: pages, citation, failures, cooldown, viewer and Arabic", 
   await expect(owner.getByTestId("website-pages")).toHaveCount(0);
 
   // An address outside the allow list is blocked, without naming anything internal
-  await createClient(owner, agencyId, "Local Foods", "http://localhost:3000/");
+  const local = await createClient(owner, agencyId, "Local Foods", "http://localhost:3000/");
+  await owner.goto(`${local}?tab=profile`);
   await owner.getByTestId("website-read").click();
   await expect(owner.getByTestId("website-error")).toContainText(
     "cannot be read",

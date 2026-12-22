@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "agencies": {
                   Row: {
-                    "country": string | null,"created_at": string,"created_by": string,"id": string,"name": string,"updated_at": string
+                    "country": string | null,"created_at": string,"created_by": string,"id": string,"name": string,"time_zone": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "country"?: string | null,"created_at"?: string,"created_by": string,"id"?: string,"name": string,"updated_at"?: string
+                    "country"?: string | null,"created_at"?: string,"created_by": string,"id"?: string,"name": string,"time_zone"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "country"?: string | null,"created_at"?: string,"created_by"?: string,"id"?: string,"name"?: string,"updated_at"?: string
+                    "country"?: string | null,"created_at"?: string,"created_by"?: string,"id"?: string,"name"?: string,"time_zone"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -135,6 +135,114 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"approval_items": {
+                  Row: {
+                    "agency_id": string,"client_id": string,"closed_at": string | null,"decided_at": string | null,"decided_via": string | null,"decision": string | null,"id": string,"link_id": string | null,"note": string | null,"position": number,"post_id": string,"recorded_by": string | null,"revision_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agency_id": string,"client_id": string,"closed_at"?: string | null,"decided_at"?: string | null,"decided_via"?: string | null,"decision"?: string | null,"id"?: string,"link_id"?: string | null,"note"?: string | null,"position": number,"post_id": string,"recorded_by"?: string | null,"revision_id": string
+                  }
+                  Update: {
+                    "agency_id"?: string,"client_id"?: string,"closed_at"?: string | null,"decided_at"?: string | null,"decided_via"?: string | null,"decision"?: string | null,"id"?: string,"link_id"?: string | null,"note"?: string | null,"position"?: number,"post_id"?: string,"recorded_by"?: string | null,"revision_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "approval_items_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "approval_items_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "approval_items_link_id_fkey"
+      columns: ["link_id"]
+isOneToOne: false
+      referencedRelation: "approval_links"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "approval_items_post_id_fkey"
+      columns: ["post_id"]
+isOneToOne: false
+      referencedRelation: "posts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "approval_items_revision_id_fkey"
+      columns: ["revision_id"]
+isOneToOne: true
+      referencedRelation: "post_revisions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"approval_links": {
+                  Row: {
+                    "agency_id": string,"attempts": number,"client_id": string,"contact_id": string | null,"contact_name": string,"created_at": string,"created_by": string | null,"expired_at": string | null,"expires_at": string,"expiring_notified_at": string | null,"id": string,"language": string,"lease_token": string | null,"lease_until": string | null,"preview_status": string,"previews_deleted_at": string | null,"token": string,"withdrawn_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agency_id": string,"attempts"?: number,"client_id": string,"contact_id"?: string | null,"contact_name": string,"created_at"?: string,"created_by"?: string | null,"expired_at"?: string | null,"expires_at": string,"expiring_notified_at"?: string | null,"id"?: string,"language": string,"lease_token"?: string | null,"lease_until"?: string | null,"preview_status": string,"previews_deleted_at"?: string | null,"token": string,"withdrawn_at"?: string | null
+                  }
+                  Update: {
+                    "agency_id"?: string,"attempts"?: number,"client_id"?: string,"contact_id"?: string | null,"contact_name"?: string,"created_at"?: string,"created_by"?: string | null,"expired_at"?: string | null,"expires_at"?: string,"expiring_notified_at"?: string | null,"id"?: string,"language"?: string,"lease_token"?: string | null,"lease_until"?: string | null,"preview_status"?: string,"previews_deleted_at"?: string | null,"token"?: string,"withdrawn_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "approval_links_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "approval_links_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "approval_links_contact_id_fkey"
+      columns: ["contact_id"]
+isOneToOne: false
+      referencedRelation: "client_contacts"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"approval_previews": {
+                  Row: {
+                    "agency_id": string,"client_id": string,"file_id": string,"link_id": string,"path": string,"signed_path": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agency_id": string,"client_id": string,"file_id": string,"link_id": string,"path": string,"signed_path": string
+                  }
+                  Update: {
+                    "agency_id"?: string,"client_id"?: string,"file_id"?: string,"link_id"?: string,"path"?: string,"signed_path"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "approval_previews_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "approval_previews_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "approval_previews_link_id_fkey"
+      columns: ["link_id"]
+isOneToOne: false
+      referencedRelation: "approval_links"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"audit_events": {
                   Row: {
                     "action": string,"actor_id": string | null,"agency_id": string | null,"created_at": string,"id": number,"metadata": NonNullable<Json>,"outcome": string,"target_id": string | null,"target_type": string | null
@@ -209,6 +317,64 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "client_accounts_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"client_contact_details": {
+                  Row: {
+                    "agency_id": string,"client_id": string,"contact_id": string,"email": string | null,"phone": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agency_id": string,"client_id": string,"contact_id": string,"email"?: string | null,"phone"?: string | null
+                  }
+                  Update: {
+                    "agency_id"?: string,"client_id"?: string,"contact_id"?: string,"email"?: string | null,"phone"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "client_contact_details_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "client_contact_details_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "client_contact_details_contact_id_fkey"
+      columns: ["contact_id"]
+isOneToOne: true
+      referencedRelation: "client_contacts"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"client_contacts": {
+                  Row: {
+                    "agency_id": string,"client_id": string,"created_at": string,"id": string,"language": string,"name": string,"role": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agency_id": string,"client_id": string,"created_at"?: string,"id"?: string,"language": string,"name": string,"role"?: string
+                  }
+                  Update: {
+                    "agency_id"?: string,"client_id"?: string,"created_at"?: string,"id"?: string,"language"?: string,"name"?: string,"role"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "client_contacts_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "client_contacts_client_id_fkey"
       columns: ["client_id"]
 isOneToOne: false
       referencedRelation: "clients"
@@ -321,14 +487,14 @@ isOneToOne: false
                   ]
                 },"clients": {
                   Row: {
-                    "agency_id": string,"created_at": string,"created_by": string,"id": string,"name": string,"updated_at": string,"website": string | null
+                    "agency_id": string,"created_at": string,"created_by": string,"id": string,"internal_review": boolean,"name": string,"updated_at": string,"website": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "agency_id": string,"created_at"?: string,"created_by": string,"id"?: string,"name": string,"updated_at"?: string,"website"?: string | null
+                    "agency_id": string,"created_at"?: string,"created_by": string,"id"?: string,"internal_review"?: boolean,"name": string,"updated_at"?: string,"website"?: string | null
                   }
                   Update: {
-                    "agency_id"?: string,"created_at"?: string,"created_by"?: string,"id"?: string,"name"?: string,"updated_at"?: string,"website"?: string | null
+                    "agency_id"?: string,"created_at"?: string,"created_by"?: string,"id"?: string,"internal_review"?: boolean,"name"?: string,"updated_at"?: string,"website"?: string | null
                   }
                   Relationships: [
                     {
@@ -413,14 +579,14 @@ isOneToOne: false
                   ]
                 },"notifications": {
                   Row: {
-                    "agency_id": string,"client_id": string | null,"created_at": string,"email_attempts": number,"email_last_attempt_at": string | null,"email_sent_at": string | null,"id": string,"kind": string,"read_at": string | null,"run_id": string,"user_id": string
+                    "agency_id": string,"client_id": string | null,"created_at": string,"email_after": string,"email_attempts": number,"email_last_attempt_at": string | null,"email_sent_at": string | null,"id": string,"kind": string,"link_id": string | null,"read_at": string | null,"run_id": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "agency_id": string,"client_id"?: string | null,"created_at"?: string,"email_attempts"?: number,"email_last_attempt_at"?: string | null,"email_sent_at"?: string | null,"id"?: string,"kind": string,"read_at"?: string | null,"run_id": string,"user_id": string
+                    "agency_id": string,"client_id"?: string | null,"created_at"?: string,"email_after"?: string,"email_attempts"?: number,"email_last_attempt_at"?: string | null,"email_sent_at"?: string | null,"id"?: string,"kind": string,"link_id"?: string | null,"read_at"?: string | null,"run_id"?: string | null,"user_id": string
                   }
                   Update: {
-                    "agency_id"?: string,"client_id"?: string | null,"created_at"?: string,"email_attempts"?: number,"email_last_attempt_at"?: string | null,"email_sent_at"?: string | null,"id"?: string,"kind"?: string,"read_at"?: string | null,"run_id"?: string,"user_id"?: string
+                    "agency_id"?: string,"client_id"?: string | null,"created_at"?: string,"email_after"?: string,"email_attempts"?: number,"email_last_attempt_at"?: string | null,"email_sent_at"?: string | null,"id"?: string,"kind"?: string,"link_id"?: string | null,"read_at"?: string | null,"run_id"?: string | null,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -434,6 +600,12 @@ isOneToOne: false
       columns: ["client_id"]
 isOneToOne: false
       referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notifications_link_id_fkey"
+      columns: ["link_id"]
+isOneToOne: false
+      referencedRelation: "approval_links"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "notifications_run_id_fkey"
@@ -483,14 +655,14 @@ isOneToOne: false
                   ]
                 },"plans": {
                   Row: {
-                    "active": boolean,"active_clients": number,"concurrent_runs": number,"key": string,"name_ar": string,"name_en": string,"price_egp": number | null,"price_usd": number | null,"runs_per_month": number,"seats": number,"sort_order": number,"trial_days": number | null,"updated_at": string
+                    "active": boolean,"active_clients": number,"concurrent_runs": number,"key": string,"name_ar": string,"name_en": string,"price_egp": number | null,"price_usd": number | null,"runs_per_month": number,"seats": number,"sort_order": number,"storage_gb": number,"trial_days": number | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"active_clients": number,"concurrent_runs": number,"key": string,"name_ar": string,"name_en": string,"price_egp"?: number | null,"price_usd"?: number | null,"runs_per_month": number,"seats": number,"sort_order"?: number,"trial_days"?: number | null,"updated_at"?: string
+                    "active"?: boolean,"active_clients": number,"concurrent_runs": number,"key": string,"name_ar": string,"name_en": string,"price_egp"?: number | null,"price_usd"?: number | null,"runs_per_month": number,"seats": number,"sort_order"?: number,"storage_gb"?: number,"trial_days"?: number | null,"updated_at"?: string
                   }
                   Update: {
-                    "active"?: boolean,"active_clients"?: number,"concurrent_runs"?: number,"key"?: string,"name_ar"?: string,"name_en"?: string,"price_egp"?: number | null,"price_usd"?: number | null,"runs_per_month"?: number,"seats"?: number,"sort_order"?: number,"trial_days"?: number | null,"updated_at"?: string
+                    "active"?: boolean,"active_clients"?: number,"concurrent_runs"?: number,"key"?: string,"name_ar"?: string,"name_en"?: string,"price_egp"?: number | null,"price_usd"?: number | null,"runs_per_month"?: number,"seats"?: number,"sort_order"?: number,"storage_gb"?: number,"trial_days"?: number | null,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -508,6 +680,70 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"post_revisions": {
+                  Row: {
+                    "agency_id": string,"client_id": string,"content": NonNullable<Json>,"created_at": string,"created_by": string | null,"files": NonNullable<Json>,"id": string,"number": number,"post_id": string,"scheduled_on": string | null,"scheduled_time": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agency_id": string,"client_id": string,"content": NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"files"?: NonNullable<Json>,"id"?: string,"number": number,"post_id": string,"scheduled_on"?: string | null,"scheduled_time"?: string | null
+                  }
+                  Update: {
+                    "agency_id"?: string,"client_id"?: string,"content"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"files"?: NonNullable<Json>,"id"?: string,"number"?: number,"post_id"?: string,"scheduled_on"?: string | null,"scheduled_time"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "post_revisions_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "post_revisions_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "post_revisions_post_id_fkey"
+      columns: ["post_id"]
+isOneToOne: false
+      referencedRelation: "posts"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"posts": {
+                  Row: {
+                    "agency_id": string,"channel": string,"client_id": string,"content": NonNullable<Json>,"created_at": string,"created_by": string | null,"edit_version": number,"id": string,"language": string,"posted_at": string | null,"revision": number,"scheduled_on": string | null,"scheduled_time": string | null,"source_calendar_version": number | null,"source_position": number | null,"source_run_id": string | null,"status": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agency_id": string,"channel": string,"client_id": string,"content": NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"edit_version"?: number,"id"?: string,"language": string,"posted_at"?: string | null,"revision"?: number,"scheduled_on"?: string | null,"scheduled_time"?: string | null,"source_calendar_version"?: number | null,"source_position"?: number | null,"source_run_id"?: string | null,"status"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "agency_id"?: string,"channel"?: string,"client_id"?: string,"content"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"edit_version"?: number,"id"?: string,"language"?: string,"posted_at"?: string | null,"revision"?: number,"scheduled_on"?: string | null,"scheduled_time"?: string | null,"source_calendar_version"?: number | null,"source_position"?: number | null,"source_run_id"?: string | null,"status"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "posts_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "posts_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "posts_source_run_id_fkey"
+      columns: ["source_run_id"]
+isOneToOne: false
+      referencedRelation: "runs"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"profiles": {
                   Row: {
@@ -609,14 +845,14 @@ isOneToOne: false
                   ]
                 },"runs": {
                   Row: {
-                    "account_check_visible": boolean,"agency_id": string,"answers": Json | null,"brief": string,"client_id": string,"context_snapshot": Json | null,"cost_ceiling_usd": number,"counts_toward_usage": boolean,"crashes": number,"created_at": string,"created_by": string | null,"error_code": string | null,"finished_at": string | null,"id": string,"language": string,"lease_token": string | null,"lease_until": string | null,"not_before": string | null,"options": Json | null,"pauses": number,"plan": Json | null,"qa_verdict": Database["public"]['Enums']["qa_verdict"] | null,"questions": Json | null,"requested_agents": (string)[],"result": Json | null,"revision_count": number,"started_at": string | null,"status": Database["public"]['Enums']["run_status"],"type_key": string,"updated_at": string
+                    "account_check_visible": boolean,"agency_id": string,"answers": Json | null,"brief": string,"calendar_version": number,"client_id": string,"context_snapshot": Json | null,"cost_ceiling_usd": number,"counts_toward_usage": boolean,"crashes": number,"created_at": string,"created_by": string | null,"error_code": string | null,"finished_at": string | null,"id": string,"language": string,"lease_token": string | null,"lease_until": string | null,"not_before": string | null,"options": Json | null,"pauses": number,"plan": Json | null,"qa_verdict": Database["public"]['Enums']["qa_verdict"] | null,"questions": Json | null,"requested_agents": (string)[],"result": Json | null,"revision_count": number,"started_at": string | null,"status": Database["public"]['Enums']["run_status"],"type_key": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "account_check_visible"?: boolean,"agency_id": string,"answers"?: Json | null,"brief"?: string,"client_id": string,"context_snapshot"?: Json | null,"cost_ceiling_usd": number,"counts_toward_usage"?: boolean,"crashes"?: number,"created_at"?: string,"created_by"?: string | null,"error_code"?: string | null,"finished_at"?: string | null,"id"?: string,"language": string,"lease_token"?: string | null,"lease_until"?: string | null,"not_before"?: string | null,"options"?: Json | null,"pauses"?: number,"plan"?: Json | null,"qa_verdict"?: Database["public"]['Enums']["qa_verdict"] | null,"questions"?: Json | null,"requested_agents"?: (string)[],"result"?: Json | null,"revision_count"?: number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["run_status"],"type_key": string,"updated_at"?: string
+                    "account_check_visible"?: boolean,"agency_id": string,"answers"?: Json | null,"brief"?: string,"calendar_version"?: number,"client_id": string,"context_snapshot"?: Json | null,"cost_ceiling_usd": number,"counts_toward_usage"?: boolean,"crashes"?: number,"created_at"?: string,"created_by"?: string | null,"error_code"?: string | null,"finished_at"?: string | null,"id"?: string,"language": string,"lease_token"?: string | null,"lease_until"?: string | null,"not_before"?: string | null,"options"?: Json | null,"pauses"?: number,"plan"?: Json | null,"qa_verdict"?: Database["public"]['Enums']["qa_verdict"] | null,"questions"?: Json | null,"requested_agents"?: (string)[],"result"?: Json | null,"revision_count"?: number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["run_status"],"type_key": string,"updated_at"?: string
                   }
                   Update: {
-                    "account_check_visible"?: boolean,"agency_id"?: string,"answers"?: Json | null,"brief"?: string,"client_id"?: string,"context_snapshot"?: Json | null,"cost_ceiling_usd"?: number,"counts_toward_usage"?: boolean,"crashes"?: number,"created_at"?: string,"created_by"?: string | null,"error_code"?: string | null,"finished_at"?: string | null,"id"?: string,"language"?: string,"lease_token"?: string | null,"lease_until"?: string | null,"not_before"?: string | null,"options"?: Json | null,"pauses"?: number,"plan"?: Json | null,"qa_verdict"?: Database["public"]['Enums']["qa_verdict"] | null,"questions"?: Json | null,"requested_agents"?: (string)[],"result"?: Json | null,"revision_count"?: number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["run_status"],"type_key"?: string,"updated_at"?: string
+                    "account_check_visible"?: boolean,"agency_id"?: string,"answers"?: Json | null,"brief"?: string,"calendar_version"?: number,"client_id"?: string,"context_snapshot"?: Json | null,"cost_ceiling_usd"?: number,"counts_toward_usage"?: boolean,"crashes"?: number,"created_at"?: string,"created_by"?: string | null,"error_code"?: string | null,"finished_at"?: string | null,"id"?: string,"language"?: string,"lease_token"?: string | null,"lease_until"?: string | null,"not_before"?: string | null,"options"?: Json | null,"pauses"?: number,"plan"?: Json | null,"qa_verdict"?: Database["public"]['Enums']["qa_verdict"] | null,"questions"?: Json | null,"requested_agents"?: (string)[],"result"?: Json | null,"revision_count"?: number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["run_status"],"type_key"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -775,6 +1011,70 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"work_comments": {
+                  Row: {
+                    "agency_id": string,"author_id": string | null,"body": string,"client_id": string,"created_at": string,"id": string,"post_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agency_id": string,"author_id"?: string | null,"body": string,"client_id": string,"created_at"?: string,"id"?: string,"post_id": string
+                  }
+                  Update: {
+                    "agency_id"?: string,"author_id"?: string | null,"body"?: string,"client_id"?: string,"created_at"?: string,"id"?: string,"post_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "work_comments_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_comments_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_comments_post_id_fkey"
+      columns: ["post_id"]
+isOneToOne: false
+      referencedRelation: "posts"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"work_files": {
+                  Row: {
+                    "agency_id": string,"client_id": string,"created_at": string,"id": string,"kind": string,"mime": string | null,"name": string,"position": number,"post_id": string,"removed_at": string | null,"size_bytes": number | null,"storage_path": string | null,"uploaded_by": string | null,"url": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agency_id": string,"client_id": string,"created_at"?: string,"id"?: string,"kind": string,"mime"?: string | null,"name": string,"position": number,"post_id": string,"removed_at"?: string | null,"size_bytes"?: number | null,"storage_path"?: string | null,"uploaded_by"?: string | null,"url"?: string | null
+                  }
+                  Update: {
+                    "agency_id"?: string,"client_id"?: string,"created_at"?: string,"id"?: string,"kind"?: string,"mime"?: string | null,"name"?: string,"position"?: number,"post_id"?: string,"removed_at"?: string | null,"size_bytes"?: number | null,"storage_path"?: string | null,"uploaded_by"?: string | null,"url"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "work_files_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_files_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_files_post_id_fkey"
+      columns: ["post_id"]
+isOneToOne: false
+      referencedRelation: "posts"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"worker_heartbeats": {
                   Row: {
                     "name": string,"seen_at": string,"started_at": string
@@ -797,6 +1097,15 @@ isOneToOne: false
           Functions: {
             "accept_invitation":
 { Args: { "_token": string }; Returns: string
+                           },
+"add_calendar_posts":
+{ Args: { "_override": boolean,"_positions": (number)[],"_run": string,"_version": number }; Returns: number
+                           },
+"add_post_comment":
+{ Args: { "_body": string,"_post": string }; Returns: string
+                           },
+"add_work_link":
+{ Args: { "_name": string,"_post": string,"_url": string }; Returns: string
                            },
 "admin_activate_prompt":
 { Args: { "_key": string,"_version": number }; Returns: undefined
@@ -835,6 +1144,9 @@ isOneToOne: false
 "admin_set_plan_prices":
 { Args: { "_egp": number,"_key": string,"_usd": number }; Returns: undefined
                            },
+"admin_set_plan_storage":
+{ Args: { "_gb": number,"_key": string }; Returns: undefined
+                           },
 "admin_update_agent":
 { Args: { "_active": boolean,"_key": string,"_max_tokens": number,"_model": string,"_temperature": number }; Returns: undefined
                            },
@@ -852,6 +1164,11 @@ isOneToOne: false
 "agency_role":
 { Args: { "_agency": string }; Returns: string
                            },
+"agency_storage":
+{ Args: { "_agency": string }; Returns: {
+              "limit_bytes": number,"used_bytes": number
+            }[]
+                           },
 "agency_team":
 { Args: { "_agency": string }; Returns: {
               "email": string,"full_name": string,"joined_at": string,"role": string,"user_id": string
@@ -859,6 +1176,12 @@ isOneToOne: false
                            },
 "answer_run":
 { Args: { "_answers": Json,"_run": string }; Returns: undefined
+                           },
+"approval_link_token":
+{ Args: { "_link": string }; Returns: string
+                           },
+"approve_internal":
+{ Args: { "_base": number,"_post": string }; Returns: undefined
                            },
 "authorize_report_download":
 { Args: { "_appendices": boolean,"_format": string,"_override": boolean,"_run": string,"_version": number }; Returns: undefined
@@ -896,17 +1219,32 @@ isOneToOne: false
 "create_agency":
 { Args: { "_country"?: string,"_name": string }; Returns: string
                            },
+"create_approval_link":
+{ Args: { "_bases": (number)[],"_contact": string,"_posts": (string)[] }; Returns: string
+                           },
 "create_client":
 { Args: { "_agency": string,"_name": string,"_website"?: string }; Returns: string
                            },
+"create_post":
+{ Args: { "_channel": string,"_client": string,"_content": Json,"_language": string,"_on": string,"_time": string }; Returns: string
+                           },
 "create_share_link":
 { Args: { "_appendices": boolean,"_expires": string,"_override": boolean,"_run": string,"_version": number }; Returns: string
+                           },
+"decide_approval":
+{ Args: { "_decision": string,"_items": (string)[],"_note": string,"_token": string }; Returns: undefined
+                           },
+"delete_client_contact":
+{ Args: { "_id": string }; Returns: undefined
                            },
 "delete_client_data_file":
 { Args: { "_id": string }; Returns: string
                            },
 "delete_client_document":
 { Args: { "_id": string }; Returns: string
+                           },
+"delete_post":
+{ Args: { "_post": string }; Returns: undefined
                            },
 "disconnect_client_account":
 { Args: { "_id": string }; Returns: undefined
@@ -922,6 +1260,9 @@ isOneToOne: false
                            },
 "finish_client_document":
 { Args: { "_id": string,"_pages": number,"_text": string }; Returns: undefined
+                           },
+"get_approval_page":
+{ Args: { "_token": string }; Returns: Json
                            },
 "get_shared_report":
 { Args: { "_token": string }; Returns: Json
@@ -951,6 +1292,9 @@ isOneToOne: false
 "mark_notifications_read":
 { Args: { "_ids": (string)[] }; Returns: undefined
                            },
+"mark_posted":
+{ Args: { "_post": string }; Returns: undefined
+                           },
 "meta_deletion_status":
 { Args: { "_code": string }; Returns: string
                            },
@@ -958,6 +1302,9 @@ isOneToOne: false
 { Args: { "_id": string }; Returns: {
               "client_id": string,"pages": Json
             }[]
+                           },
+"record_approval":
+{ Args: { "_base": number,"_contact": string,"_note": string,"_post": string }; Returns: undefined
                            },
 "record_support_view":
 { Args: { "_agency": string }; Returns: undefined
@@ -971,8 +1318,14 @@ isOneToOne: false
 "register_client_document":
 { Args: { "_client": string,"_file_name": string,"_path": string }; Returns: string
                            },
+"register_work_file":
+{ Args: { "_mime": string,"_name": string,"_path": string,"_post": string }; Returns: string
+                           },
 "remove_member":
 { Args: { "_agency": string,"_user": string }; Returns: undefined
+                           },
+"remove_work_file":
+{ Args: { "_id": string }; Returns: undefined
                            },
 "report_pdf_allowed":
 { Args: { "_name": string }; Returns: boolean
@@ -989,8 +1342,14 @@ isOneToOne: false
 "rerun_run_from":
 { Args: { "_run": string,"_step_key": string }; Returns: undefined
                            },
+"retry_approval_previews":
+{ Args: { "_link": string }; Returns: undefined
+                           },
 "retry_run":
 { Args: { "_run": string }; Returns: undefined
+                           },
+"return_to_draft":
+{ Args: { "_post": string }; Returns: undefined
                            },
 "revoke_invitation":
 { Args: { "_invitation": string }; Returns: undefined
@@ -1004,14 +1363,29 @@ isOneToOne: false
 "save_brand_kit":
 { Args: { "_accent": string,"_agency": string,"_contact": string,"_display_name": string,"_footer": string,"_logo_dark": string,"_logo_light": string,"_primary": string }; Returns: undefined
                            },
+"save_client_contact":
+{ Args: { "_client": string,"_email": string,"_id": string,"_language": string,"_name": string,"_phone": string,"_role": string }; Returns: string
+                           },
+"save_post":
+{ Args: { "_base": number,"_content": Json,"_post": string }; Returns: number
+                           },
 "save_report_version":
 { Args: { "_base": number,"_data": Json,"_narrative": string,"_run": string }; Returns: number
+                           },
+"schedule_post":
+{ Args: { "_on": string,"_post": string,"_time": string }; Returns: undefined
                            },
 "set_account_check_visibility":
 { Args: { "_run": string,"_visible": boolean }; Returns: undefined
                            },
+"set_agency_time_zone":
+{ Args: { "_agency": string,"_zone": string }; Returns: undefined
+                           },
 "set_client_fact":
 { Args: { "_client": string,"_field": string,"_source": Database["public"]['Enums']["fact_source"],"_source_ref"?: Json,"_value": Json }; Returns: undefined
+                           },
+"set_client_internal_review":
+{ Args: { "_client": string,"_on": boolean }; Returns: undefined
                            },
 "set_client_members":
 { Args: { "_client": string,"_user_ids": (string)[] }; Returns: undefined
@@ -1022,13 +1396,25 @@ isOneToOne: false
 "start_run":
 { Args: { "_brief": string,"_client": string,"_language": string,"_options"?: Json,"_requested": (string)[],"_type": string }; Returns: string
                            },
+"submit_for_review":
+{ Args: { "_post": string }; Returns: undefined
+                           },
 "support_agency_access":
 { Args: { "_agency": string }; Returns: {
               "agency_country": string,"agency_name": string,"client_id": string,"client_name": string,"expires_at": string,"grant_id": string
             }[]
                            },
+"unmark_posted":
+{ Args: { "_post": string }; Returns: undefined
+                           },
 "update_agency":
 { Args: { "_agency": string,"_country": string,"_name": string }; Returns: undefined
+                           },
+"withdraw_approval_link":
+{ Args: { "_link": string }; Returns: undefined
+                           },
+"work_file_allowed":
+{ Args: { "_name": string,"_write": boolean }; Returns: boolean
                            },
 "worker_account_token":
 { Args: { "_client": string,"_platform": string }; Returns: {
@@ -1055,12 +1441,22 @@ isOneToOne: false
                            },
 "worker_claim_notification_emails":
 { Args: { "_limit": number }; Returns: {
-              "agency_id": string,"client_name": string,"id": string,"kind": string,"locale": string,"run_id": string,"run_status": string,"to_email": string,"type_name_ar": string,"type_name_en": string
+              "agency_id": string,"approved": number,"changes": number,"client_id": string,"client_name": string,"contact_name": string,"id": string,"kind": string,"link_id": string,"locale": string,"month": string,"preview_status": string,"run_id": string,"run_status": string,"to_email": string,"type_name_ar": string,"type_name_en": string,"unanswered": number,"waiting": number
             }[]
                            },
 "worker_claim_pdf":
 { Args: { "_lease_seconds": number }; Returns: {
               "agency_id": string,"attempt": number,"client_id": string,"export_id": string,"language": string,"lease_token": string,"token": string
+            }[]
+                           },
+"worker_claim_preview_cleanup":
+{ Args: { "_limit": number }; Returns: {
+              "link_id": string
+            }[]
+                           },
+"worker_claim_previews":
+{ Args: { "_lease_seconds": number }; Returns: {
+              "attempt": number,"expires_at": string,"files": Json,"lease_token": string,"link_id": string
             }[]
                            },
 "worker_claim_run":
@@ -1076,14 +1472,26 @@ isOneToOne: false
 "worker_clear_expired_choices":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"worker_expire_approvals":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "worker_fail_pdf":
 { Args: { "_error": string,"_id": string,"_retry": boolean,"_token": string }; Returns: boolean
+                           },
+"worker_fail_previews":
+{ Args: { "_link": string,"_retry": boolean,"_stopped"?: boolean,"_token": string }; Returns: boolean
                            },
 "worker_finish_meta_deletion":
 { Args: { "_id": string,"_meta_user_id": string }; Returns: number
                            },
 "worker_finish_pdf":
 { Args: { "_id": string,"_path": string,"_size": number,"_token": string }; Returns: boolean
+                           },
+"worker_finish_preview_cleanup":
+{ Args: { "_link": string }; Returns: undefined
+                           },
+"worker_finish_previews":
+{ Args: { "_files": Json,"_link": string,"_token": string }; Returns: boolean
                            },
 "worker_finish_step":
 { Args: { "_agent": string,"_cost": number,"_data": Json,"_error": string,"_latency": number,"_model": string,"_narrative": string,"_outcome": string,"_status": Database["public"]['Enums']["step_status"],"_step": string,"_tokens_in": number,"_tokens_out": number,"_version": number }; Returns: undefined
@@ -1100,6 +1508,11 @@ isOneToOne: false
 "worker_mark_notification_emailed":
 { Args: { "_id": string }; Returns: undefined
                            },
+"worker_orphan_objects":
+{ Args: { "_limit": number }; Returns: {
+              "bucket": string,"path": string
+            }[]
+                           },
 "worker_record_billing_event":
 { Args: { "_agency": string,"_event_id": string,"_payload": Json,"_provider": string,"_type": string }; Returns: boolean
                            },
@@ -1114,6 +1527,9 @@ isOneToOne: false
                            },
 "worker_renew_digest":
 { Args: { "_digest": string,"_lease_seconds": number,"_token": string }; Returns: boolean
+                           },
+"worker_renew_previews":
+{ Args: { "_lease_seconds": number,"_link": string,"_token": string }; Returns: boolean
                            },
 "worker_renew_run":
 { Args: { "_lease_seconds": number,"_run": string,"_token": string }; Returns: boolean

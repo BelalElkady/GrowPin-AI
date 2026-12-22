@@ -1,7 +1,9 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { Locale } from "@/i18n/routing";
+import { isUuid } from "@/lib/agency/queries";
 import { parseAgencyInput } from "@/lib/agency/validate";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
 import { type ActionResult, toErrorCode } from "@/lib/errors";
@@ -21,4 +23,17 @@ export async function createAgencyAction(
   });
   if (error || !data) return { ok: false, error: toErrorCode(error) };
   redirect(`/${locale}/app/${data}`);
+}
+
+// Owners and admins only, and the zone must be one the database knows: both are checked there.
+export async function setAgencyTimeZoneAction(rawLocale: Locale, agencyId: string, zone: string): Promise<ActionResult> {
+  const locale = resolveLocale(rawLocale);
+  if (!isUuid(String(agencyId)) || typeof zone !== "string" || !zone) return { ok: false, error: "invalid_input" };
+  const supabase = await createSupabaseServerClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return { ok: false, error: "not_authenticated" };
+  const { error } = await supabase.rpc("set_agency_time_zone", { _agency: agencyId, _zone: zone });
+  if (error) return { ok: false, error: toErrorCode(error) };
+  revalidatePath(`/${locale}/app/${agencyId}`, "layout");
+  return { ok: true, data: undefined };
 }

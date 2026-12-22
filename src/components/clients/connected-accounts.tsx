@@ -17,6 +17,7 @@ import {
 import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { choosePageAction, type ConnectedAccount, disconnectAccountAction } from "@/lib/clients/accounts";
+import { clientTabHref } from "@/lib/clients/tabs";
 import type { ErrorCode } from "@/lib/errors";
 import type { MetaPlatform } from "@/lib/meta/oauth";
 
@@ -188,7 +189,7 @@ export function ChoosePage({
     setError(null);
     startTransition(async () => {
       const res = await choosePageAction(locale, choiceId, selected);
-      if (res.ok) router.push(`/app/${agencyId}/clients/${res.data.clientId}#client-accounts`);
+      if (res.ok) router.push(clientTabHref(agencyId, res.data.clientId, "profile", "client-accounts"));
       else setError(res.error);
     });
   }

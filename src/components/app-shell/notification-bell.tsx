@@ -14,11 +14,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
-import { badgeText } from "@/lib/notifications/format";
+import { badgeText, bellKey, notificationHref, unreadyKey } from "@/lib/notifications/format";
 import { markAllNotificationsReadAction } from "@/lib/notifications/actions";
 import type { NotificationItem } from "@/lib/notifications/queries";
 
-// The run events for the signed-in user: how many are unread, the latest ten, and a way to clear them.
+// The run events and news about posts for the signed-in user: how many are unread, the latest ten, and a way to clear them.
 export function NotificationBell({
   unread,
   items,
@@ -76,18 +76,30 @@ export function NotificationBell({
             {t("empty")}
           </p>
         ) : (
-          items.map((n) => (
-            <DropdownMenuItem key={n.id} asChild>
-              <Link href={`/app/${n.agencyId}/runs/${n.runId}`} data-testid={`bell-item-${n.id}`} className="flex flex-col items-start gap-0.5">
-                <span className={n.read ? "text-sm text-muted-foreground" : "text-sm font-medium"}>
-                  {t(`kind.${n.kind}`, { type: typeName(n.typeKey), client: n.clientName })}
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  {format.dateTime(new Date(n.createdAt), { dateStyle: "medium", timeStyle: "short" })}
-                </span>
-              </Link>
-            </DropdownMenuItem>
-          ))
+          items.map((n) => {
+            const unready = unreadyKey(n);
+            return (
+              <DropdownMenuItem key={n.id} asChild>
+                <Link href={notificationHref(n)} data-testid={`bell-item-${n.id}`} className="flex flex-col items-start gap-0.5">
+                  <span className={n.read ? "text-sm text-muted-foreground" : "text-sm font-medium"}>
+                    {t(`kind.${bellKey(n)}`, {
+                      type: typeName(n.typeKey),
+                      client: n.clientName,
+                      contact: n.contactName,
+                      approved: n.approved,
+                      changes: n.changes,
+                      unanswered: n.unanswered,
+                      waiting: n.waiting,
+                    })}
+                    {unready && ` ${t(`email.${unready}.open`)}`}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {format.dateTime(new Date(n.createdAt), { dateStyle: "medium", timeStyle: "short" })}
+                  </span>
+                </Link>
+              </DropdownMenuItem>
+            );
+          })
         )}
       </DropdownMenuContent>
     </DropdownMenu>

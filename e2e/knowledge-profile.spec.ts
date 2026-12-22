@@ -36,8 +36,10 @@ test("client profile: facts with sources, gaps and read-only view", async ({
   });
   await owner.waitForURL(/\/en\/app\/new-agency$/);
   const agencyId = await createAgency(owner, { name: "Nile Digital" });
-  const clientUrl = await createClient(owner, agencyId, "Nile Foods");
-  const clientId = clientUrl.split("/").pop()!;
+  const pageUrl = await createClient(owner, agencyId, "Nile Foods");
+  const clientId = pageUrl.split("/").pop()!;
+  const clientUrl = `${pageUrl}?tab=profile`;
+  await owner.goto(clientUrl);
 
   await expect(owner.getByTestId("gaps-card")).toBeVisible();
   await expect(owner.getByTestId("gaps-count")).toHaveText("6");
@@ -91,7 +93,7 @@ test("client profile: facts with sources, gaps and read-only view", async ({
   ).toContainText("5");
 
   // Same flow in Arabic: rtl page and an Arabic source label
-  await owner.goto(`/ar/app/${agencyId}/clients/${clientId}`);
+  await owner.goto(`/ar/app/${agencyId}/clients/${clientId}?tab=profile`);
   await expect(owner.locator("html")).toHaveAttribute("dir", "rtl");
   await saveField(owner, "industry", "توصيل الطعام", "client_provided");
   await expect(owner.getByTestId("profile-label-industry")).toContainText(

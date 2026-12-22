@@ -116,21 +116,21 @@ describe("GET /api/meta/connect", () => {
   it("refuses someone who cannot edit the client, with no cookie", async () => {
     rpc.mockResolvedValue({ data: false, error: null });
     const res = await connectRequest();
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?account_error=not_allowed#client-accounts`);
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=not_allowed#client-accounts`);
     expect(res.headers.get("set-cookie")).toBeNull();
   });
 
   it("refuses when the Meta app is not configured", async () => {
     vi.stubEnv("META_APP_SECRET", "");
     const res = await connectRequest();
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?account_error=not_allowed#client-accounts`);
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=not_allowed#client-accounts`);
   });
 });
 
 describe("GET /api/meta/callback/[platform]", () => {
   it("gives `state` for a cookie that does not match, and calls neither Meta nor the database", async () => {
     const res = await callbackRequest("instagram", { nonce: "nonce-a", cookie: "nonce-b" });
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?account_error=state#client-accounts`);
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=state#client-accounts`);
     expect(rpc).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
     expectCookieCleared(res);
@@ -138,14 +138,14 @@ describe("GET /api/meta/callback/[platform]", () => {
 
   it("gives `state` when the cookie is missing", async () => {
     const res = await callbackRequest("instagram", { nonce: "nonce-a" });
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?account_error=state#client-accounts`);
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=state#client-accounts`);
     expect(rpc).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("gives `denied` when the person cancelled at Meta", async () => {
     const res = await callbackRequest("instagram", { nonce: "n1", cookie: "n1", query: "error=access_denied" });
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?account_error=denied#client-accounts`);
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=denied#client-accounts`);
     expect(fetchMock).not.toHaveBeenCalled();
     expectCookieCleared(res);
   });
@@ -160,7 +160,7 @@ describe("GET /api/meta/callback/[platform]", () => {
   it("refuses an Instagram personal account and stores nothing", async () => {
     instagram("PERSONAL");
     const res = await callbackRequest("instagram", { nonce: "n1", cookie: "n1" });
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?account_error=personal_account#client-accounts`);
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=personal_account#client-accounts`);
     expect(rpc).not.toHaveBeenCalled();
     expectCookieCleared(res);
   });
@@ -179,7 +179,7 @@ describe("GET /api/meta/callback/[platform]", () => {
       _token: "ig-long",
       _expires_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
     });
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}#client-accounts`);
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile#client-accounts`);
     expect(res.headers.get("location")).not.toContain("ig-long");
     expectCookieCleared(res);
   });
@@ -188,13 +188,13 @@ describe("GET /api/meta/callback/[platform]", () => {
     instagram("MEDIA_CREATOR");
     rpc.mockResolvedValue({ data: null, error: { message: "GP:not_allowed" } });
     const res = await callbackRequest("instagram", { nonce: "n1", cookie: "n1" });
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?account_error=not_allowed#client-accounts`);
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=not_allowed#client-accounts`);
   });
 
   it("gives `exchange_failed` when Meta refuses the code", async () => {
     fetchMock.mockResolvedValue(json({ error: { code: 100 } }, 400));
     const res = await callbackRequest("instagram", { nonce: "n1", cookie: "n1" });
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?account_error=exchange_failed#client-accounts`);
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=exchange_failed#client-accounts`);
     expect(rpc).not.toHaveBeenCalled();
   });
 
@@ -242,13 +242,13 @@ describe("GET /api/meta/callback/[platform]", () => {
       _token: "page-1",
       _expires_at: null,
     });
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}#client-accounts`);
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile#client-accounts`);
   });
 
   it("gives `no_page` when the person manages no Page", async () => {
     facebook([]);
     const res = await callbackRequest("facebook", { nonce: "n1", cookie: "n1" });
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?account_error=no_page#client-accounts`);
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=no_page#client-accounts`);
     expect(rpc).not.toHaveBeenCalled();
   });
 });

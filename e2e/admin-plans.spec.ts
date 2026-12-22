@@ -77,6 +77,18 @@ test("an admin edits a plan's allowances, and a non-admin gets a 404 on the admi
   await admin.getByTestId("plan-save-agency").click();
   await expect(admin.getByText("Plan saved.")).toBeVisible();
 
+  // Storage for files on posts.
+  const storage = admin.getByTestId("plan-agency-storage");
+  await expect(storage).toHaveValue("5");
+  await storage.fill("6");
+  await admin.getByTestId("plan-storage-save-agency").click();
+  await expect(admin.getByText("Storage saved.")).toBeVisible();
+  await admin.reload();
+  await expect(admin.getByTestId("plan-agency-storage")).toHaveValue("6");
+  await admin.getByTestId("plan-agency-storage").fill("5");
+  await admin.getByTestId("plan-storage-save-agency").click();
+  await expect(admin.getByText("Storage saved.")).toBeVisible();
+
   await newUser(plain, "plainuser");
   await createAgency(plain, { name: "Plain Plans Agency" });
   for (const path of ["plans", "agencies", "monitoring"]) {

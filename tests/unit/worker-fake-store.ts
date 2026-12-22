@@ -85,6 +85,7 @@ export function makeRun(over: Partial<RunRow> = {}): RunRow {
     lease_token: null,
     counts_toward_usage: true,
     account_check_visible: false,
+    calendar_version: 1,
     ...over,
   };
 }

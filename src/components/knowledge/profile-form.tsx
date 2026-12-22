@@ -276,7 +276,7 @@ export function ProfileView({ facts, sources }: { facts: KnowledgeFact[]; source
         return (
           <div key={f.key} className="flex flex-col gap-1" data-testid={`profile-row-${f.key}`}>
             <span className="text-sm font-medium">{t(`fields.${f.key}.label`)}</span>
-            <p data-testid={`profile-value-${f.key}`} className="text-sm" dir={textDirection(text)}>
+            <p data-testid={`profile-value-${f.key}`} className="align-page text-sm" dir={textDirection(text)}>
               {text || <span className="text-muted-foreground">{t("profile.empty")}</span>}
             </p>
             <SourceLine fieldKey={f.key} fact={fact} sources={sources} />

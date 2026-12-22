@@ -12,7 +12,7 @@ import { calendarOutputFor, jsonSchemaFor } from "@/lib/ai/schemas";
 import { parseStructured } from "@/lib/ai/structured";
 import { type ActionResult, toErrorCode } from "@/lib/errors";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { agentSettingsSchema, grantSchema, planPricesSchema, planSchema, promptSchema } from "./validate";
+import { agentSettingsSchema, grantSchema, planPricesSchema, planSchema, planStorageSchema, promptSchema } from "./validate";
 
 const KEY = /^[a-z][a-z0-9_]{0,39}$/;
 
@@ -273,5 +273,17 @@ export async function savePlanPricesAction(rawLocale: Locale, input: unknown): P
   if (error) return { ok: false, error: toErrorCode(error) };
   revalidatePath(`/${locale}/admin/plans`);
   revalidatePath(`/${locale}/app`, "layout");
+  return { ok: true, data: undefined };
+}
+
+export async function savePlanStorageAction(rawLocale: Locale, input: unknown): Promise<ActionResult> {
+  const locale = resolveLocale(rawLocale);
+  const parsed = planStorageSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid_input" };
+  const supabase = await session();
+  if (!supabase) return { ok: false, error: "not_authenticated" };
+  const { error } = await supabase.rpc("admin_set_plan_storage", { _key: parsed.data.key, _gb: parsed.data.gb });
+  if (error) return { ok: false, error: toErrorCode(error) };
+  revalidatePath(`/${locale}/admin/plans`);
   return { ok: true, data: undefined };
 }

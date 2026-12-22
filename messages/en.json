@@ -46,6 +46,7 @@
     "agency": "Agency",
     "team": "Team",
     "clients": "Clients",
+    "content": "Content",
     "settings": "Settings",
     "deliverables": "Deliverables",
     "runs": "Runs",
@@ -164,6 +165,13 @@
       "none": "No client matches “{q}”.",
       "noneView": "No clients in this view."
     },
+    "tabs": {
+      "label": "Client page sections",
+      "overview": "Overview",
+      "content": "Content",
+      "profile": "Profile and sources",
+      "contacts": "Contacts"
+    },
     "setup": {
       "title": "Set up this client",
       "progress": "{done} of {total} done",
@@ -202,7 +210,10 @@
     "saveAgency": "Save agency",
     "fullName": "Full name",
     "saveProfile": "Save name",
-    "saved": "Saved"
+    "saved": "Saved",
+    "timeZone": "Time zone",
+    "timeZoneUnset": "Not set (UTC)",
+    "timeZoneHint": "Post dates and times are in this time zone."
   },
   "invite": {
     "title": "Invitation",
@@ -245,7 +256,16 @@
     "share_blocked": "A blocked report cannot be shared.",
     "share_needs_override": "This report did not pass the quality check. Confirm the warning to share it anyway.",
     "brand_kit_missing": "Save your brand kit before sharing, so clients see your name and logo.",
-    "previous_step_incomplete": "Earlier steps must be completed before you can re-run from this one."
+    "previous_step_incomplete": "Earlier steps must be completed before you can re-run from this one.",
+    "post_locked": "This post cannot be changed in its current status. Reload the page to see where it stands.",
+    "post_conflict": "This post was changed by someone else while you were editing. Reload it and apply your changes again.",
+    "not_approved": "Only a post the client has approved can be marked as posted.",
+    "calendar_mixed": "This calendar mixes several platforms, so its posts cannot be added. Make a new content calendar for one channel.",
+    "limit_storage": "Your plan's file storage is full. Designs that were never sent to a client can be removed to free space; sent ones are kept as a record. You can also contact us to change your plan.",
+    "review_required": "This client's posts need internal approval first. Send the post for review before it goes to the client.",
+    "already_answered": "This was already answered. Reload the page to see the answer.",
+    "link_unavailable": "This link is no longer available. Ask for a new one.",
+    "post_not_ready": "This post has missing text or breaks a limit of its channel. Fix it before sending it to the client."
   },
   "soon": {
     "title": "Coming soon",
@@ -600,7 +620,10 @@
       "priceUsd": "Price per month (USD)",
       "priceEgp": "Price per month (EGP)",
       "savePrices": "Save prices",
-      "pricesSaved": "Prices saved."
+      "pricesSaved": "Prices saved.",
+      "storage": "Storage for files (GB)",
+      "saveStorage": "Save storage",
+      "storageSaved": "Storage saved."
     },
     "agencies": {
       "title": "Agencies",
@@ -844,7 +867,20 @@
       },
       "countArticles": "{count, plural, one {# article} other {# articles}}"
     },
-    "notChecked": "This report was not quality-checked. Read it carefully before using it."
+    "notChecked": "This report was not quality-checked. Read it carefully before using it.",
+    "addPosts": {
+      "open": "Add to content calendar",
+      "title": "Add posts to the content calendar",
+      "hint": "Each chosen post becomes a draft on its date, ready to edit.",
+      "added": "Added",
+      "earlier": "{count, plural, one {# post from the earlier run stays as it is.} other {# posts from the earlier run stay as they are.}}",
+      "overrideWarning": "This report did not pass the quality check. Posts made from it will carry content QA flagged.",
+      "overrideConfirm": "I understand and want to add them anyway",
+      "submit": "{count, plural, =0 {Add posts} one {Add # post} other {Add # posts}}",
+      "done": "{count, plural, =0 {These posts were already added.} one {# post added.} other {# posts added.}}",
+      "changed": "This calendar was written again after you opened the page. Reload to see its posts.",
+      "reload": "Reload"
+    }
   },
   "runs": {
     "status": {
@@ -1122,6 +1158,11 @@
     "runsTrial": "Runs in your trial",
     "clients": "Clients",
     "seats": "Team seats (members and pending invitations)",
+    "storage": "File storage",
+    "storageUsed": "{used} of {limit}",
+    "storageNear": "Storage is nearly full. Designs that were never sent to a client can be removed to free space; sent ones are kept as a record.",
+    "storageFull": "Storage is full, so no more designs can be added. Designs that were never sent to a client can be removed to free space; sent ones are kept as a record.",
+    "storageUnavailable": "We could not load your storage right now.",
     "concurrent": "Up to {count, plural, one {# run} other {# runs}} can work at the same time.",
     "contact": "To change your plan, contact us. Online payment is coming later.",
     "subscription": {
@@ -1152,14 +1193,44 @@
     "open": "Notifications",
     "title": "Notifications",
     "markAll": "Mark all as read",
-    "empty": "Nothing yet. We'll tell you here when a run finishes or needs your input.",
+    "empty": "Nothing yet. We'll tell you here when a run finishes or needs your input, a post waits for your review, or a client answers.",
     "kind": {
       "run_waiting": "{type} for {client} needs your input.",
       "run_completed": "{type} for {client} is ready.",
       "run_needs_revision": "{type} for {client} finished and needs revision.",
       "run_blocked": "{type} for {client} is blocked.",
       "run_failed": "{type} for {client} failed.",
-      "run_cancelled": "{type} for {client} was cancelled because the questions were not answered."
+      "run_cancelled": "{type} for {client} was cancelled because the questions were not answered.",
+      "post_review_needed": "{waiting, plural, =0 {No post of {client} waits for review any more.} one {# post of {client} waits for your review.} other {# posts of {client} wait for your review.}}",
+      "approval_answered": "{contact} ({client}) answered: {approved, plural, =0 {none approved} other {# approved}}, {changes, plural, =0 {none need changes} one {# needs changes} other {# need changes}}.",
+      "approval_expiring": "{unanswered, plural, =0 {The link sent to {contact} ({client}) no longer waits for an answer.} one {The link sent to {contact} ({client}) expires within 2 days, with # post unanswered.} other {The link sent to {contact} ({client}) expires within 2 days, with # posts unanswered.}}",
+      "approval_expiring_failed": "The link sent to {contact} ({client}) expires within 2 days and cannot be answered: its designs could not be prepared.",
+      "approval_expiring_preparing": "The link sent to {contact} ({client}) expires within 2 days and cannot be answered yet: its designs are still being prepared.",
+      "not_reviewing": "You no longer review the posts of {client}.",
+      "hidden": "You no longer have access to this client."
+    },
+    "email": {
+      "link": "Open the content calendar",
+      "post_review_needed": {
+        "open": "Open the content calendar to review.",
+        "footer": "You get this email because you review posts for this agency in GrowPin."
+      },
+      "approval_answered": {
+        "open": "Open the content calendar to see the answers.",
+        "footer": "You get this email because you sent the approval link in GrowPin."
+      },
+      "approval_expiring": {
+        "open": "Send the link again as a reminder: you can copy it from any of its posts.",
+        "footer": "You get this email because you sent the approval link in GrowPin."
+      },
+      "approval_expiring_failed": {
+        "open": "Open one of its posts and try again.",
+        "footer": "You get this email because you sent the approval link in GrowPin."
+      },
+      "approval_expiring_preparing": {
+        "open": "Open one of its posts to follow it; if it fails, you can try again there.",
+        "footer": "You get this email because you sent the approval link in GrowPin."
+      }
     }
   },
   "brandKit": {
@@ -1590,5 +1661,252 @@
     "done": "The connected account data has been deleted.",
     "invalid": "This request could not be verified, so nothing was deleted.",
     "unknown": "We could not find a deletion request with this code."
+  },
+  "contacts": {
+    "title": "Contacts",
+    "add": "Add contact",
+    "edit": "Edit",
+    "editTitle": "Edit contact",
+    "delete": "Delete",
+    "deleteConfirm": "Delete <bdi>{name}</bdi> from this client?",
+    "empty": "No contacts yet.",
+    "formHint": "The person at the client who reviews posts.",
+    "name": "Name",
+    "role": "Job title",
+    "language": "Language",
+    "email": "Email",
+    "phone": "Phone",
+    "phoneCountryCode": "Start with the country code, for example +20",
+    "internalReview": "Internal review before sending",
+    "internalReviewHint": "Posts must pass an internal review before they can be sent to this client."
+  },
+  "content": {
+    "title": "Content",
+    "subtitle": "Every client's posts, by the day they go out.",
+    "client": "Client",
+    "channel": "Channel",
+    "statusLabel": "Status",
+    "language": "Language",
+    "category": "Category",
+    "pillar": "Content pillar",
+    "topic": "Topic",
+    "date": "Date",
+    "time": "Time",
+    "all": "All",
+    "apply": "Apply",
+    "clear": "Clear filters",
+    "view": {
+      "month": "Month",
+      "list": "List"
+    },
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "newPost": "New post",
+    "newPostHint": "Start a draft. You write the text on the next page.",
+    "create": "Create post",
+    "untitled": "Untitled post",
+    "noDate": "No date yet",
+    "emptyMonth": "Nothing is scheduled this month.",
+    "menu": "Actions for {topic}",
+    "move": "Move to date",
+    "moveSubmit": "Move",
+    "moved": "Moved to {date}.",
+    "timeZonePrompt": "Set your agency's time zone, so everyone agrees on what today is.",
+    "timeZoneLink": "Open settings",
+    "status": {
+      "draft": "Draft",
+      "internal_review": "Internal review",
+      "ready": "Ready to send",
+      "with_client": "With client",
+      "changes_requested": "Changes requested",
+      "approved": "Approved",
+      "posted": "Posted"
+    },
+    "waiting": "{days, plural, one {# day} other {# days}}",
+    "back": "Back to content",
+    "notFoundTitle": "Post not found",
+    "notFoundBody": "It may have been deleted, or you may not have access to it.",
+    "notes": "Notes for the team",
+    "longest": "longest of {pieces}",
+    "saved": "Saved.",
+    "saveFirst": "Save your changes first.",
+    "actions": {
+      "submit": "Send for review",
+      "approve": "Approve",
+      "return": "Return to draft",
+      "markPosted": "Mark as posted",
+      "unmarkPosted": "Not posted after all",
+      "delete": "Delete post",
+      "edit": "Edit"
+    },
+    "lockedWithClient": "The client has this post, so its text and designs cannot be changed.",
+    "lockedPosted": "This post is marked as posted, so it cannot be changed.",
+    "approvedHint": "The client approved this version.",
+    "editApproved": "The client approved this version. Editing it means asking them again.",
+    "returnConfirm": "This takes the client's approval away. The post can be marked as posted only after it is approved again.",
+    "readyHint": "Changing the text or designs sends this post back to draft.",
+    "deleteConfirm": "Delete this post, its designs and its comments? This cannot be undone.",
+    "stranded": "This post moved on while you were typing. Your text is still here and has not been saved.",
+    "copyText": "Copy my text",
+    "copied": "Copied.",
+    "reload": "Reload",
+    "schedule": "Date and time",
+    "saveDate": "Save date",
+    "zoneHint": "Time zone: <bdi>{zone}</bdi>",
+    "issues": {
+      "title": "Fix before sending",
+      "empty": "{field} is empty.",
+      "over": "{field}: {got} {unit}, at most {limit}.",
+      "under": "{field}: {got} {unit}, at least {limit}."
+    },
+    "comments": {
+      "title": "Comments",
+      "hint": "Only your team sees these.",
+      "empty": "No comments yet.",
+      "label": "Write a comment",
+      "add": "Add comment",
+      "formerMember": "Former member"
+    },
+    "files": {
+      "title": "Designs and links",
+      "empty": "No designs or links yet.",
+      "upload": "Add a design",
+      "hint": "PNG, JPEG, WebP, GIF, MP4 or PDF, up to 50 MB each. A post holds 10 items.",
+      "uploading": "Uploading…",
+      "linkUrl": "Link",
+      "linkName": "Name (optional)",
+      "addLink": "Add link",
+      "link": "Link",
+      "open": "Open {name}",
+      "add": "Add",
+      "remove": "Remove",
+      "removeName": "Remove {name}",
+      "removeConfirm": "Remove <bdi>{name}</bdi> from this post?",
+      "unsupported": "Use a PNG, JPEG, WebP, GIF, MP4 or PDF file.",
+      "mov": "MOV videos often fail to play on phones. Use MP4, or paste a link.",
+      "badLink": "Enter an address that starts with https://, has no spaces and is at most 2,000 characters.",
+      "full": "This post holds 10 items. Remove one to add another.",
+      "noPreview": "Preview unavailable"
+    }
+  },
+  "approvals": {
+    "select": "Select {topic}",
+    "selectHint": "Tick posts to send them to a client for approval.",
+    "selected": "{count, plural, one {# post selected} other {# posts selected}}",
+    "clearSelection": "Clear",
+    "oneClient": "These posts belong to different clients. A link goes to one client, so choose posts of one client.",
+    "tooMany": "A link holds up to 60 posts.",
+    "contact": "Contact",
+    "addContact": "Add a contact",
+    "firstContact": "First add the person who approves posts for this client.",
+    "loadFailed": "We could not load the contacts.",
+    "send": {
+      "action": "Send to client",
+      "hint": "The client opens one link without signing in, and approves each post or asks for changes.",
+      "posts": "{count, plural, one {# post} other {# posts}}",
+      "needsBrand": "Save your brand kit first. The client's page shows your name, colours and logo.",
+      "openBrandKit": "Open the brand kit",
+      "create": "Create link",
+      "creating": "Creating the link…",
+      "notReady": "Fix these posts first. Their text is missing or breaks a limit of the channel.",
+      "createdTitle": "Send the link",
+      "createdHint": "The link works for 14 days. Copy it, or send it on WhatsApp.",
+      "done": "Done",
+      "conflict": "{count, plural, one {This post changed after you opened or selected it, so nothing was sent. Refresh the page and read it again before sending.} other {At least one of these posts changed after you selected them, so nothing was sent. Refresh the page, read them again and select them once more.}}",
+      "readAgain": "Refresh and read again"
+    },
+    "link": {
+      "title": "Approval link",
+      "to": "For <bdi>{name}</bdi>",
+      "address": "Link",
+      "copy": "Copy link",
+      "copied": "Link copied",
+      "whatsapp": "Open WhatsApp",
+      "answered": "{answered} of {total} answered",
+      "expires": "Works until {date}",
+      "preview": {
+        "preparing": "Preparing the designs. The client sees a waiting page until they are ready.",
+        "ready": "The client can open it now.",
+        "failed": "The designs could not be prepared, so the client cannot see the posts yet."
+      },
+      "retry": "Try again",
+      "withdraw": "Withdraw link",
+      "withdrawConfirm": "The link stops working at once. Unanswered posts go back to Ready to send.",
+      "withdrawYes": "Withdraw",
+      "withdrawNo": "Keep it",
+      "ended": {
+        "withdrawn": "This link was withdrawn.",
+        "expired": "This link has expired."
+      }
+    },
+    "record": {
+      "action": "Record approval",
+      "hint": "For an approval given by phone or in person. It is saved under your name, not as the client's own answer.",
+      "contact": "Who approved it?",
+      "note": "Note for the team (optional)",
+      "submit": "Record approval",
+      "done": "Approval recorded.",
+      "conflict": "This post changed after you opened it. Read it again before recording the approval.",
+      "readAgain": "Read the post again"
+    },
+    "history": {
+      "title": "Versions sent",
+      "version": "Version {number}",
+      "planned": "Planned for {date}",
+      "noDate": "No date",
+      "waiting": "Sent to <bdi>{name}</bdi>, waiting for an answer",
+      "approvedLink": "Approved through the link sent to <bdi>{name}</bdi>",
+      "changesLink": "Changes requested through the link sent to <bdi>{name}</bdi>",
+      "recorded": "Approval recorded by <bdi>{name}</bdi>",
+      "withdrawn": "Sent to <bdi>{name}</bdi>. The link was withdrawn before an answer.",
+      "expired": "Sent to <bdi>{name}</bdi>. The link expired before an answer.",
+      "dateChanged": "The client was shown {date}. The date has changed since then, and the client has not seen the new one.",
+      "dateChangedRecorded": "The approval was recorded for {date}. The date has changed since then."
+    },
+    "message": "Hello {contact},\n{agency} has {count, plural, one {# post} other {# posts}} ready for your approval. Open this link to approve or ask for changes:\n{url}",
+    "page": {
+      "heading": "<bdi>{client}</bdi>: {count, plural, one {# post} other {# posts}} for your approval",
+      "headingPreparing": "<bdi>{client}</bdi>: posts for your approval",
+      "recordedUnder": "Your answers are recorded under the name <bdi>{name}</bdi>.",
+      "zone": "Times are in the time zone <bdi>{zone}</bdi>.",
+      "preparing": "The posts are being prepared. This page updates by itself, usually within a minute.",
+      "noDate": "No date yet",
+      "untitled": "Post",
+      "openImage": "Open {name}",
+      "newTab": "opens in a new tab",
+      "fileMissing": "This file cannot be shown.",
+      "swipe": "{count} designs. Swipe to see them all.",
+      "designs": "Designs",
+      "approve": "Approve",
+      "requestChanges": "Request changes",
+      "noteLabel": "What should change?",
+      "noteSend": "Send request",
+      "cancel": "Cancel",
+      "sending": "Sending…",
+      "approved": "Approved",
+      "changesRequested": "Changes requested",
+      "yourNote": "Your note",
+      "progress": "{answered} of {total} answered",
+      "allAnswered": "Thank you. Every post is answered.",
+      "approveAll": "Approve all remaining",
+      "approveAllTitle": "{count, plural, one {Approve # post?} other {Approve # posts?}}",
+      "approveAllHint": "This approves every post you have not answered yet. It cannot be undone here.",
+      "approveAllYes": "{count, plural, one {Approve # post} other {Approve # posts}}",
+      "failed": "Your answer was not sent. Check your connection and try again.",
+      "noteNeeded": "Write what should change, in up to 2,000 characters.",
+      "alreadyAnswered": "This was already answered. The page now shows the recorded answer.",
+      "unavailableTitle": "This link is no longer available",
+      "unavailableBody": "It may have expired or been withdrawn. Ask the agency that sent it for a new one.",
+      "errorTitle": "The page could not be loaded",
+      "errorBody": "Check your connection and try again.",
+      "tryAgain": "Try again",
+      "someAnswered": "One of these posts was just answered elsewhere, so nothing was approved. Check the posts and try again.",
+      "team": "You are signed in as part of the agency's team, so you cannot answer here. This is what the client sees. To record an approval given another way, use the post's page.",
+      "stale": "This page was updated after you opened it. Reload it to answer.",
+      "reload": "Reload the page",
+      "unsentNote": "You wrote this, but it was not sent:",
+      "copyNote": "Copy text",
+      "noteCopied": "Copied"
+    }
   }
 }

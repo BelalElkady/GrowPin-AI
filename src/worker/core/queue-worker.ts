@@ -2,7 +2,7 @@ import type { MetaEnv } from "@/lib/meta/env";
 import type { Fetch } from "@/lib/meta/oauth";
 import { accountsUpkeep } from "./accounts-upkeep";
 import { digestSource } from "./digest";
-import { buildRunEmail, type Mailer } from "./notify-email";
+import { buildEmail, emailKey, type Mailer } from "./notify-email";
 import { advanceRun } from "./run";
 import { executeStep } from "./step";
 import type { Deps } from "./types";
@@ -17,6 +17,16 @@ export type QueueWorkerOptions = {
   mailer?: Mailer;
   /** Renders PDF exports one at a time when set; without it nothing is claimed. */
   pdf?: { runOnce: () => Promise<string> };
+  /**
+   * Approval links, when set: their files are copied one link at a time, ended links are cleared on
+   * each tick, and housekeeping also expires links and sweeps orphan files.
+   */
+  approvals?: {
+    /** `shouldStop` is asked between files, so that stopping does not wait for a whole link. */
+    runOnce: (shouldStop: () => boolean) => Promise<string>;
+    cleanup: () => Promise<number>;
+    upkeep: () => Promise<{ expired: number; cleaned: number; orphans: number }>;
+  };
   /** A send that takes longer counts as failed (default 15 s). */
   emailTimeoutMs?: number;
   /** Housekeeping renews Instagram tokens and honours Meta deletion requests when `env` is set. */
@@ -47,6 +57,8 @@ export function createQueueWorker(base: Pick<Deps, "store" | "callModel" | "acco
   let ticking = false;
   let emailing = false;
   let exporting = false;
+  let copying = false;
+  let clearing = false;
 
   function track(p: Promise<void>) {
     inFlight.add(p);
@@ -137,11 +149,11 @@ export function createQueueWorker(base: Pick<Deps, "store" | "callModel" | "acco
     for (const job of jobs) {
       let ok = false;
       try {
-        const m = buildRunEmail(job, mailer.siteUrl);
+        const m = buildEmail(job, mailer.siteUrl);
         // A hung provider must not hold the worker (or its shutdown): after the timeout the send
         // counts as failed. The idempotency key keeps a late acceptance from delivering twice.
         ok = await Promise.race([
-          mailer.send({ to: job.toEmail, subject: m.subject, text: m.text, html: m.html, idempotencyKey: `run-email/${job.id}` }),
+          mailer.send({ to: job.toEmail, subject: m.subject, text: m.text, html: m.html, idempotencyKey: emailKey(job, m) }),
           new Promise<boolean>((resolve) => setTimeout(() => resolve(false), o.emailTimeoutMs ?? 15_000)),
         ]);
       } catch (e) {
@@ -206,6 +218,34 @@ export function createQueueWorker(base: Pick<Deps, "store" | "callModel" | "acco
               }),
           );
         }
+        // One link's files at a time. Clearing ended links runs beside it, so a long copy does not
+        // keep withdrawn files around.
+        if (o.approvals && !stopping && !copying) {
+          const approvals = o.approvals;
+          copying = true;
+          track(
+            approvals
+              .runOnce(() => stopping)
+              .then(() => {})
+              .catch((e) => log(`approval previews failed: ${errorName(e)}`))
+              .finally(() => {
+                copying = false;
+              }),
+          );
+        }
+        if (o.approvals && !stopping && !clearing) {
+          const approvals = o.approvals;
+          clearing = true;
+          track(
+            approvals
+              .cleanup()
+              .then(() => {})
+              .catch((e) => log(`preview clean-up failed: ${errorName(e)}`))
+              .finally(() => {
+                clearing = false;
+              }),
+          );
+        }
       } finally {
         ticking = false;
       }
@@ -227,6 +267,15 @@ export function createQueueWorker(base: Pick<Deps, "store" | "callModel" | "acco
       } catch (e) {
         log(`account upkeep failed: ${errorName(e)}`);
       }
+      if (o.approvals) {
+        try {
+          const a = await o.approvals.upkeep();
+          if (a.expired || a.cleaned || a.orphans)
+            log(`approvals upkeep: ${a.expired} links expired, ${a.cleaned} previews cleared, ${a.orphans} orphan files removed`);
+        } catch (e) {
+          log(`approvals upkeep failed: ${errorName(e)}`);
+        }
+      }
       const r = await store.housekeeping();
       if (r.expiredRuns || r.failedDigests || up.refreshed || up.expired || up.deletions || up.invalid || up.choices)
         log(
@@ -237,7 +286,8 @@ export function createQueueWorker(base: Pick<Deps, "store" | "callModel" | "acco
     },
     /**
      * Stops claiming. Passes finish the stage they are in (at most one round of model calls),
-     * then give their runs back without counting a pause.
+     * then give their runs back without counting a pause. A link's files are given back after the one
+     * being copied, without using up the attempt.
      */
     async stop() {
       stopping = true;

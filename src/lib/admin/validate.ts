@@ -34,6 +34,8 @@ export type PlanInput = z.infer<typeof planSchema>;
 const price = z.number().finite().min(0).max(1_000_000).nullable();
 export const planPricesSchema = z.object({ key: z.string().regex(KEY), usd: price, egp: price });
 
+export const planStorageSchema = z.object({ key: z.string().regex(KEY), gb: count(10_000) });
+
 // An optional end date given as YYYY-MM-DD: the grant lasts through the end of that day (UTC).
 export const grantSchema = z
   .object({

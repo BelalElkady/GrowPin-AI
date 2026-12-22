@@ -1,8 +1,10 @@
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { PageHeader } from "@/components/app-shell/page-header";
+import { AddFromCalendar } from "@/components/posts/add-from-calendar";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
+import { clientTabHref } from "@/lib/clients/tabs";
 import { getDirection } from "@/lib/i18n/direction";
 import type { RunDetail } from "@/lib/runs/queries";
 import { parseAccountCheck } from "@/lib/reports/account-check";
@@ -17,7 +19,7 @@ import { ArabicReport } from "./arabic-report";
 import { ReportSections, type ReportSectionsProps } from "./report-sections";
 
 // What ArabicReport needs of the Arabic messages.
-const ARABIC = { reports: ar.reports, runs: { agents: ar.runs.agents }, share: ar.share, errors: ar.errors };
+const ARABIC = { common: ar.common, reports: ar.reports, runs: { agents: ar.runs.agents }, share: ar.share, errors: ar.errors };
 
 // The report page (spec 7.6). Read-only; every reader who can see the run sees it.
 export function ReportView({
@@ -26,12 +28,15 @@ export function ReportView({
   version,
   versions,
   canEdit,
+  calendarPosts,
 }: {
   run: RunDetail;
   agencyId: string;
   version: ReportVersion;
   versions: ReportVersion[];
   canEdit: boolean;
+  // What was already added to the content calendar, for someone who may add.
+  calendarPosts: { version: number; added: number[]; earlierVersion: number } | null;
 }) {
   const t = useTranslations("reports");
   const tq = useTranslations("runs.verdict");
@@ -47,8 +52,12 @@ export function ReportView({
   const reading = language === "ar" ? "ar" : locale;
   const step = run.steps.find((s) => s.stepKey === "check:account" && s.status === "completed");
   const accountCheck = step ? parseAccountCheck(step.data) : null;
+  // Posts are made from the run's own calendar, whichever version is being read: edits never change it.
+  const entries = parseReportData(run.result)?.calendar ?? [];
+  // A calendar from before channels mixes platforms, which a post cannot.
+  const canBecomePosts = entries.length > 0 && entries.every((e) => e.channel_key);
   const sections: ReportSectionsProps = {
-    accountCheck: accountCheck && { check: accountCheck, clientHref: `/${locale}/app/${agencyId}/clients/${run.clientId}#client-accounts` },
+    accountCheck: accountCheck && { check: accountCheck, clientHref: `/${locale}${clientTabHref(agencyId, run.clientId, "profile", "client-accounts")}` },
     data,
     unreadable: !data && version.data != null,
     narrative: version.narrative,
@@ -56,18 +65,24 @@ export function ReportView({
       .filter((s) => s.stepKey.startsWith("spec:") && s.status === "completed" && s.narrative)
       .map((s) => ({ id: s.id, agent: s.stepKey.slice("spec:".length), narrative: s.narrative!, data: s.data })),
     qaIssues: run.qaIssues.map((i) => ({ severity: i.severity, location: i.location, problem: i.problem })),
-    // The posts of the version being read, downloaded from the calendar itself.
+    // Adding to the content calendar, then the posts of the version being read, downloaded from the
+    // calendar itself.
     calendarActions: canEdit ? (
-      <div data-testid="report-download">
-        <DownloadPanel
-          runId={run.id}
-          versions={[version.version]}
-          qaVerdict={run.qaVerdict}
-          calendarVersions={hasPosts(data?.calendar ?? []) ? [version.version] : []}
-          articleVersions={hasArticles(data?.calendar ?? []) ? [version.version] : []}
-          deck={false}
-        />
-      </div>
+      <>
+        {calendarPosts && canBecomePosts && run.qaVerdict !== "blocked" && (
+          <AddFromCalendar runId={run.id} entries={entries.map((e) => ({ date: e.date, topic: e.topic }))} qaVerdict={run.qaVerdict} {...calendarPosts} />
+        )}
+        <div data-testid="report-download">
+          <DownloadPanel
+            runId={run.id}
+            versions={[version.version]}
+            qaVerdict={run.qaVerdict}
+            calendarVersions={hasPosts(data?.calendar ?? []) ? [version.version] : []}
+            articleVersions={hasArticles(data?.calendar ?? []) ? [version.version] : []}
+            deck={false}
+          />
+        </div>
+      </>
     ) : undefined,
   };
 

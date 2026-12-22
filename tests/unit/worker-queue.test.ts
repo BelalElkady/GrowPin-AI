@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { ModelRequest, ModelResult } from "@/lib/ai/openrouter";
 import { cannedOutput } from "@/lib/ai/schemas";
-import { createQueueWorker } from "@/worker/core/queue-worker";
+import { type ApprovalStore, runApprovalPreviews } from "@/worker/approvals/job";
+import { createQueueWorker, type QueueWorkerOptions } from "@/worker/core/queue-worker";
 import type { Deps } from "@/worker/core/types";
 import { createFakeStore, makeRun, modelError, okJson } from "./worker-fake-store";
 
@@ -328,5 +329,123 @@ describe("queue worker housekeeping: Meta upkeep", () => {
     const out = lines.join("\n");
     expect(out).toContain("account upkeep failed: TypeError");
     expect(out).not.toContain("secret-token");
+  });
+});
+
+describe("queue worker: approval previews", () => {
+  const upkeep = async () => ({ expired: 0, cleaned: 0, orphans: 0 });
+  const make = (approvals: Partial<NonNullable<QueueWorkerOptions["approvals"]>>, f = createFakeStore({ runs: [] }), o: Partial<QueueWorkerOptions> = {}) => {
+    const lines: string[] = [];
+    const w = createQueueWorker(
+      { store: f.store, callModel: model(canned).fn },
+      { ...OPTS, ...o, log: (l) => lines.push(l), approvals: { runOnce: async () => "none", cleanup: async () => 0, upkeep, ...approvals } },
+    );
+    return { w, f, lines };
+  };
+
+  it("copies one link at a time, and clears ended links beside it", async () => {
+    const g = gate();
+    let copies = 0;
+    let cleanups = 0;
+    const { w } = make({ runOnce: async () => (copies++, await g.p, "ready"), cleanup: async () => ++cleanups });
+    await w.tick();
+    await new Promise((r) => setTimeout(r, 1));
+    await w.tick(); // the first copy is still running, the clean-up is not
+    expect([copies, cleanups]).toEqual([1, 2]);
+    g.open();
+    await w.idle();
+    await w.tick();
+    expect(copies).toBe(2);
+    await w.idle();
+  });
+
+  it("logs a failure by name, and starts nothing once stopping", async () => {
+    let calls = 0;
+    const boom = async () => {
+      calls++;
+      throw new TypeError("signed-secret");
+    };
+    const { w, lines } = make({ runOnce: boom, cleanup: boom });
+    await w.tick();
+    await w.idle();
+    expect(lines.join(" | ")).toContain("approval previews failed: TypeError");
+    expect(lines.join(" | ")).toContain("preview clean-up failed: TypeError");
+    expect(lines.join(" | ")).not.toContain("secret");
+    await w.stop();
+    await w.tick();
+    expect(calls).toBe(2);
+  });
+
+  it("runs the upkeep in housekeeping and reports what it did", async () => {
+    const { w, lines } = make({ upkeep: async () => ({ expired: 1, cleaned: 2, orphans: 3 }) });
+    await w.housekeeping();
+    expect(lines.join("\n")).toContain("approvals upkeep: 1 links expired, 2 previews cleared, 3 orphan files removed");
+  });
+
+  it("does its other housekeeping when the approvals upkeep throws", async () => {
+    const f = createFakeStore({ runs: [], digests: [{ digestId: "dg", kind: "document", fileName: "a.txt", text: "x", summary: null, preview: null }] });
+    f.queue.get("dg")!.attempts = 3;
+    const { w, lines } = make(
+      {
+        upkeep: async () => {
+          throw new TypeError("signed-secret");
+        },
+      },
+      f,
+    );
+    await expect(w.housekeeping()).resolves.toBeUndefined();
+    expect(f.queue.get("dg")!.status).toBe("failed");
+    expect(lines.join("\n")).toContain("approvals upkeep failed: TypeError");
+    expect(lines.join("\n")).not.toContain("secret");
+  });
+
+  it("runs the approvals upkeep when the account upkeep throws", async () => {
+    let ran = 0;
+    const f = createFakeStore({ runs: [] });
+    f.store.claimMetaDeletions = async () => {
+      throw new TypeError("x");
+    };
+    const env = { appId: "a", appSecret: "s", instagramAppId: "a", instagramAppSecret: "s", fakeBaseUrl: null };
+    const { w, lines } = make({ upkeep: async () => (ran++, upkeep()) }, f, { meta: { env } });
+    await w.housekeeping();
+    expect(lines.join("\n")).toContain("account upkeep failed: TypeError");
+    expect(ran).toBe(1);
+  });
+
+  it("clears one batch of ended links at a time", async () => {
+    const g = gate();
+    let cleanups = 0;
+    const { w } = make({ cleanup: async () => (cleanups++, await g.p, 0) });
+    await w.tick();
+    await w.tick();
+    expect(cleanups).toBe(1);
+    g.open();
+    await w.idle();
+    await w.tick();
+    expect(cleanups).toBe(2);
+    await w.idle();
+  });
+
+  it("stop() waits for the file being copied, then gives the link back before the next one", async () => {
+    const g = gate();
+    const calls: string[] = [];
+    const store = {
+      claim: async () => ({ linkId: "l", leaseToken: "t", attempt: 1, expiresAt: "2027-01-05T10:00:00Z", files: [{ id: "a", path: "one" }, { id: "b", path: "two" }] }),
+      renew: async () => true,
+      read: async (path: string) => (calls.push(`read ${path}`), await g.p, new TextEncoder().encode("%PDF-1.7\n%offer")),
+      write: async () => void calls.push("write"),
+      sign: async () => "/signed",
+      finish: async () => (calls.push("finish"), true),
+      fail: async (_job: unknown, retry: boolean, stopped?: boolean) => void calls.push(`fail ${retry} ${stopped}`),
+    } as unknown as ApprovalStore;
+    const { w } = make({ runOnce: (shouldStop) => runApprovalPreviews({ store, shouldStop }) });
+    await w.tick();
+    let stopped = false;
+    const s = w.stop().then(() => (stopped = true));
+    await new Promise((r) => setTimeout(r, 10));
+    expect(stopped).toBe(false); // the first file is still being copied
+    g.open();
+    await s;
+    expect(calls).toEqual(["read one", "write", "fail false true"]);
   });
 });

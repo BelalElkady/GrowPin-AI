@@ -8,7 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Locale } from "@/i18n/routing";
-import { savePlanAction, savePlanPricesAction } from "@/lib/admin/actions";
+import { savePlanAction, savePlanPricesAction, savePlanStorageAction } from "@/lib/admin/actions";
 import type { PlanRow } from "@/lib/admin/queries";
 
 function PlanCard({ plan }: { plan: PlanRow }) {
@@ -25,6 +25,7 @@ function PlanCard({ plan }: { plan: PlanRow }) {
     active: plan.active,
   });
   const [prices, setPrices] = useState({ usd: plan.price_usd == null ? "" : String(plan.price_usd), egp: plan.price_egp == null ? "" : String(plan.price_egp) });
+  const [storage, setStorage] = useState(String(plan.storage_gb));
   const [pending, startTransition] = useTransition();
 
   function savePrices() {
@@ -32,6 +33,13 @@ function PlanCard({ plan }: { plan: PlanRow }) {
     startTransition(async () => {
       const res = await savePlanPricesAction(locale, { key: plan.key, usd: n(prices.usd), egp: n(prices.egp) });
       if (res.ok) toast.success(t("pricesSaved"));
+      else toast.error(te(res.error));
+    });
+  }
+  function saveStorage() {
+    startTransition(async () => {
+      const res = await savePlanStorageAction(locale, { key: plan.key, gb: Number(storage) });
+      if (res.ok) toast.success(t("storageSaved"));
       else toast.error(te(res.error));
     });
   }
@@ -97,6 +105,15 @@ function PlanCard({ plan }: { plan: PlanRow }) {
         </div>
         <Button type="button" size="sm" variant="outline" disabled={pending} onClick={savePrices} data-testid={`plan-prices-save-${plan.key}`}>
           {t("savePrices")}
+        </Button>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${plan.key}-storage`}>{t("storage")}</Label>
+          <Input id={`${plan.key}-storage`} type="number" min={1} max={10000} value={storage} onChange={(e) => setStorage(e.target.value)} data-testid={`plan-${plan.key}-storage`} />
+        </div>
+        <Button type="button" size="sm" variant="outline" disabled={pending} onClick={saveStorage} data-testid={`plan-storage-save-${plan.key}`}>
+          {t("saveStorage")}
         </Button>
       </div>
       <Button type="button" size="sm" className="self-start" disabled={pending} onClick={save} data-testid={`plan-save-${plan.key}`}>

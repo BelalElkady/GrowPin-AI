@@ -230,28 +230,43 @@ function measure(value: string, limit: Limit, channel: Channel): number {
   return hashtags(value).length;
 }
 
+// The pieces of a filled part that one limit applies to.
+function limitedPieces(channel: Channel, limit: Limit, language: (typeof LANGUAGES)[number], entry: Record<string, unknown>): string[] {
+  const value = text(entry, `${limit.part}_${language}`);
+  if (!value) return [];
+  const pieces = partPieces(channel, limit.part, value);
+  // X counts the hashtags too: those not already written go out with the last post.
+  if (channel === "x" && limit.part === "caption") {
+    const written = new Set(hashtags(value).map((t) => t.toLowerCase()));
+    const added = hashtags(text(entry, `hashtags_${language}`)).filter((t) => !written.has(t.toLowerCase()));
+    if (added.length) pieces.push([pieces.pop(), ...added].join(" "));
+  }
+  return pieces;
+}
+
+const issue = (field: string, got: number, limit: Limit): LimitIssue => ({ field, got, ...(limit.min ? { min: limit.min } : {}), max: limit.max, unit: limit.unit });
+
 // The parts that break the channel's limits. Only what is filled is looked at.
 export function limitIssues(channel: Channel, entry: Record<string, unknown>): LimitIssue[] {
   const out: LimitIssue[] = [];
   for (const limit of GUIDES[channel].limits)
-    for (const language of LANGUAGES) {
-      const field = `${limit.part}_${language}`;
-      const value = text(entry, field);
-      if (!value) continue;
-      const pieces = partPieces(channel, limit.part, value);
-      // X counts the hashtags too: those not already written go out with the last post.
-      if (channel === "x" && limit.part === "caption") {
-        const written = new Set(hashtags(value).map((t) => t.toLowerCase()));
-        const added = hashtags(text(entry, `hashtags_${language}`)).filter((t) => !written.has(t.toLowerCase()));
-        if (added.length) pieces.push([pieces.pop(), ...added].join(" "));
-      }
-      for (const piece of pieces) {
+    for (const language of LANGUAGES)
+      for (const piece of limitedPieces(channel, limit, language, entry)) {
         const got = measure(piece, limit, channel);
-        if (got > limit.max || (limit.min !== undefined && got < limit.min))
-          out.push({ field, got, ...(limit.min ? { min: limit.min } : {}), max: limit.max, unit: limit.unit });
+        if (got > limit.max || (limit.min !== undefined && got < limit.min)) out.push(issue(`${limit.part}_${language}`, got, limit));
       }
-    }
   return out;
+}
+
+// What an editor counts as it is typed: every limited part, with its longest piece (0 when empty).
+export function limitCounts(channel: Channel, entry: Record<string, unknown>): (LimitIssue & { pieces: number })[] {
+  return GUIDES[channel].limits.flatMap((limit) =>
+    LANGUAGES.map((language) => {
+      const pieces = limitedPieces(channel, limit, language, entry);
+      const got = Math.max(0, ...pieces.map((p) => measure(p, limit, channel)));
+      return { ...issue(`${limit.part}_${language}`, got, limit), pieces: pieces.length };
+    }),
+  );
 }
 
 const LENGTH_SLACK = 0.2;

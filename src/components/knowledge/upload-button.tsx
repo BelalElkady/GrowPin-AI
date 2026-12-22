@@ -20,7 +20,7 @@ const selectClass =
   "h-8 w-full rounded-xl border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 dark:bg-input/30";
 
 // Storage reports a refused write (not an editor of this client) as a policy error.
-function storageErrorCode(e: { message?: string }): ErrorCode {
+export function storageErrorCode(e: { message?: string }): ErrorCode {
   const m = e.message ?? "";
   if (/row-level security|policy|unauthorized|forbidden/i.test(m))
     return "not_allowed";

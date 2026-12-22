@@ -1,4 +1,6 @@
 import { execFileSync, execSync } from "node:child_process";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { type PreviewRow, waitForPreview } from "./wait-previews";
 import { expect, type Page, chromium } from "@playwright/test";
 
 export function uniqueEmail(prefix: string): string {
@@ -99,21 +101,57 @@ export async function grantPlatformAdmin(email: string): Promise<void> {
 
 let localServiceKey: string | null = null;
 
-// Test only: runs a job with the local runner (scripts/run-local-job.ts) against the LOCAL stack
-// and the fake model, and returns the state it printed ("done", "waiting", ...).
-export function runLocalJob(kind: "run" | "digest" | "pdf", id: string): string {
-  if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("bad id");
+const LOCAL_URL = "http://127.0.0.1:55321";
+
+function serviceKey(): string {
   if (!localServiceKey) {
     const status = execSync("npx supabase status -o env", { encoding: "utf8" });
     localServiceKey = /^SERVICE_ROLE_KEY="?([^"\r\n]+)"?/m.exec(status)?.[1] ?? null;
     if (!localServiceKey) throw new Error("no local service role key");
   }
+  return localServiceKey;
+}
+
+// Test only: a client with the service role on the LOCAL stack, to set up and look at Storage.
+export function localServiceClient() {
+  return createSupabaseClient(LOCAL_URL, serviceKey(), { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
+// Test only: makes stored objects look old enough for the orphan sweep, on the LOCAL stack.
+export function ageObjectsForTest(bucket: "work-files" | "approval-previews", names: string[]): void {
+  if (!names.every((n) => /^[0-9a-f/-]+\.[a-z0-9]+$/.test(n))) throw new Error("bad input");
+  const sql = `update storage.objects set created_at = now() - interval '2 hours' where bucket_id = '${bucket}' and name in (${names.map((n) => `'${n}'`).join(",")})`;
+  execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
+}
+
+// Test only: runs a job with the local runner (scripts/run-local-job.ts) against the LOCAL stack
+// and the fake model, and returns the state it printed ("done", "waiting", ...). For "previews" the
+// link's own state is returned once it has settled ("ready", "failed" or "retry"): another process
+// may have claimed it.
+export function runLocalJob(kind: "run" | "digest" | "pdf" | "previews", id: string): string {
+  if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("bad id");
+  if (kind !== "previews") return runScript(kind, id);
+  return waitForPreview({ drain: () => void runScript(kind, id), read: () => previewRow(id) });
+}
+
+// The service role has no access to the table, so this reads it as the database owner.
+function previewRow(id: string): PreviewRow | null {
+  const sql =
+    "select preview_status, (withdrawn_at is not null or expired_at is not null)::int, (previews_deleted_at is not null)::int, " +
+    `coalesce(lease_until > now(), false)::int from public.approval_links where id = '${id}'`;
+  const out = execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-tA", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" }).trim();
+  if (!out) return null;
+  const [status, ended, cleared, delayed] = out.split("|");
+  return { status: status!, ended: ended === "1", cleared: cleared === "1", delayed: delayed === "1" };
+}
+
+function runScript(kind: string, id: string): string {
   const out = execFileSync(process.execPath, ["node_modules/tsx/dist/cli.mjs", "scripts/run-local-job.ts", kind, id], {
     encoding: "utf8",
     env: {
       ...process.env,
-      SUPABASE_URL: "http://127.0.0.1:55321",
-      SUPABASE_SERVICE_ROLE_KEY: localServiceKey,
+      SUPABASE_URL: LOCAL_URL,
+      SUPABASE_SERVICE_ROLE_KEY: serviceKey(),
       AI_FAKE_TRANSPORT: "1",
       // The same test Meta app as the e2e web server, answered by e2e/fixtures/meta-server.mjs.
       META_APP_ID: "test-app",
@@ -169,4 +207,64 @@ export function failStepForTest(runId: string, stepKey: string): void {
     `update public.run_steps set status = 'failed', error_code = 'upstream', narrative = null, data = null where run_id = '${runId}' and step_key = '${stepKey}'; ` +
     `update public.runs set status = 'failed', error_code = 'upstream', result = null, qa_verdict = null where id = '${runId}';`;
   execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
+}
+
+// Test only: puts a post in a status on the LOCAL stack without a client link, for tests about
+// something else. 'posted' passes through 'approved', the only status the database lets it come from.
+export function setPostStatusForTest(postId: string, status: "draft" | "with_client" | "approved" | "posted"): void {
+  if (!/^[0-9a-f-]{36}$/.test(postId) || !/^[a-z_]+$/.test(status)) throw new Error("bad input");
+  const sql =
+    (status === "posted" ? `update public.posts set status = 'approved' where id = '${postId}'; ` : "") +
+    `update public.posts set status = '${status}' where id = '${postId}'`;
+  execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
+}
+
+// Test only: makes an approval link look as if it was sent some days ago, on the LOCAL stack.
+export function ageApprovalLinkForTest(linkId: string, days: number): void {
+  if (!/^[0-9a-f-]{36}$/.test(linkId)) throw new Error("bad input");
+  const sql = `update public.approval_links set created_at = created_at - interval '${Math.trunc(days)} days' where id = '${linkId}'`;
+  execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
+}
+
+// What a re-run does to a calendar, without running one: the run holds its next calendar. With
+// `mixed`, its entries also lose their channel, as in calendars made before channels.
+export function changeCalendarForTest(runId: string, change: "rewritten" | "mixed"): void {
+  if (!/^[0-9a-f-]{36}$/.test(runId)) throw new Error("bad input");
+  const set =
+    change === "rewritten"
+      ? "calendar_version = calendar_version + 1"
+      : "result = jsonb_set(result, '{data,data,calendar}', (select jsonb_agg(e - 'channel_key') from jsonb_array_elements(result #> '{data,data,calendar}') e))";
+  execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", `update public.runs set ${set} where id = '${runId}'`], { encoding: "utf8" });
+}
+
+// Test only: makes a file on a post count as this many bytes of the agency's storage, on the LOCAL stack.
+export function sizeWorkFileForTest(fileId: string, bytes: number): void {
+  if (!/^[0-9a-f-]{36}$/.test(fileId) || !Number.isSafeInteger(bytes) || bytes < 1) throw new Error("bad input");
+  const sql = `update public.work_files set size_bytes = ${bytes} where id = '${fileId}'`;
+  execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
+}
+
+// Test only: deletes the stored object behind a file of a post on the LOCAL stack, leaving its row.
+export function loseWorkObjectForTest(postId: string, name: string): void {
+  if (!/^[0-9a-f-]{36}$/.test(postId) || !/^[a-z0-9._-]+$/.test(name)) throw new Error("bad input");
+  const sql =
+    "set storage.allow_delete_query = 'true'; delete from storage.objects where bucket_id = 'work-files' and name = " +
+    `(select storage_path from public.work_files where post_id = '${postId}' and name = '${name}')`;
+  execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
+}
+
+// Test only: moves a link's last day into the past on the LOCAL stack, as if the 14 days were over
+// and the worker's clean-up had not come by yet.
+export function expireApprovalLinkForTest(linkId: string): void {
+  if (!/^[0-9a-f-]{36}$/.test(linkId)) throw new Error("bad input");
+  const sql = `update public.approval_links set expires_at = now() - interval '1 minute' where id = '${linkId}'`;
+  execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
+}
+
+// Test only: the id of the approval link behind an address the team was shown, to hand to the worker's
+// job (runLocalJob "previews"). Read on the LOCAL stack as the database owner: no screen shows it.
+export function approvalLinkIdForTest(token: string): string {
+  if (!/^[0-9a-f]{64}$/.test(token)) throw new Error("bad input");
+  const sql = `select id from public.approval_links where token = '${token}'`;
+  return execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-tA", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" }).trim();
 }
