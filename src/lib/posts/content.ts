@@ -13,6 +13,10 @@ export type PostContent = Partial<Record<string, string>>;
 
 export const languagesOf = (language: PostLanguage): readonly ("ar" | "en")[] => (language === "both" ? ["ar", "en"] : [language]);
 
+// The parts the client never sees: they stay with the team. The database's client page and whatever
+// sends posts to clients must leave out exactly these.
+export const INTERNAL_FIELDS = ["category", "pillar", "visual_direction", "aspect_ratio", "image_prompt"] as const;
+
 // The fields the editor shows, in order. A stored post may hold more (a calendar's image prompt),
 // which saving keeps.
 export function editableFields(channel: Channel, language: PostLanguage): string[] {

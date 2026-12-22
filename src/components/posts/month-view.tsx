@@ -1,6 +1,9 @@
 "use client";
 
-import { PostCard, PostDays, postsOn, UndatedPosts, useDayFormat, useMoves, type BoardProps } from "@/components/posts/post-list";
+import { type BoardProps, PostCard } from "@/components/posts/post-card";
+import { PostDays, postsOn, UndatedPosts } from "@/components/posts/post-list";
+import { useDayFormat } from "@/components/posts/use-day-format";
+import { useMoves } from "@/components/posts/use-moves";
 import { monthGrid } from "@/lib/posts/filters";
 import { cn } from "@/lib/utils";
 

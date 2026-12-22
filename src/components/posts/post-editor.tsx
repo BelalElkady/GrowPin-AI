@@ -18,7 +18,7 @@ import {
   submitForReviewAction,
   unmarkPostedAction,
 } from "@/lib/posts/actions";
-import { editableFields, fieldName, type PostContent, type PostIssue, postIssues } from "@/lib/posts/content";
+import { editableFields, fieldName, INTERNAL_FIELDS, type PostContent, type PostIssue, postIssues } from "@/lib/posts/content";
 import type { PostDetail } from "@/lib/posts/queries";
 import { limitCounts } from "@/lib/reports/channels";
 import { cn } from "@/lib/utils";
@@ -199,12 +199,24 @@ export function PostEditor({ post, canEdit, manager }: { post: PostDetail; canEd
     const shown = names.map(field).filter(Boolean);
     if (shown.length === 0) return null;
     return (
-      <section key={key} className="flex flex-col gap-4">
+      <section key={key} className="flex flex-col gap-4" data-testid={`post-group-${key}`}>
         {heading && <h2 className="border-b pb-1 text-lg font-semibold">{heading}</h2>}
         {shown}
       </section>
     );
   };
+  const internal = (f: string) => (INTERNAL_FIELDS as readonly string[]).includes(f);
+  // For text that the post's new status no longer lets this person save.
+  const keepText = (
+    <div className="flex flex-wrap gap-2">
+      <Button type="button" size="sm" variant="outline" onClick={copy} data-testid="conflict-copy">
+        {t("copyText")}
+      </Button>
+      <Button type="button" size="sm" variant="outline" onClick={() => window.location.reload()} data-testid="conflict-reload">
+        {t("reload")}
+      </Button>
+    </div>
+  );
   const languages = post.language === "both" ? (["ar", "en"] as const) : ([post.language] as const);
 
   return (
@@ -224,7 +236,11 @@ export function PostEditor({ post, canEdit, manager }: { post: PostDetail; canEd
           )}
         </div>
       )}
-      {canEdit && dirty && <p className="text-xs text-muted-foreground">{t("saveFirst")}</p>}
+      {!readOnly && dirty && (
+        <p className="text-xs text-muted-foreground" data-testid="post-save-first">
+          {t("saveFirst")}
+        </p>
+      )}
 
       {canEdit && sent && (
         <p className="text-sm text-muted-foreground" data-testid="post-locked">
@@ -244,14 +260,7 @@ export function PostEditor({ post, canEdit, manager }: { post: PostDetail; canEd
       {error === "post_conflict" ? (
         <div role="alert" className="flex flex-col gap-2 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm" data-testid="post-conflict">
           <p>{te(error)}</p>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant="outline" onClick={copy} data-testid="conflict-copy">
-              {t("copyText")}
-            </Button>
-            <Button type="button" size="sm" variant="outline" onClick={() => window.location.reload()} data-testid="conflict-reload">
-              {t("reload")}
-            </Button>
-          </div>
+          {keepText}
         </div>
       ) : (
         error && (
@@ -261,10 +270,21 @@ export function PostEditor({ post, canEdit, manager }: { post: PostDetail; canEd
         )
       )}
 
-      <IssueList channel={post.channel} issues={postIssues(post.channel, post.language, draft.values)} />
+      {canEdit && readOnly && dirty && error !== "post_conflict" && (
+        <div role="alert" className="flex flex-col gap-2 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm" data-testid="post-stranded">
+          <p>{t("stranded")}</p>
+          {keepText}
+        </div>
+      )}
+
+      {!readOnly && <IssueList channel={post.channel} issues={postIssues(post.channel, post.language, draft.values)} />}
 
       <form onSubmit={save} className="flex flex-col gap-6" data-testid="post-form">
-        {group("topic", null, ["topic"])}
+        {group(
+          "topic",
+          null,
+          fields.filter((f) => !fieldName(f).language && !internal(f)),
+        )}
         {languages.map((l) =>
           group(
             l,
@@ -275,7 +295,7 @@ export function PostEditor({ post, canEdit, manager }: { post: PostDetail; canEd
         {group(
           "notes",
           t("notes"),
-          fields.filter((f) => f !== "topic" && !fieldName(f).language),
+          fields.filter(internal),
         )}
         {!readOnly && (
           <div className={cn("flex justify-end border-t py-3", dirty && "sticky bottom-0 bg-background")}>

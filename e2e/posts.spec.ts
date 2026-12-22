@@ -58,7 +58,8 @@ test("posts in English and Arabic: create, edit, move, comment, review; conflict
     await expect(field).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
     await expect(owner.getByTestId("post-issues")).toBeVisible();
     await field.fill("a".repeat(2201));
-    await expect(owner.getByTestId(`count-caption_${locale}`)).toContainText("2201 / 2200");
+    // The figures are isolated as one left-to-right run, so Arabic cannot turn them round.
+    await expect(owner.getByTestId(`count-caption_${locale}`).locator('bdi[dir="ltr"]')).toHaveText("2201 / 2200");
     await expect(owner.getByTestId("post-issues")).toContainText("2201");
     await field.fill(caption);
     await expect(owner.getByTestId("post-issues")).toHaveCount(0);
@@ -114,7 +115,7 @@ test("posts in English and Arabic: create, edit, move, comment, review; conflict
   await expect(owner.getByTestId("post-list").getByTestId("post-card")).toHaveCount(2);
 
   // A post with no date has its own row, and dragging it to a day gives it one.
-  await newPost(owner, content, { topic: "Teaser" });
+  const teaserUrl = await newPost(owner, content, { topic: "Teaser" });
   await owner.goto(content);
   const teaser = owner.getByTestId("post-card").filter({ hasText: "Teaser" });
   await expect(owner.getByTestId("undated-posts").getByTestId("post-card")).toHaveCount(1);
@@ -195,6 +196,7 @@ test("posts in English and Arabic: create, edit, move, comment, review; conflict
   await owner.getByTestId("move-submit").click();
   await expect(owner.locator("[data-sonner-toast]").filter({ hasText: "This post cannot be changed" })).toBeVisible();
   await expect(card).toBeVisible();
+  await expect(card.getByTestId("post-menu")).toBeFocused();
   await expect(owner.getByTestId("day-2027-01-25").getByTestId("post-card")).toHaveCount(0);
   setPostStatusForTest(postId, "with_client");
   await owner.goto(posts.en);
@@ -223,6 +225,10 @@ test("posts in English and Arabic: create, edit, move, comment, review; conflict
   await expect(viewer.getByTestId("post-form")).toContainText("قائمة الشتاء وصلت.");
   await expect(viewer.getByTestId("post-comment")).toHaveCount(1);
   for (const id of ["post-actions", "post-save", "comment-add", "comment-body", "schedule-save"]) await expect(viewer.getByTestId(id)).toHaveCount(0);
+  // A draft with no caption: what needs fixing is for those who can fix it.
+  await viewer.goto(teaserUrl);
+  await expect(viewer.getByTestId("post-title")).toHaveText("Teaser");
+  await expect(viewer.getByTestId("post-issues")).toHaveCount(0);
   await expect(viewer.getByTestId("post-form").locator("input, textarea")).toHaveCount(0);
 
   // A draft that was never sent can be deleted.
@@ -232,4 +238,98 @@ test("posts in English and Arabic: create, edit, move, comment, review; conflict
   await owner.waitForURL(/\/ar\/app\/[0-9a-f-]{36}\/content$/);
   await owner.goto(posts.ar);
   await expect(owner.getByTestId("post-not-found")).toBeVisible();
+});
+
+test("a post's notes, review rights, a status that changes while typing, and focus after a move", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const owner = await (await browser.newContext()).newPage();
+  await signUp(owner, { name: "Review Owner", email: uniqueEmail("revowner"), password });
+  await owner.waitForURL(/\/en\/app\/new-agency$/);
+  const agencyId = await createAgency(owner, { name: "Review Agency" });
+  const clientUrl = await createClient(owner, agencyId, "Nakhla");
+  const content = `/en/app/${agencyId}/content?month=2027-01`;
+  const post = await newPost(owner, content, { topic: "Winter launch", date: "2027-01-05" });
+  const postId = post.split("/").pop()!;
+
+  // Only what the client never sees is called a note for the team.
+  const notes = owner.getByTestId("post-group-notes");
+  for (const field of ["category", "pillar", "visual_direction"]) await expect(notes.locator(`#field-${field}`)).toHaveCount(1);
+  for (const field of ["format", "cta"]) {
+    await expect(owner.locator(`#field-${field}`)).toHaveCount(1);
+    await expect(notes.locator(`#field-${field}`)).toHaveCount(0);
+  }
+
+  // Without internal review there is nothing to send for review.
+  await expect(owner.getByTestId("post-delete")).toBeVisible();
+  await expect(owner.getByTestId("post-submit")).toHaveCount(0);
+
+  // The client gets the post while someone is typing: the text stays, with a way to keep it.
+  const refresh = async () => {
+    await owner.getByTestId("comment-body").fill("Still here.");
+    await owner.getByTestId("comment-add").click();
+    await expect(owner.getByTestId("comment-body")).toHaveValue("");
+  };
+  await owner.locator("#field-caption_en").fill("Typed but not saved.");
+  setPostStatusForTest(postId, "with_client");
+  await refresh();
+  await expect(owner.getByTestId("post-stranded")).toBeVisible();
+  await expect(owner.getByTestId("post-save-first")).toHaveCount(0);
+  await expect(owner.getByTestId("post-stranded").getByTestId("conflict-copy")).toBeVisible();
+  await expect(owner.getByTestId("post-stranded").getByTestId("conflict-reload")).toBeVisible();
+  await expect(owner.locator("#field-caption_en")).toHaveValue("Typed but not saved.");
+  await expect(owner.getByTestId("post-issues")).toHaveCount(0);
+
+  // The same with an approval: the text can still be saved, after the warning.
+  setPostStatusForTest(postId, "draft");
+  await owner.reload();
+  await owner.locator("#field-caption_en").fill("Typed before the approval.");
+  setPostStatusForTest(postId, "approved");
+  await refresh();
+  await expect(owner.getByTestId("post-stranded")).toBeVisible();
+  await owner.getByTestId("post-edit").click();
+  await owner.getByTestId("post-confirm").click();
+  await expect(owner.getByTestId("post-stranded")).toHaveCount(0);
+  await save(owner);
+  await expect(status(owner)).toHaveAttribute("data-status", "draft");
+  await expect(owner.locator("#field-caption_en")).toHaveValue("Typed before the approval.");
+
+  // How long the client has had it.
+  setPostStatusForTest(postId, "with_client", 3);
+  await owner.goto(content);
+  await expect(owner.getByTestId("day-2027-01-05").getByTestId("post-status")).toHaveText("With client (3 days)");
+
+  // A moved card keeps the keyboard where it was.
+  const card = (day: string) => owner.getByTestId(`day-${day}`).getByTestId("post-card");
+  await card("2027-01-05").getByTestId("post-menu").press("Enter");
+  await owner.getByTestId("post-move").press("Enter");
+  await owner.locator("#moveDate").fill("2027-01-19");
+  await owner.getByTestId("move-submit").press("Enter");
+  await expect(card("2027-01-19").getByTestId("post-menu")).toBeFocused();
+  await moveTaken(owner);
+  await expect(card("2027-01-19").getByTestId("post-menu")).toBeFocused();
+
+  // A strategist edits, but does not approve.
+  await owner.goto(`${clientUrl}?tab=contacts`);
+  await owner.getByTestId("internal-review").click();
+  await expect(owner.getByTestId("internal-review")).toBeEnabled();
+  setPostStatusForTest(postId, "draft");
+  await owner.goto(post);
+  await owner.getByTestId("post-submit").click();
+  await expect(status(owner)).toHaveAttribute("data-status", "internal_review");
+  await expect(owner.getByTestId("post-approve")).toBeVisible();
+
+  const email = uniqueEmail("revstrategist");
+  const link = await inviteMember(owner, { agencyId, email, role: "strategist" });
+  const strategist = await (await browser.newContext()).newPage();
+  await signUp(strategist, { name: "Sami Strategist", email, password });
+  await strategist.waitForURL(/\/app\/new-agency$/);
+  await acceptInvite(strategist, link);
+  await owner.goto(clientUrl);
+  await owner.getByTestId("assign-open").click();
+  await owner.getByRole("checkbox", { name: "Sami Strategist" }).click();
+  await owner.getByTestId("assign-submit").click();
+  await expect(owner.getByTestId("client-members")).toContainText("Sami Strategist");
+  await strategist.goto(post);
+  await expect(strategist.getByTestId("post-return")).toBeVisible();
+  await expect(strategist.getByTestId("post-approve")).toHaveCount(0);
 });

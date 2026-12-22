@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { POST_STATUSES, editableFields, postIssues } from "@/lib/posts/content";
+import { INTERNAL_FIELDS, POST_STATUSES, editableFields, postIssues } from "@/lib/posts/content";
 import { ALL_FIELDS } from "@/lib/reports/calendar-options";
 import { limitCounts } from "@/lib/reports/channels";
 
@@ -48,6 +48,17 @@ describe("editableFields", () => {
       "visual_direction",
     ]);
     expect(editableFields("tiktok", "en")).toContain("sound");
+  });
+});
+
+describe("INTERNAL_FIELDS", () => {
+  it("are the parts the client never sees", () => {
+    expect([...INTERNAL_FIELDS]).toEqual(["category", "pillar", "visual_direction", "aspect_ratio", "image_prompt"]);
+  });
+
+  it("leave format, call to action and sound with the post", () => {
+    const shown = editableFields("tiktok", "en").filter((f) => !(INTERNAL_FIELDS as readonly string[]).includes(f));
+    expect(shown).toEqual(expect.arrayContaining(["format", "cta", "sound", "caption_en"]));
   });
 });
 

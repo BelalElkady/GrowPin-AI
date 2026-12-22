@@ -1688,6 +1688,7 @@
     "editApproved": "The client approved this version. Editing it means asking them again.",
     "readyHint": "Changing the text sends this post back to draft.",
     "deleteConfirm": "Delete this post and its comments? This cannot be undone.",
+    "stranded": "This post moved on while you were typing. Your text is still here and has not been saved.",
     "copyText": "Copy my text",
     "copied": "Copied.",
     "reload": "Reload",
