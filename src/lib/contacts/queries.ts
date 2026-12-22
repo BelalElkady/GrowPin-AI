@@ -20,8 +20,12 @@ export async function listContacts(clientId: string): Promise<Contact[]> {
     supabase.from("client_contacts").select("id, name, role, language").eq("client_id", clientId).order("created_at", { ascending: true }),
     supabase.from("client_contact_details").select("contact_id, email, phone").eq("client_id", clientId),
   ]);
-  const byContact = new Map((details.data ?? []).map((d) => [d.contact_id, d]));
-  return (contacts.data ?? []).map((c) => ({
+  // A failed read must not look like no contacts, or like a contact without details: saving such a
+  // form would erase the stored email and phone. Rows hidden by RLS are not an error.
+  if (contacts.error) throw contacts.error;
+  if (details.error) throw details.error;
+  const byContact = new Map(details.data.map((d) => [d.contact_id, d]));
+  return contacts.data.map((c) => ({
     id: c.id,
     name: c.name,
     role: c.role,

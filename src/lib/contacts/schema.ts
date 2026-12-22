@@ -8,7 +8,7 @@ export function normalizePhone(raw: string): string | null {
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
     .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
     // Spacing, punctuation, and the invisible direction marks that come with copied numbers.
-    .replace(/[\s().\-‎‏‪-‮⁦-⁩]/g, "")
+    .replace(/[\s().\-\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, "")
     .replace(/^00/, "+");
   return /^\+[1-9][0-9]{7,14}$/.test(compact) ? compact : null;
 }

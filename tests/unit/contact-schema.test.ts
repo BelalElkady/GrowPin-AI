@@ -8,6 +8,10 @@ describe("normalizePhone", () => {
     expect(normalizePhone(" +20 (100) 123-4567 ")).toBe("+201001234567");
   });
 
+  it("drops the invisible direction marks of a copied number", () => {
+    expect(normalizePhone("\u200E\u2066+20 100\u200F \u202A123\u202C 4567\u2069")).toBe("+201001234567");
+  });
+
   it("reads Arabic and Persian digits and the 00 prefix", () => {
     expect(normalizePhone("٠٠٢٠١٠٠١٢٣٤٥٦٧")).toBe("+201001234567");
     expect(normalizePhone("+۲۰۱۰۰۱۲۳۴۵۶۷")).toBe("+201001234567");
@@ -50,6 +54,11 @@ describe("agency time zone", () => {
   it("is UTC until one is set", () => {
     expect(agencyZone({ timeZone: null })).toBe("UTC");
     expect(agencyZone({ timeZone: "Africa/Cairo" })).toBe("Africa/Cairo");
+  });
+
+  // Postgres knows names that Intl does not; formatting with one would throw.
+  it.each(["Factory", "posix/Africa/Cairo", ""])("falls back to UTC for %j", (timeZone) => {
+    expect(agencyZone({ timeZone })).toBe("UTC");
   });
 
   it("offers UTC once, with the named zones", () => {
