@@ -13,6 +13,11 @@ describe("contentSecurityPolicy", () => {
     expect(csp).not.toMatch(/https?:\/\/(?!abc\.supabase\.co)[a-z]/);
   });
 
+  it("lets video play from the site, a chosen file and file storage", () => {
+    expect(dir("media-src")).toBe("media-src 'self' blob: https://abc.supabase.co");
+    expect(contentSecurityPolicy(undefined, false)).toContain("media-src 'self' blob:;");
+  });
+
   it("refuses framing, plugins, other base addresses and other form targets", () => {
     expect(dir("frame-ancestors")).toBe("frame-ancestors 'none'");
     expect(dir("object-src")).toBe("object-src 'none'");

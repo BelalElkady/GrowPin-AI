@@ -12,6 +12,7 @@ import { agencyZone } from "@/lib/agency/time-zones";
 import { requireUser } from "@/lib/auth/require-user";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
 import { textDirection } from "@/lib/i18n/direction";
+import { listPostFiles } from "@/lib/posts/files";
 import { getPost } from "@/lib/posts/queries";
 
 export default async function PostPage({ params }: { params: Promise<{ locale: string; agencyId: string; postId: string }> }) {
@@ -35,6 +36,7 @@ export default async function PostPage({ params }: { params: Promise<{ locale: s
 
   // Support access is read-only (rule 7).
   const canEdit = canWrite(membership.role) && !membership.support;
+  const files = await listPostFiles(post.id);
   const zone = agencyZone(membership.agency);
   const title = post.content.topic || t("untitled");
 
@@ -57,7 +59,7 @@ export default async function PostPage({ params }: { params: Promise<{ locale: s
       </div>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         {/* Keyed by post, so text typed for one never shows on another. */}
-        <PostEditor key={post.id} post={post} canEdit={canEdit} manager={isManager(membership.role)} />
+        <PostEditor key={post.id} post={post} files={files} canEdit={canEdit} manager={isManager(membership.role)} />
         <aside className="flex min-w-0 flex-col gap-4">
           <PostSchedule key={`${post.scheduledOn} ${post.scheduledTime}`} post={post} zone={zone} canEdit={canEdit} />
           <PostComments postId={post.id} comments={post.comments} zone={zone} canEdit={canEdit} />

@@ -541,14 +541,14 @@ isOneToOne: false
                   ]
                 },"plans": {
                   Row: {
-                    "active": boolean,"active_clients": number,"concurrent_runs": number,"key": string,"name_ar": string,"name_en": string,"price_egp": number | null,"price_usd": number | null,"runs_per_month": number,"seats": number,"sort_order": number,"trial_days": number | null,"updated_at": string
+                    "active": boolean,"active_clients": number,"concurrent_runs": number,"key": string,"name_ar": string,"name_en": string,"price_egp": number | null,"price_usd": number | null,"runs_per_month": number,"seats": number,"sort_order": number,"storage_gb": number,"trial_days": number | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"active_clients": number,"concurrent_runs": number,"key": string,"name_ar": string,"name_en": string,"price_egp"?: number | null,"price_usd"?: number | null,"runs_per_month": number,"seats": number,"sort_order"?: number,"trial_days"?: number | null,"updated_at"?: string
+                    "active"?: boolean,"active_clients": number,"concurrent_runs": number,"key": string,"name_ar": string,"name_en": string,"price_egp"?: number | null,"price_usd"?: number | null,"runs_per_month": number,"seats": number,"sort_order"?: number,"storage_gb"?: number,"trial_days"?: number | null,"updated_at"?: string
                   }
                   Update: {
-                    "active"?: boolean,"active_clients"?: number,"concurrent_runs"?: number,"key"?: string,"name_ar"?: string,"name_en"?: string,"price_egp"?: number | null,"price_usd"?: number | null,"runs_per_month"?: number,"seats"?: number,"sort_order"?: number,"trial_days"?: number | null,"updated_at"?: string
+                    "active"?: boolean,"active_clients"?: number,"concurrent_runs"?: number,"key"?: string,"name_ar"?: string,"name_en"?: string,"price_egp"?: number | null,"price_usd"?: number | null,"runs_per_month"?: number,"seats"?: number,"sort_order"?: number,"storage_gb"?: number,"trial_days"?: number | null,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -897,6 +897,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"work_files": {
+                  Row: {
+                    "agency_id": string,"client_id": string,"created_at": string,"id": string,"kind": string,"mime": string | null,"name": string,"position": number,"post_id": string,"removed_at": string | null,"size_bytes": number | null,"storage_path": string | null,"uploaded_by": string | null,"url": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agency_id": string,"client_id": string,"created_at"?: string,"id"?: string,"kind": string,"mime"?: string | null,"name": string,"position": number,"post_id": string,"removed_at"?: string | null,"size_bytes"?: number | null,"storage_path"?: string | null,"uploaded_by"?: string | null,"url"?: string | null
+                  }
+                  Update: {
+                    "agency_id"?: string,"client_id"?: string,"created_at"?: string,"id"?: string,"kind"?: string,"mime"?: string | null,"name"?: string,"position"?: number,"post_id"?: string,"removed_at"?: string | null,"size_bytes"?: number | null,"storage_path"?: string | null,"uploaded_by"?: string | null,"url"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "work_files_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_files_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_files_post_id_fkey"
+      columns: ["post_id"]
+isOneToOne: false
+      referencedRelation: "posts"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"worker_heartbeats": {
                   Row: {
                     "name": string,"seen_at": string,"started_at": string
@@ -925,6 +957,9 @@ isOneToOne: false
                            },
 "add_post_comment":
 { Args: { "_body": string,"_post": string }; Returns: string
+                           },
+"add_work_link":
+{ Args: { "_name": string,"_post": string,"_url": string }; Returns: string
                            },
 "admin_activate_prompt":
 { Args: { "_key": string,"_version": number }; Returns: undefined
@@ -963,6 +998,9 @@ isOneToOne: false
 "admin_set_plan_prices":
 { Args: { "_egp": number,"_key": string,"_usd": number }; Returns: undefined
                            },
+"admin_set_plan_storage":
+{ Args: { "_gb": number,"_key": string }; Returns: undefined
+                           },
 "admin_update_agent":
 { Args: { "_active": boolean,"_key": string,"_max_tokens": number,"_model": string,"_temperature": number }; Returns: undefined
                            },
@@ -979,6 +1017,11 @@ isOneToOne: false
                            },
 "agency_role":
 { Args: { "_agency": string }; Returns: string
+                           },
+"agency_storage":
+{ Args: { "_agency": string }; Returns: {
+              "limit_bytes": number,"used_bytes": number
+            }[]
                            },
 "agency_team":
 { Args: { "_agency": string }; Returns: {
@@ -1114,8 +1157,14 @@ isOneToOne: false
 "register_client_document":
 { Args: { "_client": string,"_file_name": string,"_path": string }; Returns: string
                            },
+"register_work_file":
+{ Args: { "_mime": string,"_name": string,"_path": string,"_post": string }; Returns: string
+                           },
 "remove_member":
 { Args: { "_agency": string,"_user": string }; Returns: undefined
+                           },
+"remove_work_file":
+{ Args: { "_id": string }; Returns: undefined
                            },
 "report_pdf_allowed":
 { Args: { "_name": string }; Returns: boolean
@@ -1197,6 +1246,9 @@ isOneToOne: false
 "update_agency":
 { Args: { "_agency": string,"_country": string,"_name": string }; Returns: undefined
                            },
+"work_file_allowed":
+{ Args: { "_name": string,"_write": boolean }; Returns: boolean
+                           },
 "worker_account_token":
 { Args: { "_client": string,"_platform": string }; Returns: {
               "account_id": string,"external_id": string,"handle": string,"status": string,"token": string
@@ -1266,6 +1318,11 @@ isOneToOne: false
                            },
 "worker_mark_notification_emailed":
 { Args: { "_id": string }; Returns: undefined
+                           },
+"worker_orphan_objects":
+{ Args: { "_limit": number }; Returns: {
+              "bucket": string,"path": string
+            }[]
                            },
 "worker_record_billing_event":
 { Args: { "_agency": string,"_event_id": string,"_payload": Json,"_provider": string,"_type": string }; Returns: boolean

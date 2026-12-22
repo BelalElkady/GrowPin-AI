@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { grantSchema, planSchema, statsDays } from "@/lib/admin/validate";
+import { grantSchema, planSchema, planStorageSchema, statsDays } from "@/lib/admin/validate";
 
 const plan = { key: "starter", nameEn: "Starter", nameAr: "المبتدئ", runs: 30, clients: 5, seats: 3, concurrent: 1, active: true };
 const AGENCY = "11111111-1111-1111-1111-111111111111";
@@ -18,6 +18,24 @@ describe("planSchema", () => {
     ["a bad key", { key: "Bad Key" }],
   ])("rejects %s", (_n, over) => {
     expect(planSchema.safeParse({ ...plan, ...over }).success).toBe(false);
+  });
+});
+
+describe("planStorageSchema", () => {
+  it("accepts a whole number of gigabytes from 1 to 10,000", () => {
+    for (const gb of [1, 5, 10_000]) expect(planStorageSchema.safeParse({ key: "starter", gb }).success).toBe(true);
+  });
+  it.each([
+    ["nothing", 0],
+    ["too much", 10_001],
+    ["a fraction", 1.5],
+    ["an empty field", Number.NaN],
+    ["text", "5"],
+  ])("rejects %s", (_n, gb) => {
+    expect(planStorageSchema.safeParse({ key: "starter", gb }).success).toBe(false);
+  });
+  it("rejects a bad key", () => {
+    expect(planStorageSchema.safeParse({ key: "Bad Key", gb: 5 }).success).toBe(false);
   });
 });
 

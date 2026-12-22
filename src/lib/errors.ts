@@ -28,6 +28,7 @@ export type ErrorCode =
   | "post_conflict"
   | "not_approved"
   | "calendar_mixed"
+  | "limit_storage"
   | "unknown";
 
 export type ActionResult<T = void> =
@@ -60,6 +61,7 @@ const GP_CODES = new Set<string>([
   "post_conflict",
   "not_approved",
   "calendar_mixed",
+  "limit_storage",
 ]);
 
 const AUTH_CODES: Record<string, ErrorCode> = {

@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { PostFiles } from "@/components/posts/post-files";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useRouter } from "@/i18n/navigation";
@@ -19,6 +20,7 @@ import {
   unmarkPostedAction,
 } from "@/lib/posts/actions";
 import { editableFields, fieldName, INTERNAL_FIELDS, type PostContent, type PostIssue, postIssues } from "@/lib/posts/content";
+import type { PostFile } from "@/lib/posts/files";
 import type { PostDetail } from "@/lib/posts/queries";
 import { limitCounts } from "@/lib/reports/channels";
 import { cn } from "@/lib/utils";
@@ -79,7 +81,7 @@ function IssueList({ channel, issues }: { channel: string; issues: PostIssue[] }
 
 // The text of a post and the steps of its life. What can be done depends on its status and on
 // who is looking.
-export function PostEditor({ post, canEdit, manager }: { post: PostDetail; canEdit: boolean; manager: boolean }) {
+export function PostEditor({ post, files, canEdit, manager }: { post: PostDetail; files: PostFile[]; canEdit: boolean; manager: boolean }) {
   const t = useTranslations("content");
   const te = useTranslations("errors");
   const tr = useTranslations("reports.posts");
@@ -99,10 +101,16 @@ export function PostEditor({ post, canEdit, manager }: { post: PostDetail; canEd
   const [asking, setAsking] = useState<"edit" | "delete" | null>(null);
   const [error, setError] = useState<ErrorCode | null>(null);
   const [pending, startTransition] = useTransition();
+  // While a file is added or removed the post's edit number moves, so text is not saved meanwhile.
+  const [filesBusy, setFilesBusy] = useState(false);
 
   const dirty = fields.some((f) => (draft.values[f] ?? "") !== (draft.stored[f] ?? ""));
-  // A newer text replaces the one on screen only while nothing typed would be lost.
-  if (post.editVersion > draft.base && !dirty) setDraft(fromPost());
+  // A newer text replaces the one on screen only while nothing typed would be lost. A newer edit
+  // that did not touch the text (a file added or removed) does not make what is being typed stale.
+  if (post.editVersion > draft.base) {
+    if (!dirty) setDraft(fromPost());
+    else if (fields.every((f) => (post.content[f] ?? "") === (draft.stored[f] ?? ""))) setDraft({ ...draft, base: post.editVersion });
+  }
   // An approval that comes later is asked about again.
   if (unlocked && post.status !== "approved") setUnlocked(false);
 
@@ -146,7 +154,7 @@ export function PostEditor({ post, canEdit, manager }: { post: PostDetail; canEd
   }
 
   const button = (key: string, onClick: () => void, variant: "default" | "outline" = "outline") => (
-    <Button type="button" size="sm" variant={variant} disabled={pending || dirty} onClick={onClick} data-testid={`post-${key}`}>
+    <Button type="button" size="sm" variant={variant} disabled={pending || dirty || filesBusy} onClick={onClick} data-testid={`post-${key}`}>
       {t(`actions.${key}`)}
     </Button>
   );
@@ -277,6 +285,8 @@ export function PostEditor({ post, canEdit, manager }: { post: PostDetail; canEd
         </div>
       )}
 
+      <PostFiles post={post} files={files} canEdit={canEdit} onBusy={setFilesBusy} />
+
       {!readOnly && <IssueList channel={post.channel} issues={postIssues(post.channel, post.language, draft.values)} />}
 
       <form onSubmit={save} className="flex flex-col gap-6" data-testid="post-form">
@@ -299,7 +309,7 @@ export function PostEditor({ post, canEdit, manager }: { post: PostDetail; canEd
         )}
         {!readOnly && (
           <div className={cn("flex justify-end border-t py-3", dirty && "sticky bottom-0 bg-background")}>
-            <Button type="submit" disabled={pending || !dirty} data-testid="post-save">
+            <Button type="submit" disabled={pending || !dirty || filesBusy} data-testid="post-save">
               {tc("save")}
             </Button>
           </div>

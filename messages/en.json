@@ -260,7 +260,8 @@
     "post_locked": "This post cannot be changed in its current status. Reload the page to see where it stands.",
     "post_conflict": "This post was changed by someone else while you were editing. Reload it and apply your changes again.",
     "not_approved": "Only a post the client has approved can be marked as posted.",
-    "calendar_mixed": "This calendar mixes several platforms, so its posts cannot be added. Make a new content calendar for one channel."
+    "calendar_mixed": "This calendar mixes several platforms, so its posts cannot be added. Make a new content calendar for one channel.",
+    "limit_storage": "Your plan's file storage is full. Remove files you no longer need, or contact us to change your plan."
   },
   "soon": {
     "title": "Coming soon",
@@ -615,7 +616,10 @@
       "priceUsd": "Price per month (USD)",
       "priceEgp": "Price per month (EGP)",
       "savePrices": "Save prices",
-      "pricesSaved": "Prices saved."
+      "pricesSaved": "Prices saved.",
+      "storage": "Storage for files (GB)",
+      "saveStorage": "Save storage",
+      "storageSaved": "Storage saved."
     },
     "agencies": {
       "title": "Agencies",
@@ -1696,12 +1700,12 @@
       "delete": "Delete post",
       "edit": "Edit"
     },
-    "lockedWithClient": "The client has this post, so its text cannot be changed.",
+    "lockedWithClient": "The client has this post, so its text and designs cannot be changed.",
     "lockedPosted": "This post is marked as posted, so it cannot be changed.",
     "approvedHint": "The client approved this version.",
     "editApproved": "The client approved this version. Editing it means asking them again.",
-    "readyHint": "Changing the text sends this post back to draft.",
-    "deleteConfirm": "Delete this post and its comments? This cannot be undone.",
+    "readyHint": "Changing the text or designs sends this post back to draft.",
+    "deleteConfirm": "Delete this post, its designs and its comments? This cannot be undone.",
     "stranded": "This post moved on while you were typing. Your text is still here and has not been saved.",
     "copyText": "Copy my text",
     "copied": "Copied.",
@@ -1722,6 +1726,26 @@
       "label": "Write a comment",
       "add": "Add comment",
       "formerMember": "Former member"
+    },
+    "files": {
+      "title": "Designs and links",
+      "empty": "No designs or links yet.",
+      "upload": "Add a design",
+      "hint": "PNG, JPEG, WebP, GIF, MP4 or PDF, up to 50 MB each. A post holds 10 items.",
+      "uploading": "Uploading…",
+      "linkUrl": "Link",
+      "linkName": "Name (optional)",
+      "addLink": "Add link",
+      "link": "Link",
+      "open": "Open {name}",
+      "add": "Add",
+      "remove": "Remove",
+      "removeName": "Remove {name}",
+      "removeConfirm": "Remove <bdi>{name}</bdi> from this post?",
+      "unsupported": "Use a PNG, JPEG, WebP, GIF, MP4 or PDF file.",
+      "mov": "MOV videos often fail to play on phones. Use MP4, or paste a link.",
+      "badLink": "Enter an address that starts with https://.",
+      "full": "This post holds 10 items. Remove one to add another."
     }
   }
 }
