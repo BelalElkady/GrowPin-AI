@@ -170,3 +170,11 @@ export function failStepForTest(runId: string, stepKey: string): void {
     `update public.runs set status = 'failed', error_code = 'upstream', result = null, qa_verdict = null where id = '${runId}';`;
   execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
 }
+
+// Test only: puts a post in a status on the LOCAL stack. Nothing in the app can make a post
+// 'approved' or 'with_client' until client links exist.
+export function setPostStatusForTest(postId: string, status: "with_client" | "approved" | "posted"): void {
+  if (!/^[0-9a-f-]{36}$/.test(postId) || !/^[a-z_]+$/.test(status)) throw new Error("bad input");
+  const sql = `update public.posts set status = '${status}' where id = '${postId}'`;
+  execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
+}

@@ -13,6 +13,7 @@ import { GapsCard } from "@/components/knowledge/gaps-card";
 import { ProfileView } from "@/components/knowledge/profile-form";
 import { WebsitePanel } from "@/components/knowledge/website-panel";
 import { Panel } from "@/components/clients/panel";
+import { ContentSection } from "@/components/posts/content-section";
 import { StartRunDialog } from "@/components/runs/start-run-dialog";
 import { SupportPanel } from "@/components/support/support-panel";
 import { WebsiteLink } from "@/components/clients/website-link";
@@ -38,12 +39,13 @@ export default async function ClientPage({
   searchParams,
 }: {
   params: Promise<{ locale: string; agencyId: string; clientId: string }>;
-  searchParams: Promise<{ tab?: string | string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { locale: rawLocale, agencyId, clientId } = await params;
   const locale = resolveLocale(rawLocale);
   setRequestLocale(locale);
-  const tab = parseClientTab((await searchParams).tab);
+  const sp = await searchParams;
+  const tab = parseClientTab(sp.tab);
   const { supabase } = await requireUser(
     locale,
     `/app/${agencyId}/clients/${clientId}`,
@@ -151,6 +153,8 @@ export default async function ClientPage({
           {supportGrants && <SupportPanel clientId={client.id} grants={supportGrants} />}
         </>
       )}
+
+      {tab === "content" && <ContentSection membership={membership} searchParams={sp} clientId={client.id} />}
 
       {tab === "contacts" && (
         <ContactsPanel
