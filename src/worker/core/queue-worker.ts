@@ -2,7 +2,7 @@ import type { MetaEnv } from "@/lib/meta/env";
 import type { Fetch } from "@/lib/meta/oauth";
 import { accountsUpkeep } from "./accounts-upkeep";
 import { digestSource } from "./digest";
-import { buildRunEmail, type Mailer } from "./notify-email";
+import { buildEmail, type Mailer } from "./notify-email";
 import { advanceRun } from "./run";
 import { executeStep } from "./step";
 import type { Deps } from "./types";
@@ -149,7 +149,7 @@ export function createQueueWorker(base: Pick<Deps, "store" | "callModel" | "acco
     for (const job of jobs) {
       let ok = false;
       try {
-        const m = buildRunEmail(job, mailer.siteUrl);
+        const m = buildEmail(job, mailer.siteUrl);
         // A hung provider must not hold the worker (or its shutdown): after the timeout the send
         // counts as failed. The idempotency key keeps a late acceptance from delivering twice.
         ok = await Promise.race([

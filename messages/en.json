@@ -1188,14 +1188,33 @@
     "open": "Notifications",
     "title": "Notifications",
     "markAll": "Mark all as read",
-    "empty": "Nothing yet. We'll tell you here when a run finishes or needs your input.",
+    "empty": "Nothing yet. We'll tell you here when a run finishes or needs your input, a post waits for your review, or a client answers.",
     "kind": {
       "run_waiting": "{type} for {client} needs your input.",
       "run_completed": "{type} for {client} is ready.",
       "run_needs_revision": "{type} for {client} finished and needs revision.",
       "run_blocked": "{type} for {client} is blocked.",
       "run_failed": "{type} for {client} failed.",
-      "run_cancelled": "{type} for {client} was cancelled because the questions were not answered."
+      "run_cancelled": "{type} for {client} was cancelled because the questions were not answered.",
+      "post_review_needed": "{waiting, plural, =0 {No post of {client} waits for review any more.} one {# post of {client} waits for your review.} other {# posts of {client} wait for your review.}}",
+      "approval_answered": "{contact} ({client}) answered: {approved, plural, =0 {none approved} other {# approved}}, {changes, plural, =0 {none need changes} one {# needs changes} other {# need changes}}.",
+      "approval_expiring": "{unanswered, plural, =0 {The link sent to {contact} ({client}) no longer waits for an answer.} one {The link sent to {contact} ({client}) expires within 2 days, with # post unanswered.} other {The link sent to {contact} ({client}) expires within 2 days, with # posts unanswered.}}",
+      "hidden": "You no longer have access to this client."
+    },
+    "email": {
+      "link": "Open the content calendar",
+      "post_review_needed": {
+        "open": "Open the content calendar to review.",
+        "footer": "You get this email because you review posts for this agency in GrowPin."
+      },
+      "approval_answered": {
+        "open": "Open the content calendar to see the answers.",
+        "footer": "You get this email because you sent the approval link in GrowPin."
+      },
+      "approval_expiring": {
+        "open": "Send the link again as a reminder: you can copy it from any of its posts.",
+        "footer": "You get this email because you sent the approval link in GrowPin."
+      }
     }
   },
   "brandKit": {

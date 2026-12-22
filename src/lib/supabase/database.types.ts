@@ -579,14 +579,14 @@ isOneToOne: false
                   ]
                 },"notifications": {
                   Row: {
-                    "agency_id": string,"client_id": string | null,"created_at": string,"email_attempts": number,"email_last_attempt_at": string | null,"email_sent_at": string | null,"id": string,"kind": string,"read_at": string | null,"run_id": string,"user_id": string
+                    "agency_id": string,"client_id": string | null,"created_at": string,"email_after": string,"email_attempts": number,"email_last_attempt_at": string | null,"email_sent_at": string | null,"id": string,"kind": string,"link_id": string | null,"read_at": string | null,"run_id": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "agency_id": string,"client_id"?: string | null,"created_at"?: string,"email_attempts"?: number,"email_last_attempt_at"?: string | null,"email_sent_at"?: string | null,"id"?: string,"kind": string,"read_at"?: string | null,"run_id": string,"user_id": string
+                    "agency_id": string,"client_id"?: string | null,"created_at"?: string,"email_after"?: string,"email_attempts"?: number,"email_last_attempt_at"?: string | null,"email_sent_at"?: string | null,"id"?: string,"kind": string,"link_id"?: string | null,"read_at"?: string | null,"run_id"?: string | null,"user_id": string
                   }
                   Update: {
-                    "agency_id"?: string,"client_id"?: string | null,"created_at"?: string,"email_attempts"?: number,"email_last_attempt_at"?: string | null,"email_sent_at"?: string | null,"id"?: string,"kind"?: string,"read_at"?: string | null,"run_id"?: string,"user_id"?: string
+                    "agency_id"?: string,"client_id"?: string | null,"created_at"?: string,"email_after"?: string,"email_attempts"?: number,"email_last_attempt_at"?: string | null,"email_sent_at"?: string | null,"id"?: string,"kind"?: string,"link_id"?: string | null,"read_at"?: string | null,"run_id"?: string | null,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -600,6 +600,12 @@ isOneToOne: false
       columns: ["client_id"]
 isOneToOne: false
       referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notifications_link_id_fkey"
+      columns: ["link_id"]
+isOneToOne: false
+      referencedRelation: "approval_links"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "notifications_run_id_fkey"
@@ -1435,7 +1441,7 @@ isOneToOne: false
                            },
 "worker_claim_notification_emails":
 { Args: { "_limit": number }; Returns: {
-              "agency_id": string,"client_name": string,"id": string,"kind": string,"locale": string,"run_id": string,"run_status": string,"to_email": string,"type_name_ar": string,"type_name_en": string
+              "agency_id": string,"approved": number,"changes": number,"client_id": string,"client_name": string,"contact_name": string,"id": string,"kind": string,"link_id": string,"locale": string,"run_id": string,"run_status": string,"to_email": string,"type_name_ar": string,"type_name_en": string,"unanswered": number,"waiting": number
             }[]
                            },
 "worker_claim_pdf":

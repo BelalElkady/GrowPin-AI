@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { buildRunEmail, type EmailJob } from "@/worker/core/notify-email";
+import { buildEmail, type EmailJob } from "@/worker/core/notify-email";
 import { createQueueWorker } from "@/worker/core/queue-worker";
 import { readMailEnv } from "@/worker/env";
+import runEmails from "./fixtures/run-emails.json";
 import { createFakeStore, modelError } from "./worker-fake-store";
 
 const SITE = "https://ai.growpin.co/";
@@ -16,14 +17,23 @@ const job = (over: Partial<EmailJob> = {}): EmailJob => ({
   typeNameEn: "90-day lead generation plan",
   typeNameAr: "خطة توليد العملاء المحتملين",
   runStatus: "completed",
+  clientId: "client-1",
+  contactName: "",
+  approved: 0,
+  changes: 0,
+  unanswered: 0,
+  waiting: 0,
   ...over,
 });
+// A job about posts: it has no run.
+const work = (over: Partial<EmailJob>): EmailJob =>
+  job({ kind: "approval_answered", runId: null, typeNameEn: "", typeNameAr: "", runStatus: "", clientName: "Nakhla", contactName: "Mona", ...over });
 const OPTS = { runConcurrency: 2, digestConcurrency: 1, leaseSeconds: 120, renewEveryMs: 60_000, retryDelaySeconds: 30 };
 const deps = (f: ReturnType<typeof createFakeStore>) => ({ store: f.store, callModel: (async () => modelError("upstream")) as never });
 
-describe("buildRunEmail", () => {
+describe("buildEmail for runs", () => {
   it("builds an English email with the client, the deliverable and a link to the run", () => {
-    const m = buildRunEmail(job(), SITE);
+    const m = buildEmail(job(), SITE);
     expect(m.subject).toBe("90-day lead generation plan for Sahel Dental is ready");
     expect(m.text).toContain("https://ai.growpin.co/en/app/agency-1/runs/run-1");
     expect(m.html).toContain('href="https://ai.growpin.co/en/app/agency-1/runs/run-1"');
@@ -31,7 +41,7 @@ describe("buildRunEmail", () => {
   });
 
   it("builds an Arabic email, right to left, in Arabic", () => {
-    const m = buildRunEmail(job({ locale: "ar" }), SITE);
+    const m = buildEmail(job({ locale: "ar" }), SITE);
     expect(m.subject).toContain("جاهز");
     expect(m.subject).toContain("خطة توليد العملاء المحتملين");
     expect(m.html).toContain('dir="rtl"');
@@ -45,21 +55,106 @@ describe("buildRunEmail", () => {
     ["run_failed", "failed"],
     ["run_cancelled", "was cancelled"],
   ])("has a subject for %s", (kind, phrase) => {
-    expect(buildRunEmail(job({ kind }), SITE).subject).toContain(phrase);
+    expect(buildEmail(job({ kind }), SITE).subject).toContain(phrase);
   });
 
   it("strips control characters from the subject, so a client name cannot add headers", () => {
     const evil = "Evil" + String.fromCharCode(13, 10) + "Bcc: attacker@example.com" + String.fromCharCode(0);
-    const m = buildRunEmail(job({ clientName: evil }), SITE);
+    const m = buildEmail(job({ clientName: evil }), SITE);
     expect([...m.subject].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)).toBe(false);
     expect(m.subject.length).toBeLessThanOrEqual(200);
   });
 
   it("escapes client names in the html and never puts raw markup in it", () => {
-    const m = buildRunEmail(job({ clientName: '<script>alert("x")</script> & Co' }), SITE);
+    const m = buildEmail(job({ clientName: '<script>alert("x")</script> & Co' }), SITE);
     expect(m.html).not.toContain("<script>");
     expect(m.html).toContain("&lt;script&gt;");
     expect(m.html).toContain("&amp; Co");
+  });
+});
+
+describe("run emails and the ones before posts", () => {
+  // fixtures/run-emails.json holds what buildRunEmail returned at commit 9553283, before this file
+  // knew about posts.
+  it("are the same to the character", () => {
+    expect(runEmails).toHaveLength(24);
+    for (const r of runEmails) {
+      const { kind, clientName } = r;
+      expect(buildEmail(job({ kind, clientName, locale: r.locale as "en" | "ar" }), SITE)).toEqual(r.email);
+    }
+  });
+});
+
+describe("buildEmail for posts and approvals", () => {
+  it.each([
+    ["en", work({ kind: "post_review_needed", contactName: "", waiting: 3 }), "3 posts of Nakhla wait for your review", "review posts"],
+    ["en", work({ approved: 10, changes: 2 }), "Mona (Nakhla) answered: 10 approved, 2 need changes", "you sent"],
+    ["en", work({ kind: "approval_expiring", unanswered: 4 }), "The link sent to Mona (Nakhla) expires within 2 days, with 4 posts unanswered", "you sent"],
+    ["ar", work({ kind: "post_review_needed", contactName: "", waiting: 3 }), "3 منشورات لـ Nakhla تنتظر مراجعتك", "مراجعة المنشورات"],
+    ["ar", work({ approved: 10, changes: 2 }), "وصل رد من Mona (Nakhla): اعتماد 10 منشورات، وطلب تعديل منشورين", "أرسلت"],
+    ["ar", work({ kind: "approval_expiring", unanswered: 4 }), "الرابط المرسل إلى Mona (Nakhla) ينتهي خلال يومين وفيه 4 منشورات بلا رد", "أرسلت"],
+  ] as const)("in %s: %#", (locale, j, subject, footer) => {
+    const m = buildEmail({ ...j, locale }, SITE);
+    expect(m.subject).toBe(subject);
+    const url = `https://ai.growpin.co/${locale}/app/agency-1/content?client=client-1`;
+    expect(m.text).toContain(`\n${url}\n`);
+    expect(m.html).toContain(`href="${url}"`);
+    expect(m.html).not.toContain("/runs/");
+    expect(m.text).toContain(footer);
+    expect(m.html.includes('<div dir="rtl">')).toBe(locale === "ar");
+    expect(m.html).toContain(`<html lang="${locale}"${locale === "ar" ? ' dir="rtl"' : ""}>`);
+    // Every message was found, and filled in.
+    for (const part of [m.subject, m.text, m.html]) expect(part).not.toMatch(/notifications\.|[{}]|undefined|null/);
+  });
+
+  it.each([
+    [1, "منشور واحد لـ Nakhla ينتظر مراجعتك"],
+    [2, "منشوران لـ Nakhla ينتظران مراجعتك"],
+    [10, "10 منشورات لـ Nakhla تنتظر مراجعتك"],
+    [11, "11 منشورًا لـ Nakhla ينتظر مراجعتك"],
+    [100, "100 منشور لـ Nakhla ينتظر مراجعتك"],
+  ])("counts %i posts in Arabic", (waiting, subject) => {
+    expect(buildEmail(work({ kind: "post_review_needed", locale: "ar", waiting }), SITE).subject).toBe(subject);
+  });
+
+  it.each([
+    [1, 0, "اعتماد منشور واحد، ولا تعديلات مطلوبة"],
+    [2, 1, "اعتماد منشورين، وطلب تعديل منشور واحد"],
+    [0, 3, "لا منشورات معتمدة، وطلب تعديل 3 منشورات"],
+    [12, 11, "اعتماد 12 منشورًا، وطلب تعديل 11 منشورًا"],
+    [60, 0, "اعتماد 60 منشورًا، ولا تعديلات مطلوبة"],
+    [102, 100, "اعتماد 102 منشور، وطلب تعديل 100 منشور"],
+  ])("counts %i approved and %i to change in Arabic", (approved, changes, end) => {
+    expect(buildEmail(work({ locale: "ar", approved, changes }), SITE).subject).toBe(`وصل رد من Mona (Nakhla): ${end}`);
+  });
+
+  it.each([
+    [1, "منشور واحد بلا رد"],
+    [2, "منشوران بلا رد"],
+    [15, "15 منشورًا بلا رد"],
+    [100, "100 منشور بلا رد"],
+  ])("counts %i unanswered in Arabic", (unanswered, end) => {
+    expect(buildEmail(work({ kind: "approval_expiring", locale: "ar", unanswered }), SITE).subject).toContain(end);
+  });
+
+  it("counts one and none in English", () => {
+    expect(buildEmail(work({ approved: 0, changes: 1 }), SITE).subject).toBe("Mona (Nakhla) answered: none approved, 1 needs changes");
+    expect(buildEmail(work({ approved: 12 }), SITE).subject).toBe("Mona (Nakhla) answered: 12 approved, none need changes");
+    expect(buildEmail(work({ kind: "post_review_needed", waiting: 1 }), SITE).subject).toBe("1 post of Nakhla waits for your review");
+    expect(buildEmail(work({ kind: "approval_expiring", unanswered: 1 }), SITE).subject).toContain("with 1 post unanswered");
+  });
+
+  it.each(["en", "ar"] as const)("escapes names in the html and keeps the subject on one line, in %s", (locale) => {
+    const breaks = String.fromCharCode(13, 10, 0x2028, 0x2029, 0x85, 0);
+    const contactName = `<img src=x onerror="a()"> & 'Mona'${breaks}Bcc: attacker@example.com`;
+    const clientName = `{waiting} <b>$& ${String.fromCharCode(0x202e)}Nakhla</b>`;
+    const m = buildEmail(work({ locale, contactName, clientName, approved: 1 }), SITE);
+    expect(m.html).not.toMatch(/<img|<b>/);
+    expect(m.html).toContain("&lt;img src=x onerror=&quot;a()&quot;&gt; &amp; &#39;Mona&#39; Bcc: attacker@example.com");
+    expect(m.subject).not.toMatch(/[\p{Cc}\u2028\u2029\u202a-\u202e]/u);
+    // Names are not read as part of the message.
+    expect(m.subject).toContain("({waiting} <b>$& Nakhla</b>)");
+    expect(buildEmail(work({ contactName: "😀".repeat(200), clientName: "x".repeat(500), approved: 1 }), SITE).subject.length).toBeLessThan(400);
   });
 });
 
@@ -134,6 +229,21 @@ describe("queue worker emails", () => {
     await w.tick();
     await w.idle();
     expect(keys).toEqual(["run-email/n1"]);
+  });
+
+  it("sends an email about posts, and writes neither names nor addresses to the log", async () => {
+    const f = createFakeStore({ runs: [], emails: [work({ approved: 12 }), work({ id: "n2", kind: "approval_expiring", unanswered: 1 })] });
+    const sent: { to: string; subject: string; idempotencyKey?: string }[] = [];
+    const lines: string[] = [];
+    const send = async (m: (typeof sent)[number]) => (sent.push(m), m.idempotencyKey === "run-email/n1");
+    const w = createQueueWorker(deps(f), { ...OPTS, log: (l) => lines.push(l), mailer: { siteUrl: SITE, send } });
+    await w.tick();
+    await w.idle();
+    expect(sent.map((m) => m.subject)).toEqual(["Mona (Nakhla) answered: 12 approved, none need changes", expect.stringContaining("expires within 2 days")]);
+    expect(f.emailState.get("n1")).toMatchObject({ sent: true });
+    expect(f.emailState.get("n2")).toMatchObject({ sent: false, attempts: 1 });
+    expect(lines.join("\n")).toContain("email n2 not sent");
+    expect(lines.join("\n")).not.toMatch(/Mona|Nakhla|example\.com/);
   });
 
   it("never runs two email batches at once", async () => {

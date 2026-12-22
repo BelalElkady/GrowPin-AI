@@ -76,7 +76,7 @@ const poll = setInterval(tick, POLL_MS);
 const house = setInterval(housekeeping, HOUSEKEEPING_EVERY_MS);
 void housekeeping();
 void tick();
-log(mail ? "started (run emails on)" : "started (run emails off: set RESEND_API_KEY, EMAIL_FROM and SITE_URL)");
+log(mail ? "started (emails on)" : "started (emails off: set RESEND_API_KEY, EMAIL_FROM and SITE_URL)");
 log(meta ? "account check on" : "account check off: set META_APP_ID and META_APP_SECRET");
 log(pdfEnv ? "PDF export on" : "PDF export off: set CHROMIUM_PATH and PDF_BASE_URL (or SITE_URL)");
 

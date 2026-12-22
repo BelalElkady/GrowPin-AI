@@ -1,17 +1,31 @@
-// The email sent for a run event (README rule 13 does not apply: it holds only names and a link).
-// All text is written here; values from the database are escaped before they reach the html.
+// The emails sent for notifications: a run event, or news about a client's posts (README rule 13
+// does not apply: they hold only names, counts and a link into the app). The text of a run email is
+// written here; the others share the bell's text in the message files. Values from the database are
+// escaped before they reach the html.
+import { createTranslator } from "next-intl";
+import ar from "../../../messages/ar.json";
+import en from "../../../messages/en.json";
+import { notificationHref } from "@/lib/notifications/format";
 
 export type EmailJob = {
   id: string;
   toEmail: string;
   locale: "en" | "ar";
   kind: string;
-  runId: string;
+  /** Null when it is about posts. */
+  runId: string | null;
   agencyId: string;
   clientName: string;
   typeNameEn: string;
   typeNameAr: string;
   runStatus: string;
+  clientId: string | null;
+  /** Who a link was sent to; empty without a link. */
+  contactName: string;
+  approved: number;
+  changes: number;
+  unanswered: number;
+  waiting: number;
 };
 
 export type BuiltEmail = { subject: string; text: string; html: string };
@@ -49,18 +63,59 @@ const escapeHtml = (s: string) =>
 const plain = (s: string) => [...s].filter((c) => c.charCodeAt(0) >= 32 && c.charCodeAt(0) !== 127).join("").trim().slice(0, 80);
 const fill = (tpl: string, type: string, client: string) => tpl.replace("{type}", plain(type)).replace("{client}", plain(client));
 
-export function buildRunEmail(job: EmailJob, siteUrl: string): BuiltEmail {
-  const l = job.locale === "ar" ? "ar" : "en";
-  const type = l === "ar" ? job.typeNameAr : job.typeNameEn;
-  const subject = fill(SUBJECT[l][job.kind] ?? SUBJECT[l].run_completed, type, job.clientName);
-  const url = `${siteUrl.replace(/\/+$/, "")}/${l}/app/${job.agencyId}/runs/${job.runId}`;
-  const b = BODY[l];
-  const text = `${subject}\n\n${b.open}\n${url}\n\n${b.footer}\n`;
-  const html =
+// The same for the emails about posts, where any kind of line break becomes a space and marks that
+// turn the direction of the text go too.
+const oneLine = (s: string) =>
+  [...s.replace(/[\s\p{Cc}\u202a-\u202e\u2066-\u2069]+/gu, " ").trim()].slice(0, 80).join("");
+
+function layout(l: "en" | "ar", inner: string): string {
+  return (
     `<!doctype html><html lang="${l}"${l === "ar" ? ' dir="rtl"' : ""}><body style="font-family:Arial,sans-serif;line-height:1.5;color:#111">` +
+    `${inner}</body></html>`
+  );
+}
+
+function paragraphs(subject: string, url: string, b: { open: string; link: string; footer: string }): string {
+  return (
     `<p style="font-size:16px;font-weight:bold">${escapeHtml(subject)}</p>` +
     `<p>${escapeHtml(b.open)}</p>` +
     `<p><a href="${url.replace(/"/g, "%22")}">${escapeHtml(b.link)}</a></p>` +
-    `<p style="font-size:12px;color:#666">${escapeHtml(b.footer)}</p></body></html>`;
-  return { subject, text, html };
+    `<p style="font-size:12px;color:#666">${escapeHtml(b.footer)}</p>`
+  );
+}
+
+export function buildEmail(job: EmailJob, siteUrl: string): BuiltEmail {
+  const l = job.locale === "ar" ? "ar" : "en";
+  const url = `${siteUrl.replace(/\/+$/, "")}/${l}${notificationHref(job)}`;
+  return job.runId === null ? buildWorkEmail(job, l, url) : buildRunEmail(job, l, url);
+}
+
+type WorkKind = keyof Omit<(typeof en)["notifications"]["email"], "link">;
+
+function buildWorkEmail(job: EmailJob, l: "en" | "ar", url: string): BuiltEmail {
+  const t = createTranslator({ locale: l, messages: l === "ar" ? ar : en, namespace: "notifications" });
+  const kind = job.kind as WorkKind;
+  const { approved, changes, unanswered, waiting } = job;
+  // The bell's sentence, without its full stop.
+  const subject = t(`kind.${kind}`, {
+    client: oneLine(job.clientName),
+    contact: oneLine(job.contactName),
+    approved,
+    changes,
+    unanswered,
+    waiting,
+  }).replace(/\.$/, "");
+  const b = { open: t(`email.${kind}.open`), link: t("email.link"), footer: t(`email.${kind}.footer`) };
+  const text = `${subject}\n\n${b.open}\n${url}\n\n${b.footer}\n`;
+  // Some mail apps drop the attributes of <html>, so the direction is also set inside.
+  const html = paragraphs(subject, url, b);
+  return { subject, text, html: layout(l, l === "ar" ? `<div dir="rtl">${html}</div>` : html) };
+}
+
+function buildRunEmail(job: EmailJob, l: "en" | "ar", url: string): BuiltEmail {
+  const type = l === "ar" ? job.typeNameAr : job.typeNameEn;
+  const subject = fill(SUBJECT[l][job.kind] ?? SUBJECT[l].run_completed, type, job.clientName);
+  const b = BODY[l];
+  const text = `${subject}\n\n${b.open}\n${url}\n\n${b.footer}\n`;
+  return { subject, text, html: layout(l, paragraphs(subject, url, b)) };
 }

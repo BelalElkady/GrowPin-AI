@@ -191,6 +191,19 @@ for (const locale of ["en", "ar"] as const) {
     await expect(items(visitor).nth(1).getByTestId("approval-answer")).toContainText(note);
     await expect(visitor.getByTestId("approval-approve")).toHaveCount(0);
 
+    // The sender's bell has one message with both counts, and opens the client's content.
+    await team.goto(`/${locale}/app/${a.agency}`);
+    await expect(team.getByTestId("bell-count")).toHaveText("1");
+    await team.getByTestId("bell").click();
+    const told = team.getByTestId("bell-menu").locator('[data-testid^="bell-item-"]');
+    await expect(told).toHaveCount(1);
+    await expect(told).toContainText(
+      locale === "en" ? "Mona (Nakhla) answered: 1 approved, 1 needs changes." : "وصل رد من منى (Nakhla): اعتماد منشور واحد، وطلب تعديل منشور واحد.",
+    );
+    await expect(told).not.toContainText(note);
+    await told.click();
+    await expect(team).toHaveURL(new RegExp(`/${locale}/app/${a.agency}/content\\?client=${a.client}$`));
+
     // The team sees both answers.
     await team.goto(`${a.content(locale)}/${first}`);
     await expect(status(team)).toHaveAttribute("data-status", "approved");
