@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import JSZip from "jszip";
-import { createAgency, createClient, runLocalJob, signUp, uniqueEmail } from "./helpers";
+import { changeCalendarForTest, createAgency, createClient, runLocalJob, signUp, uniqueEmail } from "./helpers";
 
 const password = "Passw0rd!x";
 
@@ -78,6 +78,26 @@ for (const language of ["en", "ar"] as const) {
     const rows = dialog.getByTestId("calendar-add-post");
     await expect(rows).toHaveCount(4);
     for (const row of await rows.all()) await expect(row.getByRole("checkbox")).toBeChecked();
+    // On a short narrow screen the whole dialog stays on the screen (it scrolls), and in Arabic a
+    // topic in Latin letters still lines up with its date.
+    await page.setViewportSize({ width: 500, height: 380 });
+    await expect.poll(async () => (await dialog.boundingBox())!.y).toBeGreaterThanOrEqual(0);
+    // Where the letters are drawn, not the box around them, and both read at the same moment.
+    const gap = await rows.first().evaluate((row, rtl) => {
+      const edge = (testId: string) => {
+        const text = document.createTreeWalker(row.querySelector(`[data-testid="${testId}"]`)!, NodeFilter.SHOW_TEXT);
+        const range = document.createRange();
+        const boxes: DOMRect[] = [];
+        while (text.nextNode()) {
+          range.selectNodeContents(text.currentNode);
+          boxes.push(...range.getClientRects());
+        }
+        return rtl ? Math.max(...boxes.map((b) => b.right)) : Math.min(...boxes.map((b) => b.left));
+      };
+      return Math.abs(edge("calendar-add-topic") - edge("calendar-add-date"));
+    }, language === "ar");
+    expect(gap).toBeLessThanOrEqual(1);
+    await page.setViewportSize({ width: 1280, height: 720 });
     await rows.nth(3).getByRole("checkbox").uncheck();
     const dates = await rows.evaluateAll((els) => els.slice(0, 3).map((el) => el.getAttribute("data-date")!));
     await dialog.getByTestId("calendar-add-submit").click();
@@ -101,6 +121,20 @@ for (const language of ["en", "ar"] as const) {
       await expect(day.getByTestId("post-card").first()).toContainText("FAKE-MODEL-OUTPUT post idea");
     }
     await page.goto(`${runUrl}/report`);
+
+    // The calendar is written again while the dialog is open: what is shown is no longer what the run
+    // holds, so nothing is added until the page is read again.
+    await page.getByTestId("calendar-add-open").click();
+    await expect(dialog.getByTestId("calendar-add-earlier")).toHaveCount(0);
+    changeCalendarForTest(runId, "rewritten");
+    await dialog.getByTestId("calendar-add-submit").click();
+    await expect(dialog.getByTestId("calendar-add-error")).toContainText(language === "ar" ? "كُتب هذا التقويم من جديد" : "written again");
+    await expect(dialog.getByTestId("calendar-add-submit")).toHaveCount(0);
+    await Promise.all([page.waitForEvent("load"), dialog.getByTestId("calendar-add-reload").click()]);
+    await page.getByTestId("calendar-add-open").click();
+    await expect(dialog.getByTestId("calendar-add-earlier")).toContainText(language === "ar" ? "3 منشورات" : "3 posts from the earlier run stay");
+    for (const row of await rows.all()) await expect(row.getByRole("checkbox")).toBeEnabled();
+    await page.keyboard.press("Escape");
 
     // The posts download from the report itself, and the spreadsheet needs no brand kit.
     const downloads = page.getByTestId("report-download");
@@ -201,6 +235,13 @@ test("a small calendar writes only what was chosen, and without the quality chec
   const book = await workbook(await download.path());
   // Seven columns every calendar has, and the five parts this one asked for.
   expect(/<row r="1"[\s\S]*?<\/row>/.exec(book.posts)![0].match(/<c r="[A-Z]+1"/g)).toHaveLength(12);
+
+  // A calendar from before channels mixes platforms, which a post cannot: nothing offers to add it.
+  changeCalendarForTest(runUrl.split("/").pop()!, "mixed");
+  await page.goto(`${runUrl}/report`);
+  await expect(page.getByTestId("report-post")).toHaveCount(4);
+  await expect(page.getByTestId("report-download")).toBeVisible();
+  await expect(page.getByTestId("calendar-add-open")).toHaveCount(0);
 });
 
 

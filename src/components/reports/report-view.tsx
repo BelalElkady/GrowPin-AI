@@ -36,7 +36,7 @@ export function ReportView({
   versions: ReportVersion[];
   canEdit: boolean;
   // What was already added to the content calendar, for someone who may add.
-  calendarPosts: { added: number[]; earlierVersion: number } | null;
+  calendarPosts: { version: number; added: number[]; earlierVersion: number } | null;
 }) {
   const t = useTranslations("reports");
   const tq = useTranslations("runs.verdict");
@@ -54,6 +54,8 @@ export function ReportView({
   const accountCheck = step ? parseAccountCheck(step.data) : null;
   // Posts are made from the run's own calendar, whichever version is being read: edits never change it.
   const entries = parseReportData(run.result)?.calendar ?? [];
+  // A calendar from before channels mixes platforms, which a post cannot.
+  const canBecomePosts = entries.length > 0 && entries.every((e) => e.channel_key);
   const sections: ReportSectionsProps = {
     accountCheck: accountCheck && { check: accountCheck, clientHref: `/${locale}${clientTabHref(agencyId, run.clientId, "profile", "client-accounts")}` },
     data,
@@ -67,7 +69,7 @@ export function ReportView({
     // calendar itself.
     calendarActions: canEdit ? (
       <>
-        {calendarPosts && run.qaVerdict !== "blocked" && (
+        {calendarPosts && canBecomePosts && run.qaVerdict !== "blocked" && (
           <AddFromCalendar runId={run.id} entries={entries.map((e) => ({ date: e.date, topic: e.topic }))} qaVerdict={run.qaVerdict} {...calendarPosts} />
         )}
         <div data-testid="report-download">

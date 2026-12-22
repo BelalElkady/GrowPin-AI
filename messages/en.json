@@ -869,7 +869,9 @@
       "overrideWarning": "This report did not pass the quality check. Posts made from it will carry content QA flagged.",
       "overrideConfirm": "I understand and want to add them anyway",
       "submit": "{count, plural, =0 {Add posts} one {Add # post} other {Add # posts}}",
-      "done": "{count, plural, =0 {These posts were already added.} one {# post added.} other {# posts added.}}"
+      "done": "{count, plural, =0 {These posts were already added.} one {# post added.} other {# posts added.}}",
+      "changed": "This calendar was written again after you opened the page. Reload to see its posts.",
+      "reload": "Reload"
     }
   },
   "runs": {

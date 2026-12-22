@@ -68,10 +68,16 @@ export async function createPostAction(locale: Locale, input: z.input<typeof new
 }
 
 // The text of these posts is read from the run by the database; the browser only says which.
-export async function addCalendarPostsAction(locale: Locale, runId: string, chosen: number[], override: boolean): Promise<ActionResult<{ count: number }>> {
+export async function addCalendarPostsAction(
+  locale: Locale,
+  runId: string,
+  calendar: number,
+  chosen: number[],
+  override: boolean,
+): Promise<ActionResult<{ count: number }>> {
   const parsed = positions.safeParse(chosen);
-  const res = await call(locale, isUuid(runId) && parsed.success && typeof override === "boolean", (s) =>
-    s.rpc("add_calendar_posts", { _run: runId, _positions: parsed.data!, _override: override }),
+  const res = await call(locale, isUuid(runId) && version.safeParse(calendar).success && parsed.success && typeof override === "boolean", (s) =>
+    s.rpc("add_calendar_posts", { _run: runId, _version: calendar, _positions: parsed.data!, _override: override }),
   );
   return res.ok ? { ok: true, data: { count: res.data as number } } : res;
 }

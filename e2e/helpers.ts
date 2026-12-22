@@ -182,3 +182,14 @@ export function setPostStatusForTest(postId: string, status: "draft" | "with_cli
     : `update public.posts set status = '${status}' where id = '${postId}'`;
   execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
 }
+
+// What a re-run does to a calendar, without running one: the run holds its next calendar. With
+// `mixed`, its entries also lose their channel, as in calendars made before channels.
+export function changeCalendarForTest(runId: string, change: "rewritten" | "mixed"): void {
+  if (!/^[0-9a-f-]{36}$/.test(runId)) throw new Error("bad input");
+  const set =
+    change === "rewritten"
+      ? "calendar_version = calendar_version + 1"
+      : "result = jsonb_set(result, '{data,data,calendar}', (select jsonb_agg(e - 'channel_key') from jsonb_array_elements(result #> '{data,data,calendar}') e))";
+  execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", `update public.runs set ${set} where id = '${runId}'`], { encoding: "utf8" });
+}

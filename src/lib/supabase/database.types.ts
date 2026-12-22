@@ -921,7 +921,7 @@ isOneToOne: false
 { Args: { "_token": string }; Returns: string
                            },
 "add_calendar_posts":
-{ Args: { "_override": boolean,"_positions": (number)[],"_run": string }; Returns: number
+{ Args: { "_override": boolean,"_positions": (number)[],"_run": string,"_version": number }; Returns: number
                            },
 "add_post_comment":
 { Args: { "_body": string,"_post": string }; Returns: string

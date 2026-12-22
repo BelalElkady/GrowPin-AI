@@ -1,5 +1,5 @@
 begin;
-select plan(37);
+select plan(42);
 
 create temp table fx as select
   tests.create_user('cp-owner@x.com') as owner_a,
@@ -11,7 +11,8 @@ create temp table fx as select
   '00000000-0000-0000-0000-00000034cc01'::uuid as run_social,
   '00000000-0000-0000-0000-00000034cc02'::uuid as run_checked,
   '00000000-0000-0000-0000-00000034cc03'::uuid as run_mixed,
-  '00000000-0000-0000-0000-00000034cc04'::uuid as run_blog;
+  '00000000-0000-0000-0000-00000034cc04'::uuid as run_blog,
+  '00000000-0000-0000-0000-00000034cc05'::uuid as run_flat;
 grant select on fx to authenticated, anon, service_role;
 
 insert into agencies(id, name, created_by) select agency_a, 'A', owner_a from fx;
@@ -49,6 +50,12 @@ insert into runs(id, agency_id, client_id, type_key, language, status, qa_verdic
       (f.run_blog, 'pass', 'blog', '{"channel":"blog","language":"both","length":"2w","per_week":1,"article_length":"short"}')
     ) r(id, verdict, calendar, options);
 
+-- An older result, with the calendar one level up.
+insert into runs(id, agency_id, client_id, type_key, language, status, qa_verdict, result, options, created_by)
+  select f.run_flat, f.agency_a, f.client_a, 'content_calendar', 'en', 'completed', 'pass',
+         jsonb_build_object('narrative', 'n', 'data', jsonb_build_object('calendar', c.entries)), '{"channel":"instagram","language":"en"}', f.owner_a
+    from fx f, calendars c where c.name = 'social';
+
 -- What a finished calendar run holds, so every box can be run again.
 update runs set plan = '{"steps":[{"agent":"content_social","depends_on":[]}]}' where id = (select run_social from fx);
 insert into run_steps(run_id, agency_id, client_id, step_key, agent_key, status)
@@ -70,7 +77,7 @@ grant execute on function pg_temp.finish(uuid), pg_temp.result_of(text) to authe
 -- Adding -----------------------------------------------------------------------
 select is((select calendar_version from runs where id = (select run_social from fx)), 1, 'a calendar starts at version 1');
 select tests.authenticate_as(owner_a) from fx;
-select is(add_calendar_posts((select run_social from fx), '{1,3}', false), 2, 'two posts are added');
+select is(add_calendar_posts((select run_social from fx), 1, '{1,3}', false), 2, 'two posts are added');
 select results_eq(
   $$ select source_position, scheduled_on, scheduled_time, channel, language, status, source_calendar_version, client_id
        from posts order by source_position $$,
@@ -84,10 +91,10 @@ select is((select content from posts where source_position = 3), '{"topic":"Thre
   'a date whose post was never written keeps its topic and format');
 select is((select count(*)::int from posts where source_run_id = (select run_social from fx) and agency_id = (select agency_a from fx)
   and created_by = (select owner_a from fx)), 2, 'they belong to the run, the agency and their author');
-select is(add_calendar_posts((select run_social from fx), '{1,2,3}', false), 1, 'only the missing one is added');
+select is(add_calendar_posts((select run_social from fx), 1, '{1,2,3}', false), 1, 'only the missing one is added');
 select is((select content from posts where source_position = 2), '{"topic":"Two","format":"Post","category":"lead_generation","caption_en":"Second"}'::jsonb,
   'blank, unknown and non-text parts are left out');
-select is(add_calendar_posts((select run_social from fx), '{1,2,3}', false), 0, 'adding them again adds nothing');
+select is(add_calendar_posts((select run_social from fx), 1, '{1,2,3}', false), 0, 'adding them again adds nothing');
 select tests.clear_authentication();
 select results_eq(
   $$ select target_id, (metadata ->> 'count')::int from audit_events
@@ -97,14 +104,18 @@ select results_eq(
 
 -- Positions --------------------------------------------------------------------
 select tests.authenticate_as(owner_a) from fx;
-select throws_ok($$ select add_calendar_posts((select run_social from fx), '{4}', false) $$, 'P0001', 'GP:invalid_input', 'a position past the calendar');
-select throws_ok($$ select add_calendar_posts((select run_social from fx), '{0}', false) $$, 'P0001', 'GP:invalid_input', 'positions start at 1');
-select throws_ok($$ select add_calendar_posts((select run_social from fx), '{}', false) $$, 'P0001', 'GP:invalid_input', 'nothing chosen');
-select throws_ok($$ select add_calendar_posts((select run_social from fx), array[1, null], false) $$, 'P0001', 'GP:invalid_input', 'an empty position');
-select throws_ok($$ select add_calendar_posts((select run_mixed from fx), '{1}', false) $$, 'P0001', 'GP:calendar_mixed', 'an older mixed calendar');
+select throws_ok($$ select add_calendar_posts((select run_social from fx), 1, '{4}', false) $$, 'P0001', 'GP:invalid_input', 'a position past the calendar');
+select throws_ok($$ select add_calendar_posts((select run_social from fx), 1, '{0}', false) $$, 'P0001', 'GP:invalid_input', 'positions start at 1');
+select throws_ok($$ select add_calendar_posts((select run_social from fx), 1, '{}', false) $$, 'P0001', 'GP:invalid_input', 'nothing chosen');
+select throws_ok($$ select add_calendar_posts((select run_social from fx), 1, array[1, null], false) $$, 'P0001', 'GP:invalid_input', 'an empty position');
+select throws_ok($$ select add_calendar_posts((select run_mixed from fx), 1, '{1}', false) $$, 'P0001', 'GP:calendar_mixed', 'an older mixed calendar');
+
+select is(add_calendar_posts((select run_flat from fx), 1, '{1}', false), 1, 'an older result with the calendar one level up');
+select is((select content ->> 'topic' || '|' || scheduled_on from posts where source_run_id = (select run_flat from fx)), 'One|2027-01-03',
+  'gives the same post');
 
 -- Both languages in one post ----------------------------------------------------
-select is(add_calendar_posts((select run_blog from fx), '{1}', false), 1, 'a blog article is added');
+select is(add_calendar_posts((select run_blog from fx), 1, '{1}', false), 1, 'a blog article is added');
 select is(
   (select language || '|' || (content ->> 'body_ar') || '|' || (content ->> 'body_en') from posts where source_run_id = (select run_blog from fx)),
   'both|## مقال|## Article', 'with both languages in one post');
@@ -112,28 +123,28 @@ select is(
 -- Who --------------------------------------------------------------------------
 select tests.clear_authentication();
 select tests.authenticate_as(viewer_a) from fx;
-select throws_ok($$ select add_calendar_posts((select run_social from fx), '{1}', false) $$, 'P0001', 'GP:not_allowed', 'a viewer cannot add');
+select throws_ok($$ select add_calendar_posts((select run_social from fx), 1, '{1}', false) $$, 'P0001', 'GP:not_allowed', 'a viewer cannot add');
 select tests.clear_authentication();
 select tests.authenticate_as(owner_b) from fx;
-select throws_ok($$ select add_calendar_posts((select run_social from fx), '{1}', false) $$, 'P0001', 'GP:not_allowed', 'nor another agency');
+select throws_ok($$ select add_calendar_posts((select run_social from fx), 1, '{1}', false) $$, 'P0001', 'GP:not_allowed', 'nor another agency');
 select tests.clear_authentication();
 select tests.authenticate_anon();
-select throws_ok($$ select add_calendar_posts((select run_social from fx), '{1}', false) $$, '42501', null, 'nor a visitor');
+select throws_ok($$ select add_calendar_posts((select run_social from fx), 1, '{1}', false) $$, '42501', null, 'nor a visitor');
 select tests.clear_authentication();
 
 -- The quality check -------------------------------------------------------------
 select tests.authenticate_as(owner_a) from fx;
-select throws_ok($$ select add_calendar_posts((select run_checked from fx), '{1}', true) $$, 'P0001', 'GP:share_blocked', 'a blocked report gives no posts, override or not');
+select throws_ok($$ select add_calendar_posts((select run_checked from fx), 1, '{1}', true) $$, 'P0001', 'GP:share_blocked', 'a blocked report gives no posts, override or not');
 select tests.clear_authentication();
 update runs set qa_verdict = 'needs_revision' where id = (select run_checked from fx);
 select tests.authenticate_as(owner_a) from fx;
-select throws_ok($$ select add_calendar_posts((select run_checked from fx), '{1}', false) $$, 'P0001', 'GP:share_needs_override', 'one that did not pass needs the override');
-select is(add_calendar_posts((select run_checked from fx), '{1}', true), 1, 'and works with it');
+select throws_ok($$ select add_calendar_posts((select run_checked from fx), 1, '{1}', false) $$, 'P0001', 'GP:share_needs_override', 'one that did not pass needs the override');
+select is(add_calendar_posts((select run_checked from fx), 1, '{1}', true), 1, 'and works with it');
 select tests.clear_authentication();
 update runs set qa_verdict = 'not_checked' where id = (select run_checked from fx);
 select tests.authenticate_as(owner_a) from fx;
-select throws_ok($$ select add_calendar_posts((select run_checked from fx), '{2}', null) $$, 'P0001', 'GP:share_needs_override', 'so does one that was never checked');
-select is(add_calendar_posts((select run_checked from fx), '{2}', true), 1, 'and works with it');
+select throws_ok($$ select add_calendar_posts((select run_checked from fx), 1, '{2}', null) $$, 'P0001', 'GP:share_needs_override', 'so does one that was never checked');
+select is(add_calendar_posts((select run_checked from fx), 1, '{2}', true), 1, 'and works with it');
 select tests.clear_authentication();
 select results_eq(
   $$ select target_id, metadata ->> 'qa_verdict' from audit_events
@@ -148,9 +159,13 @@ grant select on first_post to authenticated;
 select tests.authenticate_as(owner_a) from fx;
 select rerun_run_from((select run_social from fx), 'calendar');
 select is((select calendar_version from runs where id = (select run_social from fx)), 2, 'writing the posts again is a new calendar');
-select throws_ok($$ select add_calendar_posts((select run_social from fx), '{1}', false) $$, 'P0001', 'GP:invalid_input', 'nothing is added while it is being written');
+select throws_ok($$ select add_calendar_posts((select run_social from fx), 2, '{1}', false) $$, 'P0001', 'GP:invalid_input', 'nothing is added while it is being written');
 select pg_temp.finish((select run_social from fx));
-select is(add_calendar_posts((select run_social from fx), '{1}', false), 1, 'its first post is added again');
+-- A page opened before the re-run shows other posts at these positions.
+select throws_ok($$ select add_calendar_posts((select run_social from fx), 1, '{1}', false) $$, 'P0001', 'GP:report_conflict', 'the old calendar''s page adds nothing');
+select throws_ok($$ select add_calendar_posts((select run_social from fx), null, '{1}', false) $$, 'P0001', 'GP:report_conflict', 'nor does a request that names none');
+select throws_ok($$ select add_calendar_posts((select run_social from fx), 3, '{1}', false) $$, 'P0001', 'GP:report_conflict', 'or a calendar the run does not hold');
+select is(add_calendar_posts((select run_social from fx), 2, '{1}', false), 1, 'its first post is added again');
 select is((select count(*)::int from posts where source_run_id = (select run_social from fx) and source_position = 1), 2, 'as a second post');
 select results_eq(
   $$ select p.id, p.content, p.source_calendar_version from posts p join first_post f using (id) $$,
@@ -160,7 +175,7 @@ select results_eq(
 select rerun_run_from((select run_social from fx), 'qa');
 select pg_temp.finish((select run_social from fx));
 select is((select calendar_version from runs where id = (select run_social from fx)), 2, 'checking again keeps the calendar');
-select is(add_calendar_posts((select run_social from fx), '{1}', false), 0, 'so nothing is added twice');
+select is(add_calendar_posts((select run_social from fx), 2, '{1}', false), 0, 'so nothing is added twice');
 
 select rerun_run_from((select run_social from fx), 'consolidate');
 select pg_temp.finish((select run_social from fx));

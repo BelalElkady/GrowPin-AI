@@ -18,6 +18,8 @@ type Props = {
   // The run's saved calendar, in its own order: a post is named by its place in it, from 1.
   entries: { date: string; topic: string }[];
   qaVerdict: string | null;
+  // Which of the run's calendars these entries are.
+  version: number;
   added: number[];
   earlierVersion: number;
 };
@@ -35,7 +37,7 @@ export function AddFromCalendar(props: Props) {
         {t("open")}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-lg" dir={getDirection(locale)} lang={locale} data-testid="calendar-add">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg" dir={getDirection(locale)} lang={locale} data-testid="calendar-add">
           <DialogHeader>
             <DialogTitle>{t("title")}</DialogTitle>
             <DialogDescription>{t("hint")}</DialogDescription>
@@ -48,7 +50,7 @@ export function AddFromCalendar(props: Props) {
   );
 }
 
-function AddForm({ runId, entries, qaVerdict, added, earlierVersion, onDone }: Props & { onDone: () => void }) {
+function AddForm({ runId, entries, qaVerdict, version, added, earlierVersion, onDone }: Props & { onDone: () => void }) {
   const t = useTranslations("reports.addPosts");
   const ts = useTranslations("share");
   const te = useTranslations("errors");
@@ -59,13 +61,15 @@ function AddForm({ runId, entries, qaVerdict, added, earlierVersion, onDone }: P
   const [error, setError] = useState<ErrorCode | null>(null);
   const [pending, startTransition] = useTransition();
   const needsOverride = qaVerdict !== "pass";
+  // The run holds another calendar than the one listed here: only reading the page again helps.
+  const stale = error === "report_conflict";
   const chosen = entries.map((_, i) => i + 1).filter((p) => !added.includes(p) && !unticked.includes(p));
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
     startTransition(async () => {
-      const res = await addCalendarPostsAction(locale, runId, chosen, override);
+      const res = await addCalendarPostsAction(locale, runId, version, chosen, override);
       if (!res.ok) return setError(res.error);
       toast.success(t("done", { count: res.data.count }));
       onDone();
@@ -94,8 +98,11 @@ function AddForm({ runId, entries, qaVerdict, added, earlierVersion, onDone }: P
                   onChange={(e) => setUnticked(e.target.checked ? unticked.filter((p) => p !== position) : [...unticked, position])}
                 />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="text-xs text-muted-foreground">{dayName(entry.date, locale)}</span>
-                  <Bidi className="break-words" text={entry.topic} />
+                  <span className="text-xs text-muted-foreground" data-testid="calendar-add-date">{dayName(entry.date, locale)}</span>
+                  {/* A block of its own, so a Latin topic in an Arabic list still starts where its date does. */}
+                  <span data-testid="calendar-add-topic">
+                    <Bidi className="break-words" text={entry.topic} />
+                  </span>
                 </span>
                 {isAdded && <span className="rounded-full border px-2 py-0.5 text-[11px] font-semibold">{t("added")}</span>}
               </label>
@@ -114,7 +121,7 @@ function AddForm({ runId, entries, qaVerdict, added, earlierVersion, onDone }: P
       )}
       {error && (
         <p role="alert" className="text-sm text-destructive" data-testid="calendar-add-error">
-          {te(error)}
+          {stale ? t("changed") : te(error)}
         </p>
       )}
       <DialogFooter>
@@ -123,9 +130,15 @@ function AddForm({ runId, entries, qaVerdict, added, earlierVersion, onDone }: P
             {tc("cancel")}
           </Button>
         </DialogClose>
-        <Button type="submit" disabled={pending || chosen.length === 0 || (needsOverride && !override)} data-testid="calendar-add-submit">
-          {t("submit", { count: chosen.length })}
-        </Button>
+        {stale ? (
+          <Button type="button" onClick={() => window.location.reload()} data-testid="calendar-add-reload">
+            {t("reload")}
+          </Button>
+        ) : (
+          <Button type="submit" disabled={pending || chosen.length === 0 || (needsOverride && !override)} data-testid="calendar-add-submit">
+            {t("submit", { count: chosen.length })}
+          </Button>
+        )}
       </DialogFooter>
     </form>
   );

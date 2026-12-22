@@ -122,14 +122,15 @@ export async function getPost(id: string): Promise<PostDetail | null> {
   };
 }
 
-// What has been added from a run's calendar: the positions taken from the calendar it holds now, and
-// how many posts came from earlier ones (a re-run replaces the calendar under the same run).
-export async function calendarPostState(runId: string): Promise<{ added: number[]; earlierVersion: number }> {
-  if (!isUuid(runId)) return { added: [], earlierVersion: 0 };
+// What has been added from a run's calendar: which calendar the run holds now (a re-run replaces it
+// under the same run), the positions taken from it, and how many posts came from earlier ones. Null
+// for a run that cannot be seen.
+export async function calendarPostState(runId: string): Promise<{ version: number; added: number[]; earlierVersion: number } | null> {
+  if (!isUuid(runId)) return null;
   const supabase = await createSupabaseServerClient();
   const run = await supabase.from("runs").select("calendar_version").eq("id", runId).maybeSingle();
   if (run.error) throw run.error;
-  if (!run.data) return { added: [], earlierVersion: 0 };
+  if (!run.data) return null;
   const version = run.data.calendar_version;
   const [current, earlier] = await Promise.all([
     supabase.from("posts").select("source_position").eq("source_run_id", runId).eq("source_calendar_version", version),
@@ -137,7 +138,7 @@ export async function calendarPostState(runId: string): Promise<{ added: number[
   ]);
   if (current.error) throw current.error;
   if (earlier.error) throw earlier.error;
-  return { added: current.data.flatMap((p) => p.source_position ?? []), earlierVersion: earlier.count ?? 0 };
+  return { version, added: current.data.flatMap((p) => p.source_position ?? []), earlierVersion: earlier.count ?? 0 };
 }
 
 // The clients the caller can see, for the filter and the new post dialog.

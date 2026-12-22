@@ -130,9 +130,10 @@ end $$;
 
 -- Makes drafts from chosen entries of a run's calendar, by their place in it (from 1). The text is
 -- read from the run's own result, never taken from the browser; report edits do not change the
--- calendar. An entry already added from this calendar is skipped. The quality check rules are those
--- of sharing. Returns the number of posts created.
-create function public.add_calendar_posts(_run uuid, _positions int[], _override boolean) returns int
+-- calendar. A place means something only in the calendar it was chosen from, so _version names that
+-- one and a page from before a re-run adds nothing. An entry already added from this calendar is
+-- skipped. The quality check rules are those of sharing. Returns the number of posts created.
+create function public.add_calendar_posts(_run uuid, _version int, _positions int[], _override boolean) returns int
 language plpgsql security definer set search_path = '' as $$
 declare _r record; _calendar jsonb; _language text; _entry jsonb; _channel text; _content jsonb; _pos int; _rows int; _count int := 0;
 begin
@@ -141,6 +142,7 @@ begin
     from public.runs r where r.id = _run for update;
   if not found then raise exception 'GP:not_found'; end if;
   if not public.can_edit_client(_r.client_id) then raise exception 'GP:not_allowed'; end if;
+  if _version is distinct from _r.calendar_version then raise exception 'GP:report_conflict'; end if;
   if _r.result is null or _r.qa_verdict is null then raise exception 'GP:invalid_input'; end if;
   if _r.qa_verdict = 'blocked' then raise exception 'GP:share_blocked'; end if;
   if _r.qa_verdict <> 'pass' and coalesce(_override, false) is not true then raise exception 'GP:share_needs_override'; end if;
@@ -183,5 +185,5 @@ begin
   return _count;
 end $$;
 
-revoke execute on function public.add_calendar_posts(uuid, int[], boolean) from public, anon;
-grant execute on function public.add_calendar_posts(uuid, int[], boolean) to authenticated;
+revoke execute on function public.add_calendar_posts(uuid, int, int[], boolean) from public, anon;
+grant execute on function public.add_calendar_posts(uuid, int, int[], boolean) to authenticated;
