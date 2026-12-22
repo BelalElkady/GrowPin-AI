@@ -5,6 +5,7 @@ import { ChoosePage } from "@/components/clients/connected-accounts";
 import { isUuid } from "@/lib/agency/queries";
 import { requireUser } from "@/lib/auth/require-user";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
+import { clientTabHref } from "@/lib/clients/tabs";
 
 // Reached from /api/meta/callback/facebook when the person manages several Pages. The choice is
 // theirs alone and lasts 10 minutes; `page_choice` returns ids and names, never the Page tokens.
@@ -24,7 +25,7 @@ export default async function ChoosePagePage({
     locale,
     `/app/${agencyId}/clients/${clientId}/accounts/choose${choiceId ? `?choice=${choiceId}` : ""}`,
   );
-  const expired = `/${locale}/app/${agencyId}/clients/${clientId}?account_error=expired_choice#client-accounts`;
+  const expired = `/${locale}${clientTabHref(agencyId, clientId, "profile")}&account_error=expired_choice#client-accounts`;
   if (!choiceId || !isUuid(clientId)) redirect(expired);
 
   const { data } = await supabase.rpc("page_choice", { _id: choiceId });

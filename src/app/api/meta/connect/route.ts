@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { isUuid } from "@/lib/agency/queries";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
+import { clientTabHref } from "@/lib/clients/tabs";
 import { publicEnv } from "@/lib/env";
 import { readMetaEnv } from "@/lib/meta/env";
 import { authorizeUrl, encodeState, type MetaPlatform } from "@/lib/meta/oauth";
@@ -26,7 +27,9 @@ export async function GET(request: NextRequest) {
   const env = readMetaEnv(process.env);
   const { data: canEdit } = env ? await supabase.rpc("can_edit_client", { _client: clientId }) : { data: false };
   if (!env || canEdit !== true)
-    return NextResponse.redirect(`${site}${clientPath}?account_error=not_allowed#client-accounts`);
+    return NextResponse.redirect(
+      `${site}/${locale}${clientTabHref(agencyId, clientId, "profile")}&account_error=not_allowed#client-accounts`,
+    );
 
   const nonce = crypto.randomUUID();
   const state = encodeState({ nonce, agencyId, clientId, platform: platform as MetaPlatform, locale });

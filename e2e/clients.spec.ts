@@ -90,7 +90,7 @@ test("clients: create, assign, visibility and permissions", async ({
   await expect(strategist.getByTestId("client-not-found")).toBeVisible();
 
   // Strategist can edit the assigned client but cannot assign
-  await strategist.goto(nileUrl);
+  await strategist.goto(`${nileUrl}?tab=profile`);
   await expect(strategist.getByTestId("client-form")).toBeVisible();
   await expect(strategist.getByTestId("assign-open")).toHaveCount(0);
 
@@ -114,6 +114,8 @@ test("clients: create, assign, visibility and permissions", async ({
   await expect(viewer.getByTestId("new-client")).toHaveCount(0);
   await viewer.goto(nileUrl);
   await expect(viewer.getByTestId("client-name")).toHaveText("Nile Dental");
+  await viewer.goto(`${nileUrl}?tab=profile`);
+  await expect(viewer.getByTestId("gaps-card")).toBeVisible();
   await expect(viewer.getByTestId("client-form")).toHaveCount(0);
   await expect(viewer.getByTestId("assign-open")).toHaveCount(0);
   await viewer.goto(`/en/app/${agencyId}/clients/new`);
@@ -140,7 +142,28 @@ test("a new client shows its setup steps; the list counts clients by readiness, 
   await expect(page.getByTestId("client-setup-progress")).toHaveText("1 of 4 done");
   await expect(page.getByTestId("client-setup-added")).toHaveAttribute("data-done", "true");
   await expect(page.getByTestId("client-setup-facts")).toContainText("6 facts still missing");
-  await expect(page.getByTestId("client-setup-facts").getByRole("link")).toHaveAttribute("href", "#client-profile");
+  const clientPath = new URL(page.url()).pathname;
+  await expect(page.getByTestId("client-setup-facts").getByRole("link")).toHaveAttribute("href", `${clientPath}?tab=profile#client-profile`);
+
+  // The page opens on the overview; each tab shows only its own sections.
+  await expect(page.getByTestId("client-tab-overview")).toHaveAttribute("aria-current", "page");
+  await expect(page.getByTestId("client-editor")).toHaveCount(0);
+  await page.getByTestId("client-setup-facts").getByRole("link").click();
+  await expect(page).toHaveURL(`${clientPath}?tab=profile#client-profile`);
+  await expect(page.getByTestId("client-tab-profile")).toHaveAttribute("aria-current", "page");
+  await expect(page.getByTestId("client-tab-overview")).not.toHaveAttribute("aria-current");
+  await expect(page.getByTestId("client-editor")).toBeVisible();
+  await expect(page.getByTestId("client-setup")).toHaveCount(0);
+  await page.getByTestId("client-tab-overview").click();
+  await expect(page).toHaveURL(clientPath);
+  await expect(page.getByTestId("client-setup")).toBeVisible();
+
+  // An unknown tab is the overview, and the tabs work in Arabic.
+  await page.goto(`${clientPath}?tab=nope`);
+  await expect(page.getByTestId("client-tab-overview")).toHaveAttribute("aria-current", "page");
+  await page.goto(`${clientPath.replace("/en/", "/ar/")}?tab=profile`);
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.getByTestId("client-tab-profile")).toContainText(/[\u0600-\u06FF]/);
 
   await page.goto(`/en/app/${agencyId}/clients`);
   // A new client is missing its required facts, so both count as missing facts.

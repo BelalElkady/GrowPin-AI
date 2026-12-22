@@ -1,5 +1,7 @@
 import { CheckIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
+import { clientTabHref } from "@/lib/clients/tabs";
 import { cn } from "@/lib/utils";
 
 type Step = { key: "added" | "facts" | "source" | "run"; done: boolean; href?: string; hint: string };
@@ -8,10 +10,14 @@ type Step = { key: "added" | "facts" | "source" | "run"; done: boolean; href?: s
 // at least one source the team can cite, and a first deliverable. Each open step links to where it
 // is done. Once every step is done the strip goes away.
 export function ClientSetup({
+  agencyId,
+  clientId,
   missingFacts,
   hasSource,
   runCount,
 }: {
+  agencyId: string;
+  clientId: string;
   missingFacts: number;
   hasSource: boolean;
   runCount: number;
@@ -22,10 +28,10 @@ export function ClientSetup({
     {
       key: "facts",
       done: missingFacts === 0,
-      href: "#client-profile",
+      href: clientTabHref(agencyId, clientId, "profile", "client-profile"),
       hint: missingFacts === 0 ? t("facts.done") : t("facts.hint", { missing: missingFacts }),
     },
-    { key: "source", done: hasSource, href: "#client-website", hint: t("source.hint") },
+    { key: "source", done: hasSource, href: clientTabHref(agencyId, clientId, "profile", "client-website"), hint: t("source.hint") },
     { key: "run", done: runCount > 0, hint: t("run.hint") },
   ];
   const done = steps.filter((s) => s.done).length;
@@ -81,12 +87,12 @@ export function ClientSetup({
               className="relative md:after:absolute md:after:top-4 md:after:start-11 md:after:end-0 md:after:border-t-2 md:after:border-dashed md:after:border-border md:last:after:hidden data-[done=true]:md:after:border-solid data-[done=true]:md:after:border-primary/60"
             >
               {s.href && !s.done ? (
-                <a
+                <Link
                   href={s.href}
                   className="-m-1 flex items-start gap-3 rounded-xl p-1 transition-colors hover:bg-muted/60 md:flex-col md:gap-2"
                 >
                   {body}
-                </a>
+                </Link>
               ) : (
                 <div className="flex items-start gap-3 md:flex-col md:gap-2">{body}</div>
               )}

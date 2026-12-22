@@ -3,6 +3,7 @@ import { PageHeader } from "@/components/app-shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
+import { clientTabHref } from "@/lib/clients/tabs";
 import { getDirection } from "@/lib/i18n/direction";
 import type { RunDetail } from "@/lib/runs/queries";
 import { parseAccountCheck } from "@/lib/reports/account-check";
@@ -48,7 +49,7 @@ export function ReportView({
   const step = run.steps.find((s) => s.stepKey === "check:account" && s.status === "completed");
   const accountCheck = step ? parseAccountCheck(step.data) : null;
   const sections: ReportSectionsProps = {
-    accountCheck: accountCheck && { check: accountCheck, clientHref: `/${locale}/app/${agencyId}/clients/${run.clientId}#client-accounts` },
+    accountCheck: accountCheck && { check: accountCheck, clientHref: `/${locale}${clientTabHref(agencyId, run.clientId, "profile", "client-accounts")}` },
     data,
     unreadable: !data && version.data != null,
     narrative: version.narrative,

@@ -56,13 +56,15 @@ test("connected accounts: connect Instagram and a Facebook Page, disconnect, rea
   await owner.waitForURL(/\/en\/app\/new-agency$/);
   const agencyId = await createAgency(owner, { name: "Nile Digital" });
   const clientUrl = await createClient(owner, agencyId, "Nile Dental");
+  const profileUrl = `${clientUrl}?tab=profile`;
+  await owner.goto(profileUrl);
   const section = owner.getByTestId("client-accounts");
   await expect(section).toBeVisible();
   await expect(section.getByTestId("account-item")).toHaveCount(0);
 
   // Instagram: Meta's sign-in sends the owner back to the client page with the account connected.
   await owner.getByTestId("account-connect-instagram").click();
-  await owner.waitForURL(`${clientUrl}#client-accounts`);
+  await owner.waitForURL(`${profileUrl}#client-accounts`);
   const instagram = owner.locator('[data-testid="account-item"][data-platform="instagram"]');
   await expect(instagram).toHaveAttribute("data-status", "connected");
   await expect(instagram).toContainText("niledental");
@@ -75,7 +77,7 @@ test("connected accounts: connect Instagram and a Facebook Page, disconnect, rea
   await expect(options).toHaveCount(2);
   await options.nth(1).click();
   await owner.getByTestId("account-page-choose").click();
-  await owner.waitForURL(`${clientUrl}#client-accounts`);
+  await owner.waitForURL(`${profileUrl}#client-accounts`);
   const facebook = owner.locator('[data-testid="account-item"][data-platform="facebook"]');
   await expect(facebook).toHaveAttribute("data-status", "connected");
   await expect(facebook).toContainText("Nile Dental Giza");
@@ -89,7 +91,7 @@ test("connected accounts: connect Instagram and a Facebook Page, disconnect, rea
   await expect(owner.getByTestId("account-connect-instagram")).toBeVisible();
 
   // A failed connection is explained on the client page.
-  await owner.goto(`${clientUrl}?account_error=personal_account#client-accounts`);
+  await owner.goto(`${profileUrl}&account_error=personal_account#client-accounts`);
   await expect(owner.getByTestId("account-error")).toHaveText(en.accounts.errors.personal_account);
 
   // A viewer of the client sees the list, and no way to connect or disconnect.
@@ -103,7 +105,7 @@ test("connected accounts: connect Instagram and a Facebook Page, disconnect, rea
   await owner.getByRole("checkbox", { name: /Viewer User/ }).click();
   await owner.getByTestId("assign-submit").click();
   await expect(owner.getByTestId("assign-dialog")).toBeHidden();
-  await viewer.goto(clientUrl);
+  await viewer.goto(profileUrl);
   await expect(viewer.getByTestId("client-accounts")).toBeVisible();
   await expect(viewer.locator('[data-testid="account-item"][data-platform="facebook"]')).toContainText("Nile Dental Giza");
   await expect(viewer.getByTestId("account-connect-instagram")).toHaveCount(0);
@@ -111,7 +113,7 @@ test("connected accounts: connect Instagram and a Facebook Page, disconnect, rea
   await expect(viewer.getByTestId("account-disconnect")).toHaveCount(0);
 
   // Arabic: the section renders right to left.
-  await owner.goto(clientUrl.replace("/en/", "/ar/"));
+  await owner.goto(profileUrl.replace("/en/", "/ar/"));
   await expect(owner.locator('[dir="rtl"] [data-testid="client-accounts"]')).toBeVisible();
   await expect(owner.locator('[data-testid="account-item"][data-platform="facebook"]')).toBeVisible();
 
@@ -145,8 +147,10 @@ test("an Instagram calendar checks the connected account first, and the check ca
   await owner.waitForURL(/\/en\/app\/new-agency$/);
   const agencyId = await createAgency(owner, { name: "Nile Digital" });
   const clientUrl = await createClient(owner, agencyId, "Nile Dental");
+  const profileUrl = `${clientUrl}?tab=profile`;
+  await owner.goto(profileUrl);
   await owner.getByTestId("account-connect-instagram").click();
-  await owner.waitForURL(`${clientUrl}#client-accounts`);
+  await owner.waitForURL(`${profileUrl}#client-accounts`);
   await expect(owner.locator('[data-testid="account-item"][data-platform="instagram"]')).toHaveAttribute("data-status", "connected");
 
   const runId = await startCalendar(owner, clientUrl);
@@ -206,7 +210,7 @@ test("a calendar for a client with no account shows the skip to the agency only"
   await owner.goto(`/en/app/${agencyId}/runs/${runId}/report`);
   const skipped = owner.getByTestId("report-account-check-skipped");
   await expect(skipped).toContainText(en.reports.accountCheck.skipped.no_account);
-  await expect(skipped.getByRole("link")).toHaveAttribute("href", /\/clients\/[0-9a-f-]{36}#client-accounts$/);
+  await expect(skipped.getByRole("link")).toHaveAttribute("href", /\/clients\/[0-9a-f-]{36}\?tab=profile#client-accounts$/);
   // Nothing to show the client, so no checkbox.
   await expect(owner.getByTestId("account-check-visible")).toHaveCount(0);
 

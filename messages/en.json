@@ -164,6 +164,11 @@
       "none": "No client matches “{q}”.",
       "noneView": "No clients in this view."
     },
+    "tabs": {
+      "label": "Client page sections",
+      "overview": "Overview",
+      "profile": "Profile and sources"
+    },
     "setup": {
       "title": "Set up this client",
       "progress": "{done} of {total} done",

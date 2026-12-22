@@ -4,6 +4,7 @@ import { AssignMembersDialog } from "@/components/clients/assign-members-dialog"
 import { ClientEditor } from "@/components/clients/client-editor";
 import { ConnectedAccounts } from "@/components/clients/connected-accounts";
 import { ClientSetup } from "@/components/clients/client-setup";
+import { ClientTabs } from "@/components/clients/client-tabs";
 import { MemberAvatars } from "@/components/clients/member-avatars";
 import { DataFilesPanel } from "@/components/knowledge/data-files-panel";
 import { DocumentsPanel } from "@/components/knowledge/documents-panel";
@@ -20,6 +21,7 @@ import { requireUser } from "@/lib/auth/require-user";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
 import { listClientAccounts } from "@/lib/clients/accounts";
 import { getClient } from "@/lib/clients/queries";
+import { parseClientTab } from "@/lib/clients/tabs";
 import { computeGaps } from "@/lib/knowledge/gaps";
 import { getClientKnowledge } from "@/lib/knowledge/queries";
 import { readMetaEnv } from "@/lib/meta/env";
@@ -31,12 +33,15 @@ export const maxDuration = 60;
 
 export default async function ClientPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string; agencyId: string; clientId: string }>;
+  searchParams: Promise<{ tab?: string | string[] }>;
 }) {
   const { locale: rawLocale, agencyId, clientId } = await params;
   const locale = resolveLocale(rawLocale);
   setRequestLocale(locale);
+  const tab = parseClientTab((await searchParams).tab);
   const { supabase } = await requireUser(
     locale,
     `/app/${agencyId}/clients/${clientId}`,
@@ -117,88 +122,98 @@ export default async function ClientPage({
         }
       />
 
-      {canWrite(membership.role) && (
-        <ClientSetup missingFacts={gaps.length} hasSource={hasSource} runCount={runCount} />
-      )}
+      <ClientTabs agencyId={agencyId} clientId={client.id} current={tab} />
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">{t("members")}</h2>
-        {client.members.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("noMembers")}</p>
-        ) : (
-          <div className="flex flex-col gap-3">
-            <MemberAvatars members={client.members} />
-            <ul className="text-sm" data-testid="client-members">
-              {client.members.map((m) => (
-                <li key={m.userId}>{m.fullName}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </section>
-
-      {canWrite(membership.role) ? (
-        // One form, one save button: the details and every profile field.
-        <ClientEditor
-          clientId={client.id}
-          initial={{ name: client.name, website: client.website }}
-          facts={knowledge.facts}
-          sources={sources}
-        >
-          {gapsSection}
-        </ClientEditor>
-      ) : (
+      {tab === "overview" && (
         <>
-          {gapsSection}
-          <section id="client-profile" className="flex scroll-mt-6 flex-col gap-3">
-            <h2 className="text-lg font-semibold">{tk("profile.title")}</h2>
-            <ProfileView facts={knowledge.facts} sources={sources} />
+          {canWrite(membership.role) && (
+            <ClientSetup agencyId={agencyId} clientId={client.id} missingFacts={gaps.length} hasSource={hasSource} runCount={runCount} />
+          )}
+
+          <section className="flex flex-col gap-3">
+            <h2 className="text-lg font-semibold">{t("members")}</h2>
+            {client.members.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t("noMembers")}</p>
+            ) : (
+              <div className="flex flex-col gap-3">
+                <MemberAvatars members={client.members} />
+                <ul className="text-sm" data-testid="client-members">
+                  {client.members.map((m) => (
+                    <li key={m.userId}>{m.fullName}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </section>
+          {supportGrants && <SupportPanel clientId={client.id} grants={supportGrants} />}
         </>
       )}
 
-      <section id="client-website" className="flex scroll-mt-6 flex-col gap-3">
-        <h2 className="text-lg font-semibold">{tk("website.title")}</h2>
-        <WebsitePanel
-          clientId={client.id}
-          initialUrl={client.website}
-          website={knowledge.website}
-          canEdit={canWrite(membership.role)}
-        />
-      </section>
+      {tab === "profile" && (
+        <>
+          {canWrite(membership.role) ? (
+            // One form, one save button: the details and every profile field.
+            <ClientEditor
+              clientId={client.id}
+              initial={{ name: client.name, website: client.website }}
+              facts={knowledge.facts}
+              sources={sources}
+            >
+              {gapsSection}
+            </ClientEditor>
+          ) : (
+            <>
+              {gapsSection}
+              <section id="client-profile" className="flex scroll-mt-6 flex-col gap-3">
+                <h2 className="text-lg font-semibold">{tk("profile.title")}</h2>
+                <ProfileView facts={knowledge.facts} sources={sources} />
+              </section>
+            </>
+          )}
 
-      <section id="client-accounts" className="flex scroll-mt-6 flex-col gap-3">
-        <h2 className="text-lg font-semibold">{ta("title")}</h2>
-        <ConnectedAccounts
-          agencyId={agencyId}
-          clientId={client.id}
-          accounts={accounts}
-          // Support access is read-only: it never connects or disconnects (rule 7).
-          canEdit={canWrite(membership.role) && !membership.support}
-          configured={readMetaEnv(process.env) !== null}
-        />
-      </section>
+          <section id="client-website" className="flex scroll-mt-6 flex-col gap-3">
+            <h2 className="text-lg font-semibold">{tk("website.title")}</h2>
+            <WebsitePanel
+              clientId={client.id}
+              initialUrl={client.website}
+              website={knowledge.website}
+              canEdit={canWrite(membership.role)}
+            />
+          </section>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">{tk("documents.title")}</h2>
-        <DocumentsPanel
-          agencyId={agencyId}
-          clientId={client.id}
-          documents={knowledge.documents}
-          canEdit={canWrite(membership.role)}
-        />
-      </section>
+          <section id="client-accounts" className="flex scroll-mt-6 flex-col gap-3">
+            <h2 className="text-lg font-semibold">{ta("title")}</h2>
+            <ConnectedAccounts
+              agencyId={agencyId}
+              clientId={client.id}
+              accounts={accounts}
+              // Support access is read-only: it never connects or disconnects (rule 7).
+              canEdit={canWrite(membership.role) && !membership.support}
+              configured={readMetaEnv(process.env) !== null}
+            />
+          </section>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">{tk("dataFiles.title")}</h2>
-        <DataFilesPanel
-          agencyId={agencyId}
-          clientId={client.id}
-          files={knowledge.dataFiles}
-          canEdit={canWrite(membership.role)}
-        />
-      </section>
-      {supportGrants && <SupportPanel clientId={client.id} grants={supportGrants} />}
+          <section className="flex flex-col gap-3">
+            <h2 className="text-lg font-semibold">{tk("documents.title")}</h2>
+            <DocumentsPanel
+              agencyId={agencyId}
+              clientId={client.id}
+              documents={knowledge.documents}
+              canEdit={canWrite(membership.role)}
+            />
+          </section>
+
+          <section className="flex flex-col gap-3">
+            <h2 className="text-lg font-semibold">{tk("dataFiles.title")}</h2>
+            <DataFilesPanel
+              agencyId={agencyId}
+              clientId={client.id}
+              files={knowledge.dataFiles}
+              canEdit={canWrite(membership.role)}
+            />
+          </section>
+        </>
+      )}
     </div>
   );
 }
