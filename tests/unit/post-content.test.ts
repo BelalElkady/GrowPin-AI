@@ -56,6 +56,12 @@ describe("INTERNAL_FIELDS", () => {
     expect([...INTERNAL_FIELDS]).toEqual(["category", "pillar", "visual_direction", "aspect_ratio", "image_prompt"]);
   });
 
+  it("are exactly what the database leaves out of the client's page", () => {
+    const page = readFileSync("supabase/migrations/20261222000500_approvals.sql", "utf8");
+    const list = /'content', r\.content - array\[([^\]]*)\]/.exec(page)![1];
+    expect([...list.matchAll(/'([a-z_]+)'/g)].map((m) => m[1])).toEqual([...INTERNAL_FIELDS]);
+  });
+
   it("leave format, call to action and sound with the post", () => {
     const shown = editableFields("tiktok", "en").filter((f) => !(INTERNAL_FIELDS as readonly string[]).includes(f));
     expect(shown).toEqual(expect.arrayContaining(["format", "cta", "sound", "caption_en"]));

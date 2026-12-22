@@ -261,7 +261,11 @@
     "post_conflict": "This post was changed by someone else while you were editing. Reload it and apply your changes again.",
     "not_approved": "Only a post the client has approved can be marked as posted.",
     "calendar_mixed": "This calendar mixes several platforms, so its posts cannot be added. Make a new content calendar for one channel.",
-    "limit_storage": "Your plan's file storage is full. Only removing files from posts never sent to the client frees space. You can also contact us to change your plan."
+    "limit_storage": "Your plan's file storage is full. Only removing files from posts never sent to the client frees space. You can also contact us to change your plan.",
+    "review_required": "This client's posts need internal approval first. Send the post for review before it goes to the client.",
+    "already_answered": "This was already answered. Reload the page to see the answer.",
+    "link_unavailable": "This link is no longer available. Ask for a new one.",
+    "post_not_ready": "This post has missing text or breaks a limit of its channel. Fix it before sending it to the client."
   },
   "soon": {
     "title": "Coming soon",

@@ -29,6 +29,10 @@ export type ErrorCode =
   | "not_approved"
   | "calendar_mixed"
   | "limit_storage"
+  | "review_required"
+  | "already_answered"
+  | "link_unavailable"
+  | "post_not_ready"
   | "unknown";
 
 export type ActionResult<T = void> =
@@ -62,6 +66,10 @@ const GP_CODES = new Set<string>([
   "not_approved",
   "calendar_mixed",
   "limit_storage",
+  "review_required",
+  "already_answered",
+  "link_unavailable",
+  "post_not_ready",
 ]);
 
 const AUTH_CODES: Record<string, ErrorCode> = {

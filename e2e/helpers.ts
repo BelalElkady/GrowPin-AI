@@ -173,13 +173,15 @@ export function failStepForTest(runId: string, stepKey: string): void {
 
 // Test only: puts a post in a status on the LOCAL stack. Nothing in the app can make a post
 // 'approved' or 'with_client' until client links exist.
+// 'posted' passes through 'approved', the only status the database lets it come from.
 // `daysAgo` also dates its last change, with the trigger that would undo that switched off.
 export function setPostStatusForTest(postId: string, status: "draft" | "with_client" | "approved" | "posted", daysAgo = 0): void {
   if (!/^[0-9a-f-]{36}$/.test(postId) || !/^[a-z_]+$/.test(status)) throw new Error("bad input");
   const sql = daysAgo
     ? "set session_replication_role = replica; " +
       `update public.posts set status = '${status}', updated_at = now() - interval '${Math.trunc(daysAgo)} days' where id = '${postId}'`
-    : `update public.posts set status = '${status}' where id = '${postId}'`;
+    : (status === "posted" ? `update public.posts set status = 'approved' where id = '${postId}'; ` : "") +
+      `update public.posts set status = '${status}' where id = '${postId}'`;
   execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
 }
 
