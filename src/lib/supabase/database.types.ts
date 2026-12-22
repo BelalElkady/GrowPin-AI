@@ -567,6 +567,38 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"posts": {
+                  Row: {
+                    "agency_id": string,"channel": string,"client_id": string,"content": NonNullable<Json>,"created_at": string,"created_by": string | null,"edit_version": number,"id": string,"language": string,"posted_at": string | null,"revision": number,"scheduled_on": string | null,"scheduled_time": string | null,"source_calendar_version": number | null,"source_position": number | null,"source_run_id": string | null,"status": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agency_id": string,"channel": string,"client_id": string,"content": NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"edit_version"?: number,"id"?: string,"language": string,"posted_at"?: string | null,"revision"?: number,"scheduled_on"?: string | null,"scheduled_time"?: string | null,"source_calendar_version"?: number | null,"source_position"?: number | null,"source_run_id"?: string | null,"status"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "agency_id"?: string,"channel"?: string,"client_id"?: string,"content"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"edit_version"?: number,"id"?: string,"language"?: string,"posted_at"?: string | null,"revision"?: number,"scheduled_on"?: string | null,"scheduled_time"?: string | null,"source_calendar_version"?: number | null,"source_position"?: number | null,"source_run_id"?: string | null,"status"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "posts_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "posts_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "posts_source_run_id_fkey"
+      columns: ["source_run_id"]
+isOneToOne: false
+      referencedRelation: "runs"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"profiles": {
                   Row: {
                     "created_at": string,"full_name": string | null,"id": string
@@ -833,6 +865,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"work_comments": {
+                  Row: {
+                    "agency_id": string,"author_id": string | null,"body": string,"client_id": string,"created_at": string,"id": string,"post_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agency_id": string,"author_id"?: string | null,"body": string,"client_id": string,"created_at"?: string,"id"?: string,"post_id": string
+                  }
+                  Update: {
+                    "agency_id"?: string,"author_id"?: string | null,"body"?: string,"client_id"?: string,"created_at"?: string,"id"?: string,"post_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "work_comments_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_comments_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_comments_post_id_fkey"
+      columns: ["post_id"]
+isOneToOne: false
+      referencedRelation: "posts"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"worker_heartbeats": {
                   Row: {
                     "name": string,"seen_at": string,"started_at": string
@@ -855,6 +919,9 @@ isOneToOne: false
           Functions: {
             "accept_invitation":
 { Args: { "_token": string }; Returns: string
+                           },
+"add_post_comment":
+{ Args: { "_body": string,"_post": string }; Returns: string
                            },
 "admin_activate_prompt":
 { Args: { "_key": string,"_version": number }; Returns: undefined
@@ -918,6 +985,9 @@ isOneToOne: false
 "answer_run":
 { Args: { "_answers": Json,"_run": string }; Returns: undefined
                            },
+"approve_internal":
+{ Args: { "_base": number,"_post": string }; Returns: undefined
+                           },
 "authorize_report_download":
 { Args: { "_appendices": boolean,"_format": string,"_override": boolean,"_run": string,"_version": number }; Returns: undefined
                            },
@@ -957,6 +1027,9 @@ isOneToOne: false
 "create_client":
 { Args: { "_agency": string,"_name": string,"_website"?: string }; Returns: string
                            },
+"create_post":
+{ Args: { "_channel": string,"_client": string,"_content": Json,"_language": string,"_on": string,"_time": string }; Returns: string
+                           },
 "create_share_link":
 { Args: { "_appendices": boolean,"_expires": string,"_override": boolean,"_run": string,"_version": number }; Returns: string
                            },
@@ -968,6 +1041,9 @@ isOneToOne: false
                            },
 "delete_client_document":
 { Args: { "_id": string }; Returns: string
+                           },
+"delete_post":
+{ Args: { "_post": string }; Returns: undefined
                            },
 "disconnect_client_account":
 { Args: { "_id": string }; Returns: undefined
@@ -1012,6 +1088,9 @@ isOneToOne: false
 "mark_notifications_read":
 { Args: { "_ids": (string)[] }; Returns: undefined
                            },
+"mark_posted":
+{ Args: { "_post": string }; Returns: undefined
+                           },
 "meta_deletion_status":
 { Args: { "_code": string }; Returns: string
                            },
@@ -1053,6 +1132,9 @@ isOneToOne: false
 "retry_run":
 { Args: { "_run": string }; Returns: undefined
                            },
+"return_to_draft":
+{ Args: { "_post": string }; Returns: undefined
+                           },
 "revoke_invitation":
 { Args: { "_invitation": string }; Returns: undefined
                            },
@@ -1068,8 +1150,14 @@ isOneToOne: false
 "save_client_contact":
 { Args: { "_client": string,"_email": string,"_id": string,"_language": string,"_name": string,"_phone": string,"_role": string }; Returns: string
                            },
+"save_post":
+{ Args: { "_base": number,"_content": Json,"_post": string }; Returns: number
+                           },
 "save_report_version":
 { Args: { "_base": number,"_data": Json,"_narrative": string,"_run": string }; Returns: number
+                           },
+"schedule_post":
+{ Args: { "_on": string,"_post": string,"_time": string }; Returns: undefined
                            },
 "set_account_check_visibility":
 { Args: { "_run": string,"_visible": boolean }; Returns: undefined
@@ -1092,10 +1180,16 @@ isOneToOne: false
 "start_run":
 { Args: { "_brief": string,"_client": string,"_language": string,"_options"?: Json,"_requested": (string)[],"_type": string }; Returns: string
                            },
+"submit_for_review":
+{ Args: { "_post": string }; Returns: undefined
+                           },
 "support_agency_access":
 { Args: { "_agency": string }; Returns: {
               "agency_country": string,"agency_name": string,"client_id": string,"client_name": string,"expires_at": string,"grant_id": string
             }[]
+                           },
+"unmark_posted":
+{ Args: { "_post": string }; Returns: undefined
                            },
 "update_agency":
 { Args: { "_agency": string,"_country": string,"_name": string }; Returns: undefined

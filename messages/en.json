@@ -254,7 +254,10 @@
     "share_blocked": "A blocked report cannot be shared.",
     "share_needs_override": "This report did not pass the quality check. Confirm the warning to share it anyway.",
     "brand_kit_missing": "Save your brand kit before sharing, so clients see your name and logo.",
-    "previous_step_incomplete": "Earlier steps must be completed before you can re-run from this one."
+    "previous_step_incomplete": "Earlier steps must be completed before you can re-run from this one.",
+    "post_locked": "This post cannot be changed in its current status. Reload the page to see where it stands.",
+    "post_conflict": "This post was changed by someone else while you were editing. Reload it and apply your changes again.",
+    "not_approved": "Only a post the client has approved can be marked as posted."
   },
   "soon": {
     "title": "Coming soon",

@@ -120,6 +120,8 @@ export const LEGACY_FIELDS = [
 const inBoth = <P extends string>(parts: readonly P[]) => parts.flatMap((p) => [`${p}_ar`, `${p}_en`] as const);
 
 // Every part a written post can hold.
+// Keep in step with private.valid_post_content (supabase/migrations/20261222000200_posts.sql), which
+// takes these, without caption_social and caption_linkedin, and a topic.
 export const ALL_FIELDS: readonly PostField[] = [
   "category",
   "pillar",
