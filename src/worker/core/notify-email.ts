@@ -2,10 +2,11 @@
 // does not apply: they hold only names, counts and a link into the app). The text of a run email is
 // written here; the others share the bell's text in the message files. Values from the database are
 // escaped before they reach the html.
+import { createHash } from "node:crypto";
 import { createTranslator } from "next-intl";
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
-import { notificationHref } from "@/lib/notifications/format";
+import { notificationHref, unreadyKey } from "@/lib/notifications/format";
 
 export type EmailJob = {
   id: string;
@@ -26,6 +27,10 @@ export type EmailJob = {
   changes: number;
   unanswered: number;
   waiting: number;
+  /** How far the files of a link are; null without a link. */
+  previewStatus: string | null;
+  /** YYYY-MM of the earliest dated post it is about. */
+  month: string | null;
 };
 
 export type BuiltEmail = { subject: string; text: string; html: string };
@@ -79,9 +84,17 @@ function paragraphs(subject: string, url: string, b: { open: string; link: strin
   return (
     `<p style="font-size:16px;font-weight:bold">${escapeHtml(subject)}</p>` +
     `<p>${escapeHtml(b.open)}</p>` +
-    `<p><a href="${url.replace(/"/g, "%22")}">${escapeHtml(b.link)}</a></p>` +
+    `<p><a href="${url.replace(/&/g, "&amp;").replace(/"/g, "%22")}">${escapeHtml(b.link)}</a></p>` +
     `<p style="font-size:12px;color:#666">${escapeHtml(b.footer)}</p>`
   );
+}
+
+// Kept by the mail provider so that a message is not delivered twice. An email about posts can say
+// something else when it is tried again, and the provider refuses another message under a used key.
+export function emailKey(job: EmailJob, m: BuiltEmail): string {
+  const key = `run-email/${job.id}`;
+  if (job.runId !== null) return key;
+  return `${key}/${createHash("sha256").update(JSON.stringify([m.subject, m.text, m.html])).digest("hex").slice(0, 16)}`;
 }
 
 export function buildEmail(job: EmailJob, siteUrl: string): BuiltEmail {
@@ -94,7 +107,7 @@ type WorkKind = keyof Omit<(typeof en)["notifications"]["email"], "link">;
 
 function buildWorkEmail(job: EmailJob, l: "en" | "ar", url: string): BuiltEmail {
   const t = createTranslator({ locale: l, messages: l === "ar" ? ar : en, namespace: "notifications" });
-  const kind = job.kind as WorkKind;
+  const kind = unreadyKey(job) ?? (job.kind as WorkKind);
   const { approved, changes, unanswered, waiting } = job;
   // The bell's sentence, without its full stop.
   const subject = t(`kind.${kind}`, {

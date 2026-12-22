@@ -23,6 +23,8 @@ const job = (over: Partial<EmailJob> = {}): EmailJob => ({
   changes: 0,
   unanswered: 0,
   waiting: 0,
+  previewStatus: null,
+  month: null,
   ...over,
 });
 // A job about posts: it has no run.
@@ -105,6 +107,30 @@ describe("buildEmail for posts and approvals", () => {
     expect(m.html).toContain(`<html lang="${locale}"${locale === "ar" ? ' dir="rtl"' : ""}>`);
     // Every message was found, and filled in.
     for (const part of [m.subject, m.text, m.html]) expect(part).not.toMatch(/notifications\.|[{}]|undefined|null/);
+  });
+
+  it("opens the month of the posts", () => {
+    const m = buildEmail(work({ approved: 1, month: "2027-02" }), SITE);
+    expect(m.text).toContain("\nhttps://ai.growpin.co/en/app/agency-1/content?client=client-1&month=2027-02\n");
+    expect(m.html).toContain('href="https://ai.growpin.co/en/app/agency-1/content?client=client-1&amp;month=2027-02"');
+  });
+
+  it("warns of a link that cannot be answered without the advice to send it again", () => {
+    const expiring = work({ kind: "approval_expiring", unanswered: 2 });
+    const failed = buildEmail({ ...expiring, previewStatus: "failed" }, SITE);
+    expect(failed.subject).toBe("The link sent to Mona (Nakhla) expires within 2 days and cannot be answered: its designs could not be prepared");
+    expect(failed.text).toContain("Open one of its posts and try again.");
+    const running = buildEmail({ ...expiring, previewStatus: "running" }, SITE);
+    expect(running.subject).toContain("still being prepared");
+    expect(running.text).toContain("Open one of its posts");
+    for (const m of [failed, running]) {
+      expect(m.text).not.toContain("Send the link again");
+      expect(m.text).toContain("you sent the approval link");
+    }
+    expect(buildEmail({ ...expiring, previewStatus: "ready" }, SITE).text).toContain("Send the link again");
+    const ar = buildEmail({ ...expiring, locale: "ar", previewStatus: "failed" }, SITE);
+    expect(ar.subject).toContain("تعذّر تجهيز تصاميمه");
+    expect(ar.text).toContain("افتح أحد منشوراته وحاول مرة أخرى.");
   });
 
   it.each([
@@ -235,7 +261,7 @@ describe("queue worker emails", () => {
     const f = createFakeStore({ runs: [], emails: [work({ approved: 12 }), work({ id: "n2", kind: "approval_expiring", unanswered: 1 })] });
     const sent: { to: string; subject: string; idempotencyKey?: string }[] = [];
     const lines: string[] = [];
-    const send = async (m: (typeof sent)[number]) => (sent.push(m), m.idempotencyKey === "run-email/n1");
+    const send = async (m: (typeof sent)[number]) => (sent.push(m), m.idempotencyKey!.startsWith("run-email/n1/"));
     const w = createQueueWorker(deps(f), { ...OPTS, log: (l) => lines.push(l), mailer: { siteUrl: SITE, send } });
     await w.tick();
     await w.idle();
@@ -244,6 +270,24 @@ describe("queue worker emails", () => {
     expect(f.emailState.get("n2")).toMatchObject({ sent: false, attempts: 1 });
     expect(lines.join("\n")).toContain("email n2 not sent");
     expect(lines.join("\n")).not.toMatch(/Mona|Nakhla|example\.com/);
+  });
+
+  it("gives a retry about posts the same key while it says the same, and another when it changed", async () => {
+    const j = work({ approved: 1 });
+    const f = createFakeStore({ runs: [], emails: [j] });
+    const keys: string[] = [];
+    const w = createQueueWorker(deps(f), { ...OPTS, mailer: { siteUrl: SITE, send: async (m) => (keys.push(m.idempotencyKey!), false) } });
+    for (const approved of [1, 1, 2]) {
+      j.approved = approved;
+      await w.tick();
+      await w.idle();
+      f.advance(61_000);
+    }
+    expect(keys).toHaveLength(3);
+    expect(keys[0]).toMatch(/^run-email\/n1\/[0-9a-f]{16}$/);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
+    expect(keys[2]).toMatch(/^run-email\/n1\/[0-9a-f]{16}$/);
   });
 
   it("never runs two email batches at once", async () => {

@@ -87,7 +87,7 @@ language plpgsql security definer set search_path = '' as $$
 declare _agency uuid;
 begin
   if auth.uid() is null then raise exception 'GP:not_authenticated'; end if;
-  select c.agency_id into _agency from public.clients c where c.id = _client for update;
+  select c.agency_id into _agency from public.clients c where c.id = _client for no key update;
   if _agency is null then raise exception 'GP:not_found'; end if;
   if not public.is_agency_manager(_agency) then raise exception 'GP:not_allowed'; end if;
   if _on is null then raise exception 'GP:invalid_input'; end if;

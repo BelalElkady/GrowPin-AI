@@ -202,7 +202,8 @@ for (const locale of ["en", "ar"] as const) {
     );
     await expect(told).not.toContainText(note);
     await told.click();
-    await expect(team).toHaveURL(new RegExp(`/${locale}/app/${a.agency}/content\\?client=${a.client}$`));
+    await expect(team).toHaveURL(new RegExp(`/${locale}/app/${a.agency}/content\\?client=${a.client}&month=2027-01$`));
+    await expect(team.getByTestId("post-card").filter({ hasText: topics[0], visible: true })).toBeVisible();
 
     // The team sees both answers.
     await team.goto(`${a.content(locale)}/${first}`);
@@ -295,6 +296,71 @@ test("late answers: a withdrawn link, a second answer, approving the rest, and a
   await expect(late.getByTestId("approval-progress")).toContainText("Every post is answered");
   const statuses = ok(await a.api.from("posts").select("id, status").in("id", posts))!;
   expect(posts.map((id) => statuses.find((p) => p.id === id)!.status)).toEqual(["changes_requested", "approved", "approved"]);
+});
+
+test("a manager's bell counts the posts that wait now and opens their month, also after signing in", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const a = await agencyWithClient(browser);
+  const manager = a.page;
+  // Two months from now, so never the month the page opens on by itself.
+  const later = new Date();
+  later.setUTCDate(1);
+  later.setUTCMonth(later.getUTCMonth() + 2);
+  const month = later.toISOString().slice(0, 7);
+  ok(await a.api.rpc("set_client_internal_review", { _client: a.client, _on: true }));
+  const posts = [await a.post("First to review", "en"), await a.post("Second to review", "en"), await a.post("Only a draft", "en")];
+  for (const [i, day] of ["20", "10", "05"].entries()) ok(await a.api.rpc("schedule_post", { _post: posts[i], _on: `${month}-${day}`, _time: null }));
+
+  const email = uniqueEmail("bellstrategist");
+  const invite = await inviteMember(manager, { agencyId: a.agency, email, role: "strategist" });
+  const strategist = await (await browser.newContext()).newPage();
+  await signUp(strategist, { name: "Sami Strategist", email, password });
+  await strategist.waitForURL(/\/app\/new-agency$/);
+  await acceptInvite(strategist, invite);
+  const strategistId = ok(await a.api.from("agency_members").select("user_id").eq("agency_id", a.agency).eq("role", "strategist").single())!.user_id as string;
+  ok(await a.api.rpc("set_client_members", { _client: a.client, _user_ids: [strategistId] }));
+  for (const id of posts.slice(0, 2)) {
+    await strategist.goto(`${a.content("en")}/${id}`);
+    await strategist.getByTestId("post-submit").click();
+    await expect(status(strategist)).toHaveAttribute("data-status", "internal_review");
+  }
+
+  const told = manager.getByTestId("bell-menu").locator('[data-testid^="bell-item-"]');
+  await manager.goto(`/en/app/${a.agency}`);
+  await expect(manager.getByTestId("bell-count")).toHaveText("1");
+  await manager.getByTestId("bell").click();
+  await expect(told).toHaveCount(1);
+  await expect(told).toContainText("2 posts of Nakhla wait for your review.");
+  await manager.goto(`${a.content("en")}/${posts[1]}`);
+  await manager.getByTestId("post-approve").click();
+  await expect(status(manager)).toHaveAttribute("data-status", "ready");
+  await manager.goto(`/en/app/${a.agency}`);
+  await manager.getByTestId("bell").click();
+  await expect(told).toContainText("1 post of Nakhla waits for your review.");
+  await told.click();
+  const address = `/en/app/${a.agency}/content?client=${a.client}&month=${month}`;
+  await expect(manager).toHaveURL(address);
+  await expect(manager.getByTestId("post-card").filter({ hasText: "First to review", visible: true })).toBeVisible();
+
+  // The same address from an email, by someone signed out: kept through sign-in, with its filters. A
+  // return address sent along by the browser counts for nothing.
+  const outside = await browser.newContext({ extraHTTPHeaders: { "x-growpin-address": "https://evil.example/en/app" } });
+  for (const target of [address, `/en/app/${a.agency}/clients/${a.client}?tab=contacts`]) {
+    await outside.clearCookies();
+    const page = await outside.newPage();
+    await page.goto(target);
+    await expect(page).toHaveURL(`/en/sign-in?next=${encodeURIComponent(target)}`);
+    await page.locator("#email").fill(email);
+    await page.locator("#password").fill(password);
+    await page.getByTestId("auth-submit").click();
+    await expect(page).toHaveURL(target);
+  }
+  for (const bad of ["https://evil.example/", "//evil.example/", "/%2F%2Fevil.example"]) {
+    await outside.clearCookies();
+    const page = await outside.newPage();
+    await signIn(page, { email, password, next: bad });
+    await page.waitForURL(/^http:\/\/localhost:3000\/en\/app(\/|$)/);
+  }
 });
 
 test("the team's side: what stops sending, recorded approvals, moved dates, waiting time, and viewers", async ({ browser }) => {

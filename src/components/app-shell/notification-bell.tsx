@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
-import { badgeText, bellKey, notificationHref } from "@/lib/notifications/format";
+import { badgeText, bellKey, notificationHref, unreadyKey } from "@/lib/notifications/format";
 import { markAllNotificationsReadAction } from "@/lib/notifications/actions";
 import type { NotificationItem } from "@/lib/notifications/queries";
 
@@ -76,7 +76,9 @@ export function NotificationBell({
             {t("empty")}
           </p>
         ) : (
-          items.map((n) => (
+          items.map((n) => {
+            const unready = unreadyKey(n);
+            return (
             <DropdownMenuItem key={n.id} asChild>
               <Link href={notificationHref(n)} data-testid={`bell-item-${n.id}`} className="flex flex-col items-start gap-0.5">
                 <span className={n.read ? "text-sm text-muted-foreground" : "text-sm font-medium"}>
@@ -89,13 +91,15 @@ export function NotificationBell({
                     unanswered: n.unanswered,
                     waiting: n.waiting,
                   })}
+                  {unready && ` ${t(`email.${unready}.open`)}`}
                 </span>
                 <span className="text-xs text-muted-foreground">
                   {format.dateTime(new Date(n.createdAt), { dateStyle: "medium", timeStyle: "short" })}
                 </span>
               </Link>
             </DropdownMenuItem>
-          ))
+            );
+          })
         )}
       </DropdownMenuContent>
     </DropdownMenu>

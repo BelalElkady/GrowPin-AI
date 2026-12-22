@@ -1,5 +1,5 @@
 begin;
-select plan(64);
+select plan(77);
 
 -- Notifications left in the database by other tests must not be picked up here.
 update notifications set email_sent_at = now() where email_sent_at is null;
@@ -62,11 +62,12 @@ create function pg_temp.st(_name text) returns text language sql security define
 -- How many notifications of a link there are.
 create function pg_temp.rows(_link text) returns int language sql security definer as
   $$ select count(*)::int from public.notifications where link_id = (select id from l where name = _link) $$;
--- What the worker is given now, one line for each email.
+-- What the worker is given now, one line for each email. The state of the files and the month are
+-- there only when the files are not ready and when a post has a date.
 create function pg_temp.claim() returns setof text language plpgsql as $$
 begin
   perform tests.authenticate_service();
-  return query select concat_ws('|', c.to_email, c.locale, c.kind, c.client_name, c.contact_name, c.approved, c.changes, c.unanswered, c.waiting)
+  return query select concat_ws('|', c.to_email, c.locale, c.kind, c.client_name, c.contact_name, c.approved, c.changes, c.unanswered, c.waiting, nullif(c.preview_status, 'ready'), c.month)
     from public.worker_claim_notification_emails(50) c order by 1;
   perform tests.clear_authentication();
 end $$;
@@ -255,7 +256,7 @@ select tests.authenticate_service();
 select is(worker_expire_approvals(), 0, 'nothing is over any more');
 select tests.clear_authentication();
 select is((select count(*)::int from notifications where kind = 'approval_expiring'), 1, 'the warning is made once');
-select results_eq($$ select pg_temp.claim() $$, $$ values ('wn-strat@x.com|ar|approval_expiring|Sahel Dental|Mona|1|0|2|0') $$, 'its email goes out at once with the posts unanswered');
+select results_eq($$ select pg_temp.claim() $$, $$ values ('wn-strat@x.com|ar|approval_expiring|Sahel Dental|Mona|1|0|2|0|failed') $$, 'its email goes out at once with the posts unanswered');
 update approval_links set preview_status = 'ready' where id = pg_temp.link('soon');
 select pg_temp.answer('soon', 'e2');
 select pg_temp.answer('soon', 'e3');
@@ -280,12 +281,99 @@ select is(worker_expire_approvals(), 0, 'a link whose sender cannot see the clie
 select tests.clear_authentication();
 select is((select count(*)::int from notifications where user_id = (select owner_b from fx)), 0, 'warns nobody');
 
+-- One email after a pause ---------------------------------------------------------------------
+select pg_temp.settle();
+select tests.authenticate_as(strat) from fx;
+select pg_temp.make(client_a, 'h1', 'h2', 'h3', 'h4', 'h5', 'o1', 'o2') from fx;
+select pg_temp.send('pause', 'h1', 'h2', 'h3', 'h4', 'h5');
+select pg_temp.send('other', 'o1', 'o2');
+select tests.clear_authentication();
+create function pg_temp.hours_pass() returns void language sql as
+  $$ update public.notifications set created_at = created_at - interval '2 hours', email_after = email_after - interval '2 hours' where email_sent_at is null $$;
+select pg_temp.answer('pause', 'h1');
+select pg_temp.hours_pass();
+select pg_temp.answer('pause', 'h2', 'changes');
+select pg_temp.answer('other', 'o1');
+select pg_temp.hours_pass();
+select pg_temp.answer('pause', 'h3');
+select pg_temp.hours_pass();
+select is(pg_temp.rows('pause'), 3, 'with no email sent for hours, each hour of answers makes a notification');
+select tests.authenticate_service();
+create temp table batch as select link_id, approved, changes from worker_claim_notification_emails(1);
+insert into batch select link_id, approved, changes from worker_claim_notification_emails(1);
+insert into batch select link_id, approved, changes from worker_claim_notification_emails(1);
+select tests.clear_authentication();
+select results_eq($$ select x.name, b.approved, b.changes from batch b join l x on x.id = b.link_id order by 1 $$,
+  $$ values ('other', 1, 0), ('pause', 2, 1) $$, 'one email goes out for each link, with everything, however small the batch');
+select results_eq($$ select email_sent_at is null, email_attempts > 0 and email_sent_at is null from notifications where link_id = pg_temp.link('pause') order by created_at $$,
+  $$ values (false, false), (false, false), (true, true) $$, 'the newest carries it and the older ones are handled');
+update notifications set email_last_attempt_at = now() - interval '2 minutes' where email_sent_at is null;
+select is((select count(*)::int from pg_temp.claim()), 2, 'if it is not sent, it is tried again alone');
+update notifications set email_last_attempt_at = now() - interval '2 minutes' where email_sent_at is null;
+select pg_temp.answer('pause', 'h4');
+select results_eq($$ select x from pg_temp.claim() x where x like '%|3|1|1|0' $$, $$ values ('wn-strat@x.com|ar|approval_answered|Sahel Dental|Mona|3|1|1|0') $$, 'an older one that is due does not wait for a newer one');
+select is((select count(*)::int from notifications where link_id = pg_temp.link('pause') and email_sent_at is null and email_attempts = 0), 1, 'which keeps its own email');
+select pg_temp.settle();
+-- Runs are each their own news.
+insert into runs(id, agency_id, client_id, type_key, language, cost_ceiling_usd, created_by)
+  select ('00000000-0000-0000-0000-00000038ee0' || n)::uuid, agency_a, client_a, 'custom', 'en', 2, strat from fx, generate_series(1, 2) n;
+insert into notifications(user_id, agency_id, client_id, run_id, kind, created_at)
+  select strat, agency_a, client_a, ('00000000-0000-0000-0000-00000038ee0' || n)::uuid, 'run_failed', now() - n * interval '1 minute' from fx, generate_series(1, 2) n;
+select is((select count(*)::int from pg_temp.claim()), 2, 'two failed runs are two emails');
+select pg_temp.settle();
+
+-- A manager who is one no longer -----------------------------------------------------------------
+insert into agency_members(agency_id, user_id, role) select agency_a, admin_a, 'admin' from fx;
+select tests.authenticate_as(strat) from fx;
+select pg_temp.make(client_a, 'q1') from fx;
+select submit_for_review(pg_temp.post('q1'));
+select tests.clear_authentication();
+update agency_members set role = 'strategist' where user_id = (select admin_a from fx);
+insert into client_members(client_id, user_id, agency_id) select client_a, admin_a, agency_a from fx;
+select is((select count(*)::int from notifications where user_id = (select admin_a from fx) and email_sent_at is null), 1, 'an admin was told of a review');
+select pg_temp.due();
+select results_eq($$ select split_part(x, '|', 1) from pg_temp.claim() x $$, $$ values ('wn-owner@x.com') $$, 'made a strategist before the email, they get none, though they still have the client');
+select is((select count(*)::int from notifications where user_id = (select admin_a from fx) and email_sent_at is null), 0, 'and it is handled');
+select pg_temp.settle();
+
+-- The month a link opens on ------------------------------------------------------------------------
+select tests.authenticate_as(strat) from fx;
+select pg_temp.make(client_a2, 'd1', 'd2', 'd3') from fx;
+select pg_temp.make(client_a, 'd4', 'd5', 'd6', 'd7', 'd8') from fx;
+select schedule_post(pg_temp.post(n), d, null) from (values ('d1', '2027-05-10'::date), ('d2', '2027-03-31'), ('d3', '2027-01-01'),
+  ('d4', '2027-06-02'), ('d5', '2027-08-01'), ('d6', '2027-04-01'), ('d7', '2027-02-28')) v(n, d);
+select submit_for_review(pg_temp.post('d1'));
+select submit_for_review(pg_temp.post('d2'));
+select pg_temp.send('dated', 'd4', 'd5', 'd6', 'd7', 'd8');
+select tests.clear_authentication();
+select pg_temp.due();
+select results_eq($$ select pg_temp.claim() $$, $$ values ('wn-owner@x.com|en|post_review_needed|Nakhla|0|0|0|3|2027-03') $$,
+  'a review opens on the month of the earliest dated post that waits, not of a draft');
+select pg_temp.settle();
+select pg_temp.answer('dated', 'd8');
+select pg_temp.due();
+select results_eq($$ select pg_temp.claim() $$, $$ values ('wn-strat@x.com|ar|approval_answered|Sahel Dental|Mona|1|0|4|0') $$, 'no month when no answered post has a date');
+select pg_temp.settle();
+select pg_temp.answer('dated', 'd5');
+select pg_temp.answer('dated', 'd4', 'changes');
+select tests.authenticate_as(strat) from fx;
+select record_approval(pg_temp.post('d6'), (select id from contact), 2, null);
+select tests.clear_authentication();
+update approval_links set expires_at = now() + interval '1 day', preview_status = 'running' where id = pg_temp.link('dated');
+select tests.authenticate_service();
+select worker_expire_approvals();
+select tests.clear_authentication();
+select pg_temp.due();
+select results_eq($$ select pg_temp.claim() $$, $$ values ('wn-strat@x.com|ar|approval_answered|Sahel Dental|Mona|2|1|1|0|running|2027-06'),
+  ('wn-strat@x.com|ar|approval_expiring|Sahel Dental|Mona|2|1|1|0|running|2027-02') $$,
+  'answers open on the earliest post the client answered, a warning on the earliest without an answer');
+
 -- Secrets ------------------------------------------------------------------------------------
 select is_empty($$ select 1 from notifications n, l where strpos(n::text, l.token) > 0 or strpos(n::text, 'SECRET-NOTE') > 0 $$, 'no notification holds a token or a note');
 select is_empty($$ select 1 from audit_events e, l where strpos(e::text, l.token) > 0 or strpos(e::text, 'SECRET-NOTE') > 0 $$, 'nor does an audit row');
 select is((select pg_get_function_result('public.worker_claim_notification_emails(int)'::regprocedure)),
   'TABLE(id uuid, to_email text, locale text, kind text, run_id uuid, agency_id uuid, client_name text, type_name_en text, type_name_ar text, run_status text, '
-  || 'client_id uuid, link_id uuid, contact_name text, approved integer, changes integer, unanswered integer, waiting integer)', 'nor could an email');
+  || 'client_id uuid, link_id uuid, contact_name text, approved integer, changes integer, unanswered integer, waiting integer, preview_status text, month text)', 'nor could an email');
 
 -- Reading ---------------------------------------------------------------------------------------
 select tests.authenticate_as(strat) from fx;

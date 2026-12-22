@@ -33,14 +33,29 @@ language sql stable security definer set search_path = '' as $$
    where i.link_id = _link
 $$;
 
+-- The month the content page opens on from a notification about posts: that of the earliest dated post
+-- it is about, or null when none has a date. In step with linkMonth in src/lib/notifications/format.ts.
+create function private.work_month(_kind text, _client uuid, _link uuid) returns text
+language sql stable security definer set search_path = '' as $$
+  select to_char(case _kind
+    when 'post_review_needed' then
+      (select min(p.scheduled_on) from public.posts p where p.client_id = _client and p.status = 'internal_review')
+    when 'approval_answered' then
+      (select min(p.scheduled_on) from public.approval_items i join public.posts p on p.id = i.post_id
+        where i.link_id = _link and i.decided_via = 'link')
+    when 'approval_expiring' then
+      (select min(p.scheduled_on) from public.approval_items i join public.posts p on p.id = i.post_id
+        where i.link_id = _link and i.decision is null and i.closed_at is null)
+  end, 'YYYY-MM')
+$$;
+
 -- Tells one person, unless they cannot see the client (any more). A notification for the same thing
 -- that is under an hour old and whose email was not tried yet is used again; once it was tried, the
 -- email may be on its way without the news, so a new one is made.
 --
 -- Called last, after every other lock (the order is in 20261222000500_approvals.sql), and with
 -- several people in the order of their ids. The account and the client are taken without waiting:
--- only their deletion, or a change of the client's internal review, holds them against this, and
--- then nobody is told. Waiting for a deletion that itself waits for the caller's rows would fail the
+-- only their deletion holds them against this, and then nobody is told. Waiting for a deletion that itself waits for the caller's rows would fail the
 -- client's answer.
 create function private.notify_work(_user uuid, _agency uuid, _client uuid, _link uuid, _kind text, _email_delay interval) returns void
 language plpgsql security definer set search_path = '' as $$
@@ -60,7 +75,8 @@ begin
   values (_user, _agency, _client, _link, _kind, now() + _email_delay);
 end $$;
 
-revoke execute on function private.work_counts(uuid, uuid), private.notify_work(uuid, uuid, uuid, uuid, text, interval)
+revoke execute on function private.work_counts(uuid, uuid), private.work_month(text, uuid, uuid),
+  private.notify_work(uuid, uuid, uuid, uuid, text, interval)
 from public, anon, authenticated;
 
 -- Earlier functions, each as it was and with its notifications ---------------------
@@ -127,7 +143,7 @@ begin
      where l.withdrawn_at is null and l.expired_at is null and l.expires_at <= now()
      order by l.id limit 200 for update skip locked) x;
   perform private.close_links(_links, 'expired', '{}');
-  -- A link or client that is busy is left for the next call.
+  -- A link that is busy, or whose client is being deleted, is left for the next call.
   for _l in
     select l.id, l.agency_id, l.client_id, l.created_by
       from public.approval_links l join public.clients c on c.id = l.client_id
@@ -146,16 +162,19 @@ begin
 end $$;
 
 -- The email queue: as in 20261124000300_notifications.sql, and with what the emails about posts say.
--- One with nothing left to say is marked as sent.
+-- One with nothing left to say, or for a review its reader may not give any more, is marked as sent.
+-- So are the older unsent ones about the same posts or link when a newer one is claimed: every email
+-- says how things stand now, so after a pause one is enough.
 drop function public.worker_claim_notification_emails(int);
 create function public.worker_claim_notification_emails(_limit int)
 returns table (
   id uuid, to_email text, locale text, kind text, run_id uuid, agency_id uuid,
   client_name text, type_name_en text, type_name_ar text, run_status text,
-  client_id uuid, link_id uuid, contact_name text, approved int, changes int, unanswered int, waiting int
+  client_id uuid, link_id uuid, contact_name text, approved int, changes int, unanswered int, waiting int,
+  preview_status text, month text
 )
 language plpgsql security definer set search_path = '' as $$
-declare _ids uuid[];
+declare _ids uuid[]; _older uuid[];
 begin
   select coalesce(array_agg(x.id), '{}') into _ids from (
     select n.id from public.notifications n
@@ -163,9 +182,24 @@ begin
        and n.email_after <= now()
        and private.user_can_see_client(n.user_id, n.client_id)
        and (n.email_last_attempt_at is null or n.email_last_attempt_at < now() - interval '1 minute')
+       and not exists (
+         select 1 from public.notifications m
+          where n.run_id is null and m.user_id = n.user_id and m.kind = n.kind and m.client_id = n.client_id
+            and m.link_id is not distinct from n.link_id
+            and m.email_sent_at is null and m.email_attempts < 3 and m.created_at > now() - interval '2 days'
+            and m.email_after <= now() and (m.created_at, m.id) > (n.created_at, n.id))
      order by n.created_at
      limit greatest(least(coalesce(_limit, 5), 50), 1)
      for update skip locked) x;
+  -- Without waiting, like the ones above: one that is held is handled later. News that joined an older
+  -- one was there before the newer one was made, so the count below has it.
+  select coalesce(array_agg(x.id), '{}') into _older from (
+    select o.id from public.notifications n join public.notifications o
+         on o.run_id is null and o.user_id = n.user_id and o.kind = n.kind and o.client_id = n.client_id
+            and o.link_id is not distinct from n.link_id
+            and o.email_sent_at is null and (o.created_at, o.id) < (n.created_at, n.id)
+     where n.id = any (_ids)
+     for update of o skip locked) x;
   -- A statement of its own, so that it counts every answer that joined a notification before it was
   -- picked; a later one makes a new notification. The rows are written once: a second update in the
   -- same transaction checks their references again, which waits for a link that an answer holds while
@@ -173,12 +207,15 @@ begin
   return query
   with counted as materialized (
     select n.*, w.approved, w.changes, w.unanswered, w.waiting,
-           case n.kind when 'post_review_needed' then w.waiting = 0
-                       when 'approval_answered' then w.approved + w.changes = 0
-                       when 'approval_expiring' then w.unanswered = 0
-                       else false end as done
+           n.id = any (_older) or case n.kind
+             when 'post_review_needed' then w.waiting = 0 or not exists (
+               select 1 from public.agency_members m
+                where m.agency_id = n.agency_id and m.user_id = n.user_id and m.role in ('owner', 'admin'))
+             when 'approval_answered' then w.approved + w.changes = 0
+             when 'approval_expiring' then w.unanswered = 0
+             else false end as done
       from public.notifications n cross join lateral private.work_counts(n.client_id, n.link_id) w
-     where n.id = any (_ids)
+     where n.id = any (_ids || _older)
   ), written as (
     update public.notifications n
        set email_attempts = n.email_attempts + 1, email_last_attempt_at = now(), email_sent_at = case when d.done then now() end
@@ -186,7 +223,8 @@ begin
   )
   select u.id, au.email::text, coalesce(up.locale, 'en')::text, u.kind, u.run_id, u.agency_id,
          c.name::text, dt.name_en::text, dt.name_ar::text, r.status::text,
-         u.client_id, u.link_id, l.contact_name, u.approved, u.changes, u.unanswered, u.waiting
+         u.client_id, u.link_id, l.contact_name, u.approved, u.changes, u.unanswered, u.waiting,
+         l.preview_status, private.work_month(u.kind, u.client_id, u.link_id)
     from counted u
     join auth.users au on au.id = u.user_id
     left join public.user_preferences up on up.user_id = u.user_id
@@ -198,3 +236,18 @@ begin
 end $$;
 revoke execute on function public.worker_claim_notification_emails(int) from public, anon, authenticated;
 grant execute on function public.worker_claim_notification_emails(int) to service_role;
+
+-- As in 20261124000300_notifications.sql, but the rows are locked in the order of their ids. Two calls
+-- for one person, from two tabs, could otherwise wait for each other, and take along a client's
+-- answer that waits for one of the rows.
+create or replace function public.mark_notifications_read(_ids uuid[]) returns void
+language plpgsql security definer set search_path = '' as $$
+declare _unread uuid[];
+begin
+  if auth.uid() is null then raise exception 'GP:not_authenticated'; end if;
+  select coalesce(array_agg(x.id), '{}') into _unread from (
+    select n.id from public.notifications n
+     where n.user_id = auth.uid() and n.read_at is null and (_ids is null or n.id = any (_ids))
+     order by n.id for update) x;
+  update public.notifications n set read_at = now() where n.id = any (_unread);
+end $$;

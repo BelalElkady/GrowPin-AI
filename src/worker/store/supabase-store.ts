@@ -287,6 +287,8 @@ export function createSupabaseStore(env: WorkerEnv): RunStore {
         changes: r.changes,
         unanswered: r.unanswered,
         waiting: r.waiting,
+        previewStatus: r.preview_status ?? null,
+        month: r.month ?? null,
       }));
     },
 

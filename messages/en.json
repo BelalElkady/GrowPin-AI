@@ -1199,6 +1199,9 @@
       "post_review_needed": "{waiting, plural, =0 {No post of {client} waits for review any more.} one {# post of {client} waits for your review.} other {# posts of {client} wait for your review.}}",
       "approval_answered": "{contact} ({client}) answered: {approved, plural, =0 {none approved} other {# approved}}, {changes, plural, =0 {none need changes} one {# needs changes} other {# need changes}}.",
       "approval_expiring": "{unanswered, plural, =0 {The link sent to {contact} ({client}) no longer waits for an answer.} one {The link sent to {contact} ({client}) expires within 2 days, with # post unanswered.} other {The link sent to {contact} ({client}) expires within 2 days, with # posts unanswered.}}",
+      "approval_expiring_failed": "The link sent to {contact} ({client}) expires within 2 days and cannot be answered: its designs could not be prepared.",
+      "approval_expiring_preparing": "The link sent to {contact} ({client}) expires within 2 days and cannot be answered yet: its designs are still being prepared.",
+      "not_reviewing": "You no longer review the posts of {client}.",
       "hidden": "You no longer have access to this client."
     },
     "email": {
@@ -1213,6 +1216,14 @@
       },
       "approval_expiring": {
         "open": "Send the link again as a reminder: you can copy it from any of its posts.",
+        "footer": "You get this email because you sent the approval link in GrowPin."
+      },
+      "approval_expiring_failed": {
+        "open": "Open one of its posts and try again.",
+        "footer": "You get this email because you sent the approval link in GrowPin."
+      },
+      "approval_expiring_preparing": {
+        "open": "Open one of its posts to follow it; if it fails, you can try again there.",
         "footer": "You get this email because you sent the approval link in GrowPin."
       }
     }

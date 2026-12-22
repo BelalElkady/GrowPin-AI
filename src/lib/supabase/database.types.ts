@@ -1441,7 +1441,7 @@ isOneToOne: false
                            },
 "worker_claim_notification_emails":
 { Args: { "_limit": number }; Returns: {
-              "agency_id": string,"approved": number,"changes": number,"client_id": string,"client_name": string,"contact_name": string,"id": string,"kind": string,"link_id": string,"locale": string,"run_id": string,"run_status": string,"to_email": string,"type_name_ar": string,"type_name_en": string,"unanswered": number,"waiting": number
+              "agency_id": string,"approved": number,"changes": number,"client_id": string,"client_name": string,"contact_name": string,"id": string,"kind": string,"link_id": string,"locale": string,"month": string,"preview_status": string,"run_id": string,"run_status": string,"to_email": string,"type_name_ar": string,"type_name_en": string,"unanswered": number,"waiting": number
             }[]
                            },
 "worker_claim_pdf":
