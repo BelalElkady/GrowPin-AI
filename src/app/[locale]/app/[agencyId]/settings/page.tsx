@@ -3,6 +3,7 @@ import { AgencySettingsForm } from "@/components/settings/agency-settings-form";
 import { PersonalSettingsForm } from "@/components/settings/personal-settings-form";
 import { isManager } from "@/lib/agency/permissions";
 import { getMembership } from "@/lib/agency/queries";
+import { timeZoneOptions } from "@/lib/agency/time-zones";
 import { requireUser } from "@/lib/auth/require-user";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
 
@@ -41,6 +42,10 @@ export default async function SettingsPage({
   const current = membership.agency.country;
   if (current && !COUNTRIES.includes(current))
     countries.push({ code: current, label: names.of(current) ?? current });
+  // Listed on the server, so the browser's own zone list cannot disagree with the page.
+  const zones = timeZoneOptions();
+  const zone = membership.agency.timeZone;
+  if (zone && !zones.includes(zone)) zones.push(zone);
 
   return (
     <div className="flex flex-col gap-8 px-6 py-8">
@@ -55,6 +60,8 @@ export default async function SettingsPage({
           initialName={membership.agency.name}
           initialCountry={current}
           countries={countries}
+          initialTimeZone={zone}
+          timeZones={zones}
           canEdit={isManager(membership.role)}
         />
       </section>

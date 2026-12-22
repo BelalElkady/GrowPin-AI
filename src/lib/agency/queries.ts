@@ -8,7 +8,7 @@ const UUID =
 
 export const isUuid = (v: string): boolean => UUID.test(v);
 
-type Embedded = { id: string; name: string; country: string | null };
+type Embedded = { id: string; name: string; country: string | null; time_zone?: string | null };
 const one = <T>(v: T | T[] | null): T | null =>
   Array.isArray(v) ? (v[0] ?? null) : v;
 
@@ -34,7 +34,7 @@ export async function getMyAgencies(): Promise<
 
 export type SupportContext = { grantId: string; clientId: string; clientName: string; expiresAt: string };
 export type Membership = {
-  agency: { id: string; name: string; country: string | null };
+  agency: { id: string; name: string; country: string | null; timeZone: string | null };
   role: AgencyRole;
   /** Set when the person is not a member but holds an owner-given support grant (read-only). */
   support: SupportContext | null;
@@ -49,14 +49,14 @@ export const getMembership = cache(async function getMembership(agencyId: string
   if (!auth.user) return null;
   const { data } = await supabase
     .from("agency_members")
-    .select("role, agencies(id, name, country)")
+    .select("role, agencies(id, name, country, time_zone)")
     .eq("agency_id", agencyId)
     .eq("user_id", auth.user.id)
     .maybeSingle();
   if (data && ROLES.includes(data.role)) {
     const a = one(data.agencies as Embedded | Embedded[] | null);
     if (!a) return null;
-    return { agency: { id: a.id, name: a.name, country: a.country }, role: data.role as AgencyRole, support: null };
+    return { agency: { id: a.id, name: a.name, country: a.country, timeZone: a.time_zone ?? null }, role: data.role as AgencyRole, support: null };
   }
   // Not a member: an owner may have given support access to one client for a limited time. It reads
   // like a viewer, and each page opened this way is written to the agency's audit log.
@@ -65,7 +65,8 @@ export const getMembership = cache(async function getMembership(agencyId: string
   if (!g) return null;
   await supabase.rpc("record_support_view", { _agency: agencyId });
   return {
-    agency: { id: agencyId, name: g.agency_name, country: g.agency_country },
+    // Support access is not told the time zone, so it sees times as UTC.
+    agency: { id: agencyId, name: g.agency_name, country: g.agency_country, timeZone: null },
     role: "viewer",
     support: { grantId: g.grant_id, clientId: g.client_id, clientName: g.client_name, expiresAt: g.expires_at },
   };

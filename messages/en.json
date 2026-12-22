@@ -167,7 +167,8 @@
     "tabs": {
       "label": "Client page sections",
       "overview": "Overview",
-      "profile": "Profile and sources"
+      "profile": "Profile and sources",
+      "contacts": "Contacts"
     },
     "setup": {
       "title": "Set up this client",
@@ -207,7 +208,10 @@
     "saveAgency": "Save agency",
     "fullName": "Full name",
     "saveProfile": "Save name",
-    "saved": "Saved"
+    "saved": "Saved",
+    "timeZone": "Time zone",
+    "timeZoneUnset": "Not set (UTC)",
+    "timeZoneHint": "Post dates and times are in this time zone."
   },
   "invite": {
     "title": "Invitation",
@@ -1595,5 +1599,23 @@
     "done": "The connected account data has been deleted.",
     "invalid": "This request could not be verified, so nothing was deleted.",
     "unknown": "We could not find a deletion request with this code."
+  },
+  "contacts": {
+    "title": "Contacts",
+    "add": "Add contact",
+    "edit": "Edit",
+    "editTitle": "Edit contact",
+    "delete": "Delete",
+    "deleteConfirm": "Delete <bdi>{name}</bdi> from this client?",
+    "empty": "No contacts yet.",
+    "formHint": "The person at the client who reviews posts.",
+    "name": "Name",
+    "role": "Job title",
+    "language": "Language",
+    "email": "Email",
+    "phone": "Phone",
+    "phoneCountryCode": "Start with the country code, for example +20",
+    "internalReview": "Internal review before sending",
+    "internalReviewHint": "Posts must pass an internal review before they can be sent to this client."
   }
 }

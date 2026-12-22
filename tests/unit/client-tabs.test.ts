@@ -11,6 +11,12 @@ describe("parseClientTab", () => {
   });
 });
 
+describe("client contacts tab", () => {
+  it("is a known tab", () => {
+    expect(parseClientTab("contacts")).toBe("contacts");
+  });
+});
+
 describe("clientTabHref", () => {
   it("has no query for the overview", () => {
     expect(clientTabHref("a1", "c1", "overview")).toBe("/app/a1/clients/c1");

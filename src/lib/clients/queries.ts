@@ -62,12 +62,12 @@ export async function listClients(agencyId: string): Promise<ClientSummary[]> {
 // Null for unknown, malformed or invisible ids.
 export async function getClient(
   clientId: string,
-): Promise<(Omit<ClientSummary, "gapCount"> & { agencyId: string }) | null> {
+): Promise<(Omit<ClientSummary, "gapCount"> & { agencyId: string; internalReview: boolean }) | null> {
   if (!isUuid(clientId)) return null;
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase
     .from("clients")
-    .select("id, agency_id, name, website")
+    .select("id, agency_id, name, website, internal_review")
     .eq("id", clientId)
     .maybeSingle();
   if (!data) return null;
@@ -77,6 +77,7 @@ export async function getClient(
     agencyId: data.agency_id,
     name: data.name,
     website: data.website,
+    internalReview: data.internal_review,
     members: members.get(data.id) ?? [],
   };
 }

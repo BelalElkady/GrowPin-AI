@@ -1,6 +1,6 @@
 // The sections of a client's page, one tab each. The tab is in the address (`?tab=`), so a link can
 // open one; a hash alone cannot, as the server never sees it.
-export const CLIENT_TABS = ["overview", "profile"] as const;
+export const CLIENT_TABS = ["overview", "profile", "contacts"] as const;
 export type ClientTab = (typeof CLIENT_TABS)[number];
 
 export function parseClientTab(raw: string | string[] | undefined): ClientTab {

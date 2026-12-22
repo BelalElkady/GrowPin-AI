@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "agencies": {
                   Row: {
-                    "country": string | null,"created_at": string,"created_by": string,"id": string,"name": string,"updated_at": string
+                    "country": string | null,"created_at": string,"created_by": string,"id": string,"name": string,"time_zone": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "country"?: string | null,"created_at"?: string,"created_by": string,"id"?: string,"name": string,"updated_at"?: string
+                    "country"?: string | null,"created_at"?: string,"created_by": string,"id"?: string,"name": string,"time_zone"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "country"?: string | null,"created_at"?: string,"created_by"?: string,"id"?: string,"name"?: string,"updated_at"?: string
+                    "country"?: string | null,"created_at"?: string,"created_by"?: string,"id"?: string,"name"?: string,"time_zone"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -215,6 +215,64 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"client_contact_details": {
+                  Row: {
+                    "agency_id": string,"client_id": string,"contact_id": string,"email": string | null,"phone": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agency_id": string,"client_id": string,"contact_id": string,"email"?: string | null,"phone"?: string | null
+                  }
+                  Update: {
+                    "agency_id"?: string,"client_id"?: string,"contact_id"?: string,"email"?: string | null,"phone"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "client_contact_details_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "client_contact_details_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "client_contact_details_contact_id_fkey"
+      columns: ["contact_id"]
+isOneToOne: true
+      referencedRelation: "client_contacts"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"client_contacts": {
+                  Row: {
+                    "agency_id": string,"client_id": string,"created_at": string,"id": string,"language": string,"name": string,"role": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agency_id": string,"client_id": string,"created_at"?: string,"id"?: string,"language": string,"name": string,"role"?: string
+                  }
+                  Update: {
+                    "agency_id"?: string,"client_id"?: string,"created_at"?: string,"id"?: string,"language"?: string,"name"?: string,"role"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "client_contacts_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "client_contacts_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"client_data_files": {
                   Row: {
                     "agency_id": string,"client_id": string,"created_at": string,"file_name": string,"id": string,"kind": string,"masked_columns": (string)[] | null,"mime": string | null,"parse_error": string | null,"parse_status": string,"parsed_preview": Json | null,"period_end": string | null,"period_start": string | null,"size_bytes": number | null,"storage_path": string,"summary": Json | null,"uploaded_by": string | null
@@ -321,14 +379,14 @@ isOneToOne: false
                   ]
                 },"clients": {
                   Row: {
-                    "agency_id": string,"created_at": string,"created_by": string,"id": string,"name": string,"updated_at": string,"website": string | null
+                    "agency_id": string,"created_at": string,"created_by": string,"id": string,"internal_review": boolean,"name": string,"updated_at": string,"website": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "agency_id": string,"created_at"?: string,"created_by": string,"id"?: string,"name": string,"updated_at"?: string,"website"?: string | null
+                    "agency_id": string,"created_at"?: string,"created_by": string,"id"?: string,"internal_review"?: boolean,"name": string,"updated_at"?: string,"website"?: string | null
                   }
                   Update: {
-                    "agency_id"?: string,"created_at"?: string,"created_by"?: string,"id"?: string,"name"?: string,"updated_at"?: string,"website"?: string | null
+                    "agency_id"?: string,"created_at"?: string,"created_by"?: string,"id"?: string,"internal_review"?: boolean,"name"?: string,"updated_at"?: string,"website"?: string | null
                   }
                   Relationships: [
                     {
@@ -902,6 +960,9 @@ isOneToOne: false
 "create_share_link":
 { Args: { "_appendices": boolean,"_expires": string,"_override": boolean,"_run": string,"_version": number }; Returns: string
                            },
+"delete_client_contact":
+{ Args: { "_id": string }; Returns: undefined
+                           },
 "delete_client_data_file":
 { Args: { "_id": string }; Returns: string
                            },
@@ -1004,14 +1065,23 @@ isOneToOne: false
 "save_brand_kit":
 { Args: { "_accent": string,"_agency": string,"_contact": string,"_display_name": string,"_footer": string,"_logo_dark": string,"_logo_light": string,"_primary": string }; Returns: undefined
                            },
+"save_client_contact":
+{ Args: { "_client": string,"_email": string,"_id": string,"_language": string,"_name": string,"_phone": string,"_role": string }; Returns: string
+                           },
 "save_report_version":
 { Args: { "_base": number,"_data": Json,"_narrative": string,"_run": string }; Returns: number
                            },
 "set_account_check_visibility":
 { Args: { "_run": string,"_visible": boolean }; Returns: undefined
                            },
+"set_agency_time_zone":
+{ Args: { "_agency": string,"_zone": string }; Returns: undefined
+                           },
 "set_client_fact":
 { Args: { "_client": string,"_field": string,"_source": Database["public"]['Enums']["fact_source"],"_source_ref"?: Json,"_value": Json }; Returns: undefined
+                           },
+"set_client_internal_review":
+{ Args: { "_client": string,"_on": boolean }; Returns: undefined
                            },
 "set_client_members":
 { Args: { "_client": string,"_user_ids": (string)[] }; Returns: undefined

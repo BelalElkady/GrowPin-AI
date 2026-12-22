@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Locale } from "@/i18n/routing";
+import { setAgencyTimeZoneAction } from "@/lib/agency/actions";
 import type { ErrorCode } from "@/lib/errors";
 import { updateAgencyAction } from "@/lib/prefs/actions";
 
@@ -15,12 +16,16 @@ export function AgencySettingsForm({
   initialName,
   initialCountry,
   countries,
+  initialTimeZone,
+  timeZones,
   canEdit,
 }: {
   agencyId: string;
   initialName: string;
   initialCountry: string | null;
   countries: { code: string; label: string }[];
+  initialTimeZone: string | null;
+  timeZones: string[];
   canEdit: boolean;
 }) {
   const t = useTranslations("settings");
@@ -28,6 +33,8 @@ export function AgencySettingsForm({
   const locale = useLocale() as Locale;
   const [name, setName] = useState(initialName);
   const [country, setCountry] = useState(initialCountry ?? NO_COUNTRY);
+  // Empty means not set, which reads as UTC.
+  const [timeZone, setTimeZone] = useState(initialTimeZone ?? "");
   const [error, setError] = useState<ErrorCode | null>(null);
   const [saved, setSaved] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -37,10 +44,12 @@ export function AgencySettingsForm({
     setError(null);
     setSaved(false);
     startTransition(async () => {
-      const res = await updateAgencyAction(locale, agencyId, {
+      let res = await updateAgencyAction(locale, agencyId, {
         name,
         country: country === NO_COUNTRY ? undefined : country,
       });
+      // Only a changed zone is sent, so the audit log records real changes.
+      if (res.ok && timeZone !== (initialTimeZone ?? "")) res = await setAgencyTimeZoneAction(locale, agencyId, timeZone);
       if (res.ok) setSaved(true);
       else setError(res.error);
     });
@@ -69,6 +78,24 @@ export function AgencySettingsForm({
           onChange={setCountry}
           disabled={!canEdit}
         />
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="settingsTimeZone">{t("timeZone")}</Label>
+        <select
+          id="settingsTimeZone"
+          className="h-10 rounded-xl border border-input bg-popover px-3 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+          value={timeZone}
+          onChange={(e) => setTimeZone(e.target.value)}
+          disabled={!canEdit}
+        >
+          {!initialTimeZone && <option value="">{t("timeZoneUnset")}</option>}
+          {timeZones.map((z) => (
+            <option key={z} value={z}>
+              {z}
+            </option>
+          ))}
+        </select>
+        <p className="text-xs text-muted-foreground">{t("timeZoneHint")}</p>
       </div>
       {!canEdit && (
         <p className="text-sm text-muted-foreground">{t("managersOnly")}</p>

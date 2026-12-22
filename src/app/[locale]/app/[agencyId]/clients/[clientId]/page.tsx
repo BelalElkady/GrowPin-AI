@@ -3,6 +3,7 @@ import { PageHeader } from "@/components/app-shell/page-header";
 import { AssignMembersDialog } from "@/components/clients/assign-members-dialog";
 import { ClientEditor } from "@/components/clients/client-editor";
 import { ConnectedAccounts } from "@/components/clients/connected-accounts";
+import { ContactsPanel } from "@/components/clients/contacts-panel";
 import { ClientSetup } from "@/components/clients/client-setup";
 import { ClientTabs } from "@/components/clients/client-tabs";
 import { MemberAvatars } from "@/components/clients/member-avatars";
@@ -22,6 +23,7 @@ import { resolveLocale } from "@/lib/auth/resolve-locale";
 import { listClientAccounts } from "@/lib/clients/accounts";
 import { getClient } from "@/lib/clients/queries";
 import { parseClientTab } from "@/lib/clients/tabs";
+import { listContacts } from "@/lib/contacts/queries";
 import { computeGaps } from "@/lib/knowledge/gaps";
 import { getClientKnowledge } from "@/lib/knowledge/queries";
 import { readMetaEnv } from "@/lib/meta/env";
@@ -72,6 +74,7 @@ export default async function ClientPage({
     );
 
   const manager = isManager(membership.role);
+  const contacts = tab === "contacts" ? await listContacts(client.id) : [];
   const gaps = computeGaps(knowledge.facts);
   const hasSource =
     knowledge.website?.status === "ok" ||
@@ -147,6 +150,19 @@ export default async function ClientPage({
           </section>
           {supportGrants && <SupportPanel clientId={client.id} grants={supportGrants} />}
         </>
+      )}
+
+      {tab === "contacts" && (
+        <ContactsPanel
+          // Keyed by client: the review switch keeps its own state.
+          key={client.id}
+          clientId={client.id}
+          contacts={contacts}
+          // Support access is read-only (rule 7).
+          canEdit={canWrite(membership.role) && !membership.support}
+          canSetReview={manager}
+          internalReview={client.internalReview}
+        />
       )}
 
       {tab === "profile" && (
