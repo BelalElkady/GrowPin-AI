@@ -5,6 +5,11 @@ import { type Channel, channelGuide, type LimitIssue, limitIssues, type Part } f
 export const POST_STATUSES = ["draft", "internal_review", "ready", "with_client", "changes_requested", "approved", "posted"] as const;
 export type PostStatus = (typeof POST_STATUSES)[number];
 
+// Whether a post in this status may go to the client, or have an approval recorded, as the database's
+// check_sendable decides.
+export const sendable = (status: PostStatus, internalReview: boolean): boolean =>
+  status === "ready" || (!internalReview && (status === "draft" || status === "changes_requested"));
+
 export const POST_LANGUAGES = ["ar", "en", "both"] as const;
 export type PostLanguage = (typeof POST_LANGUAGES)[number];
 

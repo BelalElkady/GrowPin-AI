@@ -16,6 +16,8 @@ export type PostSummary = {
   scheduledOn: string | null;
   scheduledTime: string | null; // HH:MM
   status: PostStatus;
+  internalReview: boolean;
+  // When the client was sent the post it has now.
   waitingSince: string | null;
 };
 
@@ -23,7 +25,6 @@ export type PostComment = { id: string; authorName: string | null; body: string;
 
 export type PostDetail = Omit<PostSummary, "topic" | "waitingSince"> & {
   agencyId: string;
-  internalReview: boolean;
   language: PostLanguage;
   content: PostContent;
   revision: number;
@@ -42,7 +43,7 @@ export async function listPosts(agencyId: string, filters: PostFilters): Promise
   const read = async (from: number) => {
     let query = supabase
       .from("posts")
-      .select("id, client_id, channel, topic:content->>topic, scheduled_on, scheduled_time, status, updated_at, clients(name)")
+      .select("id, client_id, channel, topic:content->>topic, scheduled_on, scheduled_time, status, clients(name, internal_review), approval_items(decision, closed_at, approval_links(created_at))")
       .eq("agency_id", agencyId)
       .or(`scheduled_on.is.null,and(scheduled_on.gte.${days[0]},scheduled_on.lte.${days[days.length - 1]})`);
     if (filters.clientId) query = query.eq("client_id", filters.clientId);
@@ -71,8 +72,10 @@ export async function listPosts(agencyId: string, filters: PostFilters): Promise
     scheduledOn: r.scheduled_on,
     scheduledTime: hhmm(r.scheduled_time),
     status: r.status as PostStatus,
-    // A post with the client cannot be edited, so its last change is when it was sent.
-    waitingSince: r.status === "with_client" ? r.updated_at : null,
+    internalReview: r.clients?.internal_review ?? false,
+    // The item still open tells when. The post's own last change does not: moving its date resets it.
+    waitingSince:
+      r.status === "with_client" ? (r.approval_items.find((i) => !i.decision && !i.closed_at)?.approval_links?.created_at ?? null) : null,
   }));
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type BoardProps, PostCard } from "@/components/posts/post-card";
+import { PostCard, type ViewProps } from "@/components/posts/post-card";
 import { useDayFormat } from "@/components/posts/use-day-format";
 import { type Move, useMoves } from "@/components/posts/use-moves";
 import { monthGrid } from "@/lib/posts/filters";
@@ -12,7 +12,7 @@ const byTime = (a: PostSummary, b: PostSummary) => (a.scheduledTime ?? "").local
 export const postsOn = (posts: PostSummary[], day: string | null) => posts.filter((p) => p.scheduledOn === day).sort(byTime);
 
 // The month as a list of the days that have posts.
-export function PostDays({ posts, move, board }: { posts: PostSummary[]; move: Move; board: BoardProps }) {
+export function PostDays({ posts, move, board }: { posts: PostSummary[]; move: Move; board: ViewProps }) {
   const t = useTranslations("content");
   const dayFormat = useDayFormat();
   const days = monthGrid(board.month, 0).filter((d) => d.startsWith(board.month) && posts.some((p) => p.scheduledOn === d));
@@ -37,7 +37,7 @@ export function PostDays({ posts, move, board }: { posts: PostSummary[]; move: M
   );
 }
 
-export function UndatedPosts({ posts, move, board }: { posts: PostSummary[]; move: Move; board: BoardProps }) {
+export function UndatedPosts({ posts, move, board }: { posts: PostSummary[]; move: Move; board: ViewProps }) {
   const t = useTranslations("content");
   const undated = postsOn(posts, null);
   if (undated.length === 0) return null;
@@ -55,7 +55,7 @@ export function UndatedPosts({ posts, move, board }: { posts: PostSummary[]; mov
   );
 }
 
-export function PostList(board: BoardProps) {
+export function PostList(board: ViewProps) {
   const { posts, move } = useMoves(board.posts);
   return (
     <div className="flex flex-col gap-6" data-testid="post-list">

@@ -169,7 +169,18 @@ export function ContactsPanel({
   );
 }
 
-function ContactForm({ clientId, contact, onSaved }: { clientId: string; contact: Contact | null; onSaved: () => void }) {
+// Inside a dialog. Cancel closes that dialog, unless the caller says where to go back to.
+export function ContactForm({
+  clientId,
+  contact,
+  onSaved,
+  onCancel,
+}: {
+  clientId: string;
+  contact: Contact | null;
+  onSaved: () => void;
+  onCancel?: () => void;
+}) {
   const t = useTranslations("contacts");
   const te = useTranslations("errors");
   const tc = useTranslations("common");
@@ -236,11 +247,17 @@ function ContactForm({ clientId, contact, onSaved }: { clientId: string; contact
         </p>
       )}
       <DialogFooter>
-        <DialogClose asChild>
-          <Button type="button" variant="outline">
+        {onCancel ? (
+          <Button type="button" variant="outline" onClick={onCancel}>
             {tc("cancel")}
           </Button>
-        </DialogClose>
+        ) : (
+          <DialogClose asChild>
+            <Button type="button" variant="outline">
+              {tc("cancel")}
+            </Button>
+          </DialogClose>
+        )}
         <Button type="submit" disabled={pending} data-testid="contact-save">
           {tc("save")}
         </Button>

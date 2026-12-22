@@ -1,5 +1,7 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { PageHeader } from "@/components/app-shell/page-header";
+import { LinkPanel } from "@/components/approvals/link-panel";
+import { DateChangedNote, PostHistory } from "@/components/approvals/post-history";
 import { Panel } from "@/components/clients/panel";
 import { PostComments } from "@/components/posts/post-comments";
 import { PostEditor } from "@/components/posts/post-editor";
@@ -9,6 +11,7 @@ import { Link } from "@/i18n/navigation";
 import { canWrite, isManager } from "@/lib/agency/permissions";
 import { getMembership } from "@/lib/agency/queries";
 import { agencyZone } from "@/lib/agency/time-zones";
+import { getApprovalLink, listPostHistory } from "@/lib/approvals/queries";
 import { requireUser } from "@/lib/auth/require-user";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
 import { textDirection } from "@/lib/i18n/direction";
@@ -36,7 +39,10 @@ export default async function PostPage({ params }: { params: Promise<{ locale: s
 
   // Support access is read-only (rule 7).
   const canEdit = canWrite(membership.role) && !membership.support;
-  const files = await listPostFiles(post.id);
+  const [files, history, ta] = await Promise.all([listPostFiles(post.id), listPostHistory(post.id), getTranslations("approvals.link")]);
+  // The link the client has now; one that ended is told by the history.
+  const newest = history[0]?.linkId ? await getApprovalLink(history[0].linkId, canEdit) : null;
+  const link = newest?.state === "live" ? newest : null;
   const zone = agencyZone(membership.agency);
   const title = post.content.topic || t("untitled");
 
@@ -59,9 +65,17 @@ export default async function PostPage({ params }: { params: Promise<{ locale: s
       </div>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         {/* Keyed by post, so text typed for one never shows on another. */}
-        <PostEditor key={post.id} post={post} files={files} canEdit={canEdit} manager={isManager(membership.role)} />
+        <PostEditor key={post.id} post={post} files={files} zone={zone} canEdit={canEdit} manager={isManager(membership.role)} />
         <aside className="flex min-w-0 flex-col gap-4">
           <PostSchedule key={`${post.scheduledOn} ${post.scheduledTime}`} post={post} zone={zone} canEdit={canEdit} />
+          <DateChangedNote post={post} version={history[0]} />
+          {link && (
+            <section className="flex flex-col gap-3 rounded-2xl border p-4" data-testid="post-link">
+              <h2 className="font-semibold">{ta("title")}</h2>
+              <LinkPanel key={link.id} linkId={link.id} initial={link} zone={zone} canEdit={canEdit} />
+            </section>
+          )}
+          <PostHistory versions={history} zone={zone} />
           <PostComments postId={post.id} comments={post.comments} zone={zone} canEdit={canEdit} />
         </aside>
       </div>

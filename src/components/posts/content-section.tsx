@@ -1,8 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { ContentToolbar } from "@/components/posts/content-toolbar";
-import { MonthView } from "@/components/posts/month-view";
 import { NewPostDialog } from "@/components/posts/new-post-dialog";
-import { PostList } from "@/components/posts/post-list";
+import { PostBoard } from "@/components/posts/post-board";
 import { Link } from "@/i18n/navigation";
 import { canWrite, isManager } from "@/lib/agency/permissions";
 import type { Membership } from "@/lib/agency/queries";
@@ -33,7 +32,6 @@ export async function ContentSection({
   ]);
   // Support access is read-only (rule 7).
   const canEdit = canWrite(membership.role) && !membership.support;
-  const View = filters.view === "list" ? PostList : MonthView;
 
   return (
     <div className="flex flex-col gap-5">
@@ -48,7 +46,7 @@ export async function ContentSection({
       <ContentToolbar base={base} keep={clientId ? { tab: "content" } : {}} filters={filters} clients={clientId ? null : clients}>
         {canEdit && clients.length > 0 && <NewPostDialog agencyId={agencyId} clients={clients} clientId={clientId ?? null} />}
       </ContentToolbar>
-      <View agencyId={agencyId} posts={posts} month={filters.month} zone={zone} today={today} canEdit={canEdit} showClient={!clientId} />
+      <PostBoard view={filters.view} agencyId={agencyId} posts={posts} month={filters.month} zone={zone} today={today} canEdit={canEdit} showClient={!clientId} />
     </div>
   );
 }

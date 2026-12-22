@@ -1,6 +1,6 @@
 "use client";
 
-import { type BoardProps, PostCard } from "@/components/posts/post-card";
+import { PostCard, type ViewProps } from "@/components/posts/post-card";
 import { PostDays, postsOn, UndatedPosts } from "@/components/posts/post-list";
 import { useDayFormat } from "@/components/posts/use-day-format";
 import { useMoves } from "@/components/posts/use-moves";
@@ -8,7 +8,7 @@ import { monthGrid } from "@/lib/posts/filters";
 import { cn } from "@/lib/utils";
 
 // A calendar from a medium screen up, and the same posts as a list by day on a phone.
-export function MonthView(board: BoardProps) {
+export function MonthView(board: ViewProps) {
   const { posts, move } = useMoves(board.posts);
   const dayFormat = useDayFormat();
   const days = monthGrid(board.month, 0);

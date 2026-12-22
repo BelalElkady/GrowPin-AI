@@ -3,6 +3,8 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { RecordApprovalDialog, type RecordRequest } from "@/components/approvals/record-approval-dialog";
+import { SendDialog, type SendRequest } from "@/components/approvals/send-dialog";
 import { PostFiles } from "@/components/posts/post-files";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -19,7 +21,7 @@ import {
   submitForReviewAction,
   unmarkPostedAction,
 } from "@/lib/posts/actions";
-import { editableFields, fieldName, INTERNAL_FIELDS, type PostContent, type PostIssue, postIssues } from "@/lib/posts/content";
+import { editableFields, fieldName, INTERNAL_FIELDS, type PostContent, type PostIssue, postIssues, sendable } from "@/lib/posts/content";
 import type { PostFile } from "@/lib/posts/files";
 import type { PostDetail } from "@/lib/posts/queries";
 import { limitCounts } from "@/lib/reports/channels";
@@ -81,8 +83,21 @@ function IssueList({ channel, issues }: { channel: string; issues: PostIssue[] }
 
 // The text of a post and the steps of its life. What can be done depends on its status and on
 // who is looking.
-export function PostEditor({ post, files, canEdit, manager }: { post: PostDetail; files: PostFile[]; canEdit: boolean; manager: boolean }) {
+export function PostEditor({
+  post,
+  files,
+  zone,
+  canEdit,
+  manager,
+}: {
+  post: PostDetail;
+  files: PostFile[];
+  zone: string;
+  canEdit: boolean;
+  manager: boolean;
+}) {
   const t = useTranslations("content");
+  const ta = useTranslations("approvals");
   const te = useTranslations("errors");
   const tr = useTranslations("reports.posts");
   const tu = useTranslations("reports.posts.units");
@@ -99,6 +114,8 @@ export function PostEditor({ post, files, canEdit, manager }: { post: PostDetail
   const [draft, setDraft] = useState(fromPost);
   const [unlocked, setUnlocked] = useState(false);
   const [asking, setAsking] = useState<"edit" | "delete" | null>(null);
+  const [sending, setSending] = useState<SendRequest | null>(null);
+  const [recording, setRecording] = useState<RecordRequest | null>(null);
   const [error, setError] = useState<ErrorCode | null>(null);
   const [pending, startTransition] = useTransition();
   // While a file is added or removed the post's edit number moves, so text is not saved meanwhile.
@@ -118,6 +135,10 @@ export function PostEditor({ post, files, canEdit, manager }: { post: PostDetail
   const approvedLock = post.status === "approved" && !unlocked;
   const readOnly = !canEdit || sent || approvedLock;
   const counts = limitCounts(post.channel, draft.values);
+  const issues = postIssues(post.channel, post.language, draft.values);
+  const canSend = sendable(post.status, post.internalReview);
+  // Neither sending nor an approval may leave out what is typed, or go round what needs fixing.
+  const settled = !pending && !dirty && !filesBusy && issues.length === 0;
 
   function step(action: () => Promise<ActionResult<unknown>>, done?: () => void) {
     setError(null);
@@ -235,6 +256,29 @@ export function PostEditor({ post, files, canEdit, manager }: { post: PostDetail
             button("submit", () => step(() => submitForReviewAction(locale, post.id)), "default")}
           {manager && post.status === "internal_review" && button("approve", () => step(() => approveInternalAction(locale, post.id, draft.base)), "default")}
           {(post.status === "internal_review" || post.status === "ready") && button("return", () => step(() => returnToDraftAction(locale, post.id)))}
+          {canSend && (
+            <Button
+              type="button"
+              size="sm"
+              disabled={!settled}
+              onClick={() => setSending({ agencyId: post.agencyId, clientId: post.clientId, zone, posts: [{ id: post.id, topic: post.content.topic ?? "" }] })}
+              data-testid="post-send"
+            >
+              {ta("send.action")}
+            </Button>
+          )}
+          {(canSend || post.status === "with_client") && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={!settled}
+              onClick={() => setRecording({ postId: post.id, clientId: post.clientId, base: draft.base })}
+              data-testid="post-record"
+            >
+              {ta("record.action")}
+            </Button>
+          )}
           {post.status === "approved" && button("markPosted", () => step(() => markPostedAction(locale, post.id)), "default")}
           {post.status === "posted" && button("unmarkPosted", () => step(() => unmarkPostedAction(locale, post.id)))}
           {post.revision === 0 && (
@@ -287,7 +331,7 @@ export function PostEditor({ post, files, canEdit, manager }: { post: PostDetail
 
       <PostFiles post={post} files={files} canEdit={canEdit} onBusy={setFilesBusy} />
 
-      {!readOnly && <IssueList channel={post.channel} issues={postIssues(post.channel, post.language, draft.values)} />}
+      {!readOnly && <IssueList channel={post.channel} issues={issues} />}
 
       <form onSubmit={save} className="flex flex-col gap-6" data-testid="post-form">
         {group(
@@ -315,6 +359,9 @@ export function PostEditor({ post, files, canEdit, manager }: { post: PostDetail
           </div>
         )}
       </form>
+
+      <SendDialog request={sending} onClose={() => setSending(null)} />
+      <RecordApprovalDialog request={recording} onClose={() => setRecording(null)} />
 
       <Dialog open={asking !== null} onOpenChange={(open) => !open && setAsking(null)}>
         <DialogContent>

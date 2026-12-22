@@ -18,7 +18,7 @@ export const dayName = (date: string, language: string) =>
 const valueOf = (item: CalendarEntry, field: string) => String((item as Record<string, unknown>)[field] ?? "").trim();
 
 // A part's name as the channel calls it, with its language when it has one.
-function usePartLabel(channel: string | undefined) {
+export function usePartLabel(channel: string | undefined) {
   const t = useTranslations("reports.posts");
   return (p: EntryPart) => {
     const own = `channelPart.${channel}.${p.part}`;
@@ -36,8 +36,13 @@ function OverLimit({ issues }: { issues: LimitIssue[] }) {
   ));
 }
 
+// Each hashtag on its own, so an English one among Arabic text keeps its # in front.
+function Tags({ text }: { text: string }) {
+  return text.split(/(\s+)/).map((s, i) => (s.trim() ? <bdi key={i}>{s}</bdi> : s));
+}
+
 // A piece of post copy in the language it is written in, whatever the page's language.
-function Copy({ text, language, label, channel, part }: { text: string; language: "ar" | "en"; label: string; channel?: string; part: string }) {
+export function Copy({ text, language, label, channel, part }: { text: string; language: "ar" | "en"; label: string; channel?: string; part: string }) {
   // A thread, a script or the text of a snap story reads as numbered posts, scenes or snaps.
   const list = partPieces(channel, part, text);
   return (
@@ -53,7 +58,7 @@ function Copy({ text, language, label, channel, part }: { text: string; language
         </ol>
       ) : (
         <p className="whitespace-pre-wrap text-start text-sm leading-relaxed">
-          <Figures text={text} />
+          {part === "hashtags" ? <Tags text={text} /> : <Figures text={text} />}
         </p>
       )}
     </div>
@@ -61,7 +66,7 @@ function Copy({ text, language, label, channel, part }: { text: string; language
 }
 
 // A note in the report's own language: pillar, format, design direction.
-function Note({ title, text }: { title: string; text: string | undefined }) {
+export function Note({ title, text }: { title: string; text: string | undefined }) {
   if (!text) return null;
   return (
     <div className="flex flex-col gap-1">

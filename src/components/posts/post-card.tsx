@@ -6,12 +6,14 @@ import { useState } from "react";
 import { PostStatusBadge } from "@/components/posts/post-status";
 import type { Move } from "@/components/posts/use-moves";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Link } from "@/i18n/navigation";
 import { textDirection } from "@/lib/i18n/direction";
+import { sendable } from "@/lib/posts/content";
 import { dayIn, daysBetween } from "@/lib/posts/filters";
 import type { PostSummary } from "@/lib/posts/queries";
 import { cn } from "@/lib/utils";
@@ -27,10 +29,16 @@ export type BoardProps = {
   showClient: boolean;
 };
 
-export function PostCard({ post, move, board }: { post: PostSummary; move: Move; board: BoardProps }) {
+// The posts ticked to be sent to a client. Null for people who cannot send.
+export type Selection = { ids: ReadonlySet<string>; toggle: (post: PostSummary) => void } | null;
+export type ViewProps = BoardProps & { selection: Selection };
+
+export function PostCard({ post, move, board }: { post: PostSummary; move: Move; board: ViewProps }) {
   const t = useTranslations("content");
+  const ta = useTranslations("approvals");
   const tch = useTranslations("runs.calendar.channel");
   const movable = board.canEdit && post.status !== "posted";
+  const selection = sendable(post.status, post.internalReview) ? board.selection : null;
   const topic = post.topic || t("untitled");
   const waiting = post.waitingSince ? daysBetween(dayIn(board.zone, new Date(post.waitingSince)), board.today) : null;
   return (
@@ -41,7 +49,10 @@ export function PostCard({ post, move, board }: { post: PostSummary; move: Move;
       onDragStart={(e) => e.dataTransfer.setData("text/plain", post.id)}
       className={cn("flex min-w-0 flex-col items-start gap-1 rounded-lg border bg-card p-2 text-xs shadow-card", movable && "cursor-grab")}
     >
-      <div className="flex w-full items-start gap-1">
+      <div className="flex w-full items-start gap-1.5">
+        {selection && (
+          <Checkbox checked={selection.ids.has(post.id)} onCheckedChange={() => selection.toggle(post)} aria-label={ta("select", { topic })} data-testid="post-select" />
+        )}
         <p className="min-w-0 flex-1 text-muted-foreground">
           {tch(post.channel)}
           {post.scheduledTime && (

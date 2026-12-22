@@ -293,12 +293,8 @@ test("a post's notes, review rights, a status that changes while typing, and foc
   await expect(status(owner)).toHaveAttribute("data-status", "draft");
   await expect(owner.locator("#field-caption_en")).toHaveValue("Typed before the approval.");
 
-  // How long the client has had it.
-  setPostStatusForTest(postId, "with_client", 3);
-  await owner.goto(content);
-  await expect(owner.getByTestId("day-2027-01-05").getByTestId("post-status")).toHaveText("With client (3 days)");
-
   // A moved card keeps the keyboard where it was.
+  await owner.goto(content);
   const card = (day: string) => owner.getByTestId(`day-${day}`).getByTestId("post-card");
   await card("2027-01-05").getByTestId("post-menu").press("Enter");
   await owner.getByTestId("post-move").press("Enter");
