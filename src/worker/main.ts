@@ -13,6 +13,8 @@ import {
   RENEW_EVERY_MS,
   RETRY_DELAY_SECONDS,
 } from "./core/limits";
+import { approvalUpkeep, cleanupPreviews, runApprovalPreviews } from "./approvals/job";
+import { createApprovalStore } from "./approvals/store";
 import { accountReaderFor } from "./core/account-check";
 import { createQueueWorker } from "./core/queue-worker";
 import { createHeartbeat, HEARTBEAT_EVERY_MS } from "./heartbeat";
@@ -35,6 +37,7 @@ const env = readWorkerEnv(process.env);
 const mail = readMailEnv(process.env);
 const pdfEnv = readPdfEnv(process.env);
 const meta = readMetaEnv(process.env);
+const approvals = { store: createApprovalStore(env), log };
 const pdfStore = pdfEnv ? createPdfStore(env) : null;
 const pdfRender = pdfEnv ? createChromiumRenderer({ executablePath: pdfEnv.chromiumPath, allowedOrigins: pdfEnv.allowedOrigins }) : null;
 const worker = createQueueWorker(
@@ -51,6 +54,11 @@ const worker = createQueueWorker(
       pdfEnv && pdfStore && pdfRender
         ? { runOnce: () => runPdfExport({ store: pdfStore, render: pdfRender, baseUrl: pdfEnv.baseUrl, log }) }
         : undefined,
+    approvals: {
+      runOnce: () => runApprovalPreviews(approvals),
+      cleanup: () => cleanupPreviews(approvals),
+      upkeep: () => approvalUpkeep(approvals),
+    },
     leaseSeconds: LEASE_SECONDS,
     renewEveryMs: RENEW_EVERY_MS,
     retryDelaySeconds: RETRY_DELAY_SECONDS,

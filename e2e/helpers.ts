@@ -1,4 +1,5 @@
 import { execFileSync, execSync } from "node:child_process";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { expect, type Page, chromium } from "@playwright/test";
 
 export function uniqueEmail(prefix: string): string {
@@ -99,21 +100,39 @@ export async function grantPlatformAdmin(email: string): Promise<void> {
 
 let localServiceKey: string | null = null;
 
-// Test only: runs a job with the local runner (scripts/run-local-job.ts) against the LOCAL stack
-// and the fake model, and returns the state it printed ("done", "waiting", ...).
-export function runLocalJob(kind: "run" | "digest" | "pdf", id: string): string {
-  if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("bad id");
+const LOCAL_URL = "http://127.0.0.1:55321";
+
+function serviceKey(): string {
   if (!localServiceKey) {
     const status = execSync("npx supabase status -o env", { encoding: "utf8" });
     localServiceKey = /^SERVICE_ROLE_KEY="?([^"\r\n]+)"?/m.exec(status)?.[1] ?? null;
     if (!localServiceKey) throw new Error("no local service role key");
   }
+  return localServiceKey;
+}
+
+// Test only: a client with the service role on the LOCAL stack, to set up and look at Storage.
+export function localServiceClient() {
+  return createSupabaseClient(LOCAL_URL, serviceKey(), { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
+// Test only: makes stored objects look old enough for the orphan sweep, on the LOCAL stack.
+export function ageObjectsForTest(bucket: "work-files" | "approval-previews", names: string[]): void {
+  if (!names.every((n) => /^[0-9a-f/-]+\.[a-z0-9]+$/.test(n))) throw new Error("bad input");
+  const sql = `update storage.objects set created_at = now() - interval '2 hours' where bucket_id = '${bucket}' and name in (${names.map((n) => `'${n}'`).join(",")})`;
+  execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
+}
+
+// Test only: runs a job with the local runner (scripts/run-local-job.ts) against the LOCAL stack
+// and the fake model, and returns the state it printed ("done", "waiting", ...).
+export function runLocalJob(kind: "run" | "digest" | "pdf" | "previews", id: string): string {
+  if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("bad id");
   const out = execFileSync(process.execPath, ["node_modules/tsx/dist/cli.mjs", "scripts/run-local-job.ts", kind, id], {
     encoding: "utf8",
     env: {
       ...process.env,
-      SUPABASE_URL: "http://127.0.0.1:55321",
-      SUPABASE_SERVICE_ROLE_KEY: localServiceKey,
+      SUPABASE_URL: LOCAL_URL,
+      SUPABASE_SERVICE_ROLE_KEY: serviceKey(),
       AI_FAKE_TRANSPORT: "1",
       // The same test Meta app as the e2e web server, answered by e2e/fixtures/meta-server.mjs.
       META_APP_ID: "test-app",

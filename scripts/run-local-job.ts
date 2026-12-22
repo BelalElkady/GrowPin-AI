@@ -1,10 +1,13 @@
 // Runs a deliverable run or a digest in-process against the LOCAL Supabase, for e2e tests and
-// local development. Usage: npx tsx scripts/run-local-job.ts run <runId> | digest <digestId>
+// local development. Usage: npx tsx scripts/run-local-job.ts run <runId> | digest <digestId> | pdf <exportId>
+// | previews <linkId>
 // Needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (from `npx supabase status`). It refuses any
 // non-local database, so it can never touch the hosted project.
 import { pathToFileURL } from "node:url";
 import { callModel } from "@/lib/ai/openrouter";
 import { readMetaEnv } from "@/lib/meta/env";
+import { approvalUpkeep, cleanupPreviews, runApprovalPreviews } from "@/worker/approvals/job";
+import { createApprovalStore } from "@/worker/approvals/store";
 import { accountReaderFor } from "@/worker/core/account-check";
 import { digestSource } from "@/worker/core/digest";
 import { driveRun } from "@/worker/core/host";
@@ -29,11 +32,35 @@ export function assertLocalUrl(url: string): void {
 
 async function main(): Promise<string> {
   const [kind, id] = process.argv.slice(2);
-  if ((kind !== "run" && kind !== "digest" && kind !== "pdf") || !id)
-    throw new Error("Usage: run-local-job.ts run <runId> | digest <digestId> | pdf <exportId>");
+  if ((kind !== "run" && kind !== "digest" && kind !== "pdf" && kind !== "previews") || !id)
+    throw new Error("Usage: run-local-job.ts run <runId> | digest <digestId> | pdf <exportId> | previews <linkId>");
   const env = readWorkerEnv(process.env);
   assertLocalUrl(env.supabaseUrl);
   const store = createSupabaseStore(env);
+
+  if (kind === "previews") {
+    const store = createApprovalStore(env);
+    let claimed = "";
+    const deps = {
+      store: { ...store, claim: async (seconds: number) => {
+        const job = await store.claim(seconds);
+        claimed = job?.linkId ?? "";
+        return job;
+      } },
+      log: (line: string) => console.error(line),
+    };
+    // Works through the whole queue (earlier test links may be ahead), then does the upkeep the
+    // worker would. Says how this link's files went: "none" when they were not waiting.
+    let state = "none";
+    for (;;) {
+      const r = await runApprovalPreviews(deps);
+      if (r === "none") break;
+      if (claimed === id) state = r;
+    }
+    await approvalUpkeep(deps);
+    while ((await cleanupPreviews(deps)) > 0);
+    return state;
+  }
 
   if (kind === "pdf") {
     const pdf = readPdfEnv(process.env);

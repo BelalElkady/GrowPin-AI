@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ModelRequest, ModelResult } from "@/lib/ai/openrouter";
 import { cannedOutput } from "@/lib/ai/schemas";
-import { createQueueWorker } from "@/worker/core/queue-worker";
+import { createQueueWorker, type QueueWorkerOptions } from "@/worker/core/queue-worker";
 import type { Deps } from "@/worker/core/types";
 import { createFakeStore, makeRun, modelError, okJson } from "./worker-fake-store";
 
@@ -328,5 +328,86 @@ describe("queue worker housekeeping: Meta upkeep", () => {
     const out = lines.join("\n");
     expect(out).toContain("account upkeep failed: TypeError");
     expect(out).not.toContain("secret-token");
+  });
+});
+
+describe("queue worker: approval previews", () => {
+  const upkeep = async () => ({ expired: 0, cleaned: 0, orphans: 0 });
+  const make = (approvals: Partial<NonNullable<QueueWorkerOptions["approvals"]>>, f = createFakeStore({ runs: [] }), o: Partial<QueueWorkerOptions> = {}) => {
+    const lines: string[] = [];
+    const w = createQueueWorker(
+      { store: f.store, callModel: model(canned).fn },
+      { ...OPTS, ...o, log: (l) => lines.push(l), approvals: { runOnce: async () => "none", cleanup: async () => 0, upkeep, ...approvals } },
+    );
+    return { w, f, lines };
+  };
+
+  it("copies one link at a time, and clears ended links beside it", async () => {
+    const g = gate();
+    let copies = 0;
+    let cleanups = 0;
+    const { w } = make({ runOnce: async () => (copies++, await g.p, "ready"), cleanup: async () => ++cleanups });
+    await w.tick();
+    await new Promise((r) => setTimeout(r, 1));
+    await w.tick(); // the first copy is still running, the clean-up is not
+    expect([copies, cleanups]).toEqual([1, 2]);
+    g.open();
+    await w.idle();
+    await w.tick();
+    expect(copies).toBe(2);
+    await w.idle();
+  });
+
+  it("logs a failure by name, and starts nothing once stopping", async () => {
+    let calls = 0;
+    const boom = async () => {
+      calls++;
+      throw new TypeError("signed-secret");
+    };
+    const { w, lines } = make({ runOnce: boom, cleanup: boom });
+    await w.tick();
+    await w.idle();
+    expect(lines.join(" | ")).toContain("approval previews failed: TypeError");
+    expect(lines.join(" | ")).toContain("preview clean-up failed: TypeError");
+    expect(lines.join(" | ")).not.toContain("secret");
+    await w.stop();
+    await w.tick();
+    expect(calls).toBe(2);
+  });
+
+  it("runs the upkeep in housekeeping and reports what it did", async () => {
+    const { w, lines } = make({ upkeep: async () => ({ expired: 1, cleaned: 2, orphans: 3 }) });
+    await w.housekeeping();
+    expect(lines.join("\n")).toContain("approvals upkeep: 1 links expired, 2 previews cleared, 3 orphan files removed");
+  });
+
+  it("does its other housekeeping when the approvals upkeep throws", async () => {
+    const f = createFakeStore({ runs: [], digests: [{ digestId: "dg", kind: "document", fileName: "a.txt", text: "x", summary: null, preview: null }] });
+    f.queue.get("dg")!.attempts = 3;
+    const { w, lines } = make(
+      {
+        upkeep: async () => {
+          throw new TypeError("signed-secret");
+        },
+      },
+      f,
+    );
+    await expect(w.housekeeping()).resolves.toBeUndefined();
+    expect(f.queue.get("dg")!.status).toBe("failed");
+    expect(lines.join("\n")).toContain("approvals upkeep failed: TypeError");
+    expect(lines.join("\n")).not.toContain("secret");
+  });
+
+  it("runs the approvals upkeep when the account upkeep throws", async () => {
+    let ran = 0;
+    const f = createFakeStore({ runs: [] });
+    f.store.claimMetaDeletions = async () => {
+      throw new TypeError("x");
+    };
+    const env = { appId: "a", appSecret: "s", instagramAppId: "a", instagramAppSecret: "s", fakeBaseUrl: null };
+    const { w, lines } = make({ upkeep: async () => (ran++, upkeep()) }, f, { meta: { env } });
+    await w.housekeeping();
+    expect(lines.join("\n")).toContain("account upkeep failed: TypeError");
+    expect(ran).toBe(1);
   });
 });
