@@ -172,6 +172,9 @@ for (const locale of ["en", "ar"] as const) {
     await expect(items(client)).toHaveCount(2);
     await expect(items(client).first()).toContainText(text.instagram);
     await expect(items(client).first().locator("img")).toBeVisible();
+    const video = items(client).first().locator("video");
+    await video.scrollIntoViewIfNeeded();
+    await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.duration || 0)).toBeCloseTo(2, 1);
     await items(client).first().getByTestId("approval-changes").click();
     await client.getByTestId("approval-note").fill(text.note);
     await client.getByTestId("approval-note-send").click();
