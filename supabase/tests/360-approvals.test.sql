@@ -1,5 +1,5 @@
 begin;
-select plan(256);
+select plan(257);
 
 create temp table fx as select
   tests.create_user('ap-owner@x.com') as owner_a,
@@ -471,7 +471,8 @@ insert into seen select pg_temp.everything();
 grant all on seen to anon;
 create temp table reader(place int, name text, id uuid);
 insert into reader select x.place, x.name, x.id from fx, lateral (values (1, 'the owner', owner_a), (2, 'an assigned strategist', strat_a),
-  (3, 'an assigned viewer', viewer_a), (4, 'support with a grant', support)) x(place, name, id);
+  (3, 'an assigned viewer', viewer_a), (4, 'support with a grant', support),
+  (5, 'a colleague who cannot see this client', strat_other)) x(place, name, id);
 create temp table told(name text, page jsonb, refusal text);
 grant all on reader, told to authenticated, anon;
 do $$ declare _r record; _refusal text; begin
@@ -499,10 +500,7 @@ select tests.clear_authentication();
 select tests.authenticate_as(owner_b) from fx;
 select is((select get_approval_page(pg_temp.tok('t')) -> 'team'), 'false'::jsonb, 'another agency''s owner is not the team');
 select lives_ok($$ select decide_approval(pg_temp.tok('t'), array[pg_temp.item('t', 't2')], 'approved', null) $$, 'and answers like any holder of the link');
-select tests.clear_authentication();
-select tests.authenticate_as(strat_other) from fx;
-select is((select get_approval_page(pg_temp.tok('t')) -> 'team'), 'false'::jsonb, 'nor is a colleague who cannot see this client');
-select lives_ok($$ select decide_approval(pg_temp.tok('t'), array[pg_temp.item('t', 't3')], 'changes', 'Brighter') $$, 'who answers too');
+select lives_ok($$ select decide_approval(pg_temp.tok('t'), array[pg_temp.item('t', 't3')], 'changes', 'Brighter') $$, 'or asks for changes');
 select tests.clear_authentication();
 select is(pg_temp.st('t1') || ' ' || pg_temp.st('t2') || ' ' || pg_temp.st('t3'), 'approved|1 approved|1 changes_requested|1', 'all three count');
 
