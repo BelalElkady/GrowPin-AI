@@ -1298,7 +1298,7 @@ isOneToOne: false
             }[]
                            },
 "record_approval":
-{ Args: { "_contact": string,"_note": string,"_post": string }; Returns: undefined
+{ Args: { "_base": number,"_contact": string,"_note": string,"_post": string }; Returns: undefined
                            },
 "record_support_view":
 { Args: { "_agency": string }; Returns: undefined

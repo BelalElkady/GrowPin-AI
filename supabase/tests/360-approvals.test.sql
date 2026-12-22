@@ -1,5 +1,5 @@
 begin;
-select plan(203);
+select plan(219);
 
 create temp table fx as select
   tests.create_user('ap-owner@x.com') as owner_a,
@@ -74,7 +74,7 @@ select ok(not has_function_privilege('anon', f, 'execute') and has_function_priv
     'public.add_post_comment(uuid, text)', 'public.add_calendar_posts(uuid, int, int[], boolean)',
     'public.register_work_file(uuid, text, text, text)', 'public.add_work_link(uuid, text, text)', 'public.remove_work_file(uuid)',
     'public.create_approval_link(uuid, uuid[])', 'public.approval_link_token(uuid)', 'public.withdraw_approval_link(uuid)',
-    'public.retry_approval_previews(uuid)', 'public.record_approval(uuid, uuid, text)', 'public.delete_client_contact(uuid)']) f;
+    'public.retry_approval_previews(uuid)', 'public.record_approval(uuid, uuid, int, text)', 'public.delete_client_contact(uuid)']) f;
 select ok(has_function_privilege('anon', f, 'execute') and has_function_privilege('authenticated', f, 'execute'), f || ' is public')
   from unnest(array['public.get_approval_page(text)', 'public.decide_approval(text, uuid[], text, text)']) f;
 select is_empty($$ select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -86,6 +86,10 @@ select is_empty($$ select p.proname from pg_proc p join pg_namespace n on n.oid 
      and (not p.prosecdef or not coalesce(p.proconfig @> array['search_path=""'], false)) $$,
   'every approval function is security definer with an empty search path');
 select is((select provolatile::text from pg_proc where proname = 'get_approval_page'), 's', 'reading the page is stable, so it cannot write');
+
+select is_empty($$ select t from unnest(array['post_revisions', 'approval_links', 'approval_items', 'approval_previews']) t
+  where not exists (select 1 from pg_index x join pg_attribute a on a.attrelid = x.indrelid and a.attnum = x.indkey[0]
+                     where x.indrelid = ('public.' || t)::regclass and a.attname = 'client_id') $$, 'each table is indexed by client, for its deletion');
 
 -- Setting up -----------------------------------------------------------------
 select tests.authenticate_as(owner_a) from fx;
@@ -312,7 +316,7 @@ select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp
 select set_client_internal_review((select client_a from fx), true);
 select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('f')) $$, 'P0001', 'GP:review_required', 'with review on it must be approved first');
 select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('g')) $$, 'P0001', 'GP:review_required', 'so must a draft');
-select throws_ok($$ select record_approval(pg_temp.post('g'), pg_temp.contact('mona'), null) $$, 'P0001', 'GP:review_required', 'also when recording an approval');
+select throws_ok($$ select record_approval(pg_temp.post('g'), pg_temp.contact('mona'), pg_temp.ev('g'), null) $$, 'P0001', 'GP:review_required', 'also when recording an approval');
 select tests.clear_authentication();
 update posts set status = 'changes_requested' where id = pg_temp.post('g');
 select tests.authenticate_as(owner_a) from fx;
@@ -321,14 +325,14 @@ select lives_ok($$ select approve_internal(pg_temp.post('f'), 1) $$, 'once appro
 select lives_ok($$ select pg_temp.send('f', 'f') $$, 'it is sent');
 
 -- Recording an approval ----------------------------------------------------------------
-select throws_ok($$ select record_approval(pg_temp.post('f'), pg_temp.contact('other'), null) $$, 'P0001', 'GP:invalid_input', 'the contact must be the client''s');
-select throws_ok($$ select record_approval(pg_temp.post('f'), null, null) $$, 'P0001', 'GP:invalid_input', 'and is required');
-select throws_ok($$ select record_approval(pg_temp.post('f'), pg_temp.contact('mona'), repeat('x', 2001)) $$, 'P0001', 'GP:invalid_input', 'a note is at most 2,000 characters');
-select lives_ok($$ select record_approval(pg_temp.post('f'), pg_temp.contact('mona'), 'TEAMNOTE by phone') $$, 'an approval given by phone, for a post in a live link');
+select throws_ok($$ select record_approval(pg_temp.post('f'), pg_temp.contact('other'), pg_temp.ev('f'), null) $$, 'P0001', 'GP:invalid_input', 'the contact must be the client''s');
+select throws_ok($$ select record_approval(pg_temp.post('f'), null, pg_temp.ev('f'), null) $$, 'P0001', 'GP:invalid_input', 'and is required');
+select throws_ok($$ select record_approval(pg_temp.post('f'), pg_temp.contact('mona'), pg_temp.ev('f'), repeat('x', 2001)) $$, 'P0001', 'GP:invalid_input', 'a note is at most 2,000 characters');
+select lives_ok($$ select record_approval(pg_temp.post('f'), pg_temp.contact('mona'), pg_temp.ev('f'), 'TEAMNOTE by phone') $$, 'an approval given by phone, for a post in a live link');
 select results_eq($$ select decision, decided_via, recorded_by, note, link_id from approval_items where post_id = pg_temp.post('f') $$,
   $$ select 'approved'::text, 'recorded'::text, owner_a, 'TEAMNOTE by phone'::text, pg_temp.link('f') from fx $$, 'is stored as recorded, by whom');
 select is(pg_temp.st('f') || '|' || pg_temp.ev('f'), 'approved|1|3', 'it counts, for the version already sent');
-select throws_ok($$ select record_approval(pg_temp.post('f'), pg_temp.contact('mona'), null) $$, 'P0001', 'GP:post_locked', 'an approved post needs no second one');
+select throws_ok($$ select record_approval(pg_temp.post('f'), pg_temp.contact('mona'), pg_temp.ev('f'), null) $$, 'P0001', 'GP:post_locked', 'an approved post needs no second one');
 select set_client_internal_review((select client_a from fx), false);
 select tests.clear_authentication();
 select tests.authenticate_anon();
@@ -337,13 +341,13 @@ select ok((select get_approval_page(pg_temp.tok('f'))::text !~ 'TEAMNOTE'), 'wit
 select throws_ok($$ select decide_approval(pg_temp.tok('f'), array[pg_temp.item('f', 'f')], 'changes', 'No') $$, 'P0001', 'GP:already_answered', 'and the client cannot answer again');
 select tests.clear_authentication();
 select tests.authenticate_as(strat_a) from fx;
-select lives_ok($$ select record_approval(pg_temp.post('g'), pg_temp.contact('mona'), chr(8203)) $$, 'an approval with no link at all');
+select lives_ok($$ select record_approval(pg_temp.post('g'), pg_temp.contact('mona'), pg_temp.ev('g'), chr(8203)) $$, 'an approval with no link at all');
 select results_eq($$ select i.link_id, i.decided_via, i.recorded_by, i.note, r.number, r.content ->> 'topic' from approval_items i join post_revisions r on r.id = i.revision_id where i.post_id = pg_temp.post('g') $$,
   $$ select null::uuid, 'recorded'::text, strat_a, null::text, 1, 'g'::text from fx $$, 'makes its own version');
 select is(pg_temp.st('g') || '|' || pg_temp.ev('g'), 'approved|1|2', 'the post is approved, in a new edit version');
 select lives_ok($$ select mark_posted(pg_temp.post('g')) $$, 'a recorded approval is enough to post');
-select throws_ok($$ select record_approval(pg_temp.post('g'), pg_temp.contact('mona'), null) $$, 'P0001', 'GP:post_locked', 'a posted post is not approved again');
-select throws_ok($$ select record_approval(gen_random_uuid(), pg_temp.contact('mona'), null) $$, 'P0001', 'GP:not_allowed', 'nor an unknown one');
+select throws_ok($$ select record_approval(pg_temp.post('g'), pg_temp.contact('mona'), pg_temp.ev('g'), null) $$, 'P0001', 'GP:post_locked', 'a posted post is not approved again');
+select throws_ok($$ select record_approval(gen_random_uuid(), pg_temp.contact('mona'), 1, null) $$, 'P0001', 'GP:not_allowed', 'nor an unknown one');
 select tests.clear_authentication();
 select is((select count(*)::int from audit_events where action = 'approval.recorded' and metadata @> '{"via":"recorded","decision":"approved","contact":"Mona"}'), 2, 'both are audited');
 
@@ -358,7 +362,7 @@ select throws_ok($$ select lease_until from approval_links $$, '42501', null, 'o
 select throws_ok($$ select * from approval_previews $$, '42501', null, 'nor the preview addresses');
 select throws_ok($$ select approval_link_token(pg_temp.link('f')) $$, 'P0001', 'GP:not_allowed', 'and cannot ask for the token');
 select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('c')) $$, 'P0001', 'GP:not_allowed', 'or send');
-select throws_ok($$ select record_approval(pg_temp.post('c'), pg_temp.contact('mona'), null) $$, 'P0001', 'GP:not_allowed', 'or record');
+select throws_ok($$ select record_approval(pg_temp.post('c'), pg_temp.contact('mona'), pg_temp.ev('c'), null) $$, 'P0001', 'GP:not_allowed', 'or record');
 select throws_ok($$ select retry_approval_previews(pg_temp.link('f')) $$, 'P0001', 'GP:not_allowed', 'or retry');
 select tests.clear_authentication();
 select tests.authenticate_as(owner_a) from fx;
@@ -390,6 +394,40 @@ select tests.clear_authentication();
 select is((select count(*)::int from audit_events a, approval_links x where a::text like '%' || x.token || '%'), 0, 'no audit row holds a token');
 select results_eq($$ select action, count(*)::int from audit_events where action like 'approval.%' and agency_id = (select agency_a from fx) group by 1 order by 1 $$,
   $$ values ('approval.decided', 5), ('approval.expired', 5), ('approval.recorded', 2), ('approval.sent', 9), ('approval.withdrawn', 1) $$, 'every step is audited once');
+
+-- An approval is recorded only for the version on screen ----------------------------------------
+create temp table seen(sum text);
+grant all on seen to authenticated;
+select tests.authenticate_as(strat_a) from fx;
+select pg_temp.make(n) from unnest(array['r1', 'r2']) n;
+-- A colleague saves between the phone call and the click.
+select is(save_post(pg_temp.post('r1'), 1, '{"topic":"Never seen"}'), 2, 'a post changes after the client heard it');
+insert into seen select pg_temp.everything();
+select throws_ok($$ select record_approval(pg_temp.post('r1'), pg_temp.contact('mona'), 1, null) $$, 'P0001', 'GP:post_conflict', 'the approval of the old text is refused');
+select throws_ok($$ select record_approval(pg_temp.post('r1'), pg_temp.contact('mona'), null, null) $$, 'P0001', 'GP:post_conflict', 'so is one that names no edit');
+select is(pg_temp.everything(), (select sum from seen), 'and nothing changed');
+-- Withdrawn, edited and sent again between the two.
+select lives_ok($$ select pg_temp.send('r2a', 'r2') $$, 'a post is sent, in edit 2');
+select lives_ok($$ select withdraw_approval_link(pg_temp.link('r2a')) $$, 'withdrawn');
+select is(save_post(pg_temp.post('r2'), 2, '{"topic":"Second"}'), 3, 'edited');
+select lives_ok($$ select pg_temp.send('r2b', 'r2') $$, 'and sent again');
+truncate seen;
+insert into seen select pg_temp.everything();
+select throws_ok($$ select record_approval(pg_temp.post('r2'), pg_temp.contact('mona'), 2, null) $$, 'P0001', 'GP:post_conflict', 'an approval of version 1 does not land on version 2');
+select throws_ok($$ select record_approval(pg_temp.post('r2'), pg_temp.contact('mona'), null, null) $$, 'P0001', 'GP:post_conflict', 'nor one that names no edit');
+select is(pg_temp.everything(), (select sum from seen), 'and nothing changed there either');
+select lives_ok($$ select record_approval(pg_temp.post('r2'), pg_temp.contact('mona'), 4, null) $$, 'the version on screen is approved');
+select is(pg_temp.st('r2'), 'approved|2', 'as version 2');
+select tests.clear_authentication();
+-- What a send that commits just before the lock looks like to this call: with the client, but in no
+-- link it holds. The edit is the right one, so only that check refuses it.
+update posts set status = 'with_client' where id = pg_temp.post('r1');
+truncate seen;
+insert into seen select pg_temp.everything();
+select tests.authenticate_as(strat_a) from fx;
+select throws_ok($$ select record_approval(pg_temp.post('r1'), pg_temp.contact('mona'), pg_temp.ev('r1'), null) $$, 'P0001', 'GP:post_conflict', 'a post waiting in a link this call does not hold is refused');
+select is(pg_temp.everything(), (select sum from seen), 'and stays as it was');
+select tests.clear_authentication();
 
 -- A contact that is deleted leaves the record ------------------------------------------------
 select tests.authenticate_as(strat_a) from fx;

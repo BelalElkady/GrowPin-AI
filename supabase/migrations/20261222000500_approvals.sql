@@ -3,8 +3,14 @@
 -- reads and cannot write, decide_approval is the only public write. The worker copies a link's
 -- files to a private bucket and signs them, so the website never needs the service key.
 --
--- Lock order, everywhere: the contact, then links by id, then their items, then posts by id, then
--- the agency. private.lock_client_work is the way in for every change to a post or its approval.
+-- Lock order of the functions here: the client (key share, where a link or a version is made), the
+-- contact, links by id, their items, posts by id, the agency. private.lock_client_work is the way
+-- in for every change to a post or its approval. Cascading deletes do not follow all of it. Deleting
+-- a client locks its row first and then the rest in the order of the foreign keys, so sending and
+-- recording take the client first and simply wait. A function that adds a row for the client while
+-- it holds a post or link (a comment, a file, a preview) can still collide with that deletion, and
+-- deleting an account clears its references in no set order: Postgres then refuses one of the two,
+-- which can be tried again.
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('approval-previews', 'approval-previews', false, 52428800,
@@ -87,6 +93,7 @@ create table public.approval_items (
 );
 create index approval_items_link_idx on public.approval_items (link_id, position);
 create index approval_items_post_idx on public.approval_items (post_id);
+create index approval_items_client_idx on public.approval_items (client_id);
 -- A post waits for one answer at a time.
 create unique index approval_items_open_idx on public.approval_items (post_id) where decision is null and closed_at is null;
 
@@ -100,6 +107,7 @@ create table public.approval_previews (
   signed_path text not null,
   primary key (link_id, file_id)
 );
+create index approval_previews_client_idx on public.approval_previews (client_id);
 
 alter table public.post_revisions enable row level security;
 alter table public.approval_links enable row level security;
@@ -262,11 +270,15 @@ from public, anon, authenticated;
 -- Sending ----------------------------------------------------------------------
 create function public.create_approval_link(_contact uuid, _posts uuid[]) returns uuid
 language plpgsql security definer set search_path = '' as $$
-declare _k public.client_contacts; _p public.posts; _link uuid; _rows int; _place int := 0; _post uuid;
+declare _client uuid; _k public.client_contacts; _p public.posts; _link uuid; _rows int; _place int := 0; _post uuid;
 begin
   if auth.uid() is null then raise exception 'GP:not_authenticated'; end if;
+  select k.client_id into _client from public.client_contacts k where k.id = _contact;
+  if not found or not public.can_edit_client(_client) then raise exception 'GP:not_allowed'; end if;
+  perform 1 from public.clients c where c.id = _client for key share;
   select * into _k from public.client_contacts k where k.id = _contact for key share;
-  if not found or not public.can_edit_client(_k.client_id) then raise exception 'GP:not_allowed'; end if;
+  -- Deleted in the meantime, alone or with its client.
+  if not found then raise exception 'GP:not_allowed'; end if;
   if coalesce(cardinality(_posts), 0) not between 1 and 60
      or (select count(distinct x) from unnest(_posts) x) <> cardinality(_posts) then
     raise exception 'GP:invalid_input';
@@ -338,8 +350,9 @@ begin
 end $$;
 
 -- An approval the client gave some other way, kept under the name of the person who records it. A
--- post waiting in a live link gets its answer there; any other gets a version of its own.
-create function public.record_approval(_post uuid, _contact uuid, _note text) returns void
+-- post waiting in a live link gets its answer there; any other gets a version of its own. _base is
+-- the edit on the person's screen, so a text changed since then is not approved unseen.
+create function public.record_approval(_post uuid, _contact uuid, _base int, _note text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
   _p public.posts; _k public.client_contacts; _i public.approval_items; _client uuid; _held uuid[];
@@ -348,11 +361,14 @@ begin
   if auth.uid() is null then raise exception 'GP:not_authenticated'; end if;
   select p.client_id into _client from public.posts p where p.id = _post;
   if not found or not public.can_edit_client(_client) then raise exception 'GP:not_allowed'; end if;
+  perform 1 from public.clients c where c.id = _client for key share;
+  if not found then raise exception 'GP:not_allowed'; end if;
   select * into _k from public.client_contacts k where k.id = _contact and k.client_id = _client for key share;
   if not found or char_length(_text) > 2000 then raise exception 'GP:invalid_input'; end if;
   _held := private.lock_client_work(_client, array[_post]);
   select * into _p from public.posts p where p.id = _post for update;
   if not found then raise exception 'GP:not_allowed'; end if;
+  if _base is distinct from _p.edit_version then raise exception 'GP:post_conflict'; end if;
 
   if _p.status = 'with_client' then
     select * into _i from public.approval_items i where i.post_id = _post and i.decision is null and i.closed_at is null;
@@ -452,12 +468,12 @@ end $$;
 
 revoke execute on function
   public.create_approval_link(uuid, uuid[]), public.approval_link_token(uuid), public.withdraw_approval_link(uuid),
-  public.retry_approval_previews(uuid), public.record_approval(uuid, uuid, text),
+  public.retry_approval_previews(uuid), public.record_approval(uuid, uuid, int, text),
   public.get_approval_page(text), public.decide_approval(text, uuid[], text, text)
 from public, anon;
 grant execute on function
   public.create_approval_link(uuid, uuid[]), public.approval_link_token(uuid), public.withdraw_approval_link(uuid),
-  public.retry_approval_previews(uuid), public.record_approval(uuid, uuid, text)
+  public.retry_approval_previews(uuid), public.record_approval(uuid, uuid, int, text)
 to authenticated;
 grant execute on function public.get_approval_page(text), public.decide_approval(text, uuid[], text, text) to anon, authenticated;
 
@@ -578,7 +594,9 @@ language sql stable security definer set search_path = '' as $$
    where o.bucket_id in ('work-files', 'approval-previews') and o.created_at < now() - interval '1 hour'
      and case o.bucket_id
        when 'work-files' then not exists (select 1 from public.work_files f where f.storage_path = o.name)
-       else not exists (select 1 from public.approval_links l where l.id::text = split_part(o.name, '/', 1))
+       -- A folder that is not an id belongs to no link; only one that is gets cast.
+       else not exists (select 1 from public.approval_links l where l.id =
+              case when split_part(o.name, '/', 1) ~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' then split_part(o.name, '/', 1)::uuid end)
      end
    order by o.created_at, o.name
    limit least(greatest(coalesce(_limit, 0), 0), 1000)

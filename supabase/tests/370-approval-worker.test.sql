@@ -212,14 +212,17 @@ select pg_temp.send('six', 'e');
 select tests.clear_authentication();
 select results_eq($$ select number, jsonb_array_length(files) from post_revisions where post_id = pg_temp.post('e') order by 1 $$, $$ values (1, 1), (2, 0) $$, 'the next version is without it, the first still has it');
 insert into storage.objects (bucket_id, name) select 'approval-previews', x || '/00000000-0000-0000-0000-000000000001.png'
-  from unnest(array[pg_temp.link('five')::text, '00000000-0000-0000-0000-00000000dead', 'junk']) x;
+  from unnest(array[pg_temp.link('five')::text, '00000000-0000-0000-0000-00000000dead', 'junk', repeat('-', 36), repeat('z', 8) || '-0000-0000-0000-000000000000',
+                    upper(pg_temp.link('six')::text)]) x;
+insert into storage.objects (bucket_id, name) values ('approval-previews', 'no-folder.png'), ('approval-previews', '/' || pg_temp.link('five') || '.png');
 update storage.objects set created_at = now() - interval '2 hours' where bucket_id in ('work-files', 'approval-previews');
 insert into storage.objects (bucket_id, name) values ('approval-previews', '00000000-0000-0000-0000-00000000beef/00000000-0000-0000-0000-000000000001.png');
 select tests.authenticate_service();
 select set_eq($$ select bucket, path from worker_orphan_objects(100) where path like '00000000-0000-0000-0000-000000037001/%' or bucket = 'approval-previews' $$,
   $$ select 'work-files', pg_temp.fpath(n, 'png') from generate_series(7, 9) n union all
-     select 'approval-previews', x || '/00000000-0000-0000-0000-000000000001.png' from unnest(array['00000000-0000-0000-0000-00000000dead', 'junk']) x $$,
-  'the sweep takes old objects with no row or no link, never a sent file');
+     select 'approval-previews', x || '/00000000-0000-0000-0000-000000000001.png' from unnest(array['00000000-0000-0000-0000-00000000dead', 'junk', repeat('-', 36), repeat('z', 8) || '-0000-0000-0000-000000000000']) x union all
+     select 'approval-previews', x from unnest(array['no-folder.png', '/' || pg_temp.link('five') || '.png']) x $$,
+  'the sweep takes old objects with no row or no link, whatever their name, never a sent file');
 select tests.clear_authentication();
 
 select * from finish();
