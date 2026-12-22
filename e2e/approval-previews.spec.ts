@@ -83,7 +83,7 @@ test("the worker copies a link's files, signs them until the link ends, and clea
   const count = async (folder: string) => ok(await service.storage.from("approval-previews").list(folder, { limit: 1000 }))!.length;
   expect(await count(link)).toBe(108);
   ok(await owner.rpc("withdraw_approval_link", { _link: link }));
-  expect(runLocalJob("previews", link)).toBe("none");
+  expect(runLocalJob("previews", link)).toBe("ready");
   expect(await count(link)).toBe(0);
   expect((await fetch(url() + shown[0]!.url)).ok).toBe(false);
   expect(ok(await owner.from("approval_links").select("previews_deleted_at").eq("id", link).single())!.previews_deleted_at).not.toBeNull();

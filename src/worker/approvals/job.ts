@@ -21,8 +21,11 @@ export interface ApprovalStore {
   sign(path: string, expiresAt: string): Promise<string>;
   /** Records the copies and opens the link. False when the lease was lost or the link ended. */
   finish(job: PreviewJob, files: PreviewResult[]): Promise<boolean>;
-  /** A retry puts it back in the queue; otherwise it fails for good. Does nothing without the lease. */
-  fail(job: PreviewJob, retry: boolean): Promise<void>;
+  /**
+   * A retry puts it back in the queue after a wait; otherwise it fails for good. `stopped` gives it
+   * back at once, without using up the attempt. Does nothing without the lease.
+   */
+  fail(job: PreviewJob, retry: boolean, stopped?: boolean): Promise<void>;
   /** Deletes every copy under the link's folder. */
   removeLinkFiles(linkId: string): Promise<void>;
   /** Ended links whose copies still exist. */
@@ -39,47 +42,34 @@ export const PREVIEW_LEASE_SECONDS = 300;
 export const CLEANUP_LIMIT = 5;
 export const ORPHAN_LIMIT = 500;
 
-export type PreviewOutcome = "none" | "ready" | "retry" | "failed" | "lost";
+export type PreviewOutcome = "none" | "ready" | "retry" | "failed" | "lost" | "stopped";
 
 type Deps = { store: ApprovalStore; log?: (line: string) => void };
 
 const errorName = (e: unknown) => (e instanceof Error ? e.name : "error");
 
-export async function runApprovalPreviews(deps: Deps): Promise<PreviewOutcome> {
+type Copied = { end: "ready" | "lost" | "stopped" } | { end: "unsupported"; fileId: string };
+
+export async function runApprovalPreviews(deps: Deps & { shouldStop?: () => boolean }): Promise<PreviewOutcome> {
   const { store } = deps;
   const log = deps.log ?? (() => {});
   const job = await store.claim(PREVIEW_LEASE_SECONDS);
   if (!job) return "none";
   const at = `previews ${job.linkId} attempt ${job.attempt}`;
 
-  // Another worker may hold the link now, and its copies have the same paths as ours: nothing is
-  // removed here. Giving the lease back acts only while it is still ours, and then frees an ended
-  // link for the clean-up at once.
-  const lost = async (): Promise<PreviewOutcome> => {
-    log(`${at}: lease lost`);
-    try {
-      await store.fail(job, false);
-    } catch (e) {
-      log(`${at}: lease not given back (${errorName(e)})`);
-    }
-    return "lost";
-  };
-
   let stage = "renew";
-  try {
+  async function copy(job: PreviewJob): Promise<Copied> {
     const results: PreviewResult[] = [];
     for (const file of job.files) {
+      // A link can hold hundreds of files, more than a stopping worker has time for.
+      if (deps.shouldStop?.()) return { end: "stopped" };
       stage = "renew";
-      if (!(await store.renew(job, PREVIEW_LEASE_SECONDS))) return await lost();
+      if (!(await store.renew(job, PREVIEW_LEASE_SECONDS))) return { end: "lost" };
       stage = "read";
       const bytes = await store.read(file.path);
       // Decided by the bytes: a direct call can register a file the website never checked.
       const kind = sniffWorkFile(bytes);
-      if (!kind) {
-        log(`${at}: file ${file.id} is of no allowed type`);
-        await store.fail(job, false);
-        return "failed";
-      }
+      if (!kind) return { end: "unsupported", fileId: file.id };
       const path = `${job.linkId}/${file.id}.${kind.ext}`;
       stage = "write";
       await store.write(path, bytes, kind.mime);
@@ -87,14 +77,48 @@ export async function runApprovalPreviews(deps: Deps): Promise<PreviewOutcome> {
       results.push({ fileId: file.id, path, signedPath: await store.sign(path, job.expiresAt) });
     }
     stage = "finish";
-    if (!(await store.finish(job, results))) return await lost();
+    if (!(await store.finish(job, results))) return { end: "lost" };
     log(`${at}: ready (${results.length} files)`);
-    return "ready";
+    return { end: "ready" };
+  }
+
+  // Tells the database how the attempt ended. When that fails too, the lease runs out and the link is
+  // taken again.
+  const report = async (retry: boolean, stopped = false) => {
+    try {
+      await store.fail(job, retry, stopped);
+    } catch (e) {
+      log(`${at}: not reported (${errorName(e)})`);
+    }
+  };
+
+  let copied: Copied;
+  try {
+    copied = await copy(job);
   } catch (e) {
     const retry = job.attempt < 3;
     log(`${at}: ${stage} failed (${errorName(e)})${retry ? ", will retry" : ""}`);
-    await store.fail(job, retry);
+    await report(retry);
     return retry ? "retry" : "failed";
+  }
+  switch (copied.end) {
+    case "ready":
+      return "ready";
+    case "unsupported":
+      log(`${at}: file ${copied.fileId} is of no allowed type`);
+      await report(false);
+      return "failed";
+    case "stopped":
+      log(`${at}: given back (stopping)`);
+      await report(false, true);
+      return "stopped";
+    case "lost":
+      // Another worker may hold the link now, and its copies have the same paths as ours: nothing is
+      // removed here. Reporting acts only while the lease is still ours, and then frees an ended link
+      // for the clean-up at once.
+      log(`${at}: lease lost`);
+      await report(false);
+      return "lost";
   }
 }
 

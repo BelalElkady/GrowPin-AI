@@ -1,5 +1,5 @@
 begin;
-select plan(91);
+select plan(112);
 
 create temp table fx as select
   tests.create_user('aw-owner@x.com') as owner_a,
@@ -128,8 +128,21 @@ select tests.authenticate_service();
 select is(pg_temp.claim(4), 1, 'attempt 1');
 select is(worker_fail_previews(pg_temp.link('two'), pg_temp.lease(4), true), true, 'a failure that may pass');
 select is(pg_temp.st('two'), 'queued:1', 'goes back in the queue');
+select is(pg_temp.claim(5), 0, 'and is not claimed at once');
+select tests.clear_authentication();
+select is((select lease_until from approval_links where id = pg_temp.link('two')), now() + interval '30 seconds', 'it waits 30 seconds after attempt 1');
+update approval_links set lease_until = now() + interval '1 second' where id = pg_temp.link('two');
+select tests.authenticate_service();
+select is(pg_temp.claim(5), 0, 'not before the wait is over');
+select tests.clear_authentication();
+update approval_links set lease_until = now() where id = pg_temp.link('two');
+select tests.authenticate_service();
 select is(pg_temp.claim(5), 1, 'attempt 2');
 select is(worker_fail_previews(pg_temp.link('two'), pg_temp.lease(5), true), true, 'again');
+select tests.clear_authentication();
+select is((select lease_until from approval_links where id = pg_temp.link('two')), now() + interval '2 minutes', '2 minutes after attempt 2');
+update approval_links set lease_until = now() - interval '1 second' where id = pg_temp.link('two');
+select tests.authenticate_service();
 select is(pg_temp.claim(6), 1, 'attempt 3');
 select is(worker_fail_previews(pg_temp.link('two'), pg_temp.lease(6), true), true, 'and again');
 select is(pg_temp.st('two'), 'failed:3', 'after 3 attempts it has failed');
@@ -139,6 +152,7 @@ select tests.authenticate_anon();
 select is((select get_approval_page(pg_temp.tok('two')) -> 'preparing'), 'true'::jsonb, 'the client still sees it as preparing');
 select throws_ok($$ select decide_approval(pg_temp.tok('two'), pg_temp.items('two'), 'approved', null) $$, 'P0001', 'GP:link_unavailable', 'and cannot answer');
 select tests.clear_authentication();
+update approval_links set lease_until = now() + interval '1 hour' where id = pg_temp.link('two');
 select tests.authenticate_as(owner_a) from fx;
 select lives_ok($$ select retry_approval_previews(pg_temp.link('two')) $$, 'an editor tries again');
 select is(pg_temp.st('two'), 'queued:0', 'from the start');
@@ -184,6 +198,37 @@ select tests.clear_authentication();
 select is((select previews_deleted_at from approval_links where id = pg_temp.link('one')), null, 'does nothing to it');
 select is((select count(*)::int from approval_previews where link_id = pg_temp.link('one')), 2, 'its addresses stay');
 
+-- Given back by a worker that is stopping, and withdrawn while waiting ------------------------
+select tests.authenticate_as(owner_a) from fx;
+select pg_temp.send('back', 'f');
+select tests.clear_authentication();
+select tests.authenticate_service();
+select is(pg_temp.claim(20), 1, 'a link is claimed by a worker that then stops');
+select is(worker_fail_previews(pg_temp.link('back'), gen_random_uuid(), false, true), false, 'only the holder gives it back');
+select is(pg_temp.st('back'), 'running:1', 'nothing changed by a stranger');
+select is(worker_fail_previews(pg_temp.link('back'), pg_temp.lease(20), false, true), true, 'the holder does');
+select is(pg_temp.st('back'), 'queued:0', 'without using the attempt');
+select is(worker_fail_previews(pg_temp.link('back'), pg_temp.lease(20), false, true), false, 'once');
+select is(pg_temp.claim(21), 1, 'and it is claimed again at once');
+select tests.clear_authentication();
+update approval_links set attempts = 0 where id = pg_temp.link('back');
+select tests.authenticate_service();
+select is(worker_fail_previews(pg_temp.link('back'), pg_temp.lease(21), false, true), true, 'given back');
+select is(pg_temp.st('back'), 'queued:0', 'attempts never go below 0');
+select is(pg_temp.claim(22), 1, 'claimed');
+select is(worker_fail_previews(pg_temp.link('back'), pg_temp.lease(22), true), true, 'and fails');
+select tests.clear_authentication();
+select tests.authenticate_as(owner_a) from fx;
+select lives_ok($$ select withdraw_approval_link(pg_temp.link('back')) $$, 'a link waiting to retry is withdrawn');
+select tests.clear_authentication();
+select is((select lease_until from approval_links where id = pg_temp.link('back')), now() + interval '30 seconds', 'its wait is not made longer');
+update approval_links set lease_until = now() - interval '1 second' where id = pg_temp.link('back');
+select tests.authenticate_service();
+select results_eq($$ select * from worker_claim_preview_cleanup(10) $$, $$ select pg_temp.link('back') $$, 'and once it is over the link is cleared');
+select worker_finish_preview_cleanup(pg_temp.link('back'));
+select tests.clear_authentication();
+select is((select count(*)::int from pg_proc where proname = 'worker_fail_previews'), 1, 'there is one way to fail');
+
 -- Expiry ---------------------------------------------------------------------------------------
 select tests.authenticate_as(owner_a) from fx;
 select pg_temp.send('four', 'e');
@@ -213,7 +258,7 @@ select tests.clear_authentication();
 select results_eq($$ select number, jsonb_array_length(files) from post_revisions where post_id = pg_temp.post('e') order by 1 $$, $$ values (1, 1), (2, 0) $$, 'the next version is without it, the first still has it');
 insert into storage.objects (bucket_id, name) select 'approval-previews', x || '/00000000-0000-0000-0000-000000000001.png'
   from unnest(array[pg_temp.link('five')::text, '00000000-0000-0000-0000-00000000dead', 'junk', repeat('-', 36), repeat('z', 8) || '-0000-0000-0000-000000000000',
-                    upper(pg_temp.link('six')::text)]) x;
+                    upper(pg_temp.link('six')::text), pg_temp.link('one')::text, pg_temp.link('four')::text, pg_temp.link('six')::text]) x;
 insert into storage.objects (bucket_id, name) values ('approval-previews', 'no-folder.png'), ('approval-previews', '/' || pg_temp.link('five') || '.png');
 update storage.objects set created_at = now() - interval '2 hours' where bucket_id in ('work-files', 'approval-previews');
 insert into storage.objects (bucket_id, name) values ('approval-previews', '00000000-0000-0000-0000-00000000beef/00000000-0000-0000-0000-000000000001.png');
@@ -221,8 +266,15 @@ select tests.authenticate_service();
 select set_eq($$ select bucket, path from worker_orphan_objects(100) where path like '00000000-0000-0000-0000-000000037001/%' or bucket = 'approval-previews' $$,
   $$ select 'work-files', pg_temp.fpath(n, 'png') from generate_series(7, 9) n union all
      select 'approval-previews', x || '/00000000-0000-0000-0000-000000000001.png' from unnest(array['00000000-0000-0000-0000-00000000dead', 'junk', repeat('-', 36), repeat('z', 8) || '-0000-0000-0000-000000000000']) x union all
-     select 'approval-previews', x from unnest(array['no-folder.png', '/' || pg_temp.link('five') || '.png']) x $$,
-  'the sweep takes old objects with no row or no link, whatever their name, never a sent file');
+     select 'approval-previews', x from unnest(array['no-folder.png', '/' || pg_temp.link('five') || '.png']) x union all
+     select 'approval-previews', pg_temp.link('one') || '/00000000-0000-0000-0000-000000000001.png' $$,
+  'the sweep takes old objects with no row or no link, whatever their name, and late copies of a cleared link, never a sent file');
+select is_empty($$ select 1 from worker_orphan_objects(100) where split_part(path, '/', 1) in (pg_temp.link('four')::text, pg_temp.link('six')::text) $$,
+  'never the copies of a live link, or of an ended one not yet cleared');
+select tests.clear_authentication();
+update storage.objects set created_at = now() where name like pg_temp.link('one') || '/%';
+select tests.authenticate_service();
+select is_empty($$ select 1 from worker_orphan_objects(100) where path like pg_temp.link('one') || '/%' $$, 'nor a late copy younger than an hour');
 select tests.clear_authentication();
 
 select * from finish();

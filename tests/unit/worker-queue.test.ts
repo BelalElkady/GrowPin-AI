@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ModelRequest, ModelResult } from "@/lib/ai/openrouter";
 import { cannedOutput } from "@/lib/ai/schemas";
+import { type ApprovalStore, runApprovalPreviews } from "@/worker/approvals/job";
 import { createQueueWorker, type QueueWorkerOptions } from "@/worker/core/queue-worker";
 import type { Deps } from "@/worker/core/types";
 import { createFakeStore, makeRun, modelError, okJson } from "./worker-fake-store";
@@ -409,5 +410,42 @@ describe("queue worker: approval previews", () => {
     await w.housekeeping();
     expect(lines.join("\n")).toContain("account upkeep failed: TypeError");
     expect(ran).toBe(1);
+  });
+
+  it("clears one batch of ended links at a time", async () => {
+    const g = gate();
+    let cleanups = 0;
+    const { w } = make({ cleanup: async () => (cleanups++, await g.p, 0) });
+    await w.tick();
+    await w.tick();
+    expect(cleanups).toBe(1);
+    g.open();
+    await w.idle();
+    await w.tick();
+    expect(cleanups).toBe(2);
+    await w.idle();
+  });
+
+  it("stop() waits for the file being copied, then gives the link back before the next one", async () => {
+    const g = gate();
+    const calls: string[] = [];
+    const store = {
+      claim: async () => ({ linkId: "l", leaseToken: "t", attempt: 1, expiresAt: "2027-01-05T10:00:00Z", files: [{ id: "a", path: "one" }, { id: "b", path: "two" }] }),
+      renew: async () => true,
+      read: async (path: string) => (calls.push(`read ${path}`), await g.p, new TextEncoder().encode("%PDF-1.7\n%offer")),
+      write: async () => void calls.push("write"),
+      sign: async () => "/signed",
+      finish: async () => (calls.push("finish"), true),
+      fail: async (_job: unknown, retry: boolean, stopped?: boolean) => void calls.push(`fail ${retry} ${stopped}`),
+    } as unknown as ApprovalStore;
+    const { w } = make({ runOnce: (shouldStop) => runApprovalPreviews({ store, shouldStop }) });
+    await w.tick();
+    let stopped = false;
+    const s = w.stop().then(() => (stopped = true));
+    await new Promise((r) => setTimeout(r, 10));
+    expect(stopped).toBe(false); // the first file is still being copied
+    g.open();
+    await s;
+    expect(calls).toEqual(["read one", "write", "fail false true"]);
   });
 });

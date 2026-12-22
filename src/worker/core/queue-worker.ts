@@ -22,7 +22,8 @@ export type QueueWorkerOptions = {
    * each tick, and housekeeping also expires links and sweeps orphan files.
    */
   approvals?: {
-    runOnce: () => Promise<string>;
+    /** `shouldStop` is asked between files, so that stopping does not wait for a whole link. */
+    runOnce: (shouldStop: () => boolean) => Promise<string>;
     cleanup: () => Promise<number>;
     upkeep: () => Promise<{ expired: number; cleaned: number; orphans: number }>;
   };
@@ -224,7 +225,7 @@ export function createQueueWorker(base: Pick<Deps, "store" | "callModel" | "acco
           copying = true;
           track(
             approvals
-              .runOnce()
+              .runOnce(() => stopping)
               .then(() => {})
               .catch((e) => log(`approval previews failed: ${errorName(e)}`))
               .finally(() => {
@@ -285,7 +286,8 @@ export function createQueueWorker(base: Pick<Deps, "store" | "callModel" | "acco
     },
     /**
      * Stops claiming. Passes finish the stage they are in (at most one round of model calls),
-     * then give their runs back without counting a pause.
+     * then give their runs back without counting a pause. A link's files are given back after the one
+     * being copied, without using up the attempt.
      */
     async stop() {
       stopping = true;

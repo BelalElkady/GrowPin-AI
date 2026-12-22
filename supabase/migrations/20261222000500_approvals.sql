@@ -58,7 +58,8 @@ create table public.approval_links (
   expired_at timestamptz,
   preview_status text not null check (preview_status in ('queued', 'running', 'ready', 'failed')),
   attempts int not null default 0,
-  -- Held by the worker that copies the files, and later by the one that deletes the copies.
+  -- Held by the worker that copies the files, and later by the one that deletes the copies. A queued
+  -- link with no token and a time here is waiting to be retried: nobody takes it before then.
   lease_token uuid,
   lease_until timestamptz,
   previews_deleted_at timestamptz,
@@ -478,7 +479,8 @@ to authenticated;
 grant execute on function public.get_approval_page(text), public.decide_approval(text, uuid[], text, text) to anon, authenticated;
 
 -- The worker ----------------------------------------------------------------------
--- Takes the next link whose files are to be copied (or one whose worker died), up to 3 attempts.
+-- Takes the next link whose files are to be copied (or one whose worker died), up to 3 attempts. A
+-- link waiting to be retried is left until its time.
 create function public.worker_claim_previews(_lease_seconds int)
 returns table (link_id uuid, lease_token uuid, attempt int, expires_at timestamptz, files jsonb)
 language plpgsql security definer set search_path = '' as $$
@@ -489,7 +491,8 @@ begin
                    where x.preview_status = 'running' and x.attempts >= 3 and x.lease_until < now()
                    for update skip locked);
   select * into _l from public.approval_links l
-   where (l.preview_status = 'queued' or (l.preview_status = 'running' and l.lease_until < now())) and l.attempts < 3
+   where ((l.preview_status = 'queued' and (l.lease_until is null or l.lease_until <= now()))
+          or (l.preview_status = 'running' and l.lease_until < now())) and l.attempts < 3
      and l.withdrawn_at is null and l.expired_at is null and l.expires_at > now()
    order by l.created_at, l.id limit 1 for update skip locked;
   if not found then return; end if;
@@ -540,13 +543,19 @@ begin
   return true;
 end $$;
 
--- A retry puts the link back in the queue until the 3 attempts are used; otherwise it has failed.
-create function public.worker_fail_previews(_link uuid, _token uuid, _retry boolean) returns boolean
+-- A retry puts the link back in the queue until the 3 attempts are used, to be taken again after 30
+-- seconds, then 2 minutes; otherwise it has failed. A worker that is stopping gives the link back
+-- instead (_stopped): it is taken again at once and the attempt does not count. Only the holder of
+-- the lease can do either.
+create function public.worker_fail_previews(_link uuid, _token uuid, _retry boolean, _stopped boolean default false) returns boolean
 language plpgsql security definer set search_path = '' as $$
 begin
   update public.approval_links l
-     set preview_status = case when coalesce(_retry, false) and l.attempts < 3 then 'queued' else 'failed' end,
-         lease_token = null, lease_until = null
+     set preview_status = case when _stopped or (coalesce(_retry, false) and l.attempts < 3) then 'queued' else 'failed' end,
+         attempts = case when _stopped then greatest(l.attempts - 1, 0) else l.attempts end,
+         lease_token = null,
+         lease_until = case when _stopped is not true and _retry and l.attempts < 3
+           then now() + case when l.attempts <= 1 then interval '30 seconds' else interval '2 minutes' end end
    where l.id = _link and l.lease_token = _token and l.preview_status = 'running';
   return found;
 end $$;
@@ -587,7 +596,8 @@ begin
   return cardinality(_links);
 end $$;
 
--- As in 20261222000400_work_files.sql, and the copies of links that no longer exist.
+-- As in 20261222000400_work_files.sql, and the copies of links that no longer exist or were already
+-- cleared: a copy that arrived late, from a worker that had lost its lease.
 create or replace function public.worker_orphan_objects(_limit int) returns table (bucket text, path text)
 language sql stable security definer set search_path = '' as $$
   select o.bucket_id, o.name from storage.objects o
@@ -595,7 +605,7 @@ language sql stable security definer set search_path = '' as $$
      and case o.bucket_id
        when 'work-files' then not exists (select 1 from public.work_files f where f.storage_path = o.name)
        -- A folder that is not an id belongs to no link; only one that is gets cast.
-       else not exists (select 1 from public.approval_links l where l.id =
+       else not exists (select 1 from public.approval_links l where l.previews_deleted_at is null and l.id =
               case when split_part(o.name, '/', 1) ~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' then split_part(o.name, '/', 1)::uuid end)
      end
    order by o.created_at, o.name
@@ -604,12 +614,12 @@ $$;
 
 revoke execute on function
   public.worker_claim_previews(int), public.worker_renew_previews(uuid, uuid, int), public.worker_finish_previews(uuid, uuid, jsonb),
-  public.worker_fail_previews(uuid, uuid, boolean), public.worker_claim_preview_cleanup(int),
+  public.worker_fail_previews(uuid, uuid, boolean, boolean), public.worker_claim_preview_cleanup(int),
   public.worker_finish_preview_cleanup(uuid), public.worker_expire_approvals()
 from public, anon, authenticated;
 grant execute on function
   public.worker_claim_previews(int), public.worker_renew_previews(uuid, uuid, int), public.worker_finish_previews(uuid, uuid, jsonb),
-  public.worker_fail_previews(uuid, uuid, boolean), public.worker_claim_preview_cleanup(int),
+  public.worker_fail_previews(uuid, uuid, boolean, boolean), public.worker_claim_preview_cleanup(int),
   public.worker_finish_preview_cleanup(uuid), public.worker_expire_approvals()
 to service_role;
 

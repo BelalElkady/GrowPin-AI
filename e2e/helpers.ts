@@ -1,5 +1,6 @@
 import { execFileSync, execSync } from "node:child_process";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { type PreviewRow, waitForPreview } from "./wait-previews";
 import { expect, type Page, chromium } from "@playwright/test";
 
 export function uniqueEmail(prefix: string): string {
@@ -124,9 +125,27 @@ export function ageObjectsForTest(bucket: "work-files" | "approval-previews", na
 }
 
 // Test only: runs a job with the local runner (scripts/run-local-job.ts) against the LOCAL stack
-// and the fake model, and returns the state it printed ("done", "waiting", ...).
+// and the fake model, and returns the state it printed ("done", "waiting", ...). For "previews" the
+// link's own state is returned once it has settled ("ready", "failed" or "retry"): another process
+// may have claimed it.
 export function runLocalJob(kind: "run" | "digest" | "pdf" | "previews", id: string): string {
   if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("bad id");
+  if (kind !== "previews") return runScript(kind, id);
+  return waitForPreview({ drain: () => void runScript(kind, id), read: () => previewRow(id) });
+}
+
+// The service role has no access to the table, so this reads it as the database owner.
+function previewRow(id: string): PreviewRow | null {
+  const sql =
+    "select preview_status, (withdrawn_at is not null or expired_at is not null)::int, (previews_deleted_at is not null)::int, " +
+    `coalesce(lease_until > now(), false)::int from public.approval_links where id = '${id}'`;
+  const out = execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-tA", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" }).trim();
+  if (!out) return null;
+  const [status, ended, cleared, delayed] = out.split("|");
+  return { status: status!, ended: ended === "1", cleared: cleared === "1", delayed: delayed === "1" };
+}
+
+function runScript(kind: string, id: string): string {
   const out = execFileSync(process.execPath, ["node_modules/tsx/dist/cli.mjs", "scripts/run-local-job.ts", kind, id], {
     encoding: "utf8",
     env: {

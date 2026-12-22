@@ -55,7 +55,7 @@ const worker = createQueueWorker(
         ? { runOnce: () => runPdfExport({ store: pdfStore, render: pdfRender, baseUrl: pdfEnv.baseUrl, log }) }
         : undefined,
     approvals: {
-      runOnce: () => runApprovalPreviews(approvals),
+      runOnce: (shouldStop) => runApprovalPreviews({ ...approvals, shouldStop }),
       cleanup: () => cleanupPreviews(approvals),
       upkeep: () => approvalUpkeep(approvals),
     },

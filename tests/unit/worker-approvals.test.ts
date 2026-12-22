@@ -1,7 +1,9 @@
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
-import { approvalUpkeep, type ApprovalStore, type PreviewJob, type PreviewResult, runApprovalPreviews } from "@/worker/approvals/job";
-import { createApprovalStore } from "@/worker/approvals/store";
+import { approvalUpkeep, type ApprovalStore, PREVIEW_LEASE_SECONDS, type PreviewJob, type PreviewResult, runApprovalPreviews } from "@/worker/approvals/job";
+import { createApprovalStore, STORAGE_TIMEOUT_MS } from "@/worker/approvals/store";
 
 const LINK = "11111111-1111-4111-8111-111111111111";
 const A = "aaaaaaaa-1111-4111-8111-111111111111";
@@ -60,8 +62,8 @@ function fakeStore(o: { job?: PreviewJob | null; bytes?: Record<string, Uint8Arr
       finished.push(files);
       return true;
     },
-    async fail(_job, retry) {
-      calls.push(`fail ${retry}`);
+    async fail(_job, retry, stopped) {
+      calls.push(stopped ? "give back" : `fail ${retry}`);
       failed.push(retry);
     },
     async removeLinkFiles(linkId) {
@@ -204,6 +206,52 @@ describe("runApprovalPreviews", () => {
     expect(f.calls.filter((c) => c.startsWith("write")).map((c) => c.split(" ")[1])).toEqual(first);
   });
 
+  it.each([
+    ["an unsupported file", "failed"],
+    ["a read error", "retry"],
+  ] as const)("reports %s once, and still says so when the report fails", async (what, outcome) => {
+    const f = fakeStore({ bytes: { "agency/client/client-name-design.png": WORDS } });
+    if (what === "a read error")
+      f.store.read = async () => {
+        throw new Error("down");
+      };
+    const reports: boolean[] = [];
+    f.store.fail = async (_job, retry) => {
+      reports.push(retry);
+      throw new TypeError("signed-secret");
+    };
+    const lines: string[] = [];
+    expect(await runApprovalPreviews({ store: f.store, log: (l) => lines.push(l) })).toBe(outcome);
+    expect(reports).toEqual([outcome === "retry"]);
+    const out = lines.join("\n");
+    expect(out).toContain(LINK);
+    expect(out).toContain("not reported (TypeError)");
+    expect(out).not.toContain("secret");
+    if (what === "an unsupported file") expect(out).not.toMatch(/read failed|will retry/);
+  });
+
+  it("gives the link back between files when the worker is stopping, which is not a failure", async () => {
+    const f = fakeStore();
+    let stopping = false;
+    const write = f.store.write;
+    f.store.write = async (...a) => {
+      stopping = true;
+      await write(...a);
+    };
+    const lines: string[] = [];
+    expect(await runApprovalPreviews({ store: f.store, log: (l) => lines.push(l), shouldStop: () => stopping })).toBe("stopped");
+    expect(f.calls.slice(-3)).toEqual([`write ${A_PATH} image/png`, `sign ${A_PATH} ${EXPIRES}`, "give back"]);
+    expect(lines.join("\n")).toContain("given back");
+    expect(lines.join("\n")).not.toContain("fail");
+  });
+
+  it("finishes a link whose last file is already copied, though the worker is stopping", async () => {
+    const f = fakeStore({ job: job({ files: [{ id: A, path: "agency/client/client-name-design.png" }] }) });
+    let stopping = false;
+    f.store.sign = async () => ((stopping = true), "/signed");
+    expect(await runApprovalPreviews({ store: f.store, shouldStop: () => stopping })).toBe("ready");
+  });
+
   it("never logs a signed address, a token, a path or what an error says", async () => {
     const lines: string[] = [];
     const log = (l: string) => lines.push(l);
@@ -297,8 +345,37 @@ describe("approval store", () => {
         }),
       },
     };
-    return { store: createApprovalStore(env, db as unknown as SupabaseClient), removed, signed, uploads, orphans, broken, objects };
+    return { store: createApprovalStore(env, { db: db as unknown as SupabaseClient }), removed, signed, uploads, orphans, broken, objects };
   }
+
+  it("leaves what Supabase says out of its errors", async () => {
+    const said = { data: null, error: { message: "agency/client/client-name-design.png signed-secret" } };
+    const bucket = new Proxy({}, { get: () => async () => said });
+    const db = { rpc: async () => said, storage: { from: () => bucket } };
+    const store = createApprovalStore(env, { db: db as unknown as SupabaseClient });
+    const calls = [
+      () => store.claim(300),
+      () => store.renew(job(), 300),
+      () => store.read("x"),
+      () => store.write("x", PNG, "image/png"),
+      () => store.sign("x", EXPIRES),
+      () => store.finish(job(), []),
+      () => store.fail(job(), true),
+      () => store.removeLinkFiles(LINK),
+      () => store.claimCleanup(5),
+      () => store.finishCleanup(LINK),
+      () => store.expire(),
+      () => store.removeOrphans(5),
+    ];
+    for (const call of calls) {
+      const e = await call().then(
+        () => null,
+        (x: Error) => x,
+      );
+      expect(e?.message).toMatch(/^approval store [a-z ]+ failed$/);
+      expect(`${e?.stack} ${JSON.stringify(e)} ${String(e?.cause)}`).not.toMatch(/secret|client-name/);
+    }
+  });
 
   it("removes everything under a link's folder, more than one list page and nested too, and nothing else", async () => {
     const mine = [...Array.from({ length: 250 }, (_, i) => `${LINK}/${i}.png`), `${LINK}/deeper/x.png`];
@@ -344,4 +421,72 @@ describe("approval store", () => {
     await expect(f.store.removeOrphans(500)).rejects.toThrow();
     expect(f.removed).toEqual([{ bucket: "approval-previews", paths: ["b/2"] }]);
   });
+});
+
+// The real Supabase client against a local server that stops answering.
+describe("approval store time limit", () => {
+  it("leaves a read, a write and a signature of one file room inside the lease", () => {
+    expect(3 * STORAGE_TIMEOUT_MS).toBeLessThan(PREVIEW_LEASE_SECONDS * 1000);
+  });
+
+  async function serve(handle: (req: IncomingMessage, res: ServerResponse) => void, run: (url: string) => Promise<void>) {
+    const server = createServer(handle);
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    try {
+      await run(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
+  }
+  const storeAt = (supabaseUrl: string) => createApprovalStore({ supabaseUrl, serviceKey: "key" }, { timeoutMs: 100 });
+
+  it("gives up on a call that is never answered", async () => {
+    await serve(
+      () => {},
+      async (url) => {
+        const store = storeAt(url);
+        await expect(store.read("a/b.png")).rejects.toThrow("approval store read failed");
+        await expect(store.write("a/b.png", PNG, "image/png")).rejects.toThrow("approval store write failed");
+        await expect(store.sign("a/b.png", EXPIRES)).rejects.toThrow("approval store sign failed");
+      },
+    );
+  }, 5_000);
+
+  it("gives up on a download that stalls halfway", async () => {
+    await serve(
+      (_req, res) => {
+        res.writeHead(200, { "content-type": "image/png", "content-length": "1000" });
+        res.write("only the start");
+      },
+      async (url) => {
+        await expect(storeAt(url).read("a/b.png")).rejects.toThrow("approval store read failed");
+      },
+    );
+  }, 5_000);
+
+  it("is an ordinary error to the job: the link is retried", async () => {
+    const reported: unknown[] = [];
+    await serve(
+      (req, res) => {
+        const json = (body: unknown) => res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(body));
+        let body = "";
+        req.on("data", (d) => (body += d));
+        req.on("end", () => {
+          if (req.url!.endsWith("worker_claim_previews"))
+            json([{ link_id: LINK, lease_token: "t", attempt: 1, expires_at: EXPIRES, files: [{ id: A, path: "a/b.png" }] }]);
+          else if (req.url!.endsWith("worker_renew_previews")) json(true);
+          else if (req.url!.endsWith("worker_fail_previews")) {
+            reported.push(JSON.parse(body));
+            json(true);
+          }
+          // Storage never answers.
+        });
+      },
+      async (url) => {
+        expect(await runApprovalPreviews({ store: storeAt(url) })).toBe("retry");
+      },
+    );
+    expect(reported).toEqual([{ _link: LINK, _token: "t", _retry: true, _stopped: false }]);
+  }, 5_000);
 });

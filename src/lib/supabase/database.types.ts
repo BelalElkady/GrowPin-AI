@@ -1473,7 +1473,7 @@ isOneToOne: false
 { Args: { "_error": string,"_id": string,"_retry": boolean,"_token": string }; Returns: boolean
                            },
 "worker_fail_previews":
-{ Args: { "_link": string,"_retry": boolean,"_token": string }; Returns: boolean
+{ Args: { "_link": string,"_retry": boolean,"_stopped"?: boolean,"_token": string }; Returns: boolean
                            },
 "worker_finish_meta_deletion":
 { Args: { "_id": string,"_meta_user_id": string }; Returns: number
