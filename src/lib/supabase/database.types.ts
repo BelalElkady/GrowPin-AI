@@ -1214,7 +1214,7 @@ isOneToOne: false
 { Args: { "_country"?: string,"_name": string }; Returns: string
                            },
 "create_approval_link":
-{ Args: { "_contact": string,"_posts": (string)[] }; Returns: string
+{ Args: { "_bases": (number)[],"_contact": string,"_posts": (string)[] }; Returns: string
                            },
 "create_client":
 { Args: { "_agency": string,"_name": string,"_website"?: string }; Returns: string

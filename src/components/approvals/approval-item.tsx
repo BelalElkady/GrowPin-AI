@@ -24,7 +24,7 @@ function FileCard({ file }: { file: ApprovalFile }) {
   const name = (
     <>
       <Icon className="size-5 shrink-0" aria-hidden />
-      <span dir={textDirection(file.name)} className="min-w-0 flex-1 wrap-anywhere">
+      <span dir={textDirection(file.name)} className="align-page min-w-0 flex-1 wrap-anywhere">
         {file.name}
       </span>
     </>
@@ -97,6 +97,40 @@ function PostText({ post }: { post: ApprovalPost }) {
   );
 }
 
+// What the client typed when another answer came first: theirs to copy and send some other way.
+function UnsentNote({ text }: { text: string }) {
+  const t = useTranslations("approvals.page");
+  const box = useRef<HTMLTextAreaElement>(null);
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+    } catch {
+      // No clipboard access: select it so it can be copied by hand.
+      box.current?.select();
+    }
+  }
+  return (
+    <div className="flex flex-col gap-2 border-t pt-2 text-sm">
+      <p className="font-medium">{t("unsentNote")}</p>
+      <textarea
+        ref={box}
+        readOnly
+        rows={3}
+        dir={textDirection(text)}
+        value={text}
+        aria-label={t("unsentNote")}
+        className="w-full rounded-xl border border-input bg-background px-3 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+        data-testid="approval-unsent-note"
+      />
+      <Button type="button" variant="outline" className={`${tapClass} self-start`} onClick={() => void copy()} data-testid="approval-unsent-copy">
+        <span aria-live="polite">{t(copied ? "noteCopied" : "copyNote")}</span>
+      </Button>
+    </div>
+  );
+}
+
 // One post as the client was sent it, with its two buttons or the answer it was given.
 export function ApprovalItem({
   post,
@@ -151,7 +185,7 @@ export function ApprovalItem({
             </>
           )}
         </p>
-        <h2 dir={textDirection(title)} className="text-lg font-bold">
+        <h2 dir={textDirection(title)} className="align-page text-lg font-bold">
           <Figures text={title} />
         </h2>
       </div>
@@ -175,11 +209,13 @@ export function ApprovalItem({
           {answer.note && (
             <div className="text-sm">
               <p className="text-xs text-muted-foreground">{t("yourNote")}</p>
-              <p dir={textDirection(answer.note)} className="whitespace-pre-wrap">
+              <p dir={textDirection(answer.note)} className="align-page whitespace-pre-wrap">
                 {answer.note}
               </p>
             </div>
           )}
+          {/* Somebody answered while this was being written. */}
+          {asking && note.trim() && note.trim() !== answer.note && <UnsentNote text={note.trim()} />}
         </div>
       ) : asking ? (
         <form

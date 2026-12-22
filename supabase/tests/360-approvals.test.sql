@@ -1,5 +1,5 @@
 begin;
-select plan(219);
+select plan(234);
 
 create temp table fx as select
   tests.create_user('ap-owner@x.com') as owner_a,
@@ -43,10 +43,15 @@ create function pg_temp.link(_name text) returns uuid language sql as $$ select 
 create function pg_temp.tok(_name text) returns text language sql as $$ select token from l where name = _name $$;
 create function pg_temp.posts(variadic _names text[]) returns uuid[] language sql as
   $$ select array_agg(p.id order by n.o) from unnest(_names) with ordinality n(name, o) join p on p.name = n.name $$;
+-- The edit each post is in now, in the same order; null for a post that is not there.
+create function pg_temp.bases(_posts uuid[]) returns int[] language sql security definer as
+  $$ select array_agg((select edit_version from public.posts where id = x.id) order by x.o) from unnest(_posts) with ordinality x(id, o) $$;
 create function pg_temp.make(_name text) returns void language sql as
   $$ insert into p select _name, public.create_post((select client_a from fx), 'instagram', 'en', jsonb_build_object('topic', _name, 'caption_en', 'Hello'), null, null) $$;
 create function pg_temp.send(_name text, variadic _posts text[]) returns void language plpgsql as $$
-declare _id uuid := public.create_approval_link(pg_temp.contact('mona'), pg_temp.posts(variadic _posts));
+declare
+  _ids uuid[] := pg_temp.posts(variadic _posts);
+  _id uuid := public.create_approval_link(pg_temp.contact('mona'), _ids, pg_temp.bases(_ids));
 begin
   insert into l values (_name, _id, public.approval_link_token(_id));
 end $$;
@@ -73,7 +78,7 @@ select ok(not has_function_privilege('anon', f, 'execute') and has_function_priv
     'public.return_to_draft(uuid)', 'public.mark_posted(uuid)', 'public.unmark_posted(uuid)', 'public.delete_post(uuid)',
     'public.add_post_comment(uuid, text)', 'public.add_calendar_posts(uuid, int, int[], boolean)',
     'public.register_work_file(uuid, text, text, text)', 'public.add_work_link(uuid, text, text)', 'public.remove_work_file(uuid)',
-    'public.create_approval_link(uuid, uuid[])', 'public.approval_link_token(uuid)', 'public.withdraw_approval_link(uuid)',
+    'public.create_approval_link(uuid, uuid[], int[])', 'public.approval_link_token(uuid)', 'public.withdraw_approval_link(uuid)',
     'public.retry_approval_previews(uuid)', 'public.record_approval(uuid, uuid, int, text)', 'public.delete_client_contact(uuid)']) f;
 select ok(has_function_privilege('anon', f, 'execute') and has_function_privilege('authenticated', f, 'execute'), f || ' is public')
   from unnest(array['public.get_approval_page(text)', 'public.decide_approval(text, uuid[], text, text)']) f;
@@ -111,23 +116,23 @@ select tests.clear_authentication();
 
 -- What a link needs ----------------------------------------------------------
 select tests.authenticate_as(strat_a) from fx;
-select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('a')) $$, 'P0001', 'GP:brand_kit_missing', 'a brand kit is needed first');
+select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('a'), pg_temp.bases(pg_temp.posts('a'))) $$, 'P0001', 'GP:brand_kit_missing', 'a brand kit is needed first');
 select tests.clear_authentication();
 insert into brand_kits(agency_id, display_name, primary_color, accent_color) select agency_a, 'Nile Studio', '#112233', '#ffaa00' from fx;
 select tests.authenticate_as(owner_a) from fx;
-select throws_ok($$ select create_approval_link(pg_temp.contact('other'), pg_temp.posts('a')) $$, 'P0001', 'GP:invalid_input', 'a contact of another client');
-select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('a', 'elsewhere')) $$, 'P0001', 'GP:invalid_input', 'posts of two clients');
-select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), array[pg_temp.post('a'), gen_random_uuid()]) $$, 'P0001', 'GP:invalid_input', 'an unknown post');
-select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('a', 'a')) $$, 'P0001', 'GP:invalid_input', 'a post twice');
-select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), '{}') $$, 'P0001', 'GP:invalid_input', 'no post');
-select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), null) $$, 'P0001', 'GP:invalid_input', 'nothing at all');
-select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), array[pg_temp.post('a'), null]) $$, 'P0001', 'GP:invalid_input', 'a missing id');
-select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), array(select gen_random_uuid() from generate_series(1, 61))) $$, 'P0001', 'GP:invalid_input', 'more than 60');
-select throws_ok($$ select create_approval_link(null, pg_temp.posts('a')) $$, 'P0001', 'GP:not_allowed', 'no contact');
+select throws_ok($$ select create_approval_link(pg_temp.contact('other'), pg_temp.posts('a'), pg_temp.bases(pg_temp.posts('a'))) $$, 'P0001', 'GP:invalid_input', 'a contact of another client');
+select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('a', 'elsewhere'), pg_temp.bases(pg_temp.posts('a', 'elsewhere'))) $$, 'P0001', 'GP:invalid_input', 'posts of two clients');
+select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), array[pg_temp.post('a'), gen_random_uuid()], '{1,1}') $$, 'P0001', 'GP:invalid_input', 'an unknown post');
+select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('a', 'a'), pg_temp.bases(pg_temp.posts('a', 'a'))) $$, 'P0001', 'GP:invalid_input', 'a post twice');
+select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), '{}', '{}') $$, 'P0001', 'GP:invalid_input', 'no post');
+select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), null, '{}') $$, 'P0001', 'GP:invalid_input', 'nothing at all');
+select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), array[pg_temp.post('a'), null], '{1,1}') $$, 'P0001', 'GP:invalid_input', 'a missing id');
+select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), array(select gen_random_uuid() from generate_series(1, 61)), array(select 1 from generate_series(1, 61))) $$, 'P0001', 'GP:invalid_input', 'more than 60');
+select throws_ok($$ select create_approval_link(null, pg_temp.posts('a'), pg_temp.bases(pg_temp.posts('a'))) $$, 'P0001', 'GP:not_allowed', 'no contact');
 select is((select count(*)::int from post_revisions), 0, 'a refusal leaves no version behind');
 select tests.clear_authentication();
 select tests.authenticate_as(strat_a) from fx;
-select lives_ok($$ select create_approval_link(pg_temp.contact('mona'), array(select create_post((select client_a from fx), 'x', 'en', '{}', null, null) from generate_series(1, 60))) $$, '60 posts fit');
+select lives_ok($$ select create_approval_link(pg_temp.contact('mona'), x.ids, pg_temp.bases(x.ids)) from (select array(select create_post((select client_a from fx), 'x', 'en', '{}', null, null) from generate_series(1, 60)) as ids) x $$, '60 posts fit');
 select tests.clear_authentication();
 delete from approval_links;
 delete from posts where channel = 'x' and client_id = (select client_a from fx);
@@ -146,7 +151,7 @@ select results_eq($$ select number, content ->> 'category', scheduled_on, schedu
     array(select jsonb_object_keys(files -> 0) order by 1) from post_revisions where post_id = pg_temp.post('full') $$,
   $$ select 1, 'SECRETCAT'::text, '2027-01-04'::date, '18:30'::time, strat_a, 'Raw video'::text, 1, array['id','kind','mime','name','path','size','url'] from fx $$,
   'the version is a full copy without removed files');
-select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('b', 'a')) $$, 'P0001', 'GP:post_locked', 'a post waits in one live link');
+select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('b', 'a'), pg_temp.bases(pg_temp.posts('b', 'a'))) $$, 'P0001', 'GP:post_locked', 'a post waits in one live link');
 select is(pg_temp.st('b'), 'draft|0', 'and the other post was not sent');
 select tests.clear_authentication();
 
@@ -287,7 +292,7 @@ select isnt((select expired_at from approval_links where id = pg_temp.link('x'))
 insert into approval_links(agency_id, client_id, contact_name, language, token, expires_at, preview_status)
   select agency_a, client_a, 'Old', 'en', repeat('a', 64), now() - interval '1 day', 'ready' from fx;
 select tests.authenticate_as(strat_a) from fx;
-select lives_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('h')) $$, 'sending');
+select lives_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('h'), pg_temp.bases(pg_temp.posts('h'))) $$, 'sending');
 select tests.clear_authentication();
 select isnt((select expired_at from approval_links where contact_name = 'Old'), null, 'closes expired links too');
 
@@ -312,15 +317,15 @@ select is(pg_temp.st('h'), 'ready|3', 'and frees the post');
 -- Internal review --------------------------------------------------------------------
 select tests.authenticate_as(owner_a) from fx;
 select lives_ok($$ select submit_for_review(pg_temp.post('f')) $$, 'a post in internal review');
-select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('f')) $$, 'P0001', 'GP:post_locked', 'is not sent, even with review switched off since');
+select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('f'), pg_temp.bases(pg_temp.posts('f'))) $$, 'P0001', 'GP:post_locked', 'is not sent, even with review switched off since');
 select set_client_internal_review((select client_a from fx), true);
-select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('f')) $$, 'P0001', 'GP:review_required', 'with review on it must be approved first');
-select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('g')) $$, 'P0001', 'GP:review_required', 'so must a draft');
+select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('f'), pg_temp.bases(pg_temp.posts('f'))) $$, 'P0001', 'GP:review_required', 'with review on it must be approved first');
+select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('g'), pg_temp.bases(pg_temp.posts('g'))) $$, 'P0001', 'GP:review_required', 'so must a draft');
 select throws_ok($$ select record_approval(pg_temp.post('g'), pg_temp.contact('mona'), pg_temp.ev('g'), null) $$, 'P0001', 'GP:review_required', 'also when recording an approval');
 select tests.clear_authentication();
 update posts set status = 'changes_requested' where id = pg_temp.post('g');
 select tests.authenticate_as(owner_a) from fx;
-select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('g')) $$, 'P0001', 'GP:review_required', 'and a post with changes requested');
+select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('g'), pg_temp.bases(pg_temp.posts('g'))) $$, 'P0001', 'GP:review_required', 'and a post with changes requested');
 select lives_ok($$ select approve_internal(pg_temp.post('f'), 1) $$, 'once approved internally');
 select lives_ok($$ select pg_temp.send('f', 'f') $$, 'it is sent');
 
@@ -361,7 +366,7 @@ select throws_ok($$ select lease_token from approval_links $$, '42501', null, 'n
 select throws_ok($$ select lease_until from approval_links $$, '42501', null, 'or its end');
 select throws_ok($$ select * from approval_previews $$, '42501', null, 'nor the preview addresses');
 select throws_ok($$ select approval_link_token(pg_temp.link('f')) $$, 'P0001', 'GP:not_allowed', 'and cannot ask for the token');
-select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('c')) $$, 'P0001', 'GP:not_allowed', 'or send');
+select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('c'), pg_temp.bases(pg_temp.posts('c'))) $$, 'P0001', 'GP:not_allowed', 'or send');
 select throws_ok($$ select record_approval(pg_temp.post('c'), pg_temp.contact('mona'), pg_temp.ev('c'), null) $$, 'P0001', 'GP:not_allowed', 'or record');
 select throws_ok($$ select retry_approval_previews(pg_temp.link('f')) $$, 'P0001', 'GP:not_allowed', 'or retry');
 select tests.clear_authentication();
@@ -383,7 +388,7 @@ select throws_ok($$ select withdraw_approval_link(pg_temp.link('f')) $$, 'P0001'
 select tests.clear_authentication();
 select tests.authenticate_as(owner_b) from fx;
 select is((select count(*)::int from approval_items) + (select count(*)::int from post_revisions) + (select count(id)::int from approval_links), 0, 'nor does another agency');
-select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('c')) $$, 'P0001', 'GP:not_allowed', 'which cannot send');
+select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('c'), pg_temp.bases(pg_temp.posts('c'))) $$, 'P0001', 'GP:not_allowed', 'which cannot send');
 select throws_ok($$ select approval_link_token(pg_temp.link('f')) $$, 'P0001', 'GP:not_allowed', 'or get the token');
 select tests.clear_authentication();
 select tests.authenticate_anon();
@@ -427,6 +432,33 @@ insert into seen select pg_temp.everything();
 select tests.authenticate_as(strat_a) from fx;
 select throws_ok($$ select record_approval(pg_temp.post('r1'), pg_temp.contact('mona'), pg_temp.ev('r1'), null) $$, 'P0001', 'GP:post_conflict', 'a post waiting in a link this call does not hold is refused');
 select is(pg_temp.everything(), (select sum from seen), 'and stays as it was');
+select tests.clear_authentication();
+
+-- Sending names the edits on the sender's screen ----------------------------------------------
+select tests.authenticate_as(strat_a) from fx;
+select pg_temp.make(n) from unnest(array['s1', 's2']) n;
+select is(save_post(pg_temp.post('s2'), 1, '{"topic":"Never seen"}'), 2, 'one of two posts changes after the sender read it');
+truncate seen;
+insert into seen select pg_temp.everything();
+select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('s1', 's2'), '{1,1}') $$, 'P0001', 'GP:post_conflict', 'an older edit refuses the whole link');
+select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('s1', 's2'), '{2,1}') $$, 'P0001', 'GP:post_conflict', 'each number belongs to the post in its place');
+select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('s1', 's2'), '{1,3}') $$, 'P0001', 'GP:post_conflict', 'an edit that does not exist yet is no better');
+select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('s1', 's2'), '{1,null}') $$, 'P0001', 'GP:post_conflict', 'nor is a missing one');
+select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('s1', 's2'), '{1}') $$, 'P0001', 'GP:invalid_input', 'one number too few');
+select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('s1', 's2'), '{1,2,3}') $$, 'P0001', 'GP:invalid_input', 'one too many');
+select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('s1', 's2'), '{}') $$, 'P0001', 'GP:invalid_input', 'none');
+select throws_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('s1', 's2'), null) $$, 'P0001', 'GP:invalid_input', 'or no list');
+select is(pg_temp.everything(), (select sum from seen), 'and nothing changed');
+select lives_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('s2', 's1'), '{2,1}') $$, 'the edits on screen, in the order of the posts, are sent');
+select is(pg_temp.st('s1') || ' ' || pg_temp.st('s2'), 'with_client|1 with_client|1', 'both of them');
+select tests.clear_authentication();
+-- An expired link keeps the edit number, so a page that shows its posts as ready can send, save and
+-- record with what it shows.
+update approval_links set expires_at = now() where id = (select link_id from approval_items where post_id = pg_temp.post('s1'));
+select tests.authenticate_as(strat_a) from fx;
+select lives_ok($$ select create_approval_link(pg_temp.contact('mona'), pg_temp.posts('s1'), '{2}') $$, 'a post of an expired link is sent with the number it had');
+select lives_ok($$ select record_approval(pg_temp.post('s2'), pg_temp.contact('mona'), 3, null) $$, 'and the other one recorded');
+select is(pg_temp.st('s1') || ' ' || pg_temp.st('s2'), 'with_client|2 approved|2', 'each in a new version');
 select tests.clear_authentication();
 
 -- A contact that is deleted leaves the record ------------------------------------------------

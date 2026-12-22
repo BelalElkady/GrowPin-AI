@@ -30,7 +30,8 @@ begin
   end if;
 end $$;
 create function pg_temp.send(_name text, variadic _posts text[]) returns void language plpgsql as $$
-declare _id uuid := public.create_approval_link((select id from contact), array(select pg_temp.post(x) from unnest(_posts) x));
+declare _id uuid := public.create_approval_link((select id from contact), array(select pg_temp.post(x) from unnest(_posts) x),
+  array(select (select p.edit_version from public.posts p where p.id = pg_temp.post(x)) from unnest(_posts) x));
 begin
   insert into l values (_name, _id, public.approval_link_token(_id));
 end $$;

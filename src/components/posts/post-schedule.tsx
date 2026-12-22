@@ -3,7 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { useDayFormat } from "@/components/posts/use-day-format";
+import { useDayFormat, useTimeFormat } from "@/components/posts/use-day-format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,6 +19,7 @@ export function PostSchedule({ post, zone, canEdit }: { post: PostDetail; zone: 
   const te = useTranslations("errors");
   const locale = useLocale() as Locale;
   const dayFormat = useDayFormat();
+  const timeFormat = useTimeFormat();
   const [date, setDate] = useState(post.scheduledOn ?? "");
   const [time, setTime] = useState(post.scheduledTime ?? "");
   const [error, setError] = useState<ErrorCode | null>(null);
@@ -64,7 +65,7 @@ export function PostSchedule({ post, zone, canEdit }: { post: PostDetail; zone: 
           {post.scheduledTime && (
             <>
               {" · "}
-              <bdi dir="ltr">{post.scheduledTime}</bdi>
+              <bdi>{timeFormat(post.scheduledTime)}</bdi>
             </>
           )}
         </p>

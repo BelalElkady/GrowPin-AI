@@ -39,7 +39,8 @@ test("the worker copies a link's files, signs them until the link ends, and clea
     return id;
   }
   async function send(postId: string) {
-    const link = ok(await owner.rpc("create_approval_link", { _contact: contact, _posts: [postId] })) as string;
+    const { edit_version } = ok(await owner.from("posts").select("edit_version").eq("id", postId).single())!;
+    const link = ok(await owner.rpc("create_approval_link", { _contact: contact, _posts: [postId], _bases: [edit_version] })) as string;
     const token = ok(await owner.rpc("approval_link_token", { _link: link })) as string;
     return { link, token };
   }

@@ -178,6 +178,14 @@ html {
     transform: translateY(10px);
   }
 }
+/* Text in its own direction (dir on the element) that starts at the side its surroundings start at, so
+   a Latin word stays beside its Arabic label. */
+@utility align-page {
+  /* Chrome knows only the first, Firefox only the second. */
+  text-align: -webkit-match-parent;
+  text-align: match-parent;
+}
+
 @utility rise {
   @media (prefers-reduced-motion: no-preference) {
     animation: rise 0.6s var(--ease-out-expo) both;

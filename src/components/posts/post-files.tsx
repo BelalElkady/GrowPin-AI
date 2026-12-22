@@ -162,11 +162,11 @@ export function PostFiles({
               <Preview file={f} />
               {f.kind === "link" && f.url ? (
                 // Directed by the name itself, so a long one is cut at its end in either language.
-                <a href={f.url} target="_blank" rel="noopener noreferrer" dir={textDirection(f.name)} className="truncate text-sm underline underline-offset-4">
+                <a href={f.url} target="_blank" rel="noopener noreferrer" dir={textDirection(f.name)} className="align-page truncate text-sm underline underline-offset-4">
                   {f.name}
                 </a>
               ) : (
-                <p dir={textDirection(f.name)} className="truncate text-sm" title={f.name}>
+                <p dir={textDirection(f.name)} className="align-page truncate text-sm" title={f.name}>
                   {f.name}
                 </p>
               )}

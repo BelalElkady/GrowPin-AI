@@ -1,7 +1,7 @@
 "use client";
 
 import { useFormatter, useTranslations } from "next-intl";
-import { useDayFormat } from "@/components/posts/use-day-format";
+import { useDayFormat, useTimeFormat } from "@/components/posts/use-day-format";
 import type { PostVersion } from "@/lib/approvals/queries";
 import { textDirection } from "@/lib/i18n/direction";
 import type { PostDetail } from "@/lib/posts/queries";
@@ -12,7 +12,8 @@ type Planned = Pick<PostVersion, "scheduledOn" | "scheduledTime">;
 function usePlanned() {
   const t = useTranslations("approvals.history");
   const dayFormat = useDayFormat();
-  return (p: Planned) => (p.scheduledOn ? [dayFormat(p.scheduledOn, { weekday: "short", day: "numeric", month: "short" }), p.scheduledTime].filter(Boolean).join(" · ") : t("noDate"));
+  const timeFormat = useTimeFormat();
+  return (p: Planned) => (p.scheduledOn ? [dayFormat(p.scheduledOn, { weekday: "short", day: "numeric", month: "short" }), p.scheduledTime && timeFormat(p.scheduledTime)].filter(Boolean).join(" · ") : t("noDate"));
 }
 
 // Moving a post's date asks for no new approval, so the team is told when the client saw another one.
@@ -23,7 +24,8 @@ export function DateChangedNote({ post, version }: { post: PostDetail; version: 
   if (!shown || !version || (version.scheduledOn === post.scheduledOn && version.scheduledTime === post.scheduledTime)) return null;
   return (
     <p className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm" data-testid="post-date-changed">
-      {t("dateChanged", { date: planned(version) })}
+      {/* An approval recorded without a link: nobody was shown a date. */}
+      {t(version.linkId ? "dateChanged" : "dateChangedRecorded", { date: planned(version) })}
     </p>
   );
 }
@@ -54,7 +56,7 @@ export function PostHistory({ versions, zone }: { versions: PostVersion[]; zone:
               })}
             </p>
             {v.note && (
-              <p dir={textDirection(v.note)} className="whitespace-pre-wrap wrap-anywhere rounded-lg bg-muted/50 px-2.5 py-1.5">
+              <p dir={textDirection(v.note)} className="align-page whitespace-pre-wrap wrap-anywhere rounded-lg bg-muted/50 px-2.5 py-1.5">
                 {v.note}
               </p>
             )}

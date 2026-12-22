@@ -1,7 +1,7 @@
 import { isUuid } from "@/lib/agency/queries";
 import type { Channel } from "@/lib/reports/channels";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import type { PostContent, PostLanguage, PostStatus } from "./content";
+import { currentStatus, type PostContent, type PostLanguage, type PostStatus } from "./content";
 import { monthGrid, type PostFilters } from "./filters";
 
 // Reads go through RLS: posts and comments are visible to anyone who can see the client. A failed
@@ -17,6 +17,7 @@ export type PostSummary = {
   scheduledTime: string | null; // HH:MM
   status: PostStatus;
   internalReview: boolean;
+  editVersion: number;
   // When the client was sent the post it has now.
   waitingSince: string | null;
 };
@@ -28,7 +29,6 @@ export type PostDetail = Omit<PostSummary, "topic" | "waitingSince"> & {
   language: PostLanguage;
   content: PostContent;
   revision: number;
-  editVersion: number;
   comments: PostComment[];
 };
 
@@ -43,12 +43,13 @@ export async function listPosts(agencyId: string, filters: PostFilters): Promise
   const read = async (from: number) => {
     let query = supabase
       .from("posts")
-      .select("id, client_id, channel, topic:content->>topic, scheduled_on, scheduled_time, status, clients(name, internal_review), approval_items(decision, closed_at, approval_links(created_at))")
+      .select("id, client_id, channel, topic:content->>topic, scheduled_on, scheduled_time, status, edit_version, clients(name, internal_review), approval_items(decision, closed_at, approval_links(created_at, expires_at))")
       .eq("agency_id", agencyId)
       .or(`scheduled_on.is.null,and(scheduled_on.gte.${days[0]},scheduled_on.lte.${days[days.length - 1]})`);
     if (filters.clientId) query = query.eq("client_id", filters.clientId);
     if (filters.channel) query = query.eq("channel", filters.channel);
-    if (filters.status) query = query.eq("status", filters.status);
+    // Among the posts with the client are those whose link ran out, which count as ready.
+    if (filters.status) query = query.in("status", filters.status === "ready" ? ["ready", "with_client"] : [filters.status]);
     const { data, error } = await query
       .order("scheduled_on")
       .order("scheduled_time")
@@ -63,20 +64,25 @@ export async function listPosts(agencyId: string, filters: PostFilters): Promise
     page = await read(rows.length);
     rows.push(...page);
   }
-  return rows.map((r) => ({
-    id: r.id,
-    clientId: r.client_id,
-    clientName: r.clients?.name ?? "",
-    channel: r.channel as Channel,
-    topic: (r.topic as string | null) ?? "",
-    scheduledOn: r.scheduled_on,
-    scheduledTime: hhmm(r.scheduled_time),
-    status: r.status as PostStatus,
-    internalReview: r.clients?.internal_review ?? false,
-    // The item still open tells when. The post's own last change does not: moving its date resets it.
-    waitingSince:
-      r.status === "with_client" ? (r.approval_items.find((i) => !i.decision && !i.closed_at)?.approval_links?.created_at ?? null) : null,
-  }));
+  const posts = rows.map((r): PostSummary => {
+    const status = currentStatus(r.status as PostStatus, r.approval_items);
+    return {
+      id: r.id,
+      clientId: r.client_id,
+      clientName: r.clients?.name ?? "",
+      channel: r.channel as Channel,
+      topic: (r.topic as string | null) ?? "",
+      scheduledOn: r.scheduled_on,
+      scheduledTime: hhmm(r.scheduled_time),
+      status,
+      internalReview: r.clients?.internal_review ?? false,
+      editVersion: r.edit_version,
+      // The item still open tells when. The post's own last change does not: moving its date resets it.
+      waitingSince:
+        status === "with_client" ? (r.approval_items.find((i) => !i.decision && !i.closed_at)?.approval_links?.created_at ?? null) : null,
+    };
+  });
+  return filters.status ? posts.filter((p) => p.status === filters.status) : posts;
 }
 
 // Null for unknown, malformed or invisible ids.
@@ -86,7 +92,7 @@ export async function getPost(id: string): Promise<PostDetail | null> {
   const [post, comments] = await Promise.all([
     supabase
       .from("posts")
-      .select("id, agency_id, client_id, channel, language, content, scheduled_on, scheduled_time, status, revision, edit_version, clients(name, internal_review)")
+      .select("id, agency_id, client_id, channel, language, content, scheduled_on, scheduled_time, status, revision, edit_version, clients(name, internal_review), approval_items(decision, closed_at, approval_links(expires_at))")
       .eq("id", id)
       .maybeSingle(),
     supabase.from("work_comments").select("id, author_id, body, created_at").eq("post_id", id).order("created_at"),
@@ -113,7 +119,7 @@ export async function getPost(id: string): Promise<PostDetail | null> {
     content: p.content as PostContent,
     scheduledOn: p.scheduled_on,
     scheduledTime: hhmm(p.scheduled_time),
-    status: p.status as PostStatus,
+    status: currentStatus(p.status as PostStatus, p.approval_items),
     revision: p.revision,
     editVersion: p.edit_version,
     comments: comments.data.map((c) => ({

@@ -269,7 +269,11 @@ revoke execute on function
 from public, anon, authenticated;
 
 -- Sending ----------------------------------------------------------------------
-create function public.create_approval_link(_contact uuid, _posts uuid[]) returns uuid
+-- _bases holds the edit of each post on the sender's screen, in the order of _posts, so a text
+-- changed since then never reaches the client unseen. It also makes the app's check of the
+-- channel's limits count: what it read before this call can only be that edit or a later one, and a
+-- later one is refused here.
+create function public.create_approval_link(_contact uuid, _posts uuid[], _bases int[]) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare _client uuid; _k public.client_contacts; _p public.posts; _link uuid; _rows int; _place int := 0; _post uuid;
 begin
@@ -281,6 +285,7 @@ begin
   -- Deleted in the meantime, alone or with its client.
   if not found then raise exception 'GP:not_allowed'; end if;
   if coalesce(cardinality(_posts), 0) not between 1 and 60
+     or cardinality(_bases) is distinct from cardinality(_posts)
      or (select count(distinct x) from unnest(_posts) x) <> cardinality(_posts) then
     raise exception 'GP:invalid_input';
   end if;
@@ -291,6 +296,7 @@ begin
   perform private.lock_client_work(_k.client_id, _posts);
   _rows := 0;
   for _p in select * from public.posts p where p.id = any (_posts) order by p.id loop
+    if _p.edit_version is distinct from _bases[array_position(_posts, _p.id)] then raise exception 'GP:post_conflict'; end if;
     perform private.check_sendable(_p);
     _rows := _rows + 1;
   end loop;
@@ -468,12 +474,12 @@ begin
 end $$;
 
 revoke execute on function
-  public.create_approval_link(uuid, uuid[]), public.approval_link_token(uuid), public.withdraw_approval_link(uuid),
+  public.create_approval_link(uuid, uuid[], int[]), public.approval_link_token(uuid), public.withdraw_approval_link(uuid),
   public.retry_approval_previews(uuid), public.record_approval(uuid, uuid, int, text),
   public.get_approval_page(text), public.decide_approval(text, uuid[], text, text)
 from public, anon;
 grant execute on function
-  public.create_approval_link(uuid, uuid[]), public.approval_link_token(uuid), public.withdraw_approval_link(uuid),
+  public.create_approval_link(uuid, uuid[], int[]), public.approval_link_token(uuid), public.withdraw_approval_link(uuid),
   public.retry_approval_previews(uuid), public.record_approval(uuid, uuid, int, text)
 to authenticated;
 grant execute on function public.get_approval_page(text), public.decide_approval(text, uuid[], text, text) to anon, authenticated;

@@ -43,7 +43,7 @@ export function PostComments({ postId, comments, zone, canEdit }: { postId: stri
                 <bdi className="font-semibold text-foreground">{c.authorName || t("formerMember")}</bdi>{" "}
                 {format.dateTime(new Date(c.createdAt), { dateStyle: "medium", timeStyle: "short", timeZone: zone })}
               </p>
-              <p dir={textDirection(c.body)} className="whitespace-pre-wrap break-words">
+              <p dir={textDirection(c.body)} className="align-page whitespace-pre-wrap break-words">
                 {c.body}
               </p>
             </li>

@@ -80,7 +80,7 @@ export function RunDetail({ run, agencyId, canEdit }: { run: Detail; agencyId: s
 
       {run.brief && (
         <Section title={t("brief")}>
-          <p className="whitespace-pre-wrap text-sm" dir={textDirection(run.brief)}>
+          <p className="align-page whitespace-pre-wrap text-sm" dir={textDirection(run.brief)}>
             <Figures text={run.brief} />
           </p>
         </Section>
@@ -89,7 +89,7 @@ export function RunDetail({ run, agencyId, canEdit }: { run: Detail; agencyId: s
       {run.plan?.steps && (
         <Section title={t("plan")} testId="run-plan">
           {run.plan.objective && (
-            <p className="text-sm" dir={textDirection(run.plan.objective)}>
+            <p className="align-page text-sm" dir={textDirection(run.plan.objective)}>
               <Figures text={run.plan.objective} />
             </p>
           )}

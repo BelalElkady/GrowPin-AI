@@ -10,6 +10,14 @@ export type PostStatus = (typeof POST_STATUSES)[number];
 export const sendable = (status: PostStatus, internalReview: boolean): boolean =>
   status === "ready" || (!internalReview && (status === "draft" || status === "changes_requested"));
 
+// A post whose link ran out is ready to send again, though its row says so only after the next change
+// to one of the client's posts or the worker's next clean-up. Every change closes the link first, so what
+// is offered for this status works.
+export const currentStatus = (status: PostStatus, items: { decision: string | null; closed_at: string | null; approval_links: { expires_at: string } | null }[]): PostStatus => {
+  const until = status === "with_client" && items.find((i) => !i.decision && !i.closed_at)?.approval_links?.expires_at;
+  return until && Date.parse(until) <= Date.now() ? "ready" : status;
+};
+
 export const POST_LANGUAGES = ["ar", "en", "both"] as const;
 export type PostLanguage = (typeof POST_LANGUAGES)[number];
 

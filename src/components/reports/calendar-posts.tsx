@@ -71,7 +71,7 @@ export function Note({ title, text }: { title: string; text: string | undefined 
   return (
     <div className="flex flex-col gap-1">
       <h5 className="text-[11px] font-semibold text-muted-foreground">{title}</h5>
-      <p className="whitespace-pre-wrap text-sm leading-relaxed" dir={textDirection(text)}>
+      <p className="align-page whitespace-pre-wrap text-sm leading-relaxed" dir={textDirection(text)}>
         <Figures text={text} />
       </p>
     </div>

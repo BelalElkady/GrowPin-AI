@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { acceptInvite, ageApprovalLinkForTest, inviteMember, runLocalJob, signIn, signUp, uniqueEmail } from "./helpers";
+import { acceptInvite, ageApprovalLinkForTest, expireApprovalLinkForTest, inviteMember, localServiceClient, runLocalJob, signIn, signUp, uniqueEmail } from "./helpers";
 
 const password = "Passw0rd!x";
 const mp4 = readFileSync("e2e/fixtures/sample.mp4");
@@ -44,7 +44,9 @@ async function agencyWithClient(browser: Browser, o: { brandKit?: boolean } = {}
     return id;
   };
   const send = async (who: string, posts: string[]) => {
-    const link = ok(await api.rpc("create_approval_link", { _contact: who, _posts: posts })) as string;
+    const rows = ok(await api.from("posts").select("id, edit_version").in("id", posts))!;
+    const bases = posts.map((id) => rows.find((p) => p.id === id)!.edit_version as number);
+    const link = ok(await api.rpc("create_approval_link", { _contact: who, _posts: posts, _bases: bases })) as string;
     return { link, token: ok(await api.rpc("approval_link_token", { _link: link })) as string };
   };
   const context = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
@@ -106,7 +108,7 @@ for (const locale of ["en", "ar"] as const) {
     // Out of sight it asks nothing.
     let reads = 0;
     visitor.on("request", (r) => {
-      if (r.url().includes("/a/") && r.method() === "GET") reads++;
+      if (r.url().includes("/a/")) reads++;
     });
     const hide = (hidden: boolean) => visitor.evaluate((h) => Object.defineProperty(document, "hidden", { configurable: true, get: () => h }), hidden);
     await hide(true);
@@ -383,4 +385,297 @@ test("the team's side: what stops sending, recorded approvals, moved dates, wait
   // An editor is given the address on the same page.
   await team.goto(`${a.content("en")}/${waiting}`);
   await expect(team.getByTestId("approval-link-url")).toHaveValue(`http://localhost:3000/en/a/${secret.token}`);
+});
+
+test("answers that cross: a stale approve-all, a typed request after someone else's answer, and an old page after a resend", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const a = await agencyWithClient(browser);
+  const mona = await a.contact("Mona", "en");
+  const posts = [await a.post("One", "en"), await a.post("Two", "en"), await a.post("Three", "en")];
+  const statuses = async () => {
+    const rows = ok(await a.api.from("posts").select("id, status").in("id", posts))!;
+    return posts.map((id) => rows.find((p) => p.id === id)!.status);
+  };
+  const phone = await browser.newContext({ ...PHONE, permissions: ["clipboard-read", "clipboard-write"] });
+  const first = await phone.newPage();
+  const late = await phone.newPage();
+  const { token } = await a.send(mona, posts);
+  await first.goto(`/en/a/${token}`);
+  await late.goto(`/en/a/${token}`);
+
+  // One post is answered in the first tab; the second still offers all three.
+  await items(first).first().getByTestId("approval-approve").click();
+  await decision(first, 0).toHaveAttribute("data-decision", "approved");
+  await late.getByTestId("approval-approve-all").click();
+  await expect(late.getByRole("dialog")).toContainText("Approve 3 posts?");
+  await late.getByTestId("approval-approve-all-confirm").click();
+  await expect(late.getByTestId("approval-all-problem")).toContainText("nothing was approved");
+  await expect(late.getByTestId("approval-all-problem")).not.toContainText("This was already answered");
+  await decision(late, 0).toHaveAttribute("data-decision", "approved");
+  await decision(late, 1).toHaveAttribute("data-decision", "none");
+  expect(await statuses()).toEqual(["approved", "with_client", "with_client"]);
+
+  // A request typed while the other tab approves the same post is not lost.
+  await items(late).nth(1).getByTestId("approval-changes").click();
+  await late.getByTestId("approval-note").fill("The price is wrong: 20, not 25.");
+  await items(first).nth(1).getByTestId("approval-approve").click();
+  await decision(first, 1).toHaveAttribute("data-decision", "approved");
+  await late.getByTestId("approval-note-send").click();
+  await decision(late, 1).toHaveAttribute("data-decision", "approved");
+  await expect(items(late).nth(1).getByTestId("approval-problem")).toContainText("already answered");
+  await expect(late.getByTestId("approval-unsent-note")).toHaveValue("The price is wrong: 20, not 25.");
+  await late.getByTestId("approval-unsent-copy").click();
+  await expect.poll(() => late.evaluate(() => navigator.clipboard.readText())).toBe("The price is wrong: 20, not 25.");
+  // A request that did go through is shown once, as the answer.
+  await items(late).nth(2).getByTestId("approval-changes").click();
+  await late.getByTestId("approval-note").fill("Bigger logo");
+  await late.getByTestId("approval-note-send").click();
+  await decision(late, 2).toHaveAttribute("data-decision", "changes");
+  await expect(late.getByTestId("approval-unsent-note")).toHaveCount(1);
+
+  // Withdrawn and sent again while the client still has the first page open: the old page answers
+  // nothing, and the new link does.
+  const again = await a.post("Resent", "en");
+  const old = await a.send(mona, [again]);
+  await first.goto(`/en/a/${old.token}`);
+  await expect(items(first)).toHaveCount(1);
+  ok(await a.api.rpc("withdraw_approval_link", { _link: old.link }));
+  const fresh = await a.send(mona, [again]);
+  await first.getByTestId("approval-approve").click();
+  await expect(first.getByTestId("approval-unavailable")).toBeVisible();
+  expect(ok(await a.api.from("posts").select("status, revision").eq("id", again).single())).toEqual({ status: "with_client", revision: 2 });
+  await first.goto(`/en/a/${fresh.token}`);
+  await first.getByTestId("approval-approve").click();
+  await decision(first, 0).toHaveAttribute("data-decision", "approved");
+});
+
+test("sending: the selection lasts across months, and only what the sender saw goes out", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const a = await agencyWithClient(browser);
+  await a.contact("Mona", "en");
+  const team = a.page;
+  const card = (topic: string) => team.getByTestId("post-card").filter({ hasText: topic, visible: true });
+  const january = await a.post("January one", "en");
+  const february = await a.post("February one", "en");
+  ok(await a.api.rpc("schedule_post", { _post: february, _on: "2027-02-16", _time: null }));
+  const edit = async (id: string, base: number, topic: string) => ok(await a.api.rpc("save_post", { _post: id, _base: base, _content: { topic, caption_en: "Rewritten." } }));
+
+  // Ticked in January, still ticked after February and back, and sent together in order.
+  await team.goto(`${a.content("en")}?month=2027-01`);
+  await card("January one").getByTestId("post-select").click();
+  await team.getByTestId("month-next").click();
+  await expect(team.getByTestId("month-title")).toHaveText("February 2027");
+  await expect(team.getByTestId("send-bar")).toContainText("1 post selected");
+  await card("February one").getByTestId("post-select").click();
+  await expect(team.getByTestId("send-bar")).toContainText("2 posts selected");
+  await team.getByTestId("month-previous").click();
+  await expect(card("January one").getByTestId("post-select")).toHaveAttribute("data-state", "checked");
+
+  // A colleague rewrites one after it was ticked: nothing is sent.
+  await edit(february, 1, "February rewritten");
+  await team.getByTestId("send-open").click();
+  await expect(team.getByTestId("send-post")).toHaveText(["January one", "February one"]);
+  await team.getByTestId("send-create").click();
+  await expect(team.getByTestId("send-conflict")).toContainText("changed after you selected");
+  expect(ok(await a.api.from("approval_links").select("id"))).toEqual([]);
+  await team.getByTestId("send-read-again").click();
+  await expect(team.getByTestId("send-dialog")).toHaveCount(0);
+  await expect(team.getByTestId("send-bar")).toHaveCount(0);
+
+  // The board reading itself again is not the sender reading the post: the tick keeps its version.
+  await card("January one").getByTestId("post-select").click();
+  await edit(january, 1, "January rewritten");
+  const other = await a.post("Another", "en");
+  ok(await a.api.rpc("schedule_post", { _post: other, _on: "2027-01-05", _time: null }));
+  await card("January one").getByTestId("post-menu").click();
+  await team.getByTestId("post-move").click();
+  await team.locator("#moveDate").fill("2027-01-07");
+  await team.getByTestId("move-submit").click();
+  await expect(card("January rewritten")).toBeVisible();
+  await team.getByTestId("send-open").click();
+  await team.getByTestId("send-create").click();
+  await expect(team.getByTestId("send-conflict")).toBeVisible();
+  expect(ok(await a.api.from("approval_links").select("id"))).toEqual([]);
+
+  // Read again and ticked again, both go.
+  await team.getByTestId("send-read-again").click();
+  await card("January rewritten").getByTestId("post-select").click();
+  await team.getByTestId("month-next").click();
+  await card("February rewritten").getByTestId("post-select").click();
+  await team.getByTestId("send-open").click();
+  await team.getByTestId("send-create").click();
+  await expect(team.getByTestId("send-dialog").getByTestId("approval-link-answered")).toHaveText("0 of 2 answered");
+
+  // The same on a post's own page.
+  await team.goto(`${a.content("en")}/${other}`);
+  await team.getByTestId("post-send").click();
+  await edit(other, 1, "Another rewritten");
+  await team.getByTestId("send-create").click();
+  await expect(team.getByTestId("send-conflict")).toBeVisible();
+  await team.getByTestId("send-read-again").click();
+  await expect(team.locator("#field-topic")).toHaveValue("Another rewritten");
+  await team.getByTestId("post-send").click();
+  await team.getByTestId("send-create").click();
+  await expect(team.getByTestId("send-dialog").getByTestId("approval-link")).toHaveAttribute("data-state", "live");
+});
+
+test("a link past its last day: the client is told, and its posts are free at once", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const a = await agencyWithClient(browser);
+  const team = a.page;
+  const mona = await a.contact("Mona", "en");
+  const names = ["Edited", "Resent", "Recorded", "Kept"];
+  const ids: string[] = [];
+  for (const n of names) ids.push(await a.post(n, "en"));
+  const { link, token } = await a.send(mona, ids);
+  const visitor = await (await browser.newContext(PHONE)).newPage();
+  await visitor.goto(`/en/a/${token}`);
+  await expect(items(visitor)).toHaveCount(4);
+  expireApprovalLinkForTest(link);
+
+  // The client: an answer from the open page, then the address itself.
+  await items(visitor).first().getByTestId("approval-approve").click();
+  await expect(visitor.getByTestId("approval-unavailable")).toBeVisible();
+  await visitor.goto(`/en/a/${token}`);
+  await expect(visitor.getByTestId("approval-unavailable")).toBeVisible();
+  await expect(items(visitor)).toHaveCount(0);
+
+  // The board calls them ready, also to its status filter, and they can be ticked.
+  const board = `${a.content("en")}?month=2027-01`;
+  await team.goto(`${board}&status=with_client`);
+  await expect(team.getByTestId("month-view")).toBeVisible();
+  await expect(team.getByTestId("post-card").filter({ visible: true })).toHaveCount(0);
+  await team.goto(`${board}&status=ready`);
+  await expect(team.getByTestId("post-card").filter({ visible: true })).toHaveCount(4);
+  await expect(team.getByTestId("post-status").filter({ visible: true }).first()).toHaveText("Ready to send");
+  // Nothing was written by looking.
+  expect(ok(await a.api.from("posts").select("status").in("id", ids))!.every((p) => p.status === "with_client")).toBe(true);
+
+  // Edited and saved on its page.
+  await team.goto(`${a.content("en")}/${ids[0]}`);
+  await expect(status(team)).toHaveAttribute("data-status", "ready");
+  await expect(team.getByTestId("post-link")).toHaveCount(0);
+  await expect(team.getByTestId("post-version")).toContainText("The link expired before an answer.");
+  await team.locator("#field-caption_en").fill("Edited after the link ended.");
+  await team.getByTestId("post-save").click();
+  await expect(status(team)).toHaveAttribute("data-status", "draft");
+  expect(ok(await a.api.from("posts").select("status").eq("id", ids[1]).single())!.status).toBe("ready");
+
+  // Sent from the board and recorded, each from its own expired link.
+  for (const [i, act] of [[1, "send"], [2, "record"]] as const) {
+    expireApprovalLinkForTest((await a.send(mona, [ids[i]])).link);
+    if (act === "send") {
+      await team.goto(board);
+      await team.getByTestId("post-card").filter({ hasText: names[i], visible: true }).getByTestId("post-select").click();
+      await team.getByTestId("send-open").click();
+      await team.getByTestId("send-create").click();
+      await expect(team.getByTestId("send-dialog").getByTestId("approval-link")).toHaveAttribute("data-state", "live");
+    } else {
+      await team.goto(`${a.content("en")}/${ids[i]}`);
+      await team.getByTestId("post-record").click();
+      await team.getByTestId("record-submit").click();
+      await expect(status(team)).toHaveAttribute("data-status", "approved");
+      // Moved afterwards: nobody was shown the date of an approval that had no link.
+      await team.locator("#scheduleDate").fill("2027-01-08");
+      await team.getByTestId("schedule-save").click();
+      await expect(team.getByTestId("post-date-changed")).toContainText("recorded for Mon, Jan 4");
+      await expect(team.getByTestId("post-date-changed")).not.toContainText("The client was shown");
+    }
+  }
+});
+
+test("designs that cannot be prepared: the team tries again, and the client's page survives a failed reading", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const a = await agencyWithClient(browser);
+  const team = a.page;
+  const mona = await a.contact("Mona", "en");
+  const image = await team.screenshot();
+  const id = await a.post("Broken design", "en", [{ name: "notes.png", mime: "image/png", bytes: Buffer.from("only words") }]);
+  const { link, token } = await a.send(mona, [id]);
+  await team.goto(`${a.content("en")}/${id}`);
+  const panel = team.getByTestId("approval-link");
+  await expect(panel).toHaveAttribute("data-preview", "preparing");
+  const visitor = await (await browser.newContext(PHONE)).newPage();
+  await visitor.goto(`/en/a/${token}`);
+  await expect(visitor.getByTestId("approval-preparing")).toBeVisible();
+  expect(runLocalJob("previews", link)).toBe("failed");
+  await expect(panel).toHaveAttribute("data-preview", "failed");
+  await expect(team.getByTestId("approval-link-preview")).toContainText("could not be prepared");
+  await expect(visitor.getByTestId("approval-preparing")).toBeVisible();
+
+  // Every reading of the client's page fails for a while: it says the same and keeps asking.
+  let failed = 0;
+  await visitor.route("**/a/*", (route) => {
+    failed++;
+    return route.fulfill({ status: 500, body: "down" });
+  });
+  await expect.poll(() => failed, { timeout: 20_000 }).toBeGreaterThanOrEqual(2);
+  await expect(visitor.getByTestId("approval-preparing")).toBeVisible();
+  await visitor.unroute("**/a/*");
+
+  // The file is put right, and Try again prepares it.
+  const service = localServiceClient();
+  const folder = `${a.agency}/${a.client}`;
+  const [stored] = ok(await service.storage.from("work-files").list(folder))!;
+  ok(await service.storage.from("work-files").update(`${folder}/${stored.name}`, image, { contentType: "image/png" }));
+  await team.getByTestId("approval-link-retry").click();
+  await expect(panel).toHaveAttribute("data-preview", "preparing");
+  expect(runLocalJob("previews", link)).toBe("ready");
+  await expect(panel).toHaveAttribute("data-preview", "ready");
+  await expect(team.getByTestId("approval-link-retry")).toHaveCount(0);
+  await expect(items(visitor)).toHaveCount(1);
+});
+
+test("the look of it: the tab icon, short values beside their labels, and one clock", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const a = await agencyWithClient(browser);
+  const team = a.page;
+  const image = await team.screenshot();
+  const contacts = { ar: await a.contact("منى", "ar"), en: await a.contact("Mona", "en") };
+  const make = async (content: object, language: string) =>
+    ok(await a.api.rpc("create_post", { _client: a.client, _channel: "instagram", _language: language, _content: content, _on: "2027-01-04", _time: "18:45" })) as string;
+  const arabic = await make({ topic: "إطلاق الشتاء", caption_ar: "أهلًا", format: "Reel" }, "ar");
+  const english = await make({ topic: "Winter", caption_en: "Hello", format: "ريل" }, "en");
+  const visitor = await (await browser.newContext(PHONE)).newPage();
+  // Which side of its box a text sits against.
+  const side = (page: Page, text: string) =>
+    page.getByText(text, { exact: true }).evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const [inner, outer] = [range.getBoundingClientRect(), el.getBoundingClientRect()];
+      return { near: inner.left - outer.left < outer.right - inner.right ? "left" : "right", dir: getComputedStyle(el).direction };
+    });
+  const icon = (page: Page) => page.locator('link[rel="icon"]');
+
+  // No logo: an empty icon. The page's side decides where a text starts, the text how it reads.
+  const ar = await a.send(contacts.ar, [arabic]);
+  const en = await a.send(contacts.en, [english]);
+  await visitor.goto(`/ar/a/${ar.token}`);
+  expect(await side(visitor, "Reel")).toEqual({ near: "right", dir: "ltr" });
+  await expect(icon(visitor)).toHaveCount(1);
+  await expect(icon(visitor)).toHaveAttribute("href", "data:,");
+  await visitor.goto(`/en/a/${en.token}`);
+  expect(await side(visitor, "ريل")).toEqual({ near: "left", dir: "rtl" });
+  await visitor.goto(`/en/a/${"0".repeat(64)}`);
+  await expect(icon(visitor)).toHaveAttribute("href", "data:,");
+
+  // With a logo, the logo. The app keeps its own.
+  const logo = `${a.agency}/${randomUUID()}.png`;
+  ok(await a.api.storage.from("brand-logos").upload(logo, image, { contentType: "image/png" }));
+  ok(await a.api.rpc("save_brand_kit", { _agency: a.agency, _display_name: "Nile Studio", _primary: "#0f766e", _accent: "#445566", _contact: "", _footer: "", _logo_light: logo, _logo_dark: null }));
+  await visitor.goto(`/en/a/${en.token}`);
+  await expect(icon(visitor)).toHaveCount(1);
+  const address = (await icon(visitor).getAttribute("href"))!;
+  expect(address).toContain(logo);
+  // The page's security policy lets a picture come from there.
+  expect(await visitor.evaluate((src) => new Promise((done) => Object.assign(new Image(), { onload: () => done(true), onerror: () => done(false), src })), address)).toBe(true);
+
+  // One clock on the team's page of a post.
+  for (const [locale, id, time] of [["en", english, "6:45 PM"], ["ar", arabic, "6:45 م"]] as const) {
+    await team.goto(`${a.content(locale)}/${id}`);
+    const text = (await team.locator("main").innerText()).replace(/[\u202f\u00a0]/g, " ");
+    expect(text).toContain(time);
+    expect(text).not.toContain("18:45");
+  }
+  await expect(icon(team).first()).toHaveAttribute("href", /icon\.ico/);
 });

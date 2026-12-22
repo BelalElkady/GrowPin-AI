@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
-import { decideApprovalAction } from "@/lib/approvals/actions";
+import { approvalStateAction, decideApprovalAction } from "@/lib/approvals/actions";
 import type { ApprovalPage } from "@/lib/approvals/queries";
 import type { Decision } from "@/lib/approvals/validate";
 import { readableOn } from "@/lib/brand/colors";
@@ -31,8 +31,14 @@ export function ApprovalPageView({ token, page }: { token: string; page: Approva
   const [gone, setGone] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const inFlight = useRef(false);
-  const [refreshing, startRefresh] = useTransition();
-  usePoll(page.preparing && !refreshing, PREPARING_MS, () => startRefresh(() => router.refresh()));
+  const [asking, startAsking] = useTransition();
+  // Asks first and reads the page again only when there is something new, so a reading that fails
+  // leaves this page as it is and is tried again.
+  usePoll(page.preparing && !asking, PREPARING_MS, () =>
+    startAsking(async () => {
+      if ((await approvalStateAction(token).catch(() => "failed")) === "changed") router.refresh();
+    }),
+  );
 
   if (gone) return <ApprovalUnavailable />;
 
@@ -59,7 +65,7 @@ export function ApprovalPageView({ token, page }: { token: string; page: Approva
         setGiven((g) => ({ ...g, ...Object.fromEntries(ids.map((id) => [id, { decision, note: note?.trim() || null }])) }));
         setSaid(`${t(decision === "approved" ? "approved" : "changesRequested")}. ${t("progress", { answered: answered + ids.length, total: posts.length })}`);
       } else if (res.error === "link_unavailable") setGone(true);
-      else setProblem({ ids, text: t(res.error === "already_answered" ? "alreadyAnswered" : res.error === "invalid_input" && decision === "changes" ? "noteNeeded" : "failed") });
+      else setProblem({ ids, text: t(res.error === "already_answered" ? (ids.length > 1 ? "someAnswered" : "alreadyAnswered") : res.error === "invalid_input" && decision === "changes" ? "noteNeeded" : "failed") });
     } catch {
       // Nothing came back: what was typed is still there to send again.
       setProblem({ ids, text: t("failed") });

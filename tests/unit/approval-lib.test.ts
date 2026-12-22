@@ -34,9 +34,9 @@ process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon";
 process.env.NEXT_PUBLIC_SITE_URL = "https://app.example.com";
 
 const { approvalMessage, approvalUrl, whatsappUrl } = await import("@/lib/approvals/message");
-const { createApprovalLinkAction, decideApprovalAction, recordApprovalAction } = await import("@/lib/approvals/actions");
+const { approvalStateAction, createApprovalLinkAction, decideApprovalAction, recordApprovalAction } = await import("@/lib/approvals/actions");
 const { getApprovalLink, getApprovalPage, listPostHistory } = await import("@/lib/approvals/queries");
-const { sendable } = await import("@/lib/posts/content");
+const { currentStatus, sendable } = await import("@/lib/posts/content");
 const { readableOn } = await import("@/lib/brand/colors");
 
 const token = "a1".repeat(32);
@@ -98,6 +98,29 @@ describe("sendable", () => {
   });
 });
 
+describe("currentStatus", () => {
+  const item = (o: object) => ({ decision: null, closed_at: null, approval_links: { expires_at: "2020-01-01T00:00:00Z" }, ...o });
+  it("calls a post ready once its open link ran out", () => {
+    expect(currentStatus("with_client", [item({})])).toBe("ready");
+    expect(currentStatus("with_client", [item({ closed_at: "2020-01-01T00:00:00Z" }), item({ approval_links: { expires_at: "2999-01-01T00:00:00Z" } })])).toBe("with_client");
+    expect(currentStatus("with_client", [])).toBe("with_client");
+    expect(currentStatus("approved", [item({})])).toBe("approved");
+  });
+});
+
+describe("approvalStateAction", () => {
+  it("tells a page that waits when to read again, and answers a failed reading too", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    rpc.mockResolvedValue({ data: null, error: null });
+    await expect(approvalStateAction(token)).resolves.toBe("changed");
+    rpc.mockResolvedValue({ data: null, error: { message: `failed for ${token}`, code: "57014" } });
+    await expect(approvalStateAction(token)).resolves.toBe("failed");
+    expect(JSON.stringify(log.mock.calls)).not.toContain(token);
+    log.mockRestore();
+    await expect(approvalStateAction("nope")).resolves.toBe("changed");
+  });
+});
+
 describe("readableOn", () => {
   it("picks the text colour that can be read on a brand colour", () => {
     expect(readableOn("#112233")).toBe("#ffffff");
@@ -106,28 +129,36 @@ describe("readableOn", () => {
 });
 
 describe("createApprovalLinkAction", () => {
+  const of = (...ids: string[]) => ids.map((id) => ({ id, base: 1 }));
   it("creates one link for the posts, in the order given", async () => {
     tables.posts = { data: [good, { ...good, id: OTHER }], error: null };
-    await expect(createApprovalLinkAction("en", CONTACT, [OTHER, POST])).resolves.toEqual({ ok: true, data: { id: LINK } });
-    expect(rpc).toHaveBeenCalledWith("create_approval_link", { _contact: CONTACT, _posts: [OTHER, POST] });
+    await expect(createApprovalLinkAction("en", CONTACT, [{ id: OTHER, base: 3 }, { id: POST, base: 1 }])).resolves.toEqual({ ok: true, data: { id: LINK } });
+    expect(rpc).toHaveBeenCalledWith("create_approval_link", { _contact: CONTACT, _posts: [OTHER, POST], _bases: [3, 1] });
   });
 
   it("refuses when any post is not ready, and says which", async () => {
     tables.posts = { data: [good, noCaption], error: null };
-    await expect(createApprovalLinkAction("en", CONTACT, [POST, OTHER])).resolves.toEqual({ ok: false, error: "post_not_ready", posts: [OTHER] });
+    await expect(createApprovalLinkAction("en", CONTACT, of(POST, OTHER))).resolves.toEqual({ ok: false, error: "post_not_ready", posts: [OTHER] });
     expect(rpc).not.toHaveBeenCalled();
   });
 
   it("refuses a post it cannot read, no posts, a post twice, and more than 60", async () => {
     const many = Array.from({ length: 61 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
-    for (const posts of [[POST, OTHER], [], [POST, POST], many, ["x"]])
+    for (const posts of [of(POST, OTHER), [], of(POST, POST), of(...many), of("x"), [{ id: POST, base: 0 }], [{ id: POST } as { id: string; base: number }]])
       await expect(createApprovalLinkAction("en", CONTACT, posts)).resolves.toEqual({ ok: false, error: "invalid_input" });
     expect(rpc).not.toHaveBeenCalled();
   });
 
   it("passes on what the database says", async () => {
     rpc.mockResolvedValue({ data: null, error: { message: "GP:brand_kit_missing" } });
-    await expect(createApprovalLinkAction("en", CONTACT, [POST])).resolves.toEqual({ ok: false, error: "brand_kit_missing" });
+    await expect(createApprovalLinkAction("en", CONTACT, of(POST))).resolves.toEqual({ ok: false, error: "brand_kit_missing" });
+  });
+
+  it("never looks up a newer edit to get past a conflict", async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: "GP:post_conflict" } });
+    await expect(createApprovalLinkAction("en", CONTACT, [{ id: POST, base: 7 }])).resolves.toEqual({ ok: false, error: "post_conflict" });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(selected.map((s) => s.columns).join()).not.toMatch(/edit_version|\*/);
   });
 });
 

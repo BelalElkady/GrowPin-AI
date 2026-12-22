@@ -13,7 +13,8 @@ import type { ApprovalLink } from "@/lib/approvals/queries";
 import type { ErrorCode } from "@/lib/errors";
 import { textDirection } from "@/lib/i18n/direction";
 
-export type SendRequest = { agencyId: string; clientId: string; zone: string; posts: { id: string; topic: string }[] };
+// `base` is the edit of each post the person saw when they chose it.
+export type SendRequest = { agencyId: string; clientId: string; zone: string; posts: { id: string; base: number; topic: string }[] };
 type Sent = { id: string; link: ApprovalLink | null };
 
 // Creates one link for posts of one client, then shows it, ready to copy or send. `request` is null
@@ -76,7 +77,7 @@ function SendForm({ request, onSent }: { request: SendRequest; onSent: (sent: Se
         const res = await createApprovalLinkAction(
           locale,
           options.contact,
-          request.posts.map((p) => p.id),
+          request.posts.map((p) => ({ id: p.id, base: p.base })),
         );
         if (!res.ok) {
           setError(res.error);
@@ -101,6 +102,16 @@ function SendForm({ request, onSent }: { request: SendRequest; onSent: (sent: Se
         </Button>
       </div>
     );
+  // Nothing was sent. Only reading the posts again gets past this, so there is no other way on.
+  if (error === "post_conflict")
+    return (
+      <div role="alert" className="flex flex-col items-start gap-3" data-testid="send-conflict">
+        <p>{t("send.conflict", { count: request.posts.length })}</p>
+        <Button type="button" onClick={() => window.location.reload()} data-testid="send-read-again">
+          {t("send.readAgain")}
+        </Button>
+      </div>
+    );
   return (
     <ContactGate options={options}>
       <form onSubmit={create} className="flex min-w-0 flex-col gap-4" data-testid="send-form">
@@ -110,7 +121,7 @@ function SendForm({ request, onSent }: { request: SendRequest; onSent: (sent: Se
             {request.posts.map((p) => {
               const topic = p.topic || tco("untitled");
               return (
-                <li key={p.id} dir={textDirection(topic)} className="shrink-0 truncate" data-testid="send-post">
+                <li key={p.id} dir={textDirection(topic)} className="align-page shrink-0 truncate" data-testid="send-post">
                   {topic}
                 </li>
               );

@@ -245,3 +245,11 @@ export function loseWorkObjectForTest(postId: string, name: string): void {
     `(select storage_path from public.work_files where post_id = '${postId}' and name = '${name}')`;
   execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
 }
+
+// Test only: moves a link's last day into the past on the LOCAL stack, as if the 14 days were over
+// and the worker's clean-up had not come by yet.
+export function expireApprovalLinkForTest(linkId: string): void {
+  if (!/^[0-9a-f-]{36}$/.test(linkId)) throw new Error("bad input");
+  const sql = `update public.approval_links set expires_at = now() - interval '1 minute' where id = '${linkId}'`;
+  execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
+}

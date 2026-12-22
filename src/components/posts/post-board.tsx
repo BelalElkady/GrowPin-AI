@@ -17,8 +17,13 @@ export function PostBoard({ view, ...board }: BoardProps & { view: "month" | "li
   const t = useTranslations("approvals");
   const [ticked, setTicked] = useState<PostSummary[]>([]);
   const [request, setRequest] = useState<SendRequest | null>(null);
-  // As they stand now; one that can no longer be sent drops out.
-  const chosen = ticked.map((c) => board.posts.find((p) => p.id === c.id) ?? c).filter((p) => sendable(p.status, p.internalReview));
+  // Each stays as it was when it was ticked, its edit number too: that is what the person looked at. If
+  // the board reads itself again and the text is another one, sending says so. One that can no longer
+  // be sent drops out.
+  const chosen = ticked.filter((c) => {
+    const now = board.posts.find((p) => p.id === c.id) ?? c;
+    return sendable(now.status, now.internalReview);
+  });
   const toggle = (post: PostSummary) => setTicked(chosen.some((p) => p.id === post.id) ? chosen.filter((p) => p.id !== post.id) : [...chosen, post]);
   const problem = new Set(chosen.map((p) => p.clientId)).size > 1 ? "oneClient" : chosen.length > POSTS_PER_LINK ? "tooMany" : null;
   const View = view === "list" ? PostList : MonthView;
@@ -49,7 +54,7 @@ export function PostBoard({ view, ...board }: BoardProps & { view: "month" | "li
               disabled={problem !== null}
               data-testid="send-open"
               onClick={() =>
-                setRequest({ agencyId: board.agencyId, clientId: chosen[0].clientId, zone: board.zone, posts: [...chosen].sort(inOrder).map((p) => ({ id: p.id, topic: p.topic })) })
+                setRequest({ agencyId: board.agencyId, clientId: chosen[0].clientId, zone: board.zone, posts: [...chosen].sort(inOrder).map((p) => ({ id: p.id, base: p.editVersion, topic: p.topic })) })
               }
             >
               {t("send.action")}

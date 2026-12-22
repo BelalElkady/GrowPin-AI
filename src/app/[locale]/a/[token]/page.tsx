@@ -5,6 +5,7 @@ import { ApprovalUnavailable } from "@/components/approvals/approval-unavailable
 import { redirect } from "@/i18n/navigation";
 import { getApprovalPage } from "@/lib/approvals/queries";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
+import { logoUrl } from "@/lib/brand/logo-url";
 
 type Props = { params: Promise<{ locale: string; token: string }> };
 
@@ -18,6 +19,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   ]);
   return {
     title: page === "failed" ? t("errorTitle") : page ? `${page.brand.displayName} · ${page.clientName}` : t("unavailableTitle"),
+    // The agency's logo in the tab, or nothing.
+    icons: { icon: (page !== "failed" && page && logoUrl(page.brand.logoLight)) || "data:," },
     // The app's own description must not show up in a chat preview.
     description: null,
     robots: { index: false, follow: false },

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { SharedReportView } from "@/components/share/shared-report-view";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
+import { logoUrl } from "@/lib/brand/logo-url";
 import { getSharedReport } from "@/lib/share/queries";
 
 type Props = { params: Promise<{ locale: string; token: string }> };
@@ -13,6 +14,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const shared = await getSharedReport(token);
   return {
     title: shared ? `${shared.brand.display_name}${shared.client_name ? ` · ${shared.client_name}` : ""}` : "Report",
+    icons: { icon: logoUrl(shared?.brand.logo_light ?? null) ?? "data:," },
     robots: { index: false, follow: false },
     referrer: "no-referrer",
   };

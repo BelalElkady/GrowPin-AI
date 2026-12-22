@@ -1775,7 +1775,9 @@
       "notReady": "Fix these posts first. Their text is missing or breaks a limit of the channel.",
       "createdTitle": "Send the link",
       "createdHint": "The link works for 14 days. Copy it, or send it on WhatsApp.",
-      "done": "Done"
+      "done": "Done",
+      "conflict": "{count, plural, one {This post changed after you opened or selected it, so nothing was sent. Refresh the page and read it again before sending.} other {At least one of these posts changed after you selected them, so nothing was sent. Refresh the page, read them again and select them once more.}}",
+      "readAgain": "Refresh and read again"
     },
     "link": {
       "title": "Approval link",
@@ -1822,7 +1824,8 @@
       "recorded": "Approval recorded by <bdi>{name}</bdi>",
       "withdrawn": "Sent to <bdi>{name}</bdi>. The link was withdrawn before an answer.",
       "expired": "Sent to <bdi>{name}</bdi>. The link expired before an answer.",
-      "dateChanged": "The client was shown {date}. The date has changed since then, and the client has not seen the new one."
+      "dateChanged": "The client was shown {date}. The date has changed since then, and the client has not seen the new one.",
+      "dateChangedRecorded": "The approval was recorded for {date}. The date has changed since then."
     },
     "message": "Hello {contact},\n{agency} has {count, plural, one {# post} other {# posts}} ready for your approval. Open this link to approve or ask for changes:\n{url}",
     "page": {
@@ -1860,7 +1863,11 @@
       "unavailableBody": "It may have expired or been withdrawn. Ask the agency that sent it for a new one.",
       "errorTitle": "The page could not be loaded",
       "errorBody": "Check your connection and try again.",
-      "tryAgain": "Try again"
+      "tryAgain": "Try again",
+      "someAnswered": "One of these posts was just answered elsewhere, so nothing was approved. Check the posts and try again.",
+      "unsentNote": "You wrote this, but it was not sent:",
+      "copyNote": "Copy text",
+      "noteCopied": "Copied"
     }
   }
 }

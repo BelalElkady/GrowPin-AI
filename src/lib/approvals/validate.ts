@@ -10,9 +10,19 @@ const ids = z
   .refine((v) => new Set(v).size === v.length);
 const note = z.string().trim().max(NOTE_MAX);
 
-export const sendSchema = z.object({ contactId: z.guid(), postIds: ids });
+const base = z.number().int().positive();
 
-export const recordSchema = z.object({ postId: z.guid(), contactId: z.guid(), base: z.number().int().positive(), note });
+// A post to send, with the edit of it the sender saw.
+export const sendSchema = z.object({
+  contactId: z.guid(),
+  posts: z
+    .array(z.object({ id: z.guid(), base }))
+    .min(1)
+    .max(POSTS_PER_LINK)
+    .refine((v) => new Set(v.map((p) => p.id)).size === v.length),
+});
+
+export const recordSchema = z.object({ postId: z.guid(), contactId: z.guid(), base, note });
 
 export const decisionSchema = z
   .object({ itemIds: ids, decision: z.enum(["approved", "changes"]), note: note.nullable() })

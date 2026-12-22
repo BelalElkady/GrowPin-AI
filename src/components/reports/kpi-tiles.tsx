@@ -28,13 +28,13 @@ function Why({ m }: { m: ReportMetric }) {
   const t = useTranslations("reports");
   if (m.origin === "unknown" && m.needs)
     return (
-      <p className="text-xs text-muted-foreground" dir={textDirection(m.needs)}>
+      <p className="text-xs text-muted-foreground align-page" dir={textDirection(m.needs)}>
         <Figures text={t("needs", { what: m.needs })} />
       </p>
     );
   if (m.rationale)
     return (
-      <p className="text-xs text-muted-foreground" dir={textDirection(m.rationale)}>
+      <p className="text-xs text-muted-foreground align-page" dir={textDirection(m.rationale)}>
         <Figures text={m.rationale} />
       </p>
     );

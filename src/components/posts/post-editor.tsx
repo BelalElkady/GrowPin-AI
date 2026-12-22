@@ -203,7 +203,7 @@ export function PostEditor({
           {partName(part)}
         </label>
         {!canEdit ? (
-          <p id={`field-${f}`} dir={dir} lang={language ?? undefined} className="whitespace-pre-wrap break-words rounded-xl bg-muted/50 px-3.5 py-2 text-sm">
+          <p id={`field-${f}`} dir={dir} lang={language ?? undefined} className="align-page whitespace-pre-wrap break-words rounded-xl bg-muted/50 px-3.5 py-2 text-sm">
             {value}
           </p>
         ) : LINES[part] ? (
@@ -261,7 +261,7 @@ export function PostEditor({
               type="button"
               size="sm"
               disabled={!settled}
-              onClick={() => setSending({ agencyId: post.agencyId, clientId: post.clientId, zone, posts: [{ id: post.id, topic: post.content.topic ?? "" }] })}
+              onClick={() => setSending({ agencyId: post.agencyId, clientId: post.clientId, zone, posts: [{ id: post.id, base: draft.base, topic: post.content.topic ?? "" }] })}
               data-testid="post-send"
             >
               {ta("send.action")}

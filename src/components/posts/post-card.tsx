@@ -68,7 +68,7 @@ export function PostCard({ post, move, board }: { post: PostSummary; move: Move;
         href={`/app/${board.agencyId}/content/${post.id}`}
         draggable={false}
         dir={textDirection(topic)}
-        className="line-clamp-2 w-full break-words text-sm font-semibold underline-offset-4 hover:underline"
+        className="align-page line-clamp-2 w-full break-words text-sm font-semibold underline-offset-4 hover:underline"
       >
         {topic}
       </Link>

@@ -10,7 +10,7 @@ import { type PostContent, type PostLanguage, postIssues } from "@/lib/posts/con
 import type { Channel } from "@/lib/reports/channels";
 import { TOKEN_PATTERN } from "@/lib/share/status";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { type ApprovalLink, getApprovalLink } from "./queries";
+import { type ApprovalLink, getApprovalLink, getApprovalPage } from "./queries";
 import { type Decision, decisionSchema, recordSchema, sendSchema } from "./validate";
 
 // The database checks who may do each of these, the post's status and the link. The channel's text
@@ -25,23 +25,31 @@ async function signedIn() {
 const ready = (p: { channel: string; language: string; content: unknown }) =>
   postIssues(p.channel as Channel, p.language as PostLanguage, p.content as PostContent).length === 0;
 
-// `posts` names the posts that are not ready.
+// `posts` are named with the edit the sender saw. Like recording, this never looks up a newer one.
+// The text checked here was read after the sender saw theirs, so it is that edit or a later one, and
+// the database refuses a later one: what is sent is what was checked. The `posts` of an answer are
+// those that are not ready.
 export async function createApprovalLinkAction(
   rawLocale: Locale,
   contactId: string,
-  postIds: string[],
+  posts: { id: string; base: number }[],
 ): Promise<ActionResult<{ id: string }> | { ok: false; error: "post_not_ready"; posts: string[] }> {
   const locale = resolveLocale(rawLocale);
-  const parsed = sendSchema.safeParse({ contactId, postIds });
+  const parsed = sendSchema.safeParse({ contactId, posts });
   if (!parsed.success) return { ok: false, error: "invalid_input" };
   const supabase = await signedIn();
   if (!supabase) return { ok: false, error: "not_authenticated" };
-  const posts = await supabase.from("posts").select("id, channel, language, content").in("id", parsed.data.postIds);
-  if (posts.error) return { ok: false, error: "unknown" };
-  if (posts.data.length !== parsed.data.postIds.length) return { ok: false, error: "invalid_input" };
-  const notReady = posts.data.filter((p) => !ready(p)).map((p) => p.id);
+  const ids = parsed.data.posts.map((p) => p.id);
+  const read = await supabase.from("posts").select("id, channel, language, content").in("id", ids);
+  if (read.error) return { ok: false, error: "unknown" };
+  if (read.data.length !== ids.length) return { ok: false, error: "invalid_input" };
+  const notReady = read.data.filter((p) => !ready(p)).map((p) => p.id);
   if (notReady.length > 0) return { ok: false, error: "post_not_ready", posts: notReady };
-  const { data, error } = await supabase.rpc("create_approval_link", { _contact: parsed.data.contactId, _posts: parsed.data.postIds });
+  const { data, error } = await supabase.rpc("create_approval_link", {
+    _contact: parsed.data.contactId,
+    _posts: ids,
+    _bases: parsed.data.posts.map((p) => p.base),
+  });
   if (error || !data) return { ok: false, error: toErrorCode(error) };
   revalidatePath(`/${locale}/app`, "layout");
   return { ok: true, data: { id: data } };
@@ -109,6 +117,17 @@ export async function approvalOptionsAction(clientId: string): Promise<{ contact
 // A link as it stands now, for the panel that waits for its designs. Reads only.
 export async function approvalLinkAction(linkId: string): Promise<ApprovalLink | null> {
   return (await signedIn()) ? getApprovalLink(linkId, true) : null;
+}
+
+// Public, and only reads: where the client's page stands, asked while its designs are prepared. A
+// failed reading is an answer like the others, so the page can go on asking.
+export async function approvalStateAction(token: string): Promise<"preparing" | "changed" | "failed"> {
+  if (typeof token !== "string") return "changed";
+  try {
+    return (await getApprovalPage(token))?.preparing ? "preparing" : "changed";
+  } catch {
+    return "failed";
+  }
 }
 
 // Public: whoever holds the link answers, signed in or not. A malformed token gets the same answer
