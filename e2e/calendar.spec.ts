@@ -71,6 +71,37 @@ for (const language of ["en", "ar"] as const) {
     await expect(post.locator('[dir="ltr"][lang="en"]').first()).toContainText("Does your website sell");
     await expect(page.getByTestId("report-posts-mix")).toBeVisible();
 
+    // Its posts become drafts on the content calendar. All are chosen to start with; the last is left.
+    await page.getByTestId("calendar-add-open").click();
+    const dialog = page.getByTestId("calendar-add");
+    await expect(dialog).toHaveAttribute("dir", language === "ar" ? "rtl" : "ltr");
+    const rows = dialog.getByTestId("calendar-add-post");
+    await expect(rows).toHaveCount(4);
+    for (const row of await rows.all()) await expect(row.getByRole("checkbox")).toBeChecked();
+    await rows.nth(3).getByRole("checkbox").uncheck();
+    const dates = await rows.evaluateAll((els) => els.slice(0, 3).map((el) => el.getAttribute("data-date")!));
+    await dialog.getByTestId("calendar-add-submit").click();
+    await expect(dialog).toHaveCount(0);
+
+    // Reopened, the three are marked and cannot be added again; the fourth still can.
+    await page.getByTestId("calendar-add-open").click();
+    for (const i of [0, 1, 2]) {
+      await expect(rows.nth(i).getByRole("checkbox")).toBeDisabled();
+      await expect(rows.nth(i)).toContainText(language === "ar" ? "أُضيف" : "Added");
+    }
+    await expect(rows.nth(3).getByRole("checkbox")).toBeEnabled();
+    await expect(rows.nth(3).getByRole("checkbox")).toBeChecked();
+    await page.keyboard.press("Escape");
+
+    // They are on the content page, in the month of their date.
+    for (const date of new Set(dates)) {
+      await page.goto(`/en/app/${agencyId}/content?view=list&month=${date.slice(0, 7)}`);
+      const day = page.getByTestId(`agenda-${date}`);
+      await expect(day.getByTestId("post-card")).toHaveCount(dates.filter((d) => d === date).length);
+      await expect(day.getByTestId("post-card").first()).toContainText("FAKE-MODEL-OUTPUT post idea");
+    }
+    await page.goto(`${runUrl}/report`);
+
     // The posts download from the report itself, and the spreadsheet needs no brand kit.
     const downloads = page.getByTestId("report-download");
     const [fromReport] = await Promise.all([page.waitForEvent("download"), downloads.getByTestId("download-xlsx").click()]);
@@ -153,6 +184,15 @@ test("a small calendar writes only what was chosen, and without the quality chec
   await expect(post).not.toContainText("A site that looks nice");
   await expect(post.locator('[lang="ar"]')).toHaveCount(0);
   await expect(post).not.toContainText("AI image prompt");
+
+  // Posts that were not quality-checked are added only with the same confirmation.
+  await page.getByTestId("calendar-add-open").click();
+  const dialog = page.getByTestId("calendar-add");
+  await expect(dialog.getByTestId("calendar-add-warning")).toContainText("not quality-checked");
+  await expect(dialog.getByTestId("calendar-add-submit")).toBeDisabled();
+  await dialog.getByTestId("calendar-add-override").check();
+  await dialog.getByTestId("calendar-add-submit").click();
+  await expect(dialog).toHaveCount(0);
 
   await page.goto(`${runUrl}/report/share`);
   await expect(page.getByTestId("download-xlsx")).toBeDisabled();

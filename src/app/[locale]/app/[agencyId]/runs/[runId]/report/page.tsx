@@ -5,6 +5,7 @@ import { getMembership } from "@/lib/agency/queries";
 import { requireUser } from "@/lib/auth/require-user";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
 import { canWrite } from "@/lib/agency/permissions";
+import { calendarPostState } from "@/lib/posts/queries";
 import { listReportVersions, pickVersion } from "@/lib/reports/queries";
 import { getRunDetail } from "@/lib/runs/queries";
 
@@ -47,14 +48,16 @@ export default async function ReportPage({
         backLabel={t("backToRun")}
       />
     );
-  const versions = await listReportVersions(run);
+  const canEdit = canWrite(membership.role);
+  const [versions, calendarPosts] = await Promise.all([listReportVersions(run), canEdit ? calendarPostState(run.id) : null]);
   return (
     <ReportView
       run={run}
       agencyId={agencyId}
       version={pickVersion(versions, v)}
       versions={versions}
-      canEdit={canWrite(membership.role)}
+      canEdit={canEdit}
+      calendarPosts={calendarPosts}
     />
   );
 }

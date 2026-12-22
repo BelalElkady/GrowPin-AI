@@ -259,7 +259,8 @@
     "previous_step_incomplete": "Earlier steps must be completed before you can re-run from this one.",
     "post_locked": "This post cannot be changed in its current status. Reload the page to see where it stands.",
     "post_conflict": "This post was changed by someone else while you were editing. Reload it and apply your changes again.",
-    "not_approved": "Only a post the client has approved can be marked as posted."
+    "not_approved": "Only a post the client has approved can be marked as posted.",
+    "calendar_mixed": "This calendar mixes several platforms, so its posts cannot be added. Make a new content calendar for one channel."
   },
   "soon": {
     "title": "Coming soon",
@@ -858,7 +859,18 @@
       },
       "countArticles": "{count, plural, one {# article} other {# articles}}"
     },
-    "notChecked": "This report was not quality-checked. Read it carefully before using it."
+    "notChecked": "This report was not quality-checked. Read it carefully before using it.",
+    "addPosts": {
+      "open": "Add to content calendar",
+      "title": "Add posts to the content calendar",
+      "hint": "Each chosen post becomes a draft on its date, ready to edit.",
+      "added": "Added",
+      "earlier": "{count, plural, one {# post from the earlier run stays as it is.} other {# posts from the earlier run stay as they are.}}",
+      "overrideWarning": "This report did not pass the quality check. Posts made from it will carry content QA flagged.",
+      "overrideConfirm": "I understand and want to add them anyway",
+      "submit": "{count, plural, =0 {Add posts} one {Add # post} other {Add # posts}}",
+      "done": "{count, plural, =0 {These posts were already added.} one {# post added.} other {# posts added.}}"
+    }
   },
   "runs": {
     "status": {

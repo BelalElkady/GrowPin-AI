@@ -122,6 +122,24 @@ export async function getPost(id: string): Promise<PostDetail | null> {
   };
 }
 
+// What has been added from a run's calendar: the positions taken from the calendar it holds now, and
+// how many posts came from earlier ones (a re-run replaces the calendar under the same run).
+export async function calendarPostState(runId: string): Promise<{ added: number[]; earlierVersion: number }> {
+  if (!isUuid(runId)) return { added: [], earlierVersion: 0 };
+  const supabase = await createSupabaseServerClient();
+  const run = await supabase.from("runs").select("calendar_version").eq("id", runId).maybeSingle();
+  if (run.error) throw run.error;
+  if (!run.data) return { added: [], earlierVersion: 0 };
+  const version = run.data.calendar_version;
+  const [current, earlier] = await Promise.all([
+    supabase.from("posts").select("source_position").eq("source_run_id", runId).eq("source_calendar_version", version),
+    supabase.from("posts").select("id", { count: "exact", head: true }).eq("source_run_id", runId).lt("source_calendar_version", version),
+  ]);
+  if (current.error) throw current.error;
+  if (earlier.error) throw earlier.error;
+  return { added: current.data.flatMap((p) => p.source_position ?? []), earlierVersion: earlier.count ?? 0 };
+}
+
 // The clients the caller can see, for the filter and the new post dialog.
 export async function listClientOptions(agencyId: string): Promise<{ id: string; name: string }[]> {
   if (!isUuid(agencyId)) return [];

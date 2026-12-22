@@ -6,6 +6,7 @@ import type { Locale } from "@/i18n/routing";
 import { isUuid } from "@/lib/agency/queries";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
 import { type ActionResult, toErrorCode } from "@/lib/errors";
+import { CALENDAR_MAX } from "@/lib/reports/calendar";
 import { CHANNELS } from "@/lib/reports/channels";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { POST_LANGUAGES } from "./content";
@@ -18,6 +19,7 @@ const day = z.iso.date().nullable();
 const time = z.iso.time({ precision: -1 }).nullable();
 const content = z.record(z.string(), z.string());
 const version = z.number().int().positive();
+const positions = z.array(z.number().int().min(1).max(CALENDAR_MAX)).min(1).max(CALENDAR_MAX);
 const newPost = z.object({
   clientId: z.guid(),
   channel: z.enum(CHANNELS),
@@ -63,6 +65,15 @@ export async function createPostAction(locale: Locale, input: z.input<typeof new
     }),
   );
   return res.ok ? { ok: true, data: { id: res.data as string } } : res;
+}
+
+// The text of these posts is read from the run by the database; the browser only says which.
+export async function addCalendarPostsAction(locale: Locale, runId: string, chosen: number[], override: boolean): Promise<ActionResult<{ count: number }>> {
+  const parsed = positions.safeParse(chosen);
+  const res = await call(locale, isUuid(runId) && parsed.success && typeof override === "boolean", (s) =>
+    s.rpc("add_calendar_posts", { _run: runId, _positions: parsed.data!, _override: override }),
+  );
+  return res.ok ? { ok: true, data: { count: res.data as number } } : res;
 }
 
 export async function savePostAction(locale: Locale, postId: string, base: number, input: Record<string, string>): Promise<ActionResult<{ version: number }>> {

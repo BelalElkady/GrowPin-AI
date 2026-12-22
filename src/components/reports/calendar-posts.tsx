@@ -10,7 +10,7 @@ const monthName = (ym: string, language: string) =>
   new Intl.DateTimeFormat(language === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(
     new Date(`${ym}-01T00:00:00Z`),
   );
-const dayName = (date: string, language: string) =>
+export const dayName = (date: string, language: string) =>
   new Intl.DateTimeFormat(language === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(
     new Date(`${date}T00:00:00Z`),
   );
