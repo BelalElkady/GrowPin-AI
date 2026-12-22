@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
-import { createAgency, createClient, setPostStatusForTest, signUp, uniqueEmail } from "./helpers";
+import { createAgency, createClient, loseWorkObjectForTest, setPostStatusForTest, signUp, uniqueEmail } from "./helpers";
 
 const password = "Passw0rd!x";
 const mp4 = readFileSync("e2e/fixtures/sample.mp4");
@@ -30,7 +30,27 @@ test("designs and links on a post: upload, refuse, keep typed text, ask on an ap
 
   // Text typed and not yet saved stays while a file goes up, and saving it afterwards is no conflict.
   await owner.locator("#field-caption_en").fill("Typed before the upload.");
+  // Saving waits until the page has been read again, so the reading is held back here.
+  let asked = () => {};
+  let release = () => {};
+  const reading = new Promise<void>((resolve) => (asked = resolve));
+  const released = new Promise<void>((resolve) => (release = resolve));
+  const page = (url: URL) => url.pathname.endsWith(`/content/${postId}`);
+  await owner.route(page, async (route) => {
+    const headers = route.request().headers();
+    if (route.request().method() === "GET" && headers.rsc === "1" && !headers["next-router-prefetch"]) {
+      asked();
+      await released;
+    }
+    await route.continue();
+  });
   await upload(owner, "design.png", "image/png", png);
+  await reading;
+  await owner.waitForTimeout(1000);
+  await expect(owner.getByTestId("post-save")).toBeDisabled();
+  release();
+  await expect(owner.getByTestId("post-save")).toBeEnabled();
+  await owner.unroute(page);
   const image = item(owner, "design.png").locator("img");
   await expect(image).toBeVisible();
   // It really loads from storage, so the security policy lets it.
@@ -65,6 +85,12 @@ test("designs and links on a post: upload, refuse, keep typed text, ask on an ap
   await expect(items(owner)).toHaveCount(2);
   await owner.unroute("**/storage/v1/object/work-files/**");
 
+  // A link too long to keep is refused whole, not cut short and saved broken.
+  await owner.locator("#linkUrl").fill(`https://drive.example.com/${"a".repeat(2100)}`);
+  await owner.getByTestId("link-add").click();
+  await expect(owner.getByTestId("files-error")).toContainText("2,000");
+  await expect(items(owner)).toHaveCount(2);
+
   // Links: only https.
   await owner.locator("#linkUrl").fill("http://drive.example.com/raw");
   await owner.getByTestId("link-add").click();
@@ -72,10 +98,16 @@ test("designs and links on a post: upload, refuse, keep typed text, ask on an ap
   await expect(items(owner)).toHaveCount(2);
   await owner.locator("#linkUrl").fill("https://drive.example.com/raw");
   await owner.locator("#linkName").fill("Raw video");
+  // Reading the page again keeps each file's address, so nothing is downloaded twice or restarts. An
+  // address signed a second later would differ.
+  const addresses = () => Promise.all([image.getAttribute("src"), video.getAttribute("src")]);
+  const before = await addresses();
+  await owner.waitForTimeout(1100);
   await owner.getByTestId("link-add").click();
   await expect(item(owner, "Raw video").getByRole("link")).toHaveAttribute("href", "https://drive.example.com/raw");
   await expect(owner.getByTestId("files-error")).toHaveCount(0);
   await expect(owner.locator("#linkUrl")).toHaveValue("");
+  expect(await addresses()).toEqual(before);
 
   // Removing asks first.
   await item(owner, "Raw video").getByTestId("file-remove").click();
@@ -108,6 +140,12 @@ test("designs and links on a post: upload, refuse, keep typed text, ask on an ap
   await owner.goto(post);
   await expect(items(owner)).toHaveCount(2);
   for (const id of ["file-upload", "link-add", "file-remove"]) await expect(owner.getByTestId(id)).toHaveCount(0);
+
+  // A file whose address cannot be signed says so, and the rest of the page still works.
+  loseWorkObjectForTest(postId, "clip.mp4");
+  await owner.reload();
+  await expect(item(owner, "clip.mp4")).toContainText("Preview unavailable");
+  await expect(item(owner, "design.png").locator("img")).toBeVisible();
 
   // Arabic.
   setPostStatusForTest(postId, "draft");

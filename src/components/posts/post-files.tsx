@@ -2,7 +2,7 @@
 
 import { FileText, Link2 } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { storageErrorCode } from "@/components/knowledge/upload-button";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -14,6 +14,7 @@ import type { ActionResult } from "@/lib/errors";
 import { formatSize } from "@/lib/files/format-size";
 import { isQuickTime, SNIFF_BYTES, type SniffedFile, sniffWorkFile, WORK_FILE_MAX_BYTES, WORK_FILES_PER_POST } from "@/lib/files/sniff";
 import { textDirection } from "@/lib/i18n/direction";
+import { keepAddresses } from "@/lib/posts/file-addresses";
 import { addWorkLinkAction, registerWorkFileAction, removeWorkFileAction } from "@/lib/posts/file-actions";
 import type { PostFile } from "@/lib/posts/files";
 import type { PostDetail } from "@/lib/posts/queries";
@@ -38,7 +39,14 @@ function Preview({ file }: { file: PostFile }) {
       <FileText className="size-10 text-muted-foreground" aria-hidden />
     );
   // A link is opened from its name.
-  if (file.kind === "link" || !file.url) return <div className={box}>{inside}</div>;
+  if (file.kind === "link") return <div className={box}>{inside}</div>;
+  if (!file.url)
+    return (
+      <div className={`${box} flex-col gap-2 p-2 text-center text-xs text-muted-foreground`}>
+        {inside}
+        {t("noPreview")}
+      </div>
+    );
   return (
     <a href={file.url} target="_blank" rel="noopener noreferrer" className={box} aria-label={t("open", { name: file.name })}>
       {inside}
@@ -50,7 +58,7 @@ function Preview({ file }: { file: PostFile }) {
 // the stored bytes before the file is listed.
 export function PostFiles({
   post,
-  files,
+  files: read,
   canEdit,
   onBusy,
 }: {
@@ -67,9 +75,14 @@ export function PostFiles({
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"upload" | "other" | null>(null);
+  const [, startRefresh] = useTransition();
   const [asking, setAsking] = useState<Asking | null>(null);
   const [url, setUrl] = useState("");
   const [name, setName] = useState("");
+  // Every read of the page signs new addresses; the first one of each file is kept while it lasts.
+  const [shown, setShown] = useState({ read, files: read });
+  if (shown.read !== read) setShown({ read, files: keepAddresses(shown.files, read) });
+  const files = shown.files;
   const editable = canEdit && post.status !== "with_client" && post.status !== "posted";
   const full = files.length >= WORK_FILES_PER_POST;
 
@@ -91,9 +104,13 @@ export function PostFiles({
     } catch {
       setError(te("unknown"));
     } finally {
-      setBusy(null);
-      onBusy(false);
-      router.refresh();
+      // Busy until the page has been read again: until then the editor holds the old edit number.
+      // Updates made in this transition appear together with what was read.
+      startRefresh(() => {
+        router.refresh();
+        setBusy(null);
+        onBusy(false);
+      });
     }
   }
 
@@ -202,7 +219,7 @@ export function PostFiles({
             <form onSubmit={addLink} noValidate className="flex flex-col gap-3 sm:flex-row sm:items-end">
               <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <Label htmlFor="linkUrl">{t("files.linkUrl")}</Label>
-                <Input id="linkUrl" type="url" dir="ltr" maxLength={2000} value={url} onChange={(e) => setUrl(e.target.value)} />
+                <Input id="linkUrl" type="url" dir="ltr" value={url} onChange={(e) => setUrl(e.target.value)} />
               </div>
               <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <Label htmlFor="linkName">{t("files.linkName")}</Label>

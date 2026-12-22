@@ -261,7 +261,7 @@
     "post_conflict": "This post was changed by someone else while you were editing. Reload it and apply your changes again.",
     "not_approved": "Only a post the client has approved can be marked as posted.",
     "calendar_mixed": "This calendar mixes several platforms, so its posts cannot be added. Make a new content calendar for one channel.",
-    "limit_storage": "Your plan's file storage is full. Remove files you no longer need, or contact us to change your plan."
+    "limit_storage": "Your plan's file storage is full. Only removing files from posts never sent to the client frees space. You can also contact us to change your plan."
   },
   "soon": {
     "title": "Coming soon",
@@ -1744,8 +1744,9 @@
       "removeConfirm": "Remove <bdi>{name}</bdi> from this post?",
       "unsupported": "Use a PNG, JPEG, WebP, GIF, MP4 or PDF file.",
       "mov": "MOV videos often fail to play on phones. Use MP4, or paste a link.",
-      "badLink": "Enter an address that starts with https://.",
-      "full": "This post holds 10 items. Remove one to add another."
+      "badLink": "Enter an address that starts with https://, has no spaces and is at most 2,000 characters.",
+      "full": "This post holds 10 items. Remove one to add another.",
+      "noPreview": "Preview unavailable"
     }
   }
 }

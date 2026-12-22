@@ -140,7 +140,7 @@ create function public.register_work_file(_post uuid, _path text, _name text, _m
 language plpgsql security definer set search_path = '' as $$
 declare
   _p public.posts; _text text := btrim(coalesce(_name, '')); _meta jsonb; _size bigint;
-  _storage record; _position int; _id uuid;
+  _made timestamptz; _storage record; _position int; _id uuid;
 begin
   _p := private.lock_post(_post);
   perform private.touch_post_files(_p);
@@ -156,8 +156,11 @@ begin
        when 'gif' then 'image/gif' when 'mp4' then 'video/mp4' when 'pdf' then 'application/pdf' end) then
     raise exception 'GP:unsupported_type';
   end if;
-  select o.metadata into _meta from storage.objects o where o.bucket_id = 'work-files' and o.name = _path;
-  if not found then raise exception 'GP:not_found'; end if;
+  select o.metadata, o.created_at into _meta, _made
+    from storage.objects o where o.bucket_id = 'work-files' and o.name = _path;
+  -- 45 minutes here and 1 hour in worker_orphan_objects belong together: an object old enough to be
+  -- swept is already too old to register, so the sweep never deletes a file that is getting its row.
+  if not found or _made < now() - interval '45 minutes' then raise exception 'GP:not_found'; end if;
   begin
     _size := (_meta ->> 'size')::bigint;
   exception when others then
@@ -173,9 +176,14 @@ begin
   perform 1 from public.agencies a where a.id = _p.agency_id for no key update;
   select * into _storage from private.agency_storage(_p.agency_id);
   if _storage.used_bytes + _size > _storage.limit_bytes then raise exception 'GP:limit_storage'; end if;
-  insert into public.work_files (agency_id, client_id, post_id, kind, name, storage_path, mime, size_bytes, position, uploaded_by)
-  values (_p.agency_id, _p.client_id, _post, 'file', _text, _path, _mime, _size, _position, auth.uid())
-  returning id into _id;
+  -- The same object registered on another post at the same moment is past the check above.
+  begin
+    insert into public.work_files (agency_id, client_id, post_id, kind, name, storage_path, mime, size_bytes, position, uploaded_by)
+    values (_p.agency_id, _p.client_id, _post, 'file', _text, _path, _mime, _size, _position, auth.uid())
+    returning id into _id;
+  exception when unique_violation then
+    raise exception 'GP:invalid_input';
+  end;
   return _id;
 end $$;
 
@@ -223,7 +231,8 @@ grant execute on function
 to authenticated;
 
 -- Objects the worker may delete: refused uploads and files of deleted posts. An object with a row,
--- removed or not, is never listed; a young one may still be on its way to being registered.
+-- removed or not, is never listed; a young one may still be on its way to being registered. The
+-- 1 hour here and the 45 minutes in register_work_file belong together.
 create function public.worker_orphan_objects(_limit int) returns table (bucket text, path text)
 language sql stable security definer set search_path = '' as $$
   select o.bucket_id, o.name from storage.objects o

@@ -18,7 +18,7 @@ describe("sniffWorkFile", () => {
     expect(sniffWorkFile(head)).toEqual({ mime, ext });
   });
 
-  it.each(["isom", "iso2", "mp41", "mp42", "avc1", "M4V ", "dash"])("knows an MP4 of brand '%s'", (brand) => {
+  it.each(["isom", "iso2", "iso3", "iso4", "iso5", "iso6", "iso7", "iso8", "iso9", "mp41", "mp42", "avc1", "M4V ", "M4VH", "M4VP", "MSNV", "dash"])("knows an MP4 of brand '%s'", (brand) => {
     expect(sniffWorkFile(ftyp(brand))).toEqual({ mime: "video/mp4", ext: "mp4" });
   });
 

@@ -193,3 +193,12 @@ export function changeCalendarForTest(runId: string, change: "rewritten" | "mixe
       : "result = jsonb_set(result, '{data,data,calendar}', (select jsonb_agg(e - 'channel_key') from jsonb_array_elements(result #> '{data,data,calendar}') e))";
   execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", `update public.runs set ${set} where id = '${runId}'`], { encoding: "utf8" });
 }
+
+// Test only: deletes the stored object behind a file of a post on the LOCAL stack, leaving its row.
+export function loseWorkObjectForTest(postId: string, name: string): void {
+  if (!/^[0-9a-f-]{36}$/.test(postId) || !/^[a-z0-9._-]+$/.test(name)) throw new Error("bad input");
+  const sql =
+    "set storage.allow_delete_query = 'true'; delete from storage.objects where bucket_id = 'work-files' and name = " +
+    `(select storage_path from public.work_files where post_id = '${postId}' and name = '${name}')`;
+  execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
+}

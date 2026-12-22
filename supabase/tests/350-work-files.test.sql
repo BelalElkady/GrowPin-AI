@@ -1,5 +1,5 @@
 begin;
-select plan(75);
+select plan(77);
 
 create temp table fx as select
   tests.create_user('wf-owner@x.com') as owner_a,
@@ -72,6 +72,9 @@ insert into storage.objects (bucket_id, name, metadata)
   select 'work-files', pg_temp.path(32, 'png'), '{"size":52428801}'::jsonb;
 
 -- Registering ----------------------------------------------------------------
+-- An object may be registered until it is 45 minutes old; the sweep takes it only after an hour.
+update storage.objects set created_at = now() - interval '44 minutes' where name = pg_temp.path(1, 'png');
+update storage.objects set created_at = now() - interval '46 minutes' where name = pg_temp.path(13, 'png');
 select tests.authenticate_as(strat_a) from fx;
 select throws_ok($$ select register_work_file((select id from p), pg_temp.path(99, 'png'), 'a.png', 'image/png') $$, 'P0001', 'GP:not_found', 'a missing object is refused');
 select throws_ok($$ select register_work_file((select id from p), pg_temp.path(30, 'png', (select client_a2 from fx)), 'a.png', 'image/png') $$, 'P0001', 'GP:invalid_input', 'a path of another client is refused');
@@ -88,6 +91,26 @@ select results_eq($$ select kind, name, mime, size_bytes, position, url, removed
   'with the size Storage reports');
 select is((select edit_version from posts), 2, 'the post has a new edit version');
 select throws_ok($$ select register_work_file((select id from p), pg_temp.path(1, 'png'), 'again.png', 'image/png') $$, 'P0001', 'GP:invalid_input', 'an object is registered once');
+select throws_ok($$ select register_work_file((select id from p), pg_temp.path(13, 'png'), 'late.png', 'image/png') $$, 'P0001', 'GP:not_found', 'an object older than 45 minutes is no longer registered');
+-- Another post registers the same object between the check and the insert, stood in for by a
+-- trigger that gets its row in first.
+select tests.clear_authentication();
+create function pg_temp.race() returns trigger language plpgsql as $$
+declare _other public.work_files;
+begin
+  if pg_trigger_depth() = 1 then
+    _other := new;
+    _other.id := gen_random_uuid();
+    insert into public.work_files select (_other).*;
+  end if;
+  return new;
+end $$;
+create trigger race before insert on public.work_files for each row execute function pg_temp.race();
+select tests.authenticate_as(strat_a) from fx;
+select throws_ok($$ select register_work_file((select id from p), pg_temp.path(14, 'png'), 'race.png', 'image/png') $$, 'P0001', 'GP:invalid_input', 'two registrations at once give the same refusal');
+select tests.clear_authentication();
+drop trigger race on public.work_files;
+select tests.authenticate_as(strat_a) from fx;
 select lives_ok($$ select register_work_file((select id from p), pg_temp.path(2, 'mp4'), 'clip.mp4', 'video/mp4') $$, 'a video');
 select lives_ok($$ select register_work_file((select id from p), pg_temp.path(3, 'pdf'), 'deck.pdf', 'application/pdf') $$, 'a PDF');
 select lives_ok($$ select register_work_file((select id from p), pg_temp.path(4, 'jpg'), 'a.jpg', 'image/jpeg') $$, 'a JPEG');
