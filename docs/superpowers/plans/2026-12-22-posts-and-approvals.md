@@ -250,11 +250,11 @@ expect(normalizePhone("")).toBeNull();
 - `approval_previews(link_id, file_id, path, signed_path)`, primary key `(link_id, file_id)`; no access for signed-in users.
 - Private bucket `approval-previews`, same types and size, no policies. Path `<link id>/<file id>.<ext>`.
 - RPCs (`authenticated`, editor):
-  - `create_approval_link(_contact uuid, _posts uuid[]) returns uuid`
+  - `create_approval_link(_contact uuid, _posts uuid[], _bases int[]) returns uuid`
   - `approval_link_token(_link uuid) returns text`
   - `withdraw_approval_link(_link uuid) returns void`
   - `retry_approval_previews(_link uuid) returns void`: only from `failed`.
-  - `record_approval(_post uuid, _contact uuid, _note text) returns void`
+  - `record_approval(_post uuid, _contact uuid, _base int, _note text) returns void`
 - RPCs (`anon`, `authenticated`):
   - `get_approval_page(_token text) returns jsonb`, declared `stable`, so it cannot write. Null when unknown, withdrawn or expired. Otherwise `{ brand, client_name, contact_name, language, time_zone, preparing, items: [{ id, channel, language, content, scheduled_on, scheduled_time, files: [{ id, kind, name, mime, url }], decision, note }] }`. While preparing, `items` is `[]`.
   - `decide_approval(_token text, _items uuid[], _decision text, _note text) returns void`
@@ -332,7 +332,7 @@ approvalUpkeep(deps): Promise<{ expired: number; cleaned: number; orphans: numbe
   - Two files are copied one at a time, with the lease renewed before each, then finished.
   - A file whose bytes are not an allowed type fails the job at once, with no retry.
   - A read error on attempt 1 retries; on attempt 3 it fails for good.
-  - When `renew` or `finish` returns false, the copies are removed and the result is `lost`.
+  - When `renew` or `finish` returns false, nothing is removed (another worker may hold the link) and the result is `lost`.
   - A second attempt after a crash writes the same paths and finishes.
   - One failing cleanup does not stop the next. Log lines never contain a signed address or a token.
 - [ ] **Step 2: Run** `npx vitest run tests/unit/worker-approvals.test.ts`. Expected: FAIL.

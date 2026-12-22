@@ -45,7 +45,7 @@ Agency roles (owner, admin, strategist, viewer), the per-client assignment of no
 - Live connections to ad accounts, analytics or CRMs (BRD §12). Data comes in by upload.
 - Publishing to social platforms, sending messages, or updating CRMs (BRD FR-24, BR-14).
 - The other deliverable types (sales pipeline playbook, pricing review, marketing audit). The engine must make adding them a configuration-plus-layout job, not a rewrite.
-- Kanban task boards and Later-style editable scheduling calendars. The content calendar is a read-only view inside the report.
+- Kanban task boards and Later-style editable scheduling calendars. The content calendar is a read-only view inside the report. **Replaced** for editable calendars by [Agency work and client approvals](2026-12-22-agency-work-and-approvals-design.md): posts are now edited on a content calendar. Task boards follow in part 2 of that design.
 - Client logins. Clients see shared links only.
 
 **Anti-goals (failure even if it "works")**

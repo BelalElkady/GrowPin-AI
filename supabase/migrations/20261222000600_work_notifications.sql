@@ -55,8 +55,8 @@ $$;
 --
 -- Called last, after every other lock (the order is in 20261222000500_approvals.sql), and with
 -- several people in the order of their ids. The account and the client are taken without waiting:
--- only their deletion holds them against this, and then nobody is told. Waiting for a deletion that itself waits for the caller's rows would fail the
--- client's answer.
+-- only their deletion holds them against this, and then nobody is told. Waiting for a deletion that
+-- itself waits for the caller's rows would fail the client's answer.
 create function private.notify_work(_user uuid, _agency uuid, _client uuid, _link uuid, _kind text, _email_delay interval) returns void
 language plpgsql security definer set search_path = '' as $$
 begin

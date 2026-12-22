@@ -79,25 +79,25 @@ export function NotificationBell({
           items.map((n) => {
             const unready = unreadyKey(n);
             return (
-            <DropdownMenuItem key={n.id} asChild>
-              <Link href={notificationHref(n)} data-testid={`bell-item-${n.id}`} className="flex flex-col items-start gap-0.5">
-                <span className={n.read ? "text-sm text-muted-foreground" : "text-sm font-medium"}>
-                  {t(`kind.${bellKey(n)}`, {
-                    type: typeName(n.typeKey),
-                    client: n.clientName,
-                    contact: n.contactName,
-                    approved: n.approved,
-                    changes: n.changes,
-                    unanswered: n.unanswered,
-                    waiting: n.waiting,
-                  })}
-                  {unready && ` ${t(`email.${unready}.open`)}`}
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  {format.dateTime(new Date(n.createdAt), { dateStyle: "medium", timeStyle: "short" })}
-                </span>
-              </Link>
-            </DropdownMenuItem>
+              <DropdownMenuItem key={n.id} asChild>
+                <Link href={notificationHref(n)} data-testid={`bell-item-${n.id}`} className="flex flex-col items-start gap-0.5">
+                  <span className={n.read ? "text-sm text-muted-foreground" : "text-sm font-medium"}>
+                    {t(`kind.${bellKey(n)}`, {
+                      type: typeName(n.typeKey),
+                      client: n.clientName,
+                      contact: n.contactName,
+                      approved: n.approved,
+                      changes: n.changes,
+                      unanswered: n.unanswered,
+                      waiting: n.waiting,
+                    })}
+                    {unready && ` ${t(`email.${unready}.open`)}`}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {format.dateTime(new Date(n.createdAt), { dateStyle: "medium", timeStyle: "short" })}
+                  </span>
+                </Link>
+              </DropdownMenuItem>
             );
           })
         )}

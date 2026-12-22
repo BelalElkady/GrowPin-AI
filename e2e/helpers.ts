@@ -253,3 +253,11 @@ export function expireApprovalLinkForTest(linkId: string): void {
   const sql = `update public.approval_links set expires_at = now() - interval '1 minute' where id = '${linkId}'`;
   execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
 }
+
+// Test only: the id of the approval link behind an address the team was shown, to hand to the worker's
+// job (runLocalJob "previews"). Read on the LOCAL stack as the database owner: no screen shows it.
+export function approvalLinkIdForTest(token: string): string {
+  if (!/^[0-9a-f]{64}$/.test(token)) throw new Error("bad input");
+  const sql = `select id from public.approval_links where token = '${token}'`;
+  return execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-tA", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" }).trim();
+}
