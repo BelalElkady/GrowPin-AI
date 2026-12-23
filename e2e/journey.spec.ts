@@ -4,6 +4,7 @@ import ar from "../messages/ar.json" with { type: "json" };
 import {
   acceptInvite,
   createAgency,
+  finishSetupForTest,
   inviteMember,
   signUp,
   uniqueEmail,
@@ -36,14 +37,17 @@ for (const locale of ["en", "ar"] as const) {
     await expect(owner.getByTestId("agency-name")).toHaveText("Nile Digital");
 
     // Add a client
-    await owner.goto(`/${locale}/app/${agencyId}/clients/new`);
+    await owner.goto(`/${locale}/app/${agencyId}/projects/new`);
     await expect(
       owner.getByRole("heading", { name: m.clients.newTitle }),
     ).toBeVisible();
     await owner.locator("#clientName").fill("Nile Dental");
-    await owner.getByTestId("client-submit").click();
-    await owner.waitForURL(/\/clients\/[0-9a-f-]{36}$/);
-    const clientUrl = owner.url();
+    await owner.locator("#projectCountry").selectOption("EG");
+    await owner.getByTestId("setup-next").click();
+    await owner.waitForURL(/\/projects\/[0-9a-f-]{36}\/setup\?step=business$/);
+    const clientUrl = owner.url().split("/setup")[0]!;
+    finishSetupForTest(clientUrl.split("/").pop()!);
+    await owner.goto(clientUrl);
     await expect(owner.getByTestId("client-name")).toHaveText("Nile Dental");
 
     // Invite a member, who signs up and accepts
@@ -67,7 +71,7 @@ for (const locale of ["en", "ar"] as const) {
     await acceptInvite(member, link);
 
     // Before assignment the member sees no clients
-    await member.goto(`/${locale}/app/${agencyId}/clients`);
+    await member.goto(`/${locale}/app/${agencyId}/projects`);
     await expect(
       member.getByRole("heading", { name: m.clients.title }),
     ).toBeVisible();
@@ -84,7 +88,7 @@ for (const locale of ["en", "ar"] as const) {
     );
 
     // Now the member sees the client
-    await member.goto(`/${locale}/app/${agencyId}/clients`);
+    await member.goto(`/${locale}/app/${agencyId}/projects`);
     await expect(member.getByTestId("client-table")).toContainText(
       "Nile Dental",
     );

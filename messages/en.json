@@ -45,7 +45,7 @@
     "home": "Home",
     "agency": "Agency",
     "team": "Team",
-    "clients": "Clients",
+    "clients": "Projects",
     "content": "Content",
     "settings": "Settings",
     "deliverables": "Deliverables",
@@ -54,7 +54,7 @@
     "billing": "Plan and usage"
   },
   "home": {
-    "tagline": "One calm workspace for your agency, your team and your clients.",
+    "tagline": "One calm workspace for your agency, your team and your projects.",
     "subtitle": "Plan, collaborate and deliver marketing work in English and Arabic."
   },
   "agency": {
@@ -110,41 +110,40 @@
     },
     "confirmRemove": {
       "title": "Remove this member?",
-      "body": "<bdi>{name}</bdi> will lose access to this agency, and their client assignments will be removed.",
+      "body": "<bdi>{name}</bdi> will lose access to this agency, and their project assignments will be removed.",
       "confirm": "Remove member"
     },
     "confirmLeave": {
       "title": "Leave this agency?",
-      "body": "You will lose access to this agency, and your client assignments will be removed. You will need a new invitation to rejoin.",
+      "body": "You will lose access to this agency, and your project assignments will be removed. You will need a new invitation to rejoin.",
       "confirm": "Leave agency"
     }
   },
   "clients": {
-    "title": "Clients",
+    "title": "Projects",
     "subtitle": "The brands your agency works for.",
-    "new": "New client",
-    "newTitle": "Add a client",
-    "name": "Client name",
+    "new": "New project",
+    "newTitle": "Start a project",
+    "name": "Project name",
     "website": "Website",
     "websiteHint": "Optional. Must start with http:// or https://",
-    "create": "Create client",
-    "saved": "Client updated",
+    "saved": "Project updated",
     "members": "Assigned team",
     "noMembers": "No one is assigned yet.",
     "assign": "Assign team",
     "assignTitle": "Assign team members",
-    "assignDescription": "Choose who can access this client. Owners and admins always see every client.",
+    "assignDescription": "Choose who can access this project. Owners and admins always see every project.",
     "assignSave": "Save assignment",
     "assignSaved": "Team updated",
-    "emptyTitle": "No clients yet",
-    "emptyBody": "Add your first client to start planning their work.",
-    "emptyRestricted": "You have not been assigned to any client yet.",
-    "notAllowedTitle": "You cannot add clients",
+    "emptyTitle": "No projects yet",
+    "emptyBody": "Start your first project and choose the AI team that will work on it.",
+    "emptyRestricted": "You have not been assigned to any project yet.",
+    "notAllowedTitle": "You cannot add projects",
     "notAllowedBody": "Your role has read-only access. Ask an owner or admin to change it.",
-    "notFoundTitle": "Client not found",
-    "notFoundBody": "This client does not exist, or you do not have access to it.",
-    "backToList": "Back to clients",
-    "editTitle": "Client details",
+    "notFoundTitle": "Project not found",
+    "notFoundBody": "This project does not exist, or you do not have access to it.",
+    "backToList": "Back to projects",
+    "editTitle": "Project details",
     "table": {
       "name": "Name",
       "website": "Website",
@@ -152,31 +151,31 @@
       "gaps": "Gaps"
     },
     "summary": {
-      "label": "Clients at a glance",
-      "total": "Clients",
+      "label": "Projects at a glance",
+      "total": "Projects",
       "ready": "Ready to run",
       "gaps": "Missing facts"
     },
     "search": {
-      "label": "Search clients",
-      "placeholder": "Search by client name",
+      "label": "Search projects",
+      "placeholder": "Search by project name",
       "submit": "Search",
       "clear": "Clear search",
-      "none": "No client matches “{q}”.",
-      "noneView": "No clients in this view."
+      "none": "No project matches “{q}”.",
+      "noneView": "No projects in this view."
     },
     "tabs": {
-      "label": "Client page sections",
+      "label": "Project page sections",
       "overview": "Overview",
       "content": "Content",
       "profile": "Profile and sources",
       "contacts": "Contacts"
     },
     "setup": {
-      "title": "Set up this client",
+      "title": "Get this project going",
       "progress": "{done} of {total} done",
       "added": {
-        "title": "Client added",
+        "title": "Project added",
         "hint": "The name is saved."
       },
       "facts": {
@@ -198,7 +197,10 @@
     "unsaved": "{count, plural, one {# unsaved change} other {# unsaved changes}}",
     "noChanges": "No unsaved changes",
     "fixFirst": "Fix the highlighted inputs, then save again.",
-    "savedPartly": "Some inputs could not be saved. They are marked on the page."
+    "savedPartly": "Some inputs could not be saved. They are marked on the page.",
+    "setupOpen": "Setup not finished",
+    "setupOpenTitle": "This project is still being set up",
+    "setupOpenBody": "It opens here once someone who can edit it finishes the setup."
   },
   "settings": {
     "title": "Settings",
@@ -250,7 +252,7 @@
     "rate_limited": "Please wait a moment and try again.",
     "limit_runs": "Your plan has no runs left in this period. Contact us to change your plan.",
     "trial_ended": "Your free trial has ended, so new runs are paused. Contact us to continue with a plan.",
-    "limit_clients": "Your plan has reached its client limit. Contact us to change your plan.",
+    "limit_clients": "Your plan has reached its project limit. Contact us to change your plan.",
     "limit_seats": "Your plan has reached its team seat limit (members and pending invitations). Contact us to change your plan.",
     "report_conflict": "This report was changed by someone else while you were editing. Reload it and apply your changes again.",
     "share_blocked": "A blocked report cannot be shared.",
@@ -262,10 +264,13 @@
     "not_approved": "Only a post the client has approved can be marked as posted.",
     "calendar_mixed": "This calendar mixes several platforms, so its posts cannot be added. Make a new content calendar for one channel.",
     "limit_storage": "Your plan's file storage is full. Designs that were never sent to a client can be removed to free space; sent ones are kept as a record. You can also contact us to change your plan.",
-    "review_required": "This client's posts need internal approval first. Send the post for review before it goes to the client.",
+    "review_required": "This project's posts need internal approval first. Send the post for review before it goes to the client.",
     "already_answered": "This was already answered. Reload the page to see the answer.",
     "link_unavailable": "This link is no longer available. Ask for a new one.",
-    "post_not_ready": "This post has missing text or breaks a limit of its channel. Fix it before sending it to the client."
+    "post_not_ready": "This post has missing text or breaks a limit of its channel. Fix it before sending it to the client.",
+    "agency_limit": "Each person can own one agency, and this person already owns one.",
+    "setup_incomplete": "Finish the project setup first. Some required information is still missing.",
+    "agent_not_on_team": "This work needs an agent who is not on the project's team. Add them to the team first."
   },
   "soon": {
     "title": "Coming soon",
@@ -295,29 +300,29 @@
     "back": "Go to my workspace"
   },
   "agencyHome": {
-    "clients": "Clients",
+    "clients": "Projects",
     "members": "Team members",
     "gettingStarted": "Getting started",
     "progress": "{done} of {total} done",
     "step": {
       "created": "Create your agency",
       "invite": "Invite your team",
-      "client": "Add your first client"
+      "client": "Start your first project"
     },
-    "subtitle": "Your clients, deliverables and team at a glance.",
-    "newClient": "New client",
+    "subtitle": "Your projects, deliverables and team at a glance.",
+    "newClient": "New project",
     "startDeliverable": "Start a deliverable",
     "runsThisMonth": "Deliverables this month",
     "ready": "Ready to open",
     "waitingTitle": "Waiting for you",
     "waitingEmpty": "Nothing needs your input right now.",
     "latestTitle": "Latest deliverables",
-    "latestEmpty": "Finished reports appear here. Start one from a client.",
+    "latestEmpty": "Finished reports appear here. Start one from a project.",
     "viewAll": "View all",
-    "quickClientTitle": "Add a client",
+    "quickClientTitle": "Start a project",
     "quickClientText": "Start with the brand you work for.",
     "quickRunTitle": "Start a deliverable",
-    "quickRunText": "Pick a client and run the AI team.",
+    "quickRunText": "Pick a project and run its AI team.",
     "quickBrandTitle": "Set your brand",
     "quickBrandText": "Logo and colours for client reports.",
     "quickTeamTitle": "Invite your team",
@@ -335,7 +340,7 @@
       },
       "industry": {
         "label": "Industry",
-        "hint": "The industry the client works in."
+        "hint": "The industry the company works in."
       },
       "sub_industry": {
         "label": "Sub-industry",
@@ -343,19 +348,19 @@
       },
       "business_model": {
         "label": "Business model",
-        "hint": "How the client sells."
+        "hint": "How the company sells."
       },
       "products": {
         "label": "Products and services",
-        "hint": "What the client sells, with prices if known."
+        "hint": "What the company sells, one per line. Add a price like this: Name | 100 EGP"
       },
       "ideal_customers": {
         "label": "Ideal customers",
-        "hint": "Who the client wants to reach."
+        "hint": "Who the company wants to reach."
       },
       "objectives": {
         "label": "Objectives",
-        "hint": "What the client wants to achieve."
+        "hint": "What the company wants to achieve."
       },
       "budget": {
         "label": "Budget",
@@ -363,11 +368,11 @@
       },
       "channels": {
         "label": "Channels",
-        "hint": "Marketing channels in use."
+        "hint": "Marketing channels in use, one per line."
       },
       "competitors": {
         "label": "Competitors",
-        "hint": "Main competitors."
+        "hint": "Main competitors, one per line."
       },
       "sales_cycle": {
         "label": "Sales cycle",
@@ -376,6 +381,22 @@
       "sales_process": {
         "label": "Sales process",
         "hint": "How leads become customers."
+      },
+      "currency": {
+        "label": "Currency",
+        "hint": "Every amount in the reports is given in this currency."
+      },
+      "target": {
+        "label": "Target",
+        "hint": "The number you want to reach, and over what time."
+      },
+      "plan_period": {
+        "label": "Plan period",
+        "hint": "How far ahead the plans should look."
+      },
+      "social_profiles": {
+        "label": "Social profiles",
+        "hint": "Links to the company's social pages, one per line."
       }
     },
     "options": {
@@ -385,16 +406,43 @@
         "d2c": "Direct to consumer",
         "marketplace": "Marketplace",
         "hybrid": "Hybrid"
+      },
+      "currency": {
+        "EGP": "Egyptian pound (EGP)",
+        "USD": "US dollar (USD)",
+        "EUR": "Euro (EUR)",
+        "GBP": "British pound (GBP)",
+        "SAR": "Saudi riyal (SAR)",
+        "AED": "UAE dirham (AED)",
+        "KWD": "Kuwaiti dinar (KWD)",
+        "QAR": "Qatari riyal (QAR)",
+        "BHD": "Bahraini dinar (BHD)",
+        "OMR": "Omani rial (OMR)",
+        "JOD": "Jordanian dinar (JOD)"
+      },
+      "plan_period": {
+        "1_month": "1 month",
+        "3_months": "3 months",
+        "6_months": "6 months",
+        "12_months": "12 months"
+      },
+      "target": {
+        "leads": "Leads",
+        "customers": "New customers",
+        "orders": "Orders",
+        "bookings": "Bookings",
+        "revenue": "Revenue",
+        "followers": "Followers"
       }
     },
     "profile": {
-      "title": "Client profile",
+      "title": "Project profile",
       "saved": "Saved",
       "clear": "Clear",
       "required": "required",
       "empty": "Not provided",
       "currency": "Currency",
-      "periodLabel": "Budget period",
+      "periodLabel": "Period",
       "period": {
         "month": "Per month",
         "quarter": "Per quarter",
@@ -403,7 +451,10 @@
       },
       "source": "Source",
       "reference": "File",
-      "noReference": "Upload and read a file first"
+      "noReference": "Upload and read a file first",
+      "measure": "What to measure",
+      "skip": "I don't have this yet",
+      "optional": "optional"
     },
     "sources": {
       "verified": "Verified",
@@ -612,7 +663,7 @@
       "nameAr": "Name (Arabic)",
       "runsMonth": "Runs per month",
       "runsTrial": "Runs in total (trial)",
-      "clients": "Clients",
+      "clients": "Projects",
       "seats": "Team seats",
       "concurrent": "Runs at once",
       "save": "Save",
@@ -632,7 +683,7 @@
       "agency": "Agency",
       "plan": "Plan",
       "runs": "Runs",
-      "clients": "Clients",
+      "clients": "Projects",
       "seats": "Seats",
       "source": {
         "grant": "granted",
@@ -691,7 +742,7 @@
     },
     "support": {
       "title": "Support access",
-      "intro": "Clients whose owners have allowed support to look in right now. Opening one is read only and is logged for the agency.",
+      "intro": "Projects whose owners have allowed support to look in right now. Opening one is read only and is logged for the agency.",
       "none": "Nothing is open to support right now.",
       "until": "until {date}",
       "open": "Open"
@@ -744,7 +795,7 @@
         "budget": "The account check was skipped: this run's budget had no room for it.",
         "failed": "The account check could not finish, so the calendar was planned without it."
       },
-      "connectLink": "Open the client's connected accounts",
+      "connectLink": "Open the project's connected accounts",
       "visible": "Show the account check to the client"
     },
     "origin": {
@@ -756,7 +807,7 @@
       "unknown": "Unknown, needs data"
     },
     "sourceKinds": {
-      "profile": "Client profile",
+      "profile": "Project profile",
       "document": "Document",
       "data_file": "Data file",
       "website": "Website page"
@@ -948,12 +999,14 @@
         "custom": "Describe what you need in the brief."
       },
       "reportLanguage": "Language of the report",
-      "requestedCalendarHint": "Content & Social always runs. Add other specialists only if you need them; each adds to the cost."
+      "requestedCalendarHint": "Content & Social always runs. Add other specialists only if you need them; each adds to the cost.",
+      "typeNeeds": "Needs {agents} on the team",
+      "typeNeedsLink": "Change the team"
     },
     "detail": {
       "notFoundTitle": "Run not found",
       "notFoundBody": "This run does not exist or you do not have access to it.",
-      "backToClients": "Back to clients",
+      "backToClients": "Back to projects",
       "cost": "Cost so far: {cost}",
       "queuedNote": "Waiting for a worker to pick this run up.",
       "error": "Error: {code}",
@@ -1014,7 +1067,7 @@
         "rerun": "Re-run from this step",
         "rerunConfirm": "Re-run",
         "rerunCancel": "Keep as is",
-        "rerunPlanWarning": "The Director plans again, using the client's latest information, and every step runs again. Earlier results of this run are replaced.",
+        "rerunPlanWarning": "The Director plans again, using the project's latest information, and every step runs again. Earlier results of this run are replaced.",
         "rerunSpecWarning": "This step, the steps that depend on it, the consolidation and the QA review run again. Earlier steps keep their results. The run's current report is replaced when it finishes.",
         "rerunLaterWarning": "This step and the ones after it run again. Earlier steps keep their results. The run's current report is replaced when it finishes.",
         "rerunBlocked": "Earlier steps must be completed first:"
@@ -1024,9 +1077,9 @@
     },
     "list": {
       "title": "Runs",
-      "intro": "Every deliverable run for the clients you can see.",
+      "intro": "Every deliverable run for the projects you can see.",
       "status": "Status",
-      "client": "Client",
+      "client": "Project",
       "type": "Deliverable",
       "all": "All",
       "apply": "Apply filters",
@@ -1075,7 +1128,7 @@
         },
         "review": {
           "title": "Quality check",
-          "hint": "An independent reviewer checks the posts against the client's facts."
+          "hint": "An independent reviewer checks the posts against the project's facts."
         },
         "featured_image": {
           "title": "Featured-image prompt",
@@ -1156,7 +1209,7 @@
     "period": "Current period: {start} to {end}.",
     "runsMonth": "Runs this month",
     "runsTrial": "Runs in your trial",
-    "clients": "Clients",
+    "clients": "Projects",
     "seats": "Team seats (members and pending invitations)",
     "storage": "File storage",
     "storageUsed": "{used} of {limit}",
@@ -1184,7 +1237,7 @@
       "current": "Your plan",
       "perMonth": "/ month",
       "runs": "{count, plural, one {# deliverable run per month} other {# deliverable runs per month}}",
-      "clients": "{count, plural, one {# active client} other {# active clients}}",
+      "clients": "{count, plural, one {# active project} other {# active projects}}",
       "seats": "{count, plural, one {# team seat} other {# team seats}}",
       "contact": "To change your plan, contact us. Paying online is coming soon."
     }
@@ -1207,7 +1260,7 @@
       "approval_expiring_failed": "The link sent to {contact} ({client}) expires within 2 days and cannot be answered: its designs could not be prepared.",
       "approval_expiring_preparing": "The link sent to {contact} ({client}) expires within 2 days and cannot be answered yet: its designs are still being prepared.",
       "not_reviewing": "You no longer review the posts of {client}.",
-      "hidden": "You no longer have access to this client."
+      "hidden": "You no longer have access to this project."
     },
     "email": {
       "link": "Open the content calendar",
@@ -1406,7 +1459,7 @@
     },
     "panel": {
       "title": "Support access",
-      "intro": "Let GrowPin support look at this client when you ask for help. They can only read, only this client, and only until the time you choose. Every page they open is logged here, and you can switch it off at any time.",
+      "intro": "Let GrowPin support look at this project when you ask for help. They can only read, only this project, and only until the time you choose. Every page they open is logged here, and you can switch it off at any time.",
       "duration": "For how long",
       "hours": {
         "24": "24 hours",
@@ -1428,9 +1481,9 @@
   "deliverables": {
     "title": "Deliverables",
     "intro": "Every finished report, ready to open, edit, share or download.",
-    "empty": "No finished deliverables yet. Start a run from a client; its report appears here when it is ready.",
+    "empty": "No finished deliverables yet. Start a run from a project; its report appears here when it is ready.",
     "deliverable": "Deliverable",
-    "client": "Client",
+    "client": "Project",
     "quality": "Quality check",
     "language": "Language",
     "finished": "Finished",
@@ -1477,10 +1530,10 @@
       }
     },
     "how": {
-      "title": "From client facts to a finished report",
+      "title": "From project facts to a finished report",
       "s1": {
         "title": "Add what you know",
-        "body": "Fill in the client profile, upload documents and data files, and add the website. Personal data in files is masked before anything is stored."
+        "body": "Follow the guided setup: the company, its goals, documents, data files and website. Personal data in files is masked before anything is stored."
       },
       "s2": {
         "title": "Start a deliverable",
@@ -1598,7 +1651,7 @@
       "brandBody": "Set your logo, colours, contact line and footer once. Clients see a clean, light page with your identity, and nothing else."
     },
     "cta": {
-      "title": "Try it on one client",
+      "title": "Try it on one project",
       "body": "Start with the free trial. Move to a plan when it has earned its place.",
       "start": "Start free trial",
       "signIn": "Sign in"
@@ -1648,7 +1701,7 @@
     "errors": {
       "denied": "The sign-in was cancelled at Meta, so nothing was connected.",
       "state": "The sign-in could not be matched to this page, or it took longer than 10 minutes. Please try again.",
-      "not_allowed": "You cannot connect accounts for this client.",
+      "not_allowed": "You cannot connect accounts for this project.",
       "personal_account": "This is a personal Instagram account. Switch it to a business or creator account in Instagram, then connect again.",
       "no_page": "This Facebook login manages no Page. Sign in as someone who manages the client's Page.",
       "exchange_failed": "Meta did not complete the connection. Please try again.",
@@ -1668,7 +1721,7 @@
     "edit": "Edit",
     "editTitle": "Edit contact",
     "delete": "Delete",
-    "deleteConfirm": "Delete <bdi>{name}</bdi> from this client?",
+    "deleteConfirm": "Delete <bdi>{name}</bdi> from this project?",
     "empty": "No contacts yet.",
     "formHint": "The person at the client who reviews posts.",
     "name": "Name",
@@ -1682,8 +1735,8 @@
   },
   "content": {
     "title": "Content",
-    "subtitle": "Every client's posts, by the day they go out.",
-    "client": "Client",
+    "subtitle": "Every project's posts, by the day they go out.",
+    "client": "Project",
     "channel": "Channel",
     "statusLabel": "Status",
     "language": "Language",
@@ -1794,11 +1847,11 @@
     "selectHint": "Tick posts to send them to a client for approval.",
     "selected": "{count, plural, one {# post selected} other {# posts selected}}",
     "clearSelection": "Clear",
-    "oneClient": "These posts belong to different clients. A link goes to one client, so choose posts of one client.",
+    "oneClient": "These posts belong to different projects. A link goes to one client, so choose posts of one project.",
     "tooMany": "A link holds up to 60 posts.",
     "contact": "Contact",
     "addContact": "Add a contact",
-    "firstContact": "First add the person who approves posts for this client.",
+    "firstContact": "First add the person who approves posts for this project.",
     "loadFailed": "We could not load the contacts.",
     "send": {
       "action": "Send to client",
@@ -1907,6 +1960,89 @@
       "unsentNote": "You wrote this, but it was not sent:",
       "copyNote": "Copy text",
       "noteCopied": "Copied"
+    }
+  },
+  "projects": {
+    "setup": {
+      "title": "Set up <bdi>{name}</bdi>",
+      "newSubtitle": "Seven short steps. The more the team knows, the better its work.",
+      "progress": "Step {step} of {total}",
+      "stepsLabel": "Setup steps",
+      "step": {
+        "basics": {
+          "title": "Basics",
+          "intro": "What should we call this project, and where does the company work?"
+        },
+        "business": {
+          "title": "Business",
+          "intro": "What the company does, sells and who it sells to."
+        },
+        "goals": {
+          "title": "Goals and money",
+          "intro": "What success looks like. The team plans every number from this."
+        },
+        "sources": {
+          "title": "Website and files",
+          "intro": "Give the team real material to read. You can add more later."
+        },
+        "accounts": {
+          "title": "Accounts",
+          "intro": "Where the company is active online."
+        },
+        "team": {
+          "title": "AI team",
+          "intro": "Choose who works on this project. You can change the team later."
+        },
+        "review": {
+          "title": "Review",
+          "intro": "Check what the team will start with."
+        }
+      },
+      "back": "Back",
+      "next": "Save and continue",
+      "continue": "Continue",
+      "finish": "Finish setup",
+      "fixFirst": "Fill in the marked fields to continue.",
+      "requiredField": "This is needed before the team can start.",
+      "invalidField": "Check this value.",
+      "systemsTitle": "CRM and ERP",
+      "systemsBody": "Direct connections to Odoo, HubSpot, Zoho and Salesforce are not available yet. Until then, export your data as CSV or Excel and upload it in the Website and files step.",
+      "review": {
+        "ready": "Everything the team needs is here.",
+        "required": "Still needed before you can finish",
+        "later": "Not provided yet",
+        "laterHint": "The team will treat these as unknown. You can add them later from the project profile.",
+        "website": "Website reading",
+        "files": "Documents and data files",
+        "edit": "Edit"
+      }
+    },
+    "team": {
+      "title": "AI team",
+      "intro": "Only these agents work on the project.",
+      "lead": "Leads the team and is always on it",
+      "groups": {
+        "marketing": "Marketing",
+        "sales": "Sales"
+      },
+      "selectAll": "Select all",
+      "save": "Save team",
+      "saved": "Team saved",
+      "needOne": "Choose at least one agent besides Commercial.",
+      "canMake": "This team can make",
+      "cannotMake": "{type}: add {agents}",
+      "about": {
+        "strategy": "Positioning, priorities and the roadmap",
+        "paid_media": "Media buying: campaigns, budgets and tests",
+        "seo": "Search topics, pages and local search",
+        "content_social": "Content plans, calendars and posts",
+        "creative": "Design direction, concepts and ad ideas",
+        "cro": "Turning more visitors into customers",
+        "analytics": "What the data shows and how to measure",
+        "b2b_sales": "Target accounts, outreach and sales steps",
+        "crm_automation": "Lead handling, follow-up and automation",
+        "commercial": "Pricing, offers and whether the numbers work"
+      }
     }
   }
 }

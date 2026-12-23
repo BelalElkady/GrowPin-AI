@@ -60,8 +60,8 @@ describe("dates", () => {
   it("builds an address from the filters, keeping what the page needs", () => {
     const filters = parsePostFilters({ channel: "x", month: "2027-01" }, "2026-12-22");
     expect(filtersHref("/app/a/content", filters)).toBe("/app/a/content?channel=x&month=2027-01");
-    expect(filtersHref("/app/a/clients/c", { ...filters, view: "list", channel: null }, { tab: "content" })).toBe(
-      "/app/a/clients/c?tab=content&view=list&month=2027-01",
+    expect(filtersHref("/app/a/projects/c", { ...filters, view: "list", channel: null }, { tab: "content" })).toBe(
+      "/app/a/projects/c?tab=content&view=list&month=2027-01",
     );
   });
 });

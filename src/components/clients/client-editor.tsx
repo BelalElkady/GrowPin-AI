@@ -12,7 +12,7 @@ import { clientInputSchema } from "@/lib/clients/schema";
 import type { ErrorCode } from "@/lib/errors";
 import { textDirection } from "@/lib/i18n/direction";
 import { clearFactAction, saveClientInputsAction } from "@/lib/knowledge/actions";
-import { type Draft, type FactChange, isChanged, toChange, toDraft } from "@/lib/knowledge/drafts";
+import { type Draft, type FactChange, isChanged, projectCurrency, toChange, toDraft } from "@/lib/knowledge/drafts";
 import { FIELDS, type FieldDef } from "@/lib/knowledge/fields";
 import type { KnowledgeFact } from "@/lib/knowledge/queries";
 
@@ -54,10 +54,11 @@ export function ClientEditor({
   const [errors, setErrors] = useState<Record<string, ErrorCode>>({});
   const [saved, setSaved] = useState<string[]>([]);
 
+  const currency = projectCurrency(facts);
   const rows = FIELDS.map((field) => {
     const fact = facts.find((x) => x.field === field.key);
     const edit = edits[field.key];
-    const draft = edit?.base === signature(fact) ? edit.value : toDraft(field, fact);
+    const draft = edit?.base === signature(fact) ? edit.value : toDraft(field, fact, currency);
     return { field, fact, draft, changed: isChanged(field, fact, draft) };
   });
   const changes = rows.filter((r) => r.changed).length + (detailsChanged ? 1 : 0);

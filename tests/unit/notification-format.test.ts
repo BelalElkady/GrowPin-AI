@@ -97,8 +97,8 @@ describe("the bell's text", () => {
   });
   it("names nobody to someone who lost the client, and leaves run events as they were", () => {
     for (const kind of ["post_review_needed", "approval_answered", "approval_expiring"]) {
-      expect(say("en", work(kind, ""))).toBe("You no longer have access to this client.");
-      expect(say("ar", work(kind, ""))).toBe("لم يعد لديك وصول إلى هذا العميل.");
+      expect(say("en", work(kind, ""))).toBe("You no longer have access to this project.");
+      expect(say("ar", work(kind, ""))).toBe("لم يعد لديك وصول إلى هذا المشروع.");
     }
     expect(bellKey({ ...work("run_failed", ""), runId: "r1", reviews: false })).toBe("run_failed");
   });

@@ -1,5 +1,5 @@
 // The profile inputs as the person is editing them, before one save writes the ones that changed.
-import type { FieldDef } from "./fields";
+import { CURRENCIES, type FieldDef } from "./fields";
 import type { KnowledgeFact } from "./queries";
 import type { FactSource } from "./sources";
 import { validateFactValue } from "./values";
@@ -22,6 +22,7 @@ export type FactChange = {
 };
 
 type Money = { amount?: number; currency?: string; period?: string };
+type Target = { measure?: string; amount?: number; period?: string };
 type Product = { name?: string; price?: { amount: number; currency: string } };
 
 const REF_KEY: Partial<Record<FactSource, string>> = {
@@ -32,19 +33,26 @@ const REF_KEY: Partial<Record<FactSource, string>> = {
 
 export const needsRef = (source: FactSource) => REF_KEY[source] !== undefined;
 
-// Lists take one item per line; products one per line as "Name | 100 EGP".
-export function toDraft(field: FieldDef, fact: KnowledgeFact | undefined): Draft {
+// The currency the project works in, or the default when it has not been chosen yet.
+export function projectCurrency(facts: { field: string; value: unknown }[]): string {
+  const v = facts.find((f) => f.field === "currency")?.value;
+  return typeof v === "string" && v ? v : CURRENCIES[0];
+}
+
+// Lists and links take one item per line; products one per line as "Name | 100 EGP". A target keeps
+// what it measures in `text`.
+export function toDraft(field: FieldDef, fact: KnowledgeFact | undefined, currency: string = CURRENCIES[0]): Draft {
   const d: Draft = {
     text: "",
     amount: "",
-    currency: "EGP",
+    currency,
     period: "month",
     source: fact?.source ?? "client_provided",
     ref: fact?.sourceRef?.document_id ?? fact?.sourceRef?.data_file_id ?? fact?.sourceRef?.snapshot_id ?? "",
   };
   const v = fact?.value;
   if (v === null || v === undefined) return d;
-  if (field.type === "list" && Array.isArray(v)) d.text = v.join("\n");
+  if ((field.type === "list" || field.type === "links") && Array.isArray(v)) d.text = v.join("\n");
   else if (field.type === "products" && Array.isArray(v))
     d.text = (v as Product[])
       .map((p) => (p.price ? `${p.name} | ${p.price.amount} ${p.price.currency}` : p.name))
@@ -52,7 +60,12 @@ export function toDraft(field: FieldDef, fact: KnowledgeFact | undefined): Draft
   else if (field.type === "money") {
     const m = v as Money;
     d.amount = String(m.amount ?? "");
-    d.currency = m.currency ?? "EGP";
+    d.currency = m.currency ?? currency;
+    d.period = m.period ?? "month";
+  } else if (field.type === "target") {
+    const m = v as Target;
+    d.text = m.measure ?? "";
+    d.amount = String(m.amount ?? "");
     d.period = m.period ?? "month";
   } else if (typeof v === "string") d.text = v;
   return d;
@@ -69,6 +82,9 @@ function toValue(field: FieldDef, d: Draft): unknown {
   switch (field.type) {
     case "list":
       return lines(d.text);
+    case "links":
+      // An address typed without its scheme is still an address.
+      return lines(d.text).map((l) => (/^https?:\/\//i.test(l) ? l : `https://${l}`));
     case "products":
       return lines(d.text).map((l) => {
         const [name, price] = l.split("|").map((p) => p.trim());
@@ -80,6 +96,8 @@ function toValue(field: FieldDef, d: Draft): unknown {
       return d.amount.trim() === ""
         ? undefined
         : { amount: Number(d.amount), currency: d.currency.trim().toUpperCase(), period: d.period };
+    case "target":
+      return d.amount.trim() === "" ? undefined : { measure: d.text, amount: Number(d.amount), period: d.period };
     default:
       return d.text;
   }
@@ -94,6 +112,7 @@ export function isChanged(field: FieldDef, fact: KnowledgeFact | undefined, d: D
   if (needsRef(d.source) && d.ref !== was.ref) return true;
   if (d.source === "missing") return false;
   if (field.type === "money") return d.amount !== was.amount || d.currency !== was.currency || d.period !== was.period;
+  if (field.type === "target") return d.text !== was.text || d.amount !== was.amount || d.period !== was.period;
   return d.text !== was.text;
 }
 

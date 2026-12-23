@@ -25,7 +25,7 @@ describe("countGapsChunked", () => {
     );
     expect(calls.map((c) => c.length)).toEqual([3, 3, 1]);
     expect(out.size).toBe(7);
-    expect(out.get("c0")).toBe(5);
-    expect(out.get("c6")).toBe(6);
+    expect(out.get("c0")).toBe(7);
+    expect(out.get("c6")).toBe(8);
   });
 });

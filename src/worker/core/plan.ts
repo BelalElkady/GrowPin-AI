@@ -42,6 +42,11 @@ export function allowedAgents(core: string[], requested: string[], specialists: 
   return [...new Set([...core, ...requested])].filter((a) => active.has(a));
 }
 
+// The active specialists that are on the project's team; no team means every one.
+export function onTeam(specialists: string[], team: string[] | null | undefined): string[] {
+  return team ? specialists.filter((a) => team.includes(a)) : specialists;
+}
+
 // Removes the steps for agents outside the allowed set, and the dependencies on them, from a plan
 // the Director wrote. Required agents are still checked by validatePlan afterwards.
 export function restrictPlan(plan: PlanInput, allowed: string[] | undefined): PlanInput {

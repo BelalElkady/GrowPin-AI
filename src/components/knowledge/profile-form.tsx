@@ -3,13 +3,14 @@
 import { useLocale, useTranslations } from "next-intl";
 import { SourceSelect } from "@/components/knowledge/source-select";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Locale } from "@/i18n/routing";
 import type { ErrorCode } from "@/lib/errors";
 import { textDirection } from "@/lib/i18n/direction";
 import { type Draft, needsRef, toDraft } from "@/lib/knowledge/drafts";
-import { FIELDS, type FieldDef } from "@/lib/knowledge/fields";
+import { FIELDS, type FieldDef, TARGET_MEASURES } from "@/lib/knowledge/fields";
 import type { DataFileItem, DocumentItem, KnowledgeFact, SnapshotRef } from "@/lib/knowledge/queries";
 import type { FactSource } from "@/lib/knowledge/sources";
 import { COUNTRY_CODES } from "@/lib/knowledge/values";
@@ -66,8 +67,9 @@ export function ProfileFieldRow({
   draft,
   sources,
   error,
-  saved,
+  saved = false,
   pending,
+  guided = false,
   onChange,
   onClear,
 }: {
@@ -75,11 +77,14 @@ export function ProfileFieldRow({
   fact: KnowledgeFact | undefined;
   draft: Draft;
   sources: Sources;
-  error: ErrorCode | undefined;
-  saved: boolean;
+  /** Shown under the field, already in words when it is not an error code. */
+  error: ErrorCode | { text: string } | undefined;
+  saved?: boolean;
   pending: boolean;
+  /** In the guided setup: no source to choose, and an optional field can be marked as not known yet. */
+  guided?: boolean;
   onChange: (draft: Draft) => void;
-  onClear: () => void;
+  onClear?: () => void;
 }) {
   const t = useTranslations("knowledge");
   const te = useTranslations("errors");
@@ -107,7 +112,7 @@ export function ProfileFieldRow({
 
   const id = `profile-${key}`;
   let control: React.ReactNode;
-  if (field.type === "longtext" || field.type === "list" || field.type === "products")
+  if (field.type === "longtext" || field.type === "list" || field.type === "links" || field.type === "products")
     control = (
       <textarea
         id={id}
@@ -141,7 +146,51 @@ export function ProfileFieldRow({
         ))}
       </select>
     );
-  } else if (field.type === "money")
+  } else if (field.type === "target")
+    control = (
+      <div className="flex flex-wrap gap-2 sm:flex-nowrap">
+        <select
+          aria-label={t("profile.measure")}
+          data-testid={`profile-measure-${key}`}
+          value={draft.text}
+          disabled={missing}
+          onChange={(e) => edit({ text: e.target.value })}
+          className={selectClass}
+        >
+          <option value="">{t("profile.measure")}</option>
+          {TARGET_MEASURES.map((m) => (
+            <option key={m} value={m}>
+              {t(`options.target.${m}`)}
+            </option>
+          ))}
+        </select>
+        <Input
+          id={id}
+          data-testid={`profile-field-${key}`}
+          type="number"
+          min={0}
+          dir="ltr"
+          value={draft.amount}
+          disabled={missing}
+          onChange={(e) => edit({ amount: e.target.value })}
+        />
+        <select
+          aria-label={t("profile.periodLabel")}
+          data-testid={`profile-period-${key}`}
+          value={draft.period}
+          disabled={missing}
+          onChange={(e) => edit({ period: e.target.value })}
+          className={`${selectClass} w-36`}
+        >
+          {PERIODS.map((p) => (
+            <option key={p} value={p}>
+              {t(`profile.period.${p}`)}
+            </option>
+          ))}
+        </select>
+      </div>
+    );
+  else if (field.type === "money")
     control = (
       <div className="flex gap-2">
         <Input
@@ -159,7 +208,7 @@ export function ProfileFieldRow({
           data-testid={`profile-currency-${key}`}
           dir="ltr"
           maxLength={3}
-          className="w-24"
+          className="w-20 shrink-0"
           value={draft.currency}
           disabled={missing}
           onChange={(e) => edit({ currency: e.target.value })}
@@ -200,7 +249,17 @@ export function ProfileFieldRow({
       </Label>
       <p className="text-xs text-muted-foreground">{t(`fields.${key}.hint`)}</p>
       {control}
-      <div className="flex flex-wrap items-center gap-2">
+      {guided && !field.required && (
+        <label className="flex w-fit items-center gap-2 text-sm text-muted-foreground">
+          <Checkbox
+            checked={missing}
+            onCheckedChange={(v) => edit({ source: v === true ? "missing" : "client_provided", ref: "" })}
+            data-testid={`profile-skip-${key}`}
+          />
+          {t("profile.skip")}
+        </label>
+      )}
+      {!guided && <div className="flex flex-wrap items-center gap-2">
         <div className="w-56">
           <Label htmlFor={`${id}-source`} className="sr-only">
             {t("profile.source")}
@@ -228,7 +287,7 @@ export function ProfileFieldRow({
             </select>
           </div>
         )}
-        {fact && (
+        {fact && onClear && (
           <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={onClear} data-testid={`profile-clear-${key}`}>
             {t("profile.clear")}
           </Button>
@@ -238,11 +297,11 @@ export function ProfileFieldRow({
             {t("profile.saved")}
           </span>
         )}
-      </div>
-      <SourceLine fieldKey={key} fact={fact} sources={sources} />
+      </div>}
+      {!guided && <SourceLine fieldKey={key} fact={fact} sources={sources} />}
       {error && (
         <p role="alert" data-testid={`profile-error-${key}`} className="text-sm text-destructive">
-          {te(error)}
+          {typeof error === "string" ? te(error) : error.text}
         </p>
       )}
     </div>
@@ -264,8 +323,12 @@ export function ProfileView({ facts, sources }: { facts: KnowledgeFact[]; source
       const m = v as { amount: number; currency: string; period: string };
       return `${m.amount} ${m.currency} / ${t(`profile.period.${m.period}`)}`;
     }
+    if (field.type === "target") {
+      const m = v as { measure: string; amount: number; period: string };
+      return `${m.amount} ${t(`options.target.${m.measure}`)} / ${t(`profile.period.${m.period}`)}`;
+    }
     const text = toDraft(field, fact).text;
-    return field.type === "list" || field.type === "products" ? text.split("\n").join(", ") : text;
+    return field.type === "list" || field.type === "links" || field.type === "products" ? text.split("\n").join(", ") : text;
   }
 
   return (

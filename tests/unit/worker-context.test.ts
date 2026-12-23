@@ -29,6 +29,18 @@ describe("context snapshot", () => {
     expect(text).not.toContain("- Channels: [missing]"); // optional fields are never listed as gaps
   });
 
+  it("lists an optional field only when the person said they do not have it", () => {
+    const text = renderContext(buildSnapshot(k({ facts: [{ field: "budget", value: null, source: "missing" }] }), "", "custom", []));
+    expect(text).toContain("- Budget: [missing]");
+    expect(text).not.toContain("- Target: [missing]");
+  });
+
+  it("tells the agents the project's currency, and still renders older snapshots without one", () => {
+    const snap = buildSnapshot(k({ facts: [{ field: "currency", value: "SAR", source: "client_provided" }] }), "", "custom", []);
+    expect(renderContext(snap)).toContain("Give every amount of money in SAR");
+    expect(renderContext({ ...snap, currency: undefined })).not.toContain("MONEY");
+  });
+
   it("prefers an ok digest over raw document text", () => {
     const text = renderContext(
       buildSnapshot(

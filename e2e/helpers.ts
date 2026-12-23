@@ -40,8 +40,11 @@ export async function createAgency(
     await page.getByRole("option", { name: o.country }).click();
   }
   await page.getByTestId("create-agency-submit").click();
-  await page.waitForURL(/\/app\/[0-9a-f-]{36}$/);
-  return page.url().split("/").pop()!;
+  // A new agency opens on its first project; the specs start from its home page.
+  await page.waitForURL(/\/app\/[0-9a-f-]{36}\/projects\/new$/);
+  const id = page.url().split("/").at(-3)!;
+  await page.goto(`/${o.locale ?? "en"}/app/${id}`);
+  return id;
 }
 
 export async function signOut(page: Page) {
@@ -74,18 +77,37 @@ export async function acceptInvite(page: Page, link: string): Promise<void> {
   await page.waitForURL(/\/app\/[0-9a-f-]{36}$/);
 }
 
-// Creates a client through the form and returns its page URL.
+// Test only: finishes the guided setup of a project on the LOCAL stack, with every agent on its team
+// and its facts left as they are. e2e/project-setup.spec.ts goes through the real screens.
+export function finishSetupForTest(projectId: string): void {
+  if (!/^[0-9a-f-]{36}$/.test(projectId)) throw new Error("bad input");
+  const sql = `update public.clients set setup_completed_at = now(), setup_step = 7 where id = '${projectId}'`;
+  execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
+}
+
+// Test only: assigns a member to a project on the LOCAL stack. An unfinished project has no screen for it.
+export function assignForTest(projectId: string, email: string): void {
+  if (!/^[0-9a-f-]{36}$/.test(projectId) || !/^[a-z0-9._-]+@example\.com$/.test(email)) throw new Error("bad input");
+  const sql = `insert into public.client_members (client_id, user_id, agency_id) select c.id, u.id, c.agency_id from public.clients c, auth.users u where c.id = '${projectId}' and u.email = '${email}'`;
+  execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
+}
+
+// Creates a project through the first setup step, finishes its setup, and returns its page URL.
 export async function createClient(
   page: Page,
   agencyId: string,
   name: string,
   website?: string,
 ): Promise<string> {
-  await page.goto(`/en/app/${agencyId}/clients/new`);
+  await page.goto(`/en/app/${agencyId}/projects/new`);
   await page.locator("#clientName").fill(name);
   if (website) await page.locator("#clientWebsite").fill(website);
-  await page.getByTestId("client-submit").click();
-  await page.waitForURL(/\/clients\/[0-9a-f-]{36}$/);
+  await page.locator("#projectCountry").selectOption("EG");
+  await page.getByTestId("setup-next").click();
+  await page.waitForURL(/\/projects\/[0-9a-f-]{36}\/setup\?step=business$/);
+  const projectUrl = page.url().split("/setup")[0]!;
+  finishSetupForTest(projectUrl.split("/").pop()!);
+  await page.goto(projectUrl);
   await expect(page.getByTestId("client-name")).toHaveText(name);
   return page.url();
 }

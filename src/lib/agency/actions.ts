@@ -22,7 +22,8 @@ export async function createAgencyAction(
     _country: parsed.country,
   });
   if (error || !data) return { ok: false, error: toErrorCode(error) };
-  redirect(`/${locale}/app/${data}`);
+  // Straight into the first project's setup.
+  redirect(`/${locale}/app/${data}/projects/new`);
 }
 
 // Owners and admins only, and the zone must be one the database knows: both are checked there.

@@ -29,7 +29,7 @@ test("pages carry the security headers and the content policy blocks nothing the
   await expect(page.getByTestId("brand-saved")).toBeVisible();
   await page.reload();
   await expect(page.getByTestId("brand-header").locator("img")).toBeVisible();
-  for (const path of ["", "/clients", "/runs", "/billing", "/team", "/settings"]) {
+  for (const path of ["", "/projects", "/runs", "/billing", "/team", "/settings"]) {
     await page.goto(`/en/app/${agencyId}${path}`);
     await expect(page.locator("main")).toBeVisible();
   }

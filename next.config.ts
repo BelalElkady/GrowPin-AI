@@ -17,6 +17,10 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NODE_ENV !== "production") }];
   },
+  // A client's page moved to /projects; links in emails already sent still open. The query goes along.
+  async redirects() {
+    return [{ source: "/:locale(en|ar)/app/:agencyId/clients/:path*", destination: "/:locale/app/:agencyId/projects/:path*", permanent: true }];
+  },
   turbopack: {
     rules: {
       "*.css": {

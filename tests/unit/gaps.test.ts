@@ -3,7 +3,7 @@ import { computeGaps } from "@/lib/knowledge/gaps";
 
 describe("computeGaps", () => {
   it("reports every required field when there are no facts", () => {
-    expect(computeGaps([])).toHaveLength(6);
+    expect(computeGaps([])).toHaveLength(8);
     expect(computeGaps([])[0]).toEqual({ key: "company", reason: "absent" });
   });
 
@@ -19,6 +19,6 @@ describe("computeGaps", () => {
   });
 
   it("never reports an optional field", () => {
-    expect(computeGaps([{ field: "budget", value: null, source: "missing" }])).toHaveLength(6);
+    expect(computeGaps([{ field: "budget", value: null, source: "missing" }])).toHaveLength(8);
   });
 });

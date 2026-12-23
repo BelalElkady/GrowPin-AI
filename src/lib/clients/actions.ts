@@ -1,37 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import type { Locale } from "@/i18n/routing";
 import { isUuid } from "@/lib/agency/queries";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
 import { type ActionResult, toErrorCode } from "@/lib/errors";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { type ClientInput, clientInputSchema, websiteOrNull } from "./schema";
-
-export async function createClientAction(
-  rawLocale: Locale,
-  agencyId: string,
-  input: ClientInput,
-): Promise<ActionResult<{ clientId: string }>> {
-  const locale = resolveLocale(rawLocale);
-  const parsed = clientInputSchema.safeParse(input);
-  if (!isUuid(agencyId) || !parsed.success)
-    return { ok: false, error: "invalid_input" };
-  const supabase = await createSupabaseServerClient();
-  const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) return { ok: false, error: "not_authenticated" };
-  const { data, error } = await supabase.rpc("create_client", {
-    _agency: agencyId,
-    _name: parsed.data.name,
-    ...(websiteOrNull(parsed.data.website)
-      ? { _website: parsed.data.website }
-      : {}),
-  });
-  if (error || !data) return { ok: false, error: toErrorCode(error) };
-  revalidatePath(`/${locale}/app/${agencyId}`, "layout");
-  redirect(`/${locale}/app/${agencyId}/clients/${data}`);
-}
 
 export async function updateClientAction(
   rawLocale: Locale,

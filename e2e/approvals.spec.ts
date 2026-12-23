@@ -349,7 +349,7 @@ test("a manager's bell counts the posts that wait now and opens their month, als
   // The same address from an email, by someone signed out: kept through sign-in, with its filters. A
   // return address sent along by the browser counts for nothing.
   const outside = await browser.newContext({ extraHTTPHeaders: { "x-growpin-address": "https://evil.example/en/app" } });
-  for (const target of [address, `/en/app/${a.agency}/clients/${a.client}?tab=contacts`]) {
+  for (const target of [address, `/en/app/${a.agency}/projects/${a.client}?tab=contacts`]) {
     await outside.clearCookies();
     const page = await outside.newPage();
     await page.goto(target);
@@ -384,7 +384,7 @@ test("the team's side: what stops sending, recorded approvals, moved dates, wait
   await team.goto(board);
   await tick("Ready one");
   await tick("Of Sahel");
-  await expect(team.getByTestId("send-problem")).toContainText("different clients");
+  await expect(team.getByTestId("send-problem")).toContainText("different projects");
   await expect(team.getByTestId("send-open")).toBeDisabled();
   await tick("Of Sahel");
 

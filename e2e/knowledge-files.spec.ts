@@ -34,7 +34,7 @@ test("client documents and data files: upload, parse, mask, cite, delete", async
     route.request().headers()["next-action"]
       ? route.abort()
       : route.continue();
-  await owner.route("**/clients/**", dropActions);
+  await owner.route("**/projects/**", dropActions);
   await owner.getByTestId("doc-upload").setInputFiles({
     name: "lost.txt",
     mimeType: "text/plain",
@@ -43,7 +43,7 @@ test("client documents and data files: upload, parse, mask, cite, delete", async
   await expect(owner.getByTestId("upload-error")).toContainText(
     "Something went wrong",
   );
-  await owner.unroute("**/clients/**", dropActions);
+  await owner.unroute("**/projects/**", dropActions);
 
   // A text document is parsed and shown as ready
   await owner.getByTestId("doc-upload").setInputFiles({

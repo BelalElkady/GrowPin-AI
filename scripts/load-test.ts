@@ -146,8 +146,8 @@ async function main() {
   for (const u of users)
     for (const [name, path] of [
       ["agency home", ""],
-      ["clients list", "/clients"],
-      ["client page", `/clients/${u.clientId}`],
+      ["clients list", "/projects"],
+      ["client page", `/projects/${u.clientId}`],
       ["runs list", "/runs"],
       ["run page", `/runs/${u.runId}`],
       ["report page", `/runs/${u.runId}/report`],

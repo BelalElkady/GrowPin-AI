@@ -193,7 +193,7 @@ export default async function AgencyHomePage({
   const steps = [
     { key: "created", done: true, href: null },
     { key: "invite", done: counts.members > 1, href: `${base}/team` },
-    { key: "client", done: counts.clients > 0, href: `${base}/clients/new` },
+    { key: "client", done: counts.clients > 0, href: `${base}/projects/new` },
   ] as const;
   const doneCount = steps.filter((s) => s.done).length;
   const recent = reports.rows.slice(0, 5);
@@ -212,10 +212,10 @@ export default async function AgencyHomePage({
             writer && (
               <>
                 <Button variant="outline" size="lg" asChild>
-                  <Link href={`${base}/clients/new`}>{t("newClient")}</Link>
+                  <Link href={`${base}/projects/new`}>{t("newClient")}</Link>
                 </Button>
                 <Button size="lg" asChild data-testid="home-start">
-                  <Link href={`${base}/clients`}>{t("startDeliverable")}</Link>
+                  <Link href={`${base}/projects`}>{t("startDeliverable")}</Link>
                 </Button>
               </>
             )
@@ -229,7 +229,7 @@ export default async function AgencyHomePage({
           icon={UserRoundIcon}
           label={t("clients")}
           value={String(counts.clients)}
-          href={`${base}/clients`}
+          href={`${base}/projects`}
           testId="count-clients"
         />
         <Tile
@@ -266,13 +266,13 @@ export default async function AgencyHomePage({
           data-testid="home-quick"
         >
           <Quick
-            href={`${base}/clients/new`}
+            href={`${base}/projects/new`}
             icon={PlusIcon}
             title={t("quickClientTitle")}
             text={t("quickClientText")}
           />
           <Quick
-            href={`${base}/clients`}
+            href={`${base}/projects`}
             icon={FileCheck2Icon}
             title={t("quickRunTitle")}
             text={t("quickRunText")}
@@ -345,7 +345,7 @@ export default async function AgencyHomePage({
                 action={
                   writer && (
                     <Button size="sm" asChild>
-                      <Link href={`${base}/clients`}>{t("startDeliverable")}</Link>
+                      <Link href={`${base}/projects`}>{t("startDeliverable")}</Link>
                     </Button>
                   )
                 }

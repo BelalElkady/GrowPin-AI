@@ -26,7 +26,7 @@ export default async function ClientsPage({
   const { locale: rawLocale, agencyId } = await params;
   const locale = resolveLocale(rawLocale);
   setRequestLocale(locale);
-  await requireUser(locale, `/app/${agencyId}/clients`);
+  await requireUser(locale, `/app/${agencyId}/projects`);
   const membership = await getMembership(agencyId);
   if (!membership) return null;
   const sp = await searchParams;
@@ -39,7 +39,7 @@ export default async function ClientsPage({
     listClients(agencyId),
   ]);
   const writer = canWrite(membership.role);
-  const base = `/app/${agencyId}/clients`;
+  const base = `/app/${agencyId}/projects`;
 
   const ready = clients.filter((c) => c.gapCount === 0);
   const counts: Record<View, number> = { all: clients.length, ready: ready.length, gaps: clients.length - ready.length };

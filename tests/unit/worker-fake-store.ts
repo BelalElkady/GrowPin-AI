@@ -63,6 +63,7 @@ export function makeRun(over: Partial<RunRow> = {}): RunRow {
     brief: "Grow leads",
     options: null,
     requested_agents: [],
+    team: null,
     status: "queued",
     context_snapshot: null,
     plan: null,

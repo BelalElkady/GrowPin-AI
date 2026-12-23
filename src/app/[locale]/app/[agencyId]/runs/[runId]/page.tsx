@@ -26,7 +26,7 @@ export default async function RunPage({
         testId="run-not-found"
         title={t("notFoundTitle")}
         body={t("notFoundBody")}
-        backHref={`/app/${agencyId}/clients`}
+        backHref={`/app/${agencyId}/projects`}
         backLabel={t("backToClients")}
       />
     );

@@ -1,6 +1,6 @@
 import { computeGaps, type FactRow } from "./gaps";
 
-// 13 fields per client: 50 clients stay well under PostgREST's 1000-row cap.
+// 17 fields per client: 50 clients stay well under PostgREST's 1000-row cap.
 export const GAP_CHUNK_SIZE = 50;
 
 export type FactRowWithClient = FactRow & { client_id: string };

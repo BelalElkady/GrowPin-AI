@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isChanged, toChange, toDraft } from "@/lib/knowledge/drafts";
+import { isChanged, projectCurrency, toChange, toDraft } from "@/lib/knowledge/drafts";
 import { fieldByKey } from "@/lib/knowledge/fields";
 import type { KnowledgeFact } from "@/lib/knowledge/queries";
 
@@ -58,6 +58,30 @@ describe("client input drafts", () => {
     const d = { ...toDraft(field("industry"), undefined), text: "Food", source: "from_data_file" as const, ref: DOC };
     expect(toChange(field("industry"), d, [])).toBeNull();
     expect(toChange(field("industry"), d, [DOC])?.sourceRef).toEqual({ data_file_id: DOC });
+  });
+
+  it("money starts in the project's currency", () => {
+    expect(projectCurrency([])).toBe("EGP");
+    expect(projectCurrency([{ field: "currency", value: "USD" }])).toBe("USD");
+    expect(toDraft(field("budget"), undefined, "USD").currency).toBe("USD");
+    // A saved amount keeps the currency it was given in.
+    const f = fact("budget", { value: { amount: 5, currency: "SAR", period: "month" } });
+    expect(toDraft(field("budget"), f, "USD").currency).toBe("SAR");
+  });
+
+  it("a target round-trips", () => {
+    const value = { measure: "leads", amount: 120, period: "quarter" };
+    const f = fact("target", { value });
+    const d = toDraft(field("target"), f);
+    expect(isChanged(field("target"), f, d)).toBe(false);
+    expect(isChanged(field("target"), f, { ...d, amount: "130" })).toBe(true);
+    expect(toChange(field("target"), d, [])?.value).toEqual(value);
+    expect(toChange(field("target"), { ...d, text: "" }, [])).toBeNull();
+  });
+
+  it("a link typed without its scheme gets one", () => {
+    const d = { ...toDraft(field("social_profiles"), undefined), text: "instagram.com/growpin\nhttps://x.com/growpin" };
+    expect(toChange(field("social_profiles"), d, [])?.value).toEqual(["https://instagram.com/growpin", "https://x.com/growpin"]);
   });
 
   it("an invalid value cannot be saved", () => {

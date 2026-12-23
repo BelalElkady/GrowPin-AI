@@ -1,16 +1,18 @@
 import { expect, test } from "@playwright/test";
-import { createAgency, signUp, uniqueEmail } from "./helpers";
+import { acceptInvite, createAgency, inviteMember, signUp, uniqueEmail } from "./helpers";
 
 const password = "Passw0rd!x";
 
 test("create agency, home counts, coming soon, switcher, RTL sidebar", async ({
   page,
+  browser,
 }) => {
   // Several pages and a language switch; the 30 s default is tight on a busy machine.
   test.setTimeout(90_000);
+  const email = uniqueEmail("shell");
   await signUp(page, {
     name: "Shell User",
-    email: uniqueEmail("shell"),
+    email,
     password,
   });
   await expect(page).toHaveURL(/\/en\/app\/new-agency$/);
@@ -34,8 +36,16 @@ test("create agency, home counts, coming soon, switcher, RTL sidebar", async ({
   const arBox = (await page.getByTestId("sidebar").boundingBox())!;
   expect(arBox.x).toBeGreaterThan(vw / 2);
 
-  // Second agency, switch, and landing on the last one used
-  const id2 = await createAgency(page, { name: "Giza Media" });
+  // One agency each: no way to a second one of their own
+  await page.goto("/en/app/new-agency");
+  await expect(page).toHaveURL(new RegExp(`/en/app/${id}$`));
+
+  // Joining another person's agency, switching, and landing on the last one used
+  const other = await (await browser.newContext()).newPage();
+  await signUp(other, { name: "Giza Owner", email: uniqueEmail("giza"), password });
+  await expect(other).toHaveURL(/\/en\/app\/new-agency$/);
+  const id2 = await createAgency(other, { name: "Giza Media" });
+  await acceptInvite(page, await inviteMember(other, { agencyId: id2, email, role: "strategist" }));
   await expect(page.getByTestId("agency-name")).toHaveText("Giza Media");
   await page.getByTestId("agency-switcher").click();
   await page.getByTestId(`agency-option-${id}`).click();
@@ -96,7 +106,7 @@ test("the sidebar is an icon rail that opens on hover and can be kept open", asy
 
   await page.getByTestId("nav-clients").hover();
   await expect.poll(width).toBe(256);
-  await expect(page.getByTestId("nav-clients")).toContainText("Clients");
+  await expect(page.getByTestId("nav-clients")).toContainText("Projects");
   expect((await page.locator("main").boundingBox())!.x).toBe(mainX);
 
   await page.mouse.move(700, 400);

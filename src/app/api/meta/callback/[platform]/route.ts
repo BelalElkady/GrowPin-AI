@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { clientTabHref } from "@/lib/clients/tabs";
+import { accountsHref } from "@/lib/projects/setup";
 import { toErrorCode } from "@/lib/errors";
 import { publicEnv } from "@/lib/env";
 import { readMetaEnv, type MetaEnv } from "@/lib/meta/env";
@@ -125,11 +125,9 @@ function rpcError(error: unknown): Outcome {
 }
 
 function withOutcome(site: string, s: StateData, outcome: Outcome): string {
-  const clientPage = `${site}/${s.locale}/app/${s.agencyId}/clients/${s.clientId}`;
-  if ("choice" in outcome) return `${clientPage}/accounts/choose?choice=${encodeURIComponent(outcome.choice)}`;
-  const accounts = `${site}/${s.locale}${clientTabHref(s.agencyId, s.clientId, "profile")}`;
-  if ("error" in outcome) return `${accounts}&account_error=${outcome.error}#client-accounts`;
-  return `${accounts}#client-accounts`;
+  const clientPage = `${site}/${s.locale}/app/${s.agencyId}/projects/${s.clientId}`;
+  if ("choice" in outcome) return `${clientPage}/accounts/choose?choice=${encodeURIComponent(outcome.choice)}${s.from === "setup" ? "&from=setup" : ""}`;
+  return `${site}/${s.locale}${accountsHref(s.agencyId, s.clientId, s.from, "error" in outcome ? outcome.error : undefined)}`;
 }
 
 // The nonce the state itself carries; only used to read a mismatched state's return address.
