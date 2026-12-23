@@ -1,4 +1,7 @@
 import { execFileSync, execSync } from "node:child_process";
+import { mkdirSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { type PreviewRow, waitForPreview } from "./wait-previews";
 import { expect, type Page, chromium } from "@playwright/test";
@@ -153,7 +156,15 @@ export function ageObjectsForTest(bucket: "work-files" | "approval-previews", na
 export function runLocalJob(kind: "run" | "digest" | "pdf" | "previews", id: string): string {
   if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("bad id");
   if (kind !== "previews") return runScript(kind, id);
-  return waitForPreview({ drain: () => void runScript(kind, id), read: () => previewRow(id) });
+  const drain = () => {
+    const unlock = lockPreviewQueue();
+    try {
+      runScript(kind, id);
+    } finally {
+      unlock();
+    }
+  };
+  return waitForPreview({ drain, read: () => previewRow(id) });
 }
 
 // The service role has no access to the table, so this reads it as the database owner.
@@ -182,7 +193,6 @@ function runScript(kind: string, id: string): string {
       // Only the pdf job uses these: the browser Playwright installed, and the e2e web server.
       CHROMIUM_PATH: chromium.executablePath(),
       PDF_BASE_URL: "http://localhost:3000",
-      VERCEL: "",
     },
   });
   return out.trim().split("\n").pop()!.trim();
@@ -238,6 +248,33 @@ export function setPostStatusForTest(postId: string, status: "draft" | "with_cli
   const sql =
     (status === "posted" ? `update public.posts set status = 'approved' where id = '${postId}'; ` : "") +
     `update public.posts set status = '${status}' where id = '${postId}'`;
+  execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
+}
+
+// Test only: every spec shares one preview queue, and a "previews" job works through all of it. While this is
+// held, no other test process runs one. Call what it returns to let them go on. A lock left by a test
+// process that died is taken over after a minute.
+export function lockPreviewQueue(): () => void {
+  const path = join(tmpdir(), "growpin-e2e-preview-queue.lock");
+  const giveUp = Date.now() + 90_000;
+  for (;;) {
+    try {
+      mkdirSync(path);
+      return () => rmSync(path, { recursive: true, force: true });
+    } catch (e) {
+      if (Date.now() > giveUp) throw e;
+    }
+    const since = statSync(path, { throwIfNoEntry: false })?.mtimeMs;
+    if (since !== undefined && Date.now() - since > 60_000) rmSync(path, { recursive: true, force: true });
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+  }
+}
+
+// Test only: keeps a link's designs unprepared until they are released: the queue skips a lease that has not
+// ended. Make the link and hold it under lockPreviewQueue, or another spec's job may prepare them first.
+export function holdPreviewsForTest(linkId: string, hold: boolean): void {
+  if (!/^[0-9a-f-]{36}$/.test(linkId)) throw new Error("bad input");
+  const sql = `update public.approval_links set lease_until = ${hold ? "now() + interval '10 minutes'" : "null"} where id = '${linkId}' and preview_status = 'queued'`;
   execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
 }
 

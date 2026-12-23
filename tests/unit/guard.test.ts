@@ -123,20 +123,13 @@ describe("allowHosts", () => {
     vi.stubEnv("WEBSITE_FETCH_ALLOW_HOSTS", "");
     expect(allowHosts().size).toBe(0);
   });
-  it("is honoured when VERCEL is unset", () => {
-    vi.stubEnv("VERCEL", "");
+  it("is honoured when GROWPIN_PRODUCTION is unset", () => {
+    vi.stubEnv("GROWPIN_PRODUCTION", "");
     vi.stubEnv("WEBSITE_FETCH_ALLOW_HOSTS", "127.0.0.1:4010, Localhost:4011");
     expect([...allowHosts()].sort()).toEqual(["127.0.0.1:4010", "localhost:4011"]);
     expect(checkedUrl("http://127.0.0.1:4010/x").port).toBe("4010");
   });
-  it("is ignored when VERCEL is set", () => {
-    vi.stubEnv("VERCEL", "1");
-    vi.stubEnv("WEBSITE_FETCH_ALLOW_HOSTS", "127.0.0.1:4010");
-    expect(allowHosts().size).toBe(0);
-    expect(() => checkedUrl("http://127.0.0.1:4010/")).toThrow(GuardError);
-  });
   it("is ignored when GROWPIN_PRODUCTION is set", () => {
-    vi.stubEnv("VERCEL", "");
     vi.stubEnv("GROWPIN_PRODUCTION", "1");
     vi.stubEnv("WEBSITE_FETCH_ALLOW_HOSTS", "127.0.0.1:4010");
     expect(allowHosts().size).toBe(0);
@@ -144,7 +137,6 @@ describe("allowHosts", () => {
     vi.stubEnv("GROWPIN_PRODUCTION", "");
   });
   it("skips only the address and port rules", () => {
-    vi.stubEnv("VERCEL", "");
     vi.stubEnv("WEBSITE_FETCH_ALLOW_HOSTS", "127.0.0.1:4010");
     expect(() => checkedUrl("http://127.0.0.1:4011/")).toThrow(GuardError); // other port
     expect(() => checkedUrl("http://127.0.0.2:4010/")).toThrow(GuardError); // other host

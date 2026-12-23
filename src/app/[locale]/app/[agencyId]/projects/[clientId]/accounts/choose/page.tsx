@@ -8,7 +8,7 @@ import { resolveLocale } from "@/lib/auth/resolve-locale";
 import { accountsHref } from "@/lib/projects/setup";
 
 // Reached from /api/meta/callback/facebook when the person manages several Pages. The choice is
-// theirs alone and lasts 10 minutes; `page_choice` returns ids and names, never the Page tokens.
+// theirs alone and lasts 10 minutes; `page_choice` returns ids, names and linked Instagram accounts, never the Page tokens.
 export default async function ChoosePagePage({
   params,
   searchParams,
@@ -34,7 +34,7 @@ export default async function ChoosePagePage({
   if (!row || row.client_id !== clientId) redirect(expired);
   const pages = (Array.isArray(row.pages) ? row.pages : []).flatMap((p) =>
     p && typeof p === "object" && !Array.isArray(p) && typeof p.id === "string" && typeof p.name === "string"
-      ? [{ id: p.id, name: p.name }]
+      ? [{ id: p.id, name: p.name, instagram: instagramHandle(p.instagram) }]
       : [],
   );
 
@@ -45,4 +45,9 @@ export default async function ChoosePagePage({
       <ChoosePage agencyId={agencyId} choiceId={choiceId} pages={pages} from={from} />
     </div>
   );
+}
+
+function instagramHandle(v: unknown): string | null {
+  const username = v && typeof v === "object" ? (v as { username?: unknown }).username : null;
+  return typeof username === "string" ? username : null;
 }

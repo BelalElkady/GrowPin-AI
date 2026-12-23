@@ -1,6 +1,6 @@
 // A stand-in for Meta (Instagram and Facebook sign-in and the Graph API) for the e2e app server and
 // the local job runner, which reach it through META_FAKE_BASE_URL. Paths are `/<host>/<path>`, the
-// way `metaUrl` builds them, e.g. `/graph.instagram.com/v25.0/me`. Answers are fixed so tests can
+// way `metaUrl` builds them, e.g. `/graph.facebook.com/v25.0/me`. Answers are fixed so tests can
 // assert them: ids are 17-digit strings, post dates are relative to now, counts never change.
 // A request whose token is `revoked` answers 400 with Graph error code 190 (token rejected).
 import { createServer } from "node:http";
@@ -11,13 +11,11 @@ const APP_SECRET = "test-secret";
 const DAY = 86_400_000;
 
 // --- Instagram -------------------------------------------------------------------------------
-const IG_USER = "1789";
+const IG_USER = "17841400000000001";
 const IG_PROFILE = {
-  user_id: IG_USER,
   id: IG_USER,
   username: "niledental",
   name: "Nile Dental",
-  account_type: "BUSINESS",
   followers_count: 4200,
   follows_count: 310,
   media_count: 180,
@@ -31,13 +29,13 @@ const IG_POSTS = [
   { id: "17895432101234565", daysAgo: 25, media_type: "IMAGE", media_product_type: "FEED", caption: "Eid offer: a free cleaning with every whitening session.", like_count: 143, comments_count: 18 },
 ];
 const IG_POST_METRICS = { reach: 2150, views: 3480, saved: 57, shares: 22, total_interactions: 412, likes: 312, comments: 41 };
-const IG_ACCOUNT_METRICS = { reach: 18400, views: 52300, follower_count: 96, accounts_engaged: 1210, total_interactions: 3920 };
+const IG_ACCOUNT_METRICS = { reach: 18400, views: 52300, accounts_engaged: 1210, total_interactions: 3920 };
 
 // --- Facebook --------------------------------------------------------------------------------
 const FB_USER = "fbuser";
 const FB_PAGES = [
   { id: "102938475610001", name: "Nile Dental Cairo", access_token: "fb-page-cairo", fan_count: 2600, followers_count: 2750 },
-  { id: "102938475610002", name: "Nile Dental Giza", access_token: "fb-page-giza", fan_count: 1900, followers_count: 2010 },
+  { id: "102938475610002", name: "Nile Dental Giza", access_token: "fb-page-giza", fan_count: 1900, followers_count: 2010, instagram: true },
 ];
 const FB_POSTS = [
   { n: "17841400000000011", daysAgo: 3, type: "video", message: "A day at Nile Dental, from the first coffee to the last patient.", reactions: 124, comments: 17, shares: 9 },
@@ -124,12 +122,6 @@ function redirectBack(res, q, code) {
   res.writeHead(302, { location: target.toString() }).end();
 }
 
-async function formOf(req) {
-  let body = "";
-  for await (const chunk of req) body += chunk;
-  return new URLSearchParams(body);
-}
-
 createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", `http://127.0.0.1:${PORT}`);
   const q = url.searchParams;
@@ -144,34 +136,7 @@ createServer(async (req, res) => {
   if (token === "revoked") return graphError(res, 190, "Error validating access token: The session has been invalidated.");
 
   // Sign-in pages: the person "approves" at once and goes back with a code.
-  if (host === "www.instagram.com" && path === "/oauth/authorize") return redirectBack(res, q, "igcode");
   if (host === "www.facebook.com" && path === "/dialog/oauth") return redirectBack(res, q, "fbcode");
-
-  if (host === "api.instagram.com" && path === "/oauth/access_token" && req.method === "POST") {
-    const form = await formOf(req);
-    if (form.get("client_secret") !== APP_SECRET || form.get("code") !== "igcode")
-      return send(res, 400, { error_type: "OAuthException", code: 400, error_message: "Invalid code" });
-    return send(res, 200, { access_token: "ig-short", user_id: Number(IG_USER), permissions: ["instagram_business_basic"] });
-  }
-
-  if (host === "graph.instagram.com") {
-    if (path === "/access_token") {
-      if (q.get("client_secret") !== APP_SECRET || q.get("access_token") !== "ig-short")
-        return graphError(res, 190, "Invalid short-lived token");
-      return send(res, 200, { access_token: "ig-long", token_type: "bearer", expires_in: 5_184_000 });
-    }
-    if (path === "/refresh_access_token") return send(res, 200, { access_token: "ig-long", token_type: "bearer", expires_in: 5_184_000 });
-    if (!token) return graphError(res, 190, "An active access token must be used");
-    if (path === "/me" || path === `/${IG_USER}`) return send(res, 200, IG_PROFILE);
-    if (path === "/me/media" || path === `/${IG_USER}/media`) return send(res, 200, pageOf(IG_POSTS.map(igPost), q));
-    if (path === "/me/insights" || path === `/${IG_USER}/insights`)
-      return insights(res, q.get("metric"), IG_ACCOUNT_METRICS, q.get("period") ?? "day");
-    const media = /^\/(\d{17})(\/insights)?$/.exec(path);
-    const post = media && IG_POSTS.find((p) => p.id === media[1]);
-    if (post && media[2]) return insights(res, q.get("metric"), { ...IG_POST_METRICS, likes: post.like_count, comments: post.comments_count }, "lifetime");
-    if (post) return send(res, 200, igPost(post));
-    return graphError(res, 100, "Unsupported get request");
-  }
 
   if (host === "graph.facebook.com") {
     if (path === "/oauth/access_token") {
@@ -187,7 +152,14 @@ createServer(async (req, res) => {
     if (!token) return graphError(res, 190, "An active access token must be used");
     if (path === "/me") return send(res, 200, { id: FB_USER, name: "Sara Owner" });
     if (path === "/me/accounts")
-      return send(res, 200, pageOf(FB_PAGES.map(({ id, name, access_token }) => ({ id, name, access_token, category: "Dentist & Dental Office" })), q));
+      return send(res, 200, pageOf(FB_PAGES.map(({ id, name, access_token, instagram }) => ({ id, name, access_token, ...(instagram ? { instagram_business_account: { id: IG_USER, username: IG_PROFILE.username, name: IG_PROFILE.name } } : {}) })), q));
+    if (path === `/${IG_USER}`) return send(res, 200, IG_PROFILE);
+    if (path === `/${IG_USER}/media`) return send(res, 200, pageOf(IG_POSTS.map(igPost), q));
+    if (path === `/${IG_USER}/insights`) return insights(res, q.get("metric"), IG_ACCOUNT_METRICS, q.get("period") ?? "day");
+    const media = /^\/(\d{17})(\/insights)?$/.exec(path);
+    const igRow = media && IG_POSTS.find((p) => p.id === media[1]);
+    if (igRow && media[2]) return insights(res, q.get("metric"), { ...IG_POST_METRICS, likes: igRow.like_count, comments: igRow.comments_count }, "lifetime");
+    if (igRow) return send(res, 200, igPost(igRow));
     const pageMatch = /^\/(\d{15})(\/(posts|published_posts|feed|insights))?$/.exec(path);
     const page = pageMatch && FB_PAGES.find((p) => p.id === pageMatch[1]);
     if (page && pageMatch[3] === "insights") return insights(res, q.get("metric"), FB_PAGE_METRICS, q.get("period") ?? "day");

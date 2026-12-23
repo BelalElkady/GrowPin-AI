@@ -4,7 +4,6 @@
 import { callModel } from "@/lib/ai/openrouter";
 import { readMetaEnv } from "@/lib/meta/env";
 import {
-  CHECK_READ_TIMEOUT_MS,
   DEFAULT_DIGEST_CONCURRENCY,
   DEFAULT_RUN_CONCURRENCY,
   HOUSEKEEPING_EVERY_MS,
@@ -45,10 +44,7 @@ const worker = createQueueWorker(
   {
     runConcurrency: positiveInt(process.env.WORKER_RUN_CONCURRENCY, DEFAULT_RUN_CONCURRENCY),
     digestConcurrency: positiveInt(process.env.WORKER_DIGEST_CONCURRENCY, DEFAULT_DIGEST_CONCURRENCY),
-    meta: {
-      env: meta,
-      fetch: (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(CHECK_READ_TIMEOUT_MS) }),
-    },
+    meta: { env: meta },
     mailer: mail ? createResendMailer(mail) : undefined,
     pdf:
       pdfEnv && pdfStore && pdfRender

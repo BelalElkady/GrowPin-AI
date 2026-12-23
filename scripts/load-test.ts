@@ -75,7 +75,6 @@ async function main() {
   const health = await fetch(`${BASE}/api/health`).catch(() => null);
   if (!health?.ok) throw new Error(`The website is not answering at ${BASE}. Start it with: npm run build && npm run start`);
   process.env.AI_FAKE_TRANSPORT = "1";
-  process.env.VERCEL = "";
 
   line(`Setting up ${USERS} agencies...`);
   const users: User[] = [];

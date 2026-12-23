@@ -2,7 +2,21 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { acceptInvite, ageApprovalLinkForTest, expireApprovalLinkForTest, inviteMember, localServiceClient, runLocalJob, signIn, signUp, sizeWorkFileForTest, uniqueEmail } from "./helpers";
+import {
+  acceptInvite,
+  ageApprovalLinkForTest,
+  approvalLinkIdForTest,
+  expireApprovalLinkForTest,
+  holdPreviewsForTest,
+  inviteMember,
+  localServiceClient,
+  lockPreviewQueue,
+  runLocalJob,
+  signIn,
+  signUp,
+  sizeWorkFileForTest,
+  uniqueEmail,
+} from "./helpers";
 
 const password = "Passw0rd!x";
 const mp4 = readFileSync("e2e/fixtures/sample.mp4");
@@ -82,10 +96,20 @@ for (const locale of ["en", "ar"] as const) {
     await team.locator("#contactPhone").fill("+20 100 123 4567");
     await team.getByTestId("contact-save").click();
     await expect(team.getByTestId("send-post")).toHaveText(topics);
-    await team.getByTestId("send-create").click();
     const panel = team.getByTestId("send-dialog").getByTestId("approval-link");
-    await expect(panel).toHaveAttribute("data-state", "live");
-    const url = await panel.getByTestId("approval-link-url").inputValue();
+    const { url, link } = await (async () => {
+      const unlock = lockPreviewQueue();
+      try {
+        await team.getByTestId("send-create").click();
+        await expect(panel).toHaveAttribute("data-state", "live");
+        const url = await panel.getByTestId("approval-link-url").inputValue();
+        const link = approvalLinkIdForTest(url.split("/").pop()!);
+        holdPreviewsForTest(link, true);
+        return { url, link };
+      } finally {
+        unlock();
+      }
+    })();
     expect(url).toMatch(new RegExp(`^http://localhost:3000/${locale}/a/[0-9a-f]{64}$`));
     await panel.getByTestId("approval-link-copy").click();
     await expect.poll(() => team.evaluate(() => navigator.clipboard.readText())).toBe(url);
@@ -119,7 +143,7 @@ for (const locale of ["en", "ar"] as const) {
     await hide(false);
 
     const token = url.split("/").pop()!;
-    const link = ok(await a.api.from("approval_items").select("link_id").eq("post_id", first).single())!.link_id as string;
+    holdPreviewsForTest(link, false);
     expect(runLocalJob("previews", link)).toBe("ready");
     // Both pages find out by themselves, and the client's then stops asking.
     await expect(items(visitor)).toHaveCount(2);

@@ -14,20 +14,18 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useRouter } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { choosePageAction, type ConnectedAccount, disconnectAccountAction } from "@/lib/clients/accounts";
 import type { ErrorCode } from "@/lib/errors";
-import type { MetaPlatform } from "@/lib/meta/oauth";
 import { accountsHref } from "@/lib/projects/setup";
 
-const PLATFORMS: MetaPlatform[] = ["instagram", "facebook"];
 // The codes /api/meta/callback and the choose page send back in `?account_error=`.
-const CONNECT_ERRORS = ["denied", "state", "not_allowed", "personal_account", "no_page", "exchange_failed", "expired_choice"] as const;
+const CONNECT_ERRORS = ["denied", "state", "not_allowed", "no_page", "exchange_failed", "expired_choice"] as const;
 type ConnectError = (typeof CONNECT_ERRORS)[number];
 
-// The client's Instagram account and Facebook Page. Editors connect through Meta's sign-in (a plain
-// link to /api/meta/connect) and disconnect here; viewers and support access see the list only.
+// The client's Facebook Page and the Instagram account linked to it. Editors connect both through one
+// Facebook sign-in (a plain link to /api/meta/connect) and disconnect here; viewers and support access see the list only.
 export function ConnectedAccounts({
   agencyId,
   clientId,
@@ -58,9 +56,8 @@ export function ConnectedAccounts({
   const connectError = CONNECT_ERRORS.includes(rawError as ConnectError) ? (rawError as ConnectError) : null;
   const error = actionError ? te(actionError) : connectError ? t(`errors.${connectError}`) : null;
 
-  const connectHref = (platform: MetaPlatform) =>
-    `/api/meta/connect?${new URLSearchParams({ agency: agencyId, client: clientId, platform, locale, from })}`;
-  const missing = PLATFORMS.filter((p) => !accounts.some((a) => a.platform === p));
+  const connectHref = `/api/meta/connect?${new URLSearchParams({ agency: agencyId, client: clientId, locale, from })}`;
+  const has = (platform: string) => accounts.some((a) => a.platform === platform);
   const canConnect = canEdit && configured;
 
   function disconnect() {
@@ -77,7 +74,12 @@ export function ConnectedAccounts({
 
   return (
     <div className="flex flex-col gap-3" data-testid="client-accounts">
-      <p className="text-sm text-muted-foreground">{t("intro")}</p>
+      <p className="text-sm text-muted-foreground">
+        {t("intro")}{" "}
+        <Link href="/privacy#accounts" target="_blank" className="text-foreground underline underline-offset-4" data-testid="accounts-privacy">
+          {t("privacy")}
+        </Link>
+      </p>
       {error && (
         <p role="alert" className="text-sm text-destructive" data-testid="account-error">
           {error}
@@ -107,7 +109,7 @@ export function ConnectedAccounts({
               {canEdit && (
                 <span className="ms-auto flex items-center gap-2">
                   {a.status === "expired" && configured && (
-                    <a href={connectHref(a.platform)} className={buttonVariants({ size: "sm" })} data-testid="account-reconnect">
+                    <a href={connectHref} className={buttonVariants({ size: "sm" })} data-testid="account-reconnect">
                       {t("reconnect")}
                     </a>
                   )}
@@ -127,18 +129,16 @@ export function ConnectedAccounts({
           ))}
         </ul>
       )}
-      {canConnect && missing.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {missing.map((p) => (
-            <a
-              key={p}
-              href={connectHref(p)}
-              className={buttonVariants({ variant: "outline" })}
-              data-testid={`account-connect-${p}`}
-            >
-              {t(p === "instagram" ? "connectInstagram" : "connectFacebook")}
-            </a>
-          ))}
+      {canEdit && has("facebook") && !has("instagram") && (
+        <p className="text-sm text-muted-foreground" data-testid="accounts-no-instagram">
+          {t("noInstagram")}
+        </p>
+      )}
+      {canConnect && !(has("facebook") && has("instagram")) && (
+        <div>
+          <a href={connectHref} className={buttonVariants({ variant: "outline" })} data-testid="account-connect">
+            {t(accounts.length > 0 ? "connectAgain" : "connect")}
+          </a>
         </div>
       )}
       <Dialog open={confirming !== null} onOpenChange={(open) => !open && setConfirming(null)}>
@@ -169,7 +169,7 @@ export function ConnectedAccounts({
 }
 
 // After a Facebook sign-in that found several Pages: the person picks the client's Page. Only ids
-// and names reach the browser; the Page tokens wait in the database until the choice is made.
+// and names reach the browser, with the Instagram account that comes with each Page; the Page tokens wait in the database until the choice is made.
 export function ChoosePage({
   agencyId,
   choiceId,
@@ -178,7 +178,7 @@ export function ChoosePage({
 }: {
   agencyId: string;
   choiceId: string;
-  pages: { id: string; name: string }[];
+  pages: { id: string; name: string; instagram: string | null }[];
   from: "setup" | "profile";
 }) {
   const t = useTranslations("accounts");
@@ -216,7 +216,14 @@ export function ChoosePage({
               checked={selected === p.id}
               onChange={() => setSelected(p.id)}
             />
-            <bdi className="font-medium">{p.name}</bdi>
+            <span className="flex flex-col">
+              <bdi className="font-medium">{p.name}</bdi>
+              <span className="text-xs text-muted-foreground">
+                {p.instagram
+                  ? t.rich("choosePage.instagram", { handle: `@${p.instagram}`, bdi: (chunks) => <bdi>{chunks}</bdi> })
+                  : t("choosePage.noInstagram")}
+              </span>
+            </span>
           </label>
         ))}
       </fieldset>

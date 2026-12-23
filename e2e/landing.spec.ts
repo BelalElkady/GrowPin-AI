@@ -47,3 +47,19 @@ test("a signed-in visitor gets a button into the workspace", async ({ page }) =>
   await expect(page.getByTestId("landing-open-app")).toBeVisible();
   await expect(page.getByTestId("landing-start")).toHaveCount(0);
 });
+
+test("the privacy policy is public, in English and Arabic, and linked from where people sign in", async ({ page }) => {
+  await page.goto("/en");
+  await page.getByTestId("footer-privacy").click();
+  await expect(page).toHaveURL(/\/en\/privacy$/);
+  await expect(page).toHaveTitle(/Privacy policy/);
+  await expect(page.getByTestId("privacy-section")).toHaveCount(11);
+  await expect(page.locator("#accounts")).toContainText("We never publish, edit or delete anything on these accounts.");
+  await expect(page.locator("#delete").getByRole("link")).toHaveAttribute("href", /^mailto:.+@growpin\.co$/);
+
+  await page.goto("/ar/sign-up");
+  await page.getByTestId("auth-privacy").click();
+  await expect(page).toHaveURL(/\/ar\/privacy$/);
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.locator("#accounts")).toContainText("إنستغرام");
+});

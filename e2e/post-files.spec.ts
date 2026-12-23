@@ -56,7 +56,10 @@ test("designs and links on a post: upload, refuse, keep typed text, ask on an ap
   // It really loads from storage, so the security policy lets it.
   await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
   await expect(owner.locator("#field-caption_en")).toHaveValue("Typed before the upload.");
+  // Save is off while it is saving too, so the answer is awaited: a reload before it would cut the save off.
+  const answered = owner.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/content/"));
   await owner.getByTestId("post-save").click();
+  await (await answered).finished();
   await expect(owner.getByTestId("post-save")).toBeDisabled();
   await expect(owner.getByTestId("post-conflict")).toHaveCount(0);
   await owner.reload();

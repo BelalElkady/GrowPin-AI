@@ -277,7 +277,7 @@ describe("queue worker", () => {
 });
 
 describe("queue worker housekeeping: Meta upkeep", () => {
-  const meta = { appId: "app-1", appSecret: "app-secret-value", instagramAppId: "app-1", instagramAppSecret: "app-secret-value", fakeBaseUrl: null };
+  const meta = { appId: "app-1", appSecret: "app-secret-value", loginConfigId: null, fakeBaseUrl: null };
   const stale = (id: string) => ({
     id,
     clientId: `client-${id}`,
@@ -287,22 +287,19 @@ describe("queue worker housekeeping: Meta upkeep", () => {
     status: "connected" as const,
     token: "old-token",
     metaUserId: `meta-${id}`,
-    tokenExpiresAt: "2026-11-26T12:00:00Z",
-    tokenRefreshedAt: "2026-11-20T12:00:00Z",
+    tokenExpiresAt: null,
   });
-  const refresh = async () => new Response(JSON.stringify({ access_token: "new-token", expires_in: 5_184_000 }));
 
-  it("refreshes tokens and adds the counts to its log line", async () => {
+  it("handles deletion requests and adds the counts to its log line", async () => {
     const f = createFakeStore({ runs: [], accounts: [stale("a1")], deletions: [{ id: "d1", signedRequest: "x.y" }] });
     const lines: string[] = [];
     const w = createQueueWorker(
       { store: f.store, callModel: model(canned).fn },
-      { ...OPTS, log: (l) => lines.push(l), meta: { env: meta, fetch: refresh, now: () => new Date("2026-11-23T12:00:00Z") } },
+      { ...OPTS, log: (l) => lines.push(l), meta: { env: meta } },
     );
     await w.housekeeping();
-    expect(f.accounts.get("a1")!.token).toBe("new-token");
     expect(f.deletions.get("d1")!.status).toBe("invalid");
-    expect(lines.join("\n")).toContain("1 tokens refreshed, 0 expired, 0 Meta deletions, 1 invalid deletion requests, 0 unfinished Page choices cleared");
+    expect(lines.join("\n")).toContain("0 Meta deletions, 1 invalid deletion requests, 0 unfinished Page choices cleared");
   });
 
   it("does nothing about Meta when it is not configured", async () => {
@@ -322,7 +319,7 @@ describe("queue worker housekeeping: Meta upkeep", () => {
     const lines: string[] = [];
     const w = createQueueWorker(
       { store: f.store, callModel: model(canned).fn },
-      { ...OPTS, log: (l) => lines.push(l), meta: { env: meta, fetch: refresh } },
+      { ...OPTS, log: (l) => lines.push(l), meta: { env: meta } },
     );
     await expect(w.housekeeping()).resolves.toBeUndefined();
     expect(f.queue.get("dg")!.status).toBe("failed");
@@ -405,7 +402,7 @@ describe("queue worker: approval previews", () => {
     f.store.claimMetaDeletions = async () => {
       throw new TypeError("x");
     };
-    const env = { appId: "a", appSecret: "s", instagramAppId: "a", instagramAppSecret: "s", fakeBaseUrl: null };
+    const env = { appId: "a", appSecret: "s", loginConfigId: null, fakeBaseUrl: null };
     const { w, lines } = make({ upkeep: async () => (ran++, upkeep()) }, f, { meta: { env } });
     await w.housekeeping();
     expect(lines.join("\n")).toContain("account upkeep failed: TypeError");

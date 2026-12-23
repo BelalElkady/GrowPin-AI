@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FACEBOOK_SCOPES, INSTAGRAM_SCOPES, META_GRAPH_VERSION } from "./endpoints";
+import { META_GRAPH_VERSION, META_SCOPES } from "./endpoints";
 import { metaUrl, type MetaEnv } from "./env";
 
 export type MetaPlatform = "instagram" | "facebook";
@@ -35,7 +35,6 @@ export type StateData = {
   nonce: string;
   agencyId: string;
   clientId: string;
-  platform: MetaPlatform;
   locale: "en" | "ar";
   /** Where the person started, and goes back to. Absent means the project's profile. */
   from?: "setup" | "profile";
@@ -45,7 +44,6 @@ const stateSchema = z.object({
   nonce: z.string().min(1),
   agencyId: z.uuid(),
   clientId: z.uuid(),
-  platform: z.enum(["instagram", "facebook"]),
   locale: z.enum(["en", "ar"]),
   from: z.enum(["setup", "profile"]).optional(),
 });
@@ -70,17 +68,14 @@ export function readState(raw: string | null, cookieNonce: string | undefined): 
 
 // --- Sign-in ---
 
-export function authorizeUrl(env: MetaEnv, platform: MetaPlatform, redirectUri: string, state: string): string {
-  const instagram = platform === "instagram";
-  const url = new URL(
-    instagram
-      ? metaUrl(env, "www.instagram.com", "/oauth/authorize")
-      : metaUrl(env, "www.facebook.com", `/${META_GRAPH_VERSION}/dialog/oauth`),
-  );
-  url.searchParams.set("client_id", instagram ? env.instagramAppId : env.appId);
+// One Facebook sign-in gives the person's Pages and the Instagram account linked to each.
+export function authorizeUrl(env: MetaEnv, redirectUri: string, state: string): string {
+  const url = new URL(metaUrl(env, "www.facebook.com", `/${META_GRAPH_VERSION}/dialog/oauth`));
+  url.searchParams.set("client_id", env.appId);
   url.searchParams.set("redirect_uri", redirectUri);
   url.searchParams.set("response_type", "code");
-  url.searchParams.set("scope", instagram ? INSTAGRAM_SCOPES : FACEBOOK_SCOPES);
+  if (env.loginConfigId) url.searchParams.set("config_id", env.loginConfigId);
+  else url.searchParams.set("scope", META_SCOPES);
   url.searchParams.set("state", state);
   return url.toString();
 }
@@ -123,92 +118,22 @@ function parse<T>(schema: z.ZodType<T>, body: unknown): T {
 }
 
 
-export async function exchangeInstagramCode(
-  env: MetaEnv,
-  code: string,
-  redirectUri: string,
-  f: Fetch,
-): Promise<{ token: string; expiresAt: string; userId: string }> {
-  const form = new URLSearchParams({
-    client_id: env.instagramAppId,
-    client_secret: env.instagramAppSecret,
-    grant_type: "authorization_code",
-    redirect_uri: redirectUri,
-    code,
-  });
-  const short = parse(
-    z.object({ access_token: z.string().min(1), user_id: idSchema }),
-    await call(f, metaUrl(env, "api.instagram.com", "/oauth/access_token"), { method: "POST", body: form }),
-  );
-  // GET with client_secret in the query: Meta documents this exchange as GET only. MetaError never carries the URL.
-  const long = parse(
-    z.object({ access_token: z.string().min(1), expires_in: z.number() }),
-    await call(
-      f,
-      withParams(metaUrl(env, "graph.instagram.com", "/access_token"), {
-        grant_type: "ig_exchange_token",
-        client_secret: env.instagramAppSecret,
-        access_token: short.access_token,
-      }),
-    ),
-  );
-  return {
-    token: long.access_token,
-    expiresAt: new Date(Date.now() + long.expires_in * 1000).toISOString(),
-    userId: short.user_id,
-  };
-}
+export type MetaPage = { id: string; name: string; token: string; instagram: { id: string; username: string; name: string | null } | null };
 
-// Instagram answers with a new token and its lifetime in seconds. The old token goes in the query, as Meta
-// documents it; MetaError never carries the URL.
-export async function refreshInstagramToken(
-  env: MetaEnv,
-  token: string,
-  f: Fetch,
-  now: Date = new Date(),
-): Promise<{ token: string; expiresAt: string }> {
-  const body = parse(
-    z.object({ access_token: z.string().min(1), expires_in: z.number() }),
-    await call(
-      f,
-      withParams(metaUrl(env, "graph.instagram.com", "/refresh_access_token"), {
-        grant_type: "ig_refresh_token",
-        access_token: token,
-      }),
-    ),
-  );
-  return { token: body.access_token, expiresAt: new Date(now.getTime() + body.expires_in * 1000).toISOString() };
-}
-
-export async function instagramProfile(
-  env: MetaEnv,
-  token: string,
-  f: Fetch,
-): Promise<{ userId: string; username: string; name: string | null; accountType: string }> {
-  const body = parse(
-    z.object({
-      user_id: idSchema,
-      username: z.string(),
-      name: z.string().nullish(),
-      account_type: z.string(),
-    }),
-    await call(
-      f,
-      withParams(metaUrl(env, "graph.instagram.com", `/${META_GRAPH_VERSION}/me`), {
-        fields: "user_id,username,name,account_type",
-        access_token: token,
-      }),
-    ),
-  );
-  return { userId: body.user_id, username: body.username, name: body.name ?? null, accountType: body.account_type };
-}
+const PAGE_FIELDS = "id,name,access_token,instagram_business_account{id,username,name}";
+// Meta gives this only for a business or creator account linked to the Page. An answer in another shape
+// counts as none, so the Page still connects.
+const instagramSchema = z
+  .object({ id: idSchema, username: z.string().min(1), name: z.string().nullish() })
+  .nullish()
+  .catch(null);
 
 export async function exchangeFacebookCode(
   env: MetaEnv,
   code: string,
   redirectUri: string,
   f: Fetch,
-): Promise<{ userToken: string; metaUserId: string; pages: { id: string; name: string; token: string }[] }> {
+): Promise<{ metaUserId: string; pages: MetaPage[] }> {
   const tokenSchema = z.object({ access_token: z.string().min(1) });
   // The Facebook token exchanges are documented by Meta as GET with client_secret in the query; MetaError never carries the URL.
   const graph = (path: string, params: Record<string, string>) =>
@@ -234,25 +159,26 @@ export async function exchangeFacebookCode(
   );
   const me = parse(z.object({ id: idSchema }), await graph("/me", { fields: "id", access_token: long.access_token }));
   const accountsSchema = z.object({
-    data: z.array(z.object({ id: idSchema, name: z.string(), access_token: z.string().min(1) })),
+    data: z.array(
+      z.object({ id: idSchema, name: z.string(), access_token: z.string().min(1), instagram_business_account: instagramSchema }),
+    ),
     paging: z.object({ next: z.string().nullish() }).nullish(),
   });
   // `paging.next` is untrusted: follow it only on the Graph host of this env, and for at most MAX_PAGE_REQUESTS pages.
   const graphOrigin = new URL(metaUrl(env, "graph.facebook.com", "/")).origin;
-  const pages: { id: string; name: string; token: string }[] = [];
+  const pages: MetaPage[] = [];
   let accounts = parse(
     accountsSchema,
-    await graph("/me/accounts", { fields: "id,name,access_token", limit: "100", access_token: long.access_token }),
+    await graph("/me/accounts", { fields: PAGE_FIELDS, limit: "100", access_token: long.access_token }),
   );
   for (let requests = 1; ; requests++) {
-    for (const p of accounts.data) pages.push({ id: p.id, name: p.name, token: p.access_token });
+    for (const p of accounts.data) {
+      const ig = p.instagram_business_account;
+      pages.push({ id: p.id, name: p.name, token: p.access_token, instagram: ig ? { id: ig.id, username: ig.username, name: ig.name ?? null } : null });
+    }
     const next = accounts.paging?.next;
     if (!next || requests >= MAX_PAGE_REQUESTS || !isOnOrigin(next, graphOrigin)) break;
     accounts = parse(accountsSchema, await call(f, next));
   }
-  return {
-    userToken: long.access_token,
-    metaUserId: me.id,
-    pages,
-  };
+  return { metaUserId: me.id, pages };
 }
