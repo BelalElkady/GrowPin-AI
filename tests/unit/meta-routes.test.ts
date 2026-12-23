@@ -15,7 +15,6 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:55321");
 vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon");
 vi.stubEnv("NEXT_PUBLIC_SITE_URL", "http://localhost:3000");
-vi.stubEnv("VERCEL", "");
 vi.stubEnv("GROWPIN_PRODUCTION", "");
 
 import { GET as callback } from "@/app/api/meta/callback/facebook/route";

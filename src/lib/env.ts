@@ -76,8 +76,8 @@ export function publicEnv(): PublicEnv {
   return cached;
 }
 
-// True on a production host: Vercel sets VERCEL, and the production Docker image sets
-// GROWPIN_PRODUCTION. Test-only switches are ignored when this is true.
+// True on a production host: the production Docker image sets GROWPIN_PRODUCTION. Test-only switches are
+// ignored when this is true.
 export function isProductionHost(source: Record<string, string | undefined> = process.env): boolean {
-  return Boolean(source.VERCEL?.trim() || source.GROWPIN_PRODUCTION?.trim());
+  return Boolean(source.GROWPIN_PRODUCTION?.trim());
 }

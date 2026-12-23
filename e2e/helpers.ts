@@ -193,7 +193,6 @@ function runScript(kind: string, id: string): string {
       // Only the pdf job uses these: the browser Playwright installed, and the e2e web server.
       CHROMIUM_PATH: chromium.executablePath(),
       PDF_BASE_URL: "http://localhost:3000",
-      VERCEL: "",
     },
   });
   return out.trim().split("\n").pop()!.trim();

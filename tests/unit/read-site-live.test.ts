@@ -84,7 +84,7 @@ afterEach(() => {
 });
 
 const allow = () => {
-  vi.stubEnv("VERCEL", "");
+  vi.stubEnv("GROWPIN_PRODUCTION", "");
   vi.stubEnv("WEBSITE_FETCH_ALLOW_HOSTS", `127.0.0.1:${port}`);
 };
 const base = () => `http://127.0.0.1:${port}`;
@@ -96,8 +96,8 @@ describe("readSite against a real local server", () => {
     expect(hits).toEqual([]);
   });
 
-  it("ignores the allow-list on Vercel", async () => {
-    vi.stubEnv("VERCEL", "1");
+  it("ignores the allow-list on a production host", async () => {
+    vi.stubEnv("GROWPIN_PRODUCTION", "1");
     vi.stubEnv("WEBSITE_FETCH_ALLOW_HOSTS", `127.0.0.1:${port}`);
     expect(await readSite(`${base()}/`)).toEqual({ ok: false, error: "blocked" });
     expect(hits).toEqual([]);

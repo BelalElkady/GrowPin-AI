@@ -32,7 +32,6 @@ describe("readMetaEnv", () => {
   it("ignores META_FAKE_BASE_URL on a production host", () => {
     const base = { META_APP_ID: "1", META_APP_SECRET: "s", META_FAKE_BASE_URL: "http://127.0.0.1:4010" };
     expect(readMetaEnv({ ...base, GROWPIN_PRODUCTION: "1" })?.fakeBaseUrl).toBeNull();
-    expect(readMetaEnv({ ...base, VERCEL: "1" })?.fakeBaseUrl).toBeNull();
   });
 });
 

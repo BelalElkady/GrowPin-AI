@@ -33,7 +33,6 @@ const value = (n: string) => {
 
 const real = !!process.env.OPENROUTER_API_KEY && process.env.EVAL_FAKE !== "1";
 if (!real) process.env.AI_FAKE_TRANSPORT = "1";
-process.env.VERCEL = "";
 
 const log = (s = "") => console.log(s);
 const psql = (sql: string) => execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
