@@ -482,6 +482,9 @@ test("the team's side: what stops sending, recorded approvals, moved dates, wait
   await team.getByTestId("post-return").click();
   await team.getByTestId("post-confirm").click();
   await expect(status(team)).toHaveAttribute("data-status", "draft");
+  // The pointer may rest on the side menu in a new tab, and the open menu covers the button. A click never moves
+  // the pointer off what covers it, so it is moved first, as a person would.
+  await status(stale).hover();
   await stale.getByTestId("post-markPosted").click();
   await expect(stale.getByTestId("post-error")).toContainText("Only a post the client has approved can be marked as posted");
   expect(ok(await a.api.from("posts").select("status").eq("id", changed).single())!.status).toBe("draft");
