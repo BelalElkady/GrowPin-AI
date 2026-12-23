@@ -157,7 +157,8 @@ jobs:
         name: Push migrations to the hosted project
         run: |
           npx supabase link --project-ref "$SUPABASE_PROJECT_REF"
-          npx supabase db push --remote
+          # The CLI changes a hosted database only once confirmed, and nobody can answer here: merging to main is the approval.
+          npx supabase db push --remote --yes
 
   deploy:
     needs: [test, build, migrate]
