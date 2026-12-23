@@ -3,12 +3,13 @@
 // for checking. A name the API rejects (error code 100) is dropped, retried once without it and reported
 // as null, so a stale name costs that one number, never the call.
 
-// Instagram media insights (graph.instagram.com/{media-id}/insights): reels and feed posts.
+// Instagram media insights (graph.facebook.com/{media-id}/insights): reels and feed posts.
 // confirm against the Graph API changelog
 export const IG_POST_METRICS = ["views", "reach", "saved", "shares", "likes", "comments", "total_interactions"] as const;
 
-// Instagram account insights (graph.instagram.com/me/insights, period=day, metric_type=total_value over a
-// since/until window). Meta suggests `viewers` over `reach`; both are asked for while `reach` lasts.
+// Instagram account insights (graph.facebook.com/{ig-user-id}/insights, period=day, metric_type=total_value over a
+// since/until window). Meta suggests `viewers` over `reach`; both are asked for while `reach` lasts. follower_count is not among them: it cannot be
+// asked for as a total, and the profile gives it.
 // confirm against the Graph API changelog
 export const IG_ACCOUNT_METRICS = [
   "views",
@@ -16,7 +17,6 @@ export const IG_ACCOUNT_METRICS = [
   "viewers",
   "accounts_engaged",
   "total_interactions",
-  "follower_count",
 ] as const;
 
 // Facebook post insights (graph.facebook.com/{page-id}_{post-id}/insights). post_media_view replaced

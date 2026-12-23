@@ -16,15 +16,14 @@ import {
   type AccountReader,
 } from "./reader";
 
-// Instagram API with Instagram Login (graph.instagram.com), read-only. Counts only: no comment text.
-const PROFILE_FIELDS = "user_id,username,name,account_type,followers_count,follows_count,media_count";
+// The Instagram account linked to a Facebook Page (graph.facebook.com, with the Page token), read-only. Counts only: no comment text.
+const PROFILE_FIELDS = "username,name,followers_count,follows_count,media_count";
 const MEDIA_FIELDS = "id,timestamp,media_type,media_product_type,caption,like_count,comments_count";
 const DAY_SECONDS = 86_400;
 
 const profileSchema = z.object({
   username: z.string(),
   name: z.string().nullish(),
-  account_type: z.string().nullish(),
   followers_count: z.unknown(),
   follows_count: z.unknown(),
   media_count: z.unknown(),
@@ -53,17 +52,16 @@ function format(mediaType: string | undefined, productType: string | undefined):
   return (mediaType ?? "unknown").toLowerCase();
 }
 
-export function instagramReader(env: MetaEnv, token: string, f: Fetch): AccountReader {
+export function instagramReader(env: MetaEnv, accountId: string, token: string, f: Fetch): AccountReader {
   const url = (path: string, params: Record<string, string | undefined>) =>
-    withParams(metaUrl(env, "graph.instagram.com", `/${META_GRAPH_VERSION}${path}`), { ...params, access_token: token });
+    withParams(metaUrl(env, "graph.facebook.com", `/${META_GRAPH_VERSION}${path}`), { ...params, access_token: token });
 
   return {
     async profile() {
-      const p = parseAnswer(profileSchema, await graphGet(f, url("/me", { fields: PROFILE_FIELDS })));
+      const p = parseAnswer(profileSchema, await graphGet(f, url(`/${accountId}`, { fields: PROFILE_FIELDS })));
       return {
         handle: p.username,
         name: p.name ?? null,
-        account_type: p.account_type ?? null,
         followers: num(p.followers_count),
         following: num(p.follows_count),
         posts: num(p.media_count),
@@ -73,7 +71,7 @@ export function instagramReader(env: MetaEnv, token: string, f: Fetch): AccountR
     async recentPosts(limit, before) {
       const body = parseAnswer(
         mediaSchema,
-        await graphGet(f, url("/me/media", { fields: MEDIA_FIELDS, limit: String(limit), after: before })),
+        await graphGet(f, url(`/${accountId}/media`, { fields: MEDIA_FIELDS, limit: String(limit), after: before })),
       );
       return {
         posts: body.data.map((m) => ({
@@ -101,7 +99,7 @@ export function instagramReader(env: MetaEnv, token: string, f: Fetch): AccountR
       return readInsights(
         f,
         (m) =>
-          url("/me/insights", {
+          url(`/${accountId}/insights`, {
             metric: m.join(","),
             period: "day",
             metric_type: "total_value",

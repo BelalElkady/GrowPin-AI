@@ -1681,10 +1681,11 @@
   },
   "accounts": {
     "title": "Connected accounts",
-    "intro": "Connect the client's Instagram business or creator account, or their Facebook Page. Before an Instagram or Facebook content calendar is planned, GrowPin reads the account to see what works. It never posts or changes anything.",
+    "intro": "Sign in with Facebook once to connect the client's Facebook Page and the Instagram account linked to it. Before a Facebook or Instagram content calendar is planned, GrowPin reads the account to see what works. It never posts or changes anything.",
     "notConfigured": "Connecting accounts is not set up for this workspace yet. Content calendars still run without it.",
-    "connectInstagram": "Connect Instagram",
-    "connectFacebook": "Connect Facebook Page",
+    "connect": "Connect Facebook and Instagram",
+    "connectAgain": "Connect again",
+    "noInstagram": "No Instagram account is connected. It must be a business or creator account linked to this Facebook Page. Link it in the Page's settings, then connect again.",
     "connected": "Connected",
     "expired": "Needs reconnecting",
     "reconnect": "Reconnect",
@@ -1696,13 +1697,14 @@
     },
     "choosePage": {
       "title": "Choose the client's Facebook Page",
-      "choose": "Connect this Page"
+      "choose": "Connect this Page",
+      "instagram": "Instagram: <bdi>{handle}</bdi>",
+      "noInstagram": "No linked Instagram account"
     },
     "errors": {
       "denied": "The sign-in was cancelled at Meta, so nothing was connected.",
       "state": "The sign-in could not be matched to this page, or it took longer than 10 minutes. Please try again.",
       "not_allowed": "You cannot connect accounts for this project.",
-      "personal_account": "This is a personal Instagram account. Switch it to a business or creator account in Instagram, then connect again.",
       "no_page": "This Facebook login manages no Page. Sign in as someone who manages the client's Page.",
       "exchange_failed": "Meta did not complete the connection. Please try again.",
       "expired_choice": "The Page choice expired after 10 minutes. Please connect again."

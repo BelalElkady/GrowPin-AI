@@ -1222,6 +1222,9 @@ isOneToOne: false
 "connect_client_account":
 { Args: { "_client": string,"_display_name": string,"_expires_at": string,"_external_id": string,"_handle": string,"_meta_user_id": string,"_platform": string,"_token": string }; Returns: string
                            },
+"connect_client_page":
+{ Args: { "_client": string,"_meta_user_id": string,"_page": Json }; Returns: string
+                           },
 "create_agency":
 { Args: { "_country"?: string,"_name": string }; Returns: string
                            },

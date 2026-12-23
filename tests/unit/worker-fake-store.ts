@@ -377,26 +377,6 @@ export function createFakeStore(seed: {
       const a = accounts.get(id);
       if (a) a.status = "expired";
     },
-    // The rule of worker_accounts_to_refresh: Instagram, connected, within 10 days of expiry, refreshed over 24 hours ago.
-    async accountsToRefresh() {
-      return [...accounts.values()]
-        .filter(
-          (a) =>
-            a.platform === "instagram" &&
-            a.status === "connected" &&
-            !!a.tokenExpiresAt &&
-            Date.parse(a.tokenExpiresAt) < nowMs + 10 * 86_400_000 &&
-            !!a.tokenRefreshedAt &&
-            Date.parse(a.tokenRefreshedAt) < nowMs - 86_400_000,
-        )
-        .map((a) => ({ id: a.id, token: a.token }));
-    },
-    async updateAccountToken(id, token, expiresAt) {
-      if (!expiresAt) throw new Error("GP:invalid_input");
-      const a = accounts.get(id);
-      if (!a) throw new Error("GP:not_found");
-      Object.assign(a, { token, tokenExpiresAt: expiresAt, tokenRefreshedAt: iso(nowMs), status: "connected" });
-    },
     async claimMetaDeletions(limit) {
       return [...deletions.entries()]
         .filter(([, d]) => d.status === "pending")

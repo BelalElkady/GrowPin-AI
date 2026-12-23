@@ -4,20 +4,19 @@ import { resolveLocale } from "@/lib/auth/resolve-locale";
 import { accountsHref } from "@/lib/projects/setup";
 import { publicEnv } from "@/lib/env";
 import { readMetaEnv } from "@/lib/meta/env";
-import { authorizeUrl, encodeState, type MetaPlatform } from "@/lib/meta/oauth";
+import { authorizeUrl, encodeState } from "@/lib/meta/oauth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 // Starts Meta's sign-in for one client: a plain navigation, so no security header changes.
-// GET /api/meta/connect?agency=&client=&platform=&locale=
+// GET /api/meta/connect?agency=&client=&locale=&from=
 export async function GET(request: NextRequest) {
   const q = request.nextUrl.searchParams;
   const locale = resolveLocale(q.get("locale"));
   const agencyId = q.get("agency") ?? "";
   const clientId = q.get("client") ?? "";
-  const platform = q.get("platform");
   const from = q.get("from") === "setup" ? "setup" : "profile";
   const site = publicEnv().siteUrl;
-  if (!isUuid(agencyId) || !isUuid(clientId) || (platform !== "instagram" && platform !== "facebook"))
+  if (!isUuid(agencyId) || !isUuid(clientId))
     return NextResponse.redirect(`${site}/${locale}/app`);
   const clientPath = `/${locale}/app/${agencyId}/projects/${clientId}`;
 
@@ -33,8 +32,8 @@ export async function GET(request: NextRequest) {
     );
 
   const nonce = crypto.randomUUID();
-  const state = encodeState({ nonce, agencyId, clientId, platform: platform as MetaPlatform, locale, from });
-  const res = NextResponse.redirect(authorizeUrl(env, platform, `${site}/api/meta/callback/${platform}`, state));
+  const state = encodeState({ nonce, agencyId, clientId, locale, from });
+  const res = NextResponse.redirect(authorizeUrl(env, `${site}/api/meta/callback/facebook`, state));
   res.cookies.set("gp_meta_state", nonce, {
     httpOnly: true,
     sameSite: "lax",

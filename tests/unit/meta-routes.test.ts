@@ -18,7 +18,7 @@ vi.stubEnv("NEXT_PUBLIC_SITE_URL", "http://localhost:3000");
 vi.stubEnv("VERCEL", "");
 vi.stubEnv("GROWPIN_PRODUCTION", "");
 
-import { GET as callback } from "@/app/api/meta/callback/[platform]/route";
+import { GET as callback } from "@/app/api/meta/callback/facebook/route";
 import { GET as connect } from "@/app/api/meta/connect/route";
 import { POST as dataDeletion } from "@/app/api/meta/data-deletion/route";
 import { encodeState } from "@/lib/meta/oauth";
@@ -44,11 +44,11 @@ function meta(routes: Record<string, unknown>) {
   });
 }
 
-function callbackRequest(platform: "instagram" | "facebook", o: { nonce: string; cookie?: string; query?: string }) {
-  const state = encodeState({ nonce: o.nonce, agencyId: AGENCY, clientId: CLIENT, platform, locale: "ar" });
-  const url = `${SITE}/api/meta/callback/${platform}?${o.query ?? "code=the-code"}&state=${state}`;
+function callbackRequest(o: { nonce: string; cookie?: string; query?: string }) {
+  const state = encodeState({ nonce: o.nonce, agencyId: AGENCY, clientId: CLIENT, locale: "ar" });
+  const url = `${SITE}/api/meta/callback/facebook?${o.query ?? "code=the-code"}&state=${state}`;
   const headers = o.cookie === undefined ? undefined : { cookie: `gp_meta_state=${o.cookie}` };
-  return callback(new NextRequest(url, { headers }), { params: Promise.resolve({ platform }) });
+  return callback(new NextRequest(url, { headers }));
 }
 
 // The state cookie is cleared (Max-Age=0) on the cookie's own path.
@@ -70,8 +70,8 @@ beforeEach(() => {
 });
 
 describe("GET /api/meta/connect", () => {
-  const connectRequest = (platform = "instagram") =>
-    connect(new NextRequest(`${SITE}/api/meta/connect?agency=${AGENCY}&client=${CLIENT}&platform=${platform}&locale=ar`));
+  const connectRequest = (extra = "") =>
+    connect(new NextRequest(`${SITE}/api/meta/connect?agency=${AGENCY}&client=${CLIENT}&locale=ar${extra}`));
 
   it("sets the state cookie and sends the person to Meta's sign-in", async () => {
     const res = await connectRequest();
@@ -79,9 +79,9 @@ describe("GET /api/meta/connect", () => {
     expect(res.status).toBeGreaterThanOrEqual(300);
     expect(res.status).toBeLessThan(400);
     const location = new URL(res.headers.get("location")!);
-    expect(location.origin + location.pathname).toBe("https://www.instagram.com/oauth/authorize");
+    expect(location.origin + location.pathname).toBe("https://www.facebook.com/v25.0/dialog/oauth");
     expect(location.searchParams.get("client_id")).toBe("app-1");
-    expect(location.searchParams.get("redirect_uri")).toBe(`${SITE}/api/meta/callback/instagram`);
+    expect(location.searchParams.get("redirect_uri")).toBe(`${SITE}/api/meta/callback/facebook`);
     expect(location.toString()).not.toContain("secret-1");
 
     const cookie = res.headers.get("set-cookie") ?? "";
@@ -94,14 +94,13 @@ describe("GET /api/meta/connect", () => {
     // The site is http://localhost, so the cookie cannot be Secure there.
     expect(cookie).not.toMatch(/Secure/i);
     const state = JSON.parse(Buffer.from(location.searchParams.get("state")!, "base64url").toString("utf8"));
-    expect(state).toEqual({ nonce, agencyId: AGENCY, clientId: CLIENT, platform: "instagram", locale: "ar", from: "profile" });
+    expect(state).toEqual({ nonce, agencyId: AGENCY, clientId: CLIENT, locale: "ar", from: "profile" });
   });
 
-  it("sends Facebook to the Facebook dialog with its own callback", async () => {
-    const res = await connectRequest("facebook");
-    const location = new URL(res.headers.get("location")!);
-    expect(location.hostname).toBe("www.facebook.com");
-    expect(location.searchParams.get("redirect_uri")).toBe(`${SITE}/api/meta/callback/facebook`);
+  it("remembers that the person came from the setup", async () => {
+    const location = new URL((await connectRequest("&from=setup")).headers.get("location")!);
+    const state = JSON.parse(Buffer.from(location.searchParams.get("state")!, "base64url").toString("utf8"));
+    expect(state.from).toBe("setup");
   });
 
   it("sends a signed-out person to sign in, back to the client page", async () => {
@@ -127,9 +126,9 @@ describe("GET /api/meta/connect", () => {
   });
 });
 
-describe("GET /api/meta/callback/[platform]", () => {
+describe("GET /api/meta/callback/facebook", () => {
   it("gives `state` for a cookie that does not match, and calls neither Meta nor the database", async () => {
-    const res = await callbackRequest("instagram", { nonce: "nonce-a", cookie: "nonce-b" });
+    const res = await callbackRequest({ nonce: "nonce-a", cookie: "nonce-b" });
     expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=state#client-accounts`);
     expect(rpc).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
@@ -137,68 +136,27 @@ describe("GET /api/meta/callback/[platform]", () => {
   });
 
   it("gives `state` when the cookie is missing", async () => {
-    const res = await callbackRequest("instagram", { nonce: "nonce-a" });
+    const res = await callbackRequest({ nonce: "nonce-a" });
     expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=state#client-accounts`);
     expect(rpc).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("gives `denied` when the person cancelled at Meta", async () => {
-    const res = await callbackRequest("instagram", { nonce: "n1", cookie: "n1", query: "error=access_denied" });
+    const res = await callbackRequest({ nonce: "n1", cookie: "n1", query: "error=access_denied" });
     expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=denied#client-accounts`);
     expect(fetchMock).not.toHaveBeenCalled();
     expectCookieCleared(res);
   });
 
-  const instagram = (accountType: string) =>
-    meta({
-      "/oauth/access_token": { access_token: "short", user_id: 1789 },
-      "/access_token": { access_token: "ig-long", expires_in: 5_184_000 },
-      "/me": { user_id: "1789", username: "niledental", name: "Nile Dental", account_type: accountType },
-    });
-
-  it("refuses an Instagram personal account and stores nothing", async () => {
-    instagram("PERSONAL");
-    const res = await callbackRequest("instagram", { nonce: "n1", cookie: "n1" });
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=personal_account#client-accounts`);
-    expect(rpc).not.toHaveBeenCalled();
-    expectCookieCleared(res);
-  });
-
-  it("stores an Instagram business account and returns to the client page", async () => {
-    instagram("BUSINESS");
-    rpc.mockResolvedValue({ data: "acc-1", error: null });
-    const res = await callbackRequest("instagram", { nonce: "n1", cookie: "n1" });
-    expect(rpc).toHaveBeenCalledWith("connect_client_account", {
-      _client: CLIENT,
-      _platform: "instagram",
-      _external_id: "1789",
-      _handle: "niledental",
-      _display_name: "Nile Dental",
-      _meta_user_id: "1789",
-      _token: "ig-long",
-      _expires_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
-    });
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile#client-accounts`);
-    expect(res.headers.get("location")).not.toContain("ig-long");
-    expectCookieCleared(res);
-  });
-
-  it("maps a refusal from the database to `not_allowed`", async () => {
-    instagram("MEDIA_CREATOR");
-    rpc.mockResolvedValue({ data: null, error: { message: "GP:not_allowed" } });
-    const res = await callbackRequest("instagram", { nonce: "n1", cookie: "n1" });
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=not_allowed#client-accounts`);
-  });
-
   it("gives `exchange_failed` when Meta refuses the code", async () => {
     fetchMock.mockResolvedValue(json({ error: { code: 100 } }, 400));
-    const res = await callbackRequest("instagram", { nonce: "n1", cookie: "n1" });
+    const res = await callbackRequest({ nonce: "n1", cookie: "n1" });
     expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=exchange_failed#client-accounts`);
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  const facebook = (pages: { id: string; name: string; access_token: string }[]) =>
+  const facebook = (pages: object[]) =>
     meta({
       "/oauth/access_token": { access_token: "fb-token" },
       "/me/accounts": { data: pages },
@@ -207,18 +165,18 @@ describe("GET /api/meta/callback/[platform]", () => {
 
   it("stages a choice when the person manages two Pages, and sends them to choose", async () => {
     facebook([
-      { id: "101", name: "Nile Dental", access_token: "page-1" },
+      { id: "101", name: "Nile Dental", access_token: "page-1", instagram_business_account: { id: "1789", username: "niledental", name: "Nile" } },
       { id: "102", name: "Nile Dental Kids", access_token: "page-2" },
     ]);
     rpc.mockResolvedValue({ data: "33333333-3333-4333-8333-333333333333", error: null });
-    const res = await callbackRequest("facebook", { nonce: "n1", cookie: "n1" });
+    const res = await callbackRequest({ nonce: "n1", cookie: "n1" });
     expect(rpc).toHaveBeenCalledTimes(1);
     expect(rpc).toHaveBeenCalledWith("stage_page_choice", {
       _client: CLIENT,
       _meta_user_id: "fbuser",
       _pages: [
-        { id: "101", name: "Nile Dental", token: "page-1" },
-        { id: "102", name: "Nile Dental Kids", token: "page-2" },
+        { id: "101", name: "Nile Dental", token: "page-1", instagram: { id: "1789", username: "niledental", name: "Nile" } },
+        { id: "102", name: "Nile Dental Kids", token: "page-2", instagram: null },
       ],
     });
     expect(res.headers.get("location")).toBe(
@@ -228,26 +186,29 @@ describe("GET /api/meta/callback/[platform]", () => {
     expectCookieCleared(res);
   });
 
-  it("connects the one Page directly, with no expiry", async () => {
-    facebook([{ id: "101", name: "Nile Dental", access_token: "page-1" }]);
+  it("connects the one Page directly, with its Instagram account", async () => {
+    facebook([{ id: "101", name: "Nile Dental", access_token: "page-1", instagram_business_account: { id: "1789", username: "niledental" } }]);
     rpc.mockResolvedValue({ data: "acc-1", error: null });
-    const res = await callbackRequest("facebook", { nonce: "n1", cookie: "n1" });
-    expect(rpc).toHaveBeenCalledWith("connect_client_account", {
+    const res = await callbackRequest({ nonce: "n1", cookie: "n1" });
+    expect(rpc).toHaveBeenCalledWith("connect_client_page", {
       _client: CLIENT,
-      _platform: "facebook",
-      _external_id: "101",
-      _handle: "Nile Dental",
-      _display_name: "Nile Dental",
       _meta_user_id: "fbuser",
-      _token: "page-1",
-      _expires_at: null,
+      _page: { id: "101", name: "Nile Dental", token: "page-1", instagram: { id: "1789", username: "niledental", name: null } },
     });
     expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile#client-accounts`);
+    expectCookieCleared(res);
+  });
+
+  it("maps a refusal from the database to `not_allowed`", async () => {
+    facebook([{ id: "101", name: "Nile Dental", access_token: "page-1" }]);
+    rpc.mockResolvedValue({ data: null, error: { message: "GP:not_allowed" } });
+    const res = await callbackRequest({ nonce: "n1", cookie: "n1" });
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=not_allowed#client-accounts`);
   });
 
   it("gives `no_page` when the person manages no Page", async () => {
     facebook([]);
-    const res = await callbackRequest("facebook", { nonce: "n1", cookie: "n1" });
+    const res = await callbackRequest({ nonce: "n1", cookie: "n1" });
     expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=no_page#client-accounts`);
     expect(rpc).not.toHaveBeenCalled();
   });
@@ -276,17 +237,6 @@ describe("POST /api/meta/data-deletion", () => {
       url: `${SITE}/en/meta/deletion/abc123def456`,
       confirmation_code: "abc123def456",
     });
-  });
-
-  it("files a request signed with the Instagram app's secret when Instagram has its own", async () => {
-    vi.stubEnv("META_INSTAGRAM_APP_ID", "ig-app");
-    vi.stubEnv("META_INSTAGRAM_APP_SECRET", "ig-secret");
-    rpc.mockResolvedValue({ data: "abc123def456", error: null });
-    expect((await post(signedBy("ig-secret"))).status).toBe(200);
-    expect((await post(signedBy("secret-1"))).status).toBe(200);
-    expect((await post(signedBy("a-third-secret"))).status).toBe(400);
-    vi.stubEnv("META_INSTAGRAM_APP_ID", "");
-    vi.stubEnv("META_INSTAGRAM_APP_SECRET", "");
   });
 
   it("files nothing for a request that is not validly signed (400)", async () => {

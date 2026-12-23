@@ -6,9 +6,10 @@ import { facebookReader } from "@/worker/meta/facebook";
 import { instagramReader } from "@/worker/meta/instagram";
 import { FB_PAGE_METRICS, FB_POST_METRICS, IG_ACCOUNT_METRICS, IG_POST_METRICS } from "@/worker/meta/metrics";
 
-const env: MetaEnv = { appId: "app-1", appSecret: "secret-1", instagramAppId: "app-1", instagramAppSecret: "secret-1", fakeBaseUrl: null };
+const env: MetaEnv = { appId: "app-1", appSecret: "secret-1", loginConfigId: null, fakeBaseUrl: null };
 const TOKEN = "IGQ-secret-token-123";
 const PAGE = "102938475610001";
+const IG = "17841400000000001";
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -55,7 +56,7 @@ describe("instagramReader", () => {
         paging: { cursors: { before: "0", after: "5" } },
       }),
     );
-    const out = await instagramReader(env, TOKEN, s.f).recentPosts(10);
+    const out = await instagramReader(env, IG, TOKEN, s.f).recentPosts(10);
     expect(out.posts.map((p) => p.format)).toEqual(["reel", "carousel", "image", "video", "new_kind"]);
     expect(out.posts[0]).toEqual({
       id: "1",
@@ -68,29 +69,29 @@ describe("instagramReader", () => {
     });
     expect(out.next).toBeNull();
     const u = new URL(s.urls[0]);
-    expect(u.origin + u.pathname).toBe(`https://graph.instagram.com/${META_GRAPH_VERSION}/me/media`);
+    expect(u.origin + u.pathname).toBe(`https://graph.facebook.com/${META_GRAPH_VERSION}/${IG}/media`);
     expect(u.searchParams.get("limit")).toBe("10");
   });
 
   it("gives the next cursor when Meta has another page, and sends `before` as Graph's after cursor", async () => {
     const s = script(
-      json({ data: [igPost("1", "IMAGE", "FEED")], paging: { cursors: { after: "QVFI" }, next: "https://graph.instagram.com/next" } }),
+      json({ data: [igPost("1", "IMAGE", "FEED")], paging: { cursors: { after: "QVFI" }, next: "https://graph.facebook.com/next" } }),
     );
-    const out = await instagramReader(env, TOKEN, s.f).recentPosts(1, "QUJD");
+    const out = await instagramReader(env, IG, TOKEN, s.f).recentPosts(1, "QUJD");
     expect(out.next).toBe("QVFI");
     expect(new URL(s.urls[0]).searchParams.get("after")).toBe("QUJD");
   });
 
   it("works against the fake Meta server through META_FAKE_BASE_URL", async () => {
-    const s = script(json({ user_id: "1789", id: "1789", username: "niledental", name: "Nile Dental", account_type: "BUSINESS", followers_count: 4200, follows_count: 310, media_count: 180 }));
-    const profile = await instagramReader({ ...env, fakeBaseUrl: "http://127.0.0.1:3998" }, TOKEN, s.f).profile();
-    expect(s.urls[0]).toMatch(/^http:\/\/127\.0\.0\.1:3998\/graph\.instagram\.com\/v\d+\.\d+\/me\?/);
-    expect(profile).toEqual({ handle: "niledental", name: "Nile Dental", account_type: "BUSINESS", followers: 4200, following: 310, posts: 180 });
+    const s = script(json({ id: IG, username: "niledental", name: "Nile Dental", followers_count: 4200, follows_count: 310, media_count: 180 }));
+    const profile = await instagramReader({ ...env, fakeBaseUrl: "http://127.0.0.1:3998" }, IG, TOKEN, s.f).profile();
+    expect(s.urls[0]).toMatch(/^http:\/\/127\.0\.0\.1:3998\/graph\.facebook\.com\/v\d+\.\d+\/17841400000000001\?/);
+    expect(profile).toEqual({ handle: "niledental", name: "Nile Dental", followers: 4200, following: 310, posts: 180 });
   });
 
   it("a 400 with Graph code 190 throws MetaError token, without the token in its message", async () => {
     const s = script(json({ error: { message: "Error validating access token", type: "OAuthException", code: 190 } }, 400));
-    const err = await instagramReader(env, TOKEN, s.f).profile().catch((e: unknown) => e);
+    const err = await instagramReader(env, IG, TOKEN, s.f).profile().catch((e: unknown) => e);
     expect(err).toBeInstanceOf(MetaError);
     expect((err as MetaError).kind).toBe("token");
     expect(String((err as Error).message)).not.toContain(TOKEN);
@@ -100,7 +101,7 @@ describe("instagramReader", () => {
     const f: Fetch = async (url) => {
       throw new Error(`connect failed for ${url}`);
     };
-    const err = await instagramReader(env, TOKEN, f).recentPosts(5).catch((e: unknown) => e);
+    const err = await instagramReader(env, IG, TOKEN, f).recentPosts(5).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(MetaError);
     expect((err as MetaError).kind).toBe("unavailable");
     expect((err as Error).message).not.toContain(TOKEN);
@@ -109,7 +110,7 @@ describe("instagramReader", () => {
   it("asks for the post metrics from metrics.ts and returns every one", async () => {
     const all = Object.fromEntries(IG_POST_METRICS.map((m, i) => [m, i + 1]));
     const s = script(json(insightsBody(all)));
-    const out = await instagramReader(env, TOKEN, s.f).postInsights("17895432101234561");
+    const out = await instagramReader(env, IG, TOKEN, s.f).postInsights("17895432101234561");
     expect(metricList(s.urls[0])).toEqual([...IG_POST_METRICS]);
     expect(new URL(s.urls[0]).pathname).toBe(`/${META_GRAPH_VERSION}/17895432101234561/insights`);
     expect(out).toEqual(all);
@@ -122,7 +123,7 @@ describe("instagramReader", () => {
       json({ error: { code: 100, message: `(#100) metric[0] must be one of the following values: ${others.join(", ")}` } }, 400),
       json(insightsBody(Object.fromEntries(others.map((m) => [m, 7])))),
     );
-    const out = await instagramReader(env, TOKEN, s.f).postInsights("17895432101234561");
+    const out = await instagramReader(env, IG, TOKEN, s.f).postInsights("17895432101234561");
     expect(s.urls).toHaveLength(2);
     expect(metricList(s.urls[1])).toEqual(others);
     expect(out[rejected]).toBeNull();
@@ -134,7 +135,7 @@ describe("instagramReader", () => {
       json({ error: { code: 100, message: "(#100) The Media Insights API does not support the saved metric for this media product type." } }, 400),
       json(insightsBody({ views: 3 })),
     );
-    const out = await instagramReader(env, TOKEN, s.f).postInsights("17895432101234561");
+    const out = await instagramReader(env, IG, TOKEN, s.f).postInsights("17895432101234561");
     expect(metricList(s.urls[1])).not.toContain("saved");
     expect(out.saved).toBeNull();
     expect(out.views).toBe(3);
@@ -142,7 +143,7 @@ describe("instagramReader", () => {
 
   it("a code 100 that names no metric is MetaError unavailable, with no retry", async () => {
     const s = script(json({ error: { code: 100, message: "Unsupported get request." } }, 400));
-    const err = await instagramReader(env, TOKEN, s.f).postInsights("123").catch((e: unknown) => e);
+    const err = await instagramReader(env, IG, TOKEN, s.f).postInsights("123").catch((e: unknown) => e);
     expect((err as MetaError).kind).toBe("unavailable");
     expect(s.urls).toHaveLength(1);
   });
@@ -157,7 +158,7 @@ describe("instagramReader", () => {
       }),
     );
     const before = Math.floor(Date.now() / 1000);
-    const out = await instagramReader(env, TOKEN, s.f).accountInsights("days_28");
+    const out = await instagramReader(env, IG, TOKEN, s.f).accountInsights("days_28");
     const q = new URL(s.urls[0]).searchParams;
     expect(metricList(s.urls[0])).toEqual([...IG_ACCOUNT_METRICS]);
     expect(q.get("metric_type")).toBe("total_value");
@@ -254,7 +255,7 @@ describe("what the readers ask Meta for", () => {
       urls.push(url);
       return json({ data: [], paging: {} });
     };
-    const ig = instagramReader(env, TOKEN, f);
+    const ig = instagramReader(env, IG, TOKEN, f);
     const fb = facebookReader(env, PAGE, TOKEN, f);
     for (const r of [ig, fb]) {
       await r.profile().catch(() => undefined);

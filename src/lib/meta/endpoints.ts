@@ -1,5 +1,5 @@
 // Meta Graph API version used for every call. Confirm it against Meta's changelog at app setup.
 export const META_GRAPH_VERSION = "v25.0";
 
-export const INSTAGRAM_SCOPES = "instagram_business_basic,instagram_business_manage_insights";
-export const FACEBOOK_SCOPES = "pages_show_list,pages_read_engagement,read_insights";
+// What the sign-in asks for when no login configuration is set (META_LOGIN_CONFIG_ID). All of it only reads.
+export const META_SCOPES = "pages_show_list,pages_read_engagement,read_insights,instagram_basic,instagram_manage_insights";

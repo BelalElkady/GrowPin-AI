@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { publicEnv } from "@/lib/env";
-import { metaSecrets, readMetaEnv } from "@/lib/meta/env";
+import { readMetaEnv } from "@/lib/meta/env";
 import { verifySignedRequest } from "@/lib/meta/signed-request";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
   if (typeof signed !== "string" || signed === "") return bad();
   const env = readMetaEnv(process.env);
   if (!env) return Response.json({ error: "not_configured" }, { status: 503, headers: { "Cache-Control": "no-store" } });
-  if (!verifySignedRequest(signed, metaSecrets(env))) return bad();
+  if (!verifySignedRequest(signed, env.appSecret)) return bad();
   const supabase = await createSupabaseServerClient();
   const { data: code, error } = await supabase.rpc("request_meta_deletion", { _signed_request: signed });
   if (error || !code) return bad();

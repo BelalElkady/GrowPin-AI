@@ -32,7 +32,7 @@ export function accountReaderFor(env: MetaEnv | null): Deps["accountReader"] {
   if (!env) return undefined;
   const timed = (url: string, init?: RequestInit) => fetch(url, { ...init, signal: AbortSignal.timeout(CHECK_READ_TIMEOUT_MS) });
   return (platform, account) =>
-    platform === "instagram" ? instagramReader(env, account.token, timed) : facebookReader(env, account.externalId, account.token, timed);
+    platform === "instagram" ? instagramReader(env, account.externalId, account.token, timed) : facebookReader(env, account.externalId, account.token, timed);
 }
 
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim().slice(0, 100);

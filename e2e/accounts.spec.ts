@@ -44,8 +44,20 @@ async function startCalendar(page: Page, clientUrl: string): Promise<string> {
   return runId;
 }
 
+// Signs in with Facebook and picks one of the two Pages, then comes back to the page it started from.
+async function connectPage(page: Page, index: number, backTo: string): Promise<void> {
+  await page.getByTestId("account-connect").click();
+  await page.waitForURL(/\/accounts\/choose\?choice=[0-9a-f-]{36}/);
+  const options = page.getByTestId("account-page-option");
+  await expect(options).toHaveCount(2);
+  await expect(options.nth(1)).toContainText("@niledental");
+  await options.nth(index).click();
+  await page.getByTestId("account-page-choose").click();
+  await page.waitForURL(`${backTo}#client-accounts`);
+}
+
 // Meta's sign-in is played by the fake server on :3998 (e2e/fixtures/meta-server.mjs).
-test("connected accounts: connect Instagram and a Facebook Page, disconnect, read-only viewers, Arabic", async ({
+test("connected accounts: one sign-in connects a Page and its Instagram, disconnect, read-only viewers, Arabic", async ({
   browser,
 }) => {
   test.setTimeout(180_000);
@@ -62,37 +74,33 @@ test("connected accounts: connect Instagram and a Facebook Page, disconnect, rea
   await expect(section).toBeVisible();
   await expect(section.getByTestId("account-item")).toHaveCount(0);
 
-  // Instagram: Meta's sign-in sends the owner back to the client page with the account connected.
-  await owner.getByTestId("account-connect-instagram").click();
-  await owner.waitForURL(`${profileUrl}#client-accounts`);
+  // One Facebook sign-in. It finds two Pages, so the owner picks one; the first has no Instagram account.
   const instagram = owner.locator('[data-testid="account-item"][data-platform="instagram"]');
-  await expect(instagram).toHaveAttribute("data-status", "connected");
-  await expect(instagram).toContainText("niledental");
-  await expect(owner.getByTestId("account-error")).toHaveCount(0);
-
-  // Facebook: two Pages, so the owner picks one on the choose page.
-  await owner.getByTestId("account-connect-facebook").click();
-  await owner.waitForURL(/\/accounts\/choose\?choice=[0-9a-f-]{36}$/);
-  const options = owner.getByTestId("account-page-option");
-  await expect(options).toHaveCount(2);
-  await options.nth(1).click();
-  await owner.getByTestId("account-page-choose").click();
-  await owner.waitForURL(`${profileUrl}#client-accounts`);
   const facebook = owner.locator('[data-testid="account-item"][data-platform="facebook"]');
+  await connectPage(owner, 0, profileUrl);
+  await expect(facebook).toContainText("Nile Dental Cairo");
+  await expect(instagram).toHaveCount(0);
+  await expect(owner.getByTestId("accounts-no-instagram")).toBeVisible();
+  // The second one brings the Instagram account linked to it.
+  await connectPage(owner, 1, profileUrl);
   await expect(facebook).toHaveAttribute("data-status", "connected");
   await expect(facebook).toContainText("Nile Dental Giza");
   await expect(facebook).not.toContainText("Nile Dental Cairo");
+  await expect(instagram).toHaveAttribute("data-status", "connected");
+  await expect(instagram).toContainText("niledental");
+  await expect(owner.getByTestId("account-connect")).toHaveCount(0);
+  await expect(owner.getByTestId("account-error")).toHaveCount(0);
 
   // Disconnecting asks first, then removes the account.
   await instagram.getByTestId("account-disconnect").click();
   await owner.getByTestId("account-disconnect-confirm").click();
   await expect(instagram).toHaveCount(0);
   await expect(facebook).toBeVisible();
-  await expect(owner.getByTestId("account-connect-instagram")).toBeVisible();
+  await expect(owner.getByTestId("account-connect")).toBeVisible();
 
   // A failed connection is explained on the client page.
-  await owner.goto(`${profileUrl}&account_error=personal_account#client-accounts`);
-  await expect(owner.getByTestId("account-error")).toHaveText(en.accounts.errors.personal_account);
+  await owner.goto(`${profileUrl}&account_error=no_page#client-accounts`);
+  await expect(owner.getByTestId("account-error")).toHaveText(en.accounts.errors.no_page);
 
   // A viewer of the client sees the list, and no way to connect or disconnect.
   const email = uniqueEmail("viewer");
@@ -108,8 +116,7 @@ test("connected accounts: connect Instagram and a Facebook Page, disconnect, rea
   await viewer.goto(profileUrl);
   await expect(viewer.getByTestId("client-accounts")).toBeVisible();
   await expect(viewer.locator('[data-testid="account-item"][data-platform="facebook"]')).toContainText("Nile Dental Giza");
-  await expect(viewer.getByTestId("account-connect-instagram")).toHaveCount(0);
-  await expect(viewer.getByTestId("account-connect-facebook")).toHaveCount(0);
+  await expect(viewer.getByTestId("account-connect")).toHaveCount(0);
   await expect(viewer.getByTestId("account-disconnect")).toHaveCount(0);
 
   // Arabic: the section renders right to left.
@@ -149,8 +156,7 @@ test("an Instagram calendar checks the connected account first, and the check ca
   const clientUrl = await createClient(owner, agencyId, "Nile Dental");
   const profileUrl = `${clientUrl}?tab=profile`;
   await owner.goto(profileUrl);
-  await owner.getByTestId("account-connect-instagram").click();
-  await owner.waitForURL(`${profileUrl}#client-accounts`);
+  await connectPage(owner, 1, profileUrl);
   await expect(owner.locator('[data-testid="account-item"][data-platform="instagram"]')).toHaveAttribute("data-status", "connected");
 
   const runId = await startCalendar(owner, clientUrl);

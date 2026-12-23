@@ -17,12 +17,8 @@ describe("verifySignedRequest", () => {
     });
   });
 
-  it("tries every secret it is given (the main app's and Instagram's)", () => {
-    const signed = sign({ algorithm: "HMAC-SHA256", user_id: "9" }, "instagram-secret");
-    expect(verifySignedRequest(signed, [SECRET, "instagram-secret"])).toEqual({ userId: "9" });
-    expect(verifySignedRequest(signed, [SECRET, "instagram-secret-2"])).toBeNull();
-    expect(verifySignedRequest(sign({ algorithm: "HMAC-SHA256", user_id: "1" }), [SECRET, "instagram-secret"])).toEqual({ userId: "1" });
-    expect(verifySignedRequest(signed, [])).toBeNull();
+  it("returns null when there is no secret to check with", () => {
+    expect(verifySignedRequest(sign({ algorithm: "HMAC-SHA256", user_id: "9" }, ""), "")).toBeNull();
   });
 
   it("returns null for a wrong secret", () => {
