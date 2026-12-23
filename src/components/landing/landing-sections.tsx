@@ -292,6 +292,7 @@ export function LandingFooter() {
   const t = useTranslations("landing.footer");
   const tc = useTranslations("common");
   const tn = useTranslations("landing.nav");
+  const tp = useTranslations("privacy");
   return (
     <footer className="border-t" data-testid="landing-footer">
       <div className={`${wrap} grid gap-10 py-12 sm:grid-cols-[1.4fr_1fr_1fr]`}>
@@ -311,7 +312,10 @@ export function LandingFooter() {
           <Link href="/sign-up" className="text-muted-foreground hover:text-foreground">{tn("start")}</Link>
         </nav>
       </div>
-      <p className={`${wrap} border-t py-6 text-xs text-muted-foreground`}><span dir="ltr">© {new Date().getFullYear()}</span> {t("rights")}</p>
+      <div className={`${wrap} flex flex-wrap justify-between gap-3 border-t py-6 text-xs text-muted-foreground`}>
+        <p><span dir="ltr">© {new Date().getFullYear()}</span> {t("rights")}</p>
+        <Link href="/privacy" className="hover:text-foreground" data-testid="footer-privacy">{tp("title")}</Link>
+      </div>
     </footer>
   );
 }

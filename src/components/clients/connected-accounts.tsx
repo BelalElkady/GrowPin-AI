@@ -14,7 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useRouter } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { choosePageAction, type ConnectedAccount, disconnectAccountAction } from "@/lib/clients/accounts";
 import type { ErrorCode } from "@/lib/errors";
@@ -74,7 +74,12 @@ export function ConnectedAccounts({
 
   return (
     <div className="flex flex-col gap-3" data-testid="client-accounts">
-      <p className="text-sm text-muted-foreground">{t("intro")}</p>
+      <p className="text-sm text-muted-foreground">
+        {t("intro")}{" "}
+        <Link href="/privacy#accounts" target="_blank" className="text-foreground underline underline-offset-4" data-testid="accounts-privacy">
+          {t("privacy")}
+        </Link>
+      </p>
       {error && (
         <p role="alert" className="text-sm text-destructive" data-testid="account-error">
           {error}
