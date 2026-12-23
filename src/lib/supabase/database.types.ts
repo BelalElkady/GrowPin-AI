@@ -1098,6 +1098,9 @@ isOneToOne: false
             "accept_invitation":
 { Args: { "_token": string }; Returns: string
                            },
+"active_specialists":
+{ Args: Record<PropertyKey, never>; Returns: string[]
+                           },
 "add_calendar_posts":
 { Args: { "_override": boolean,"_positions": (number)[],"_run": string,"_version": number }; Returns: number
                            },

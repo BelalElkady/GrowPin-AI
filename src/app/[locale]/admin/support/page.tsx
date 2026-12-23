@@ -24,7 +24,7 @@ export default async function AdminSupport({ params }: { params: Promise<{ local
                 <bdi className="font-medium">{g.clientName}</bdi> · <bdi>{g.agencyName}</bdi>
               </span>
               <span className="text-muted-foreground">{t("until", { date: fmt.format(new Date(g.expiresAt)) })}</span>
-              <Link href={`/app/${g.agencyId}/clients/${g.clientId}`} className="underline underline-offset-4" data-testid="support-open-link">
+              <Link href={`/app/${g.agencyId}/projects/${g.clientId}`} className="underline underline-offset-4" data-testid="support-open-link">
                 {t("open")}
               </Link>
             </li>

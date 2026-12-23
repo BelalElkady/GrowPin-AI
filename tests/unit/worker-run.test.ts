@@ -85,6 +85,16 @@ describe("advanceRun", () => {
     expect(h.order()).toContain("seo");
   });
 
+  it("uses only agents on the project's team", async () => {
+    const wide = { ...GOOD_PLAN, steps: [step("seo"), step("creative"), step("commercial")] };
+    const h = harness({ run: { type_key: "custom", team: ["commercial", "seo"] }, replies: { director_plan: okJson(wide) } });
+    await advanceRun(h.deps, "run-1");
+    const ran = h.order().filter((a) => !["director_plan", "director_consolidate", "qa_reviewer"].includes(a)).sort();
+    expect(ran).toEqual(["commercial", "seo"]);
+    const line = (h.model.requests[0].user as string).split("AVAILABLE AGENTS")[1];
+    expect(line.split("DELIVERABLE TYPE")[0]).not.toContain("creative");
+  });
+
   it("runs plan, parallel specialists, consolidation and QA to completed", async () => {
     const h = harness();
     expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "done" });

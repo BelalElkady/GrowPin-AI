@@ -37,7 +37,7 @@ export function RunDetail({ run, agencyId, canEdit }: { run: Detail; agencyId: s
       <AutoRefresh active={active} />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <Link href={`/app/${agencyId}/clients/${run.clientId}`} className="text-sm text-muted-foreground underline underline-offset-4">
+          <Link href={`/app/${agencyId}/projects/${run.clientId}`} className="text-sm text-muted-foreground underline underline-offset-4">
             <bdi>{run.clientName}</bdi>
           </Link>
           <h1 className="text-2xl font-extrabold ltr:tracking-tight sm:text-3xl">{locale === "ar" ? run.typeName.ar : run.typeName.en}</h1>

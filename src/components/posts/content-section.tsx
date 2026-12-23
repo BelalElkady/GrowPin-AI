@@ -24,7 +24,7 @@ export async function ContentSection({
   const today = dayIn(zone);
   const parsed = parsePostFilters(searchParams, today);
   const filters = clientId ? { ...parsed, clientId: null } : parsed;
-  const base = clientId ? `/app/${agencyId}/clients/${clientId}` : `/app/${agencyId}/content`;
+  const base = clientId ? `/app/${agencyId}/projects/${clientId}` : `/app/${agencyId}/content`;
   const [t, posts, clients] = await Promise.all([
     getTranslations("content"),
     listPosts(agencyId, clientId ? { ...filters, clientId } : filters),

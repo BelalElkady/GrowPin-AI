@@ -10,5 +10,5 @@ export function parseClientTab(raw: string | string[] | undefined): ClientTab {
 // Without the locale, which next-intl's Link and router add.
 export function clientTabHref(agencyId: string, clientId: string, tab: ClientTab, hash?: string): string {
   const query = tab === "overview" ? "" : `?tab=${tab}`;
-  return `/app/${agencyId}/clients/${clientId}${query}${hash ? `#${hash}` : ""}`;
+  return `/app/${agencyId}/projects/${clientId}${query}${hash ? `#${hash}` : ""}`;
 }

@@ -42,7 +42,7 @@ test("client profile: facts with sources, gaps and read-only view", async ({
   await owner.goto(clientUrl);
 
   await expect(owner.getByTestId("gaps-card")).toBeVisible();
-  await expect(owner.getByTestId("gaps-count")).toHaveText("6");
+  await expect(owner.getByTestId("gaps-count")).toHaveText("7");
   // The provenance select has an accessible name
   await expect(
     owner.getByRole("combobox", { name: "Source", exact: true }).first(),
@@ -50,7 +50,7 @@ test("client profile: facts with sources, gaps and read-only view", async ({
 
   // Fill a required field: the gap disappears
   await saveField(owner, "industry", "Food delivery", "client_provided");
-  await expect(owner.getByTestId("gaps-count")).toHaveText("5");
+  await expect(owner.getByTestId("gaps-count")).toHaveText("6");
   await expect(owner.getByTestId("gap-industry")).toHaveCount(0);
 
   // One save button writes every changed input, the client's name included
@@ -84,16 +84,16 @@ test("client profile: facts with sources, gaps and read-only view", async ({
   await expect(owner.getByTestId("gap-objectives")).toContainText(
     "marked as missing",
   );
-  await expect(owner.getByTestId("gaps-count")).toHaveText("5");
+  await expect(owner.getByTestId("gaps-count")).toHaveText("6");
 
   // The clients list shows the gap count
-  await owner.goto(`/en/app/${agencyId}/clients`);
+  await owner.goto(`/en/app/${agencyId}/projects`);
   await expect(
     owner.getByTestId(`client-gaps-badge-${clientId}`),
-  ).toContainText("5");
+  ).toContainText("6");
 
   // Same flow in Arabic: rtl page and an Arabic source label
-  await owner.goto(`/ar/app/${agencyId}/clients/${clientId}?tab=profile`);
+  await owner.goto(`/ar/app/${agencyId}/projects/${clientId}?tab=profile`);
   await expect(owner.locator("html")).toHaveAttribute("dir", "rtl");
   await saveField(owner, "industry", "توصيل الطعام", "client_provided");
   await expect(owner.getByTestId("profile-label-industry")).toContainText(

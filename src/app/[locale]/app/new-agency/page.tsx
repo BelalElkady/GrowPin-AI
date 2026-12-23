@@ -1,6 +1,8 @@
+import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { UserMenu } from "@/components/app-shell/user-menu";
 import { NewAgencyForm } from "@/components/agency/new-agency-form";
+import { getMyAgencies } from "@/lib/agency/queries";
 import { requireUser } from "@/lib/auth/require-user";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
 
@@ -14,6 +16,9 @@ export default async function NewAgencyPage({
   const locale = resolveLocale((await params).locale);
   setRequestLocale(locale);
   const { user, supabase } = await requireUser(locale, "/app/new-agency");
+  // Each person can own one agency.
+  const owned = (await getMyAgencies()).find((a) => a.role === "owner");
+  if (owned) redirect(`/${locale}/app/${owned.id}`);
   const { data: profile } = await supabase
     .from("profiles")
     .select("full_name")

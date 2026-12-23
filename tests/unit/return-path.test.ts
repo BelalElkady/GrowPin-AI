@@ -7,7 +7,7 @@ describe("returnPath", () => {
   it("keeps the whole address of the page that was asked for", () => {
     expect(returnPath("/en/app/a1/content?client=c1&month=2027-02", "en", content)).toBe("/en/app/a1/content?client=c1&month=2027-02");
     // A layout knows only the start of the address.
-    expect(returnPath("/ar/app/a1/clients/c1?tab=contacts", "ar", "/app/a1")).toBe("/ar/app/a1/clients/c1?tab=contacts");
+    expect(returnPath("/ar/app/a1/projects/c1?tab=contacts", "ar", "/app/a1")).toBe("/ar/app/a1/projects/c1?tab=contacts");
     expect(returnPath("/en/app?x=1", "en", "/app")).toBe("/en/app?x=1");
   });
   it("refuses an outside address, or one of another page, and keeps the path it was given", () => {

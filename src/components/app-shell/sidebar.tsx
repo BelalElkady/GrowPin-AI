@@ -50,7 +50,7 @@ export const NAV_ITEMS: {
   available: boolean;
 }[] = [
   { key: "home", segment: "", icon: HomeIcon, available: true },
-  { key: "clients", segment: "clients", icon: UserRoundIcon, available: true },
+  { key: "clients", segment: "projects", icon: UserRoundIcon, available: true },
   { key: "content", segment: "content", icon: CalendarDaysIcon, available: true },
   { key: "deliverables", segment: "deliverables", icon: FileCheck2Icon, available: true },
   { key: "runs", segment: "runs", icon: PlayIcon, available: true },
@@ -63,6 +63,7 @@ export const NAV_ITEMS: {
 type ShellProps = {
   agencyId: string;
   agencies: { id: string; name: string }[];
+  canCreateAgency?: boolean;
   userName: string;
   userEmail: string;
   isPlatformAdmin?: boolean;
@@ -100,6 +101,7 @@ function readPinned(): boolean {
 function SidebarContent({
   agencyId,
   agencies,
+  canCreateAgency = false,
   userName,
   userEmail,
   isPlatformAdmin,
@@ -125,7 +127,7 @@ function SidebarContent({
           <span className={cn("whitespace-nowrap text-sm text-muted-foreground", lab)}>{t("notifications.title")}</span>
         </div>
       )}
-      <AgencySwitcher agencies={agencies} currentId={agencyId} onNavigate={onNavigate} labelClassName={lab} />
+      <AgencySwitcher agencies={agencies} currentId={agencyId} canCreate={canCreateAgency} onNavigate={onNavigate} labelClassName={lab} />
       <nav aria-label={t("shell.mainNav")} className="flex flex-1 flex-col gap-1">
         {NAV_ITEMS.map(({ key, segment, icon: Icon }) => {
           const href = segment ? `${base}/${segment}` : base;

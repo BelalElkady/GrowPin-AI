@@ -6,7 +6,7 @@ import { guideText } from "@/lib/reports/channels";
 import { fillFromSpecialists } from "@/lib/reports/completeness";
 import { CALENDAR_CONTEXT_CHARS, CALENDAR_PARALLEL } from "./limits";
 import { accountCheck } from "./account-check";
-import { allowedAgents, layers, type PlanInput } from "./plan";
+import { allowedAgents, layers, onTeam, type PlanInput } from "./plan";
 import { section } from "./section";
 import { executeStep } from "./step";
 import type { Deps, RunPatch, RunRow, StepResult, StepSpec } from "./types";
@@ -173,7 +173,7 @@ export async function advanceRun(
   // 2. Plan.
   let plan = run!.plan as PlanInput | null;
   if (!plan && answered) {
-    const fixed = calendarPlan(answered, run!.requested_agents, await store.listSpecialists());
+    const fixed = calendarPlan(answered, run!.requested_agents, onTeam(await store.listSpecialists(), run!.team));
     if (!fixed) return end({ status: "failed", error_code: "not_configured" });
     if (!(await record("plan", "director_plan", fixed.objective, fixed))) return DONE;
     plan = fixed;
@@ -182,7 +182,7 @@ export async function advanceRun(
   }
   if (!plan) {
     const type = await store.getDeliverableType(run!.type_key);
-    const specialists = await store.listSpecialists();
+    const specialists = onTeam(await store.listSpecialists(), run!.team);
     const core = type?.coreAgents ?? [];
     // Only the deliverable's own agents (and any the user asked for) run; the Director picks from these.
     const allowed = allowedAgents(core, run!.requested_agents, specialists);

@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { AssignMembersDialog } from "@/components/clients/assign-members-dialog";
@@ -14,6 +15,7 @@ import { ProfileView } from "@/components/knowledge/profile-form";
 import { WebsitePanel } from "@/components/knowledge/website-panel";
 import { Panel } from "@/components/clients/panel";
 import { ContentSection } from "@/components/posts/content-section";
+import { TeamPicker } from "@/components/projects/team-picker";
 import { StartRunDialog } from "@/components/runs/start-run-dialog";
 import { SupportPanel } from "@/components/support/support-panel";
 import { WebsiteLink } from "@/components/clients/website-link";
@@ -28,7 +30,8 @@ import { listContacts } from "@/lib/contacts/queries";
 import { computeGaps } from "@/lib/knowledge/gaps";
 import { getClientKnowledge } from "@/lib/knowledge/queries";
 import { readMetaEnv } from "@/lib/meta/env";
-import { countClientRuns, listDeliverableTypes } from "@/lib/runs/queries";
+import { setupHref } from "@/lib/projects/setup";
+import { countClientRuns, listActiveSpecialists, listDeliverableTypes } from "@/lib/runs/queries";
 import { listSupportGrants } from "@/lib/support/queries";
 
 // A website read can take up to about 30 s; the platform default would cut the action short.
@@ -48,19 +51,21 @@ export default async function ClientPage({
   const tab = parseClientTab(sp.tab);
   const { supabase } = await requireUser(
     locale,
-    `/app/${agencyId}/clients/${clientId}`,
+    `/app/${agencyId}/projects/${clientId}`,
   );
   const membership = await getMembership(agencyId);
   if (!membership) return null;
-  const [t, tk, ta, client, knowledge, types, runCount, accounts] = await Promise.all([
+  const [t, tk, ta, tt, client, knowledge, types, runCount, accounts, specialists] = await Promise.all([
     getTranslations("clients"),
     getTranslations("knowledge"),
     getTranslations("accounts"),
+    getTranslations("projects.team"),
     getClient(clientId),
     getClientKnowledge(clientId),
     listDeliverableTypes(),
     countClientRuns(clientId),
     listClientAccounts(clientId),
+    listActiveSpecialists(),
   ]);
 
   // A client of another agency is treated as not found.
@@ -70,10 +75,24 @@ export default async function ClientPage({
         testId="client-not-found"
         title={t("notFoundTitle")}
         body={t("notFoundBody")}
-        backHref={`/app/${agencyId}/clients`}
+        backHref={`/app/${agencyId}/projects`}
         backLabel={t("backToList")}
       />
     );
+
+  const editor = canWrite(membership.role) && !membership.support;
+  if (!client.setupDone) {
+    if (editor) redirect(`/${locale}${setupHref(agencyId, clientId)}`);
+    return (
+      <Panel
+        testId="setup-open"
+        title={t("setupOpenTitle")}
+        body={t("setupOpenBody")}
+        backHref={`/app/${agencyId}/projects`}
+        backLabel={t("backToList")}
+      />
+    );
+  }
 
   const manager = isManager(membership.role);
   const contacts = tab === "contacts" ? await listContacts(client.id) : [];
@@ -118,7 +137,7 @@ export default async function ClientPage({
         actions={
           <>
             {canWrite(membership.role) && types.length > 0 && (
-              <StartRunDialog agencyId={agencyId} clientId={client.id} types={types} />
+              <StartRunDialog agencyId={agencyId} clientId={client.id} types={types} team={client.team} specialists={specialists} />
             )}
             {manager && (
               <AssignMembersDialog clientId={client.id} members={team} assigned={client.members.map((m) => m.userId)} />
@@ -149,6 +168,22 @@ export default async function ClientPage({
                 </ul>
               </div>
             )}
+          </section>
+          <section id="project-team" className="flex scroll-mt-6 flex-col gap-4">
+            <div className="flex flex-col gap-1">
+              <h2 className="text-lg font-semibold">{tt("title")}</h2>
+              <p className="text-sm text-muted-foreground">{tt("intro")}</p>
+            </div>
+            <TeamPicker
+              // What was saved is what it starts from again.
+              key={client.team?.join() ?? "all"}
+              agencyId={agencyId}
+              clientId={client.id}
+              initial={client.team}
+              active={specialists}
+              types={types}
+              canEdit={editor}
+            />
           </section>
           {supportGrants && <SupportPanel clientId={client.id} grants={supportGrants} />}
         </>

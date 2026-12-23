@@ -93,6 +93,15 @@ grant execute on function
   public.set_project_team(uuid, text[]), public.complete_project_setup(uuid)
 to authenticated;
 
+-- active_specialists ----------------------------------------------------------
+-- The names of the agents a team can be chosen from. Nothing else of the registry is readable (rule 16).
+create function public.active_specialists() returns setof text
+language sql stable security definer set search_path = '' as $$
+  select a.key from public.agents a where a.kind = 'specialist' and a.active and auth.uid() is not null order by a.sort_order
+$$;
+revoke execute on function public.active_specialists() from public, anon;
+grant execute on function public.active_specialists() to authenticated;
+
 -- start_run -------------------------------------------------------------------
 -- As in 20261208000200, with two more rules: the project's setup is finished, and every agent the
 -- run needs is on the project's team. A content calendar is planned by its content specialist alone.

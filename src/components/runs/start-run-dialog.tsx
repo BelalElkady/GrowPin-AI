@@ -27,7 +27,8 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useRouter } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
+import { missingAgents } from "@/lib/projects/team";
 import { textDirection } from "@/lib/i18n/direction";
 import type { Locale } from "@/i18n/routing";
 import type { ErrorCode } from "@/lib/errors";
@@ -53,10 +54,15 @@ export function StartRunDialog({
   agencyId,
   clientId,
   types,
+  team,
+  specialists,
 }: {
   agencyId: string;
   clientId: string;
-  types: DeliverableTypeOption[];
+  types: (DeliverableTypeOption & { coreAgents: string[] })[];
+  // The project's team; null is every agent. `specialists` are the agents switched on.
+  team: string[] | null;
+  specialists: string[];
 }) {
   const t = useTranslations("runs.start");
   const ta = useTranslations("runs.agents");
@@ -65,7 +71,7 @@ export function StartRunDialog({
   const locale = useLocale() as Locale;
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [typeKey, setTypeKey] = useState(types[0]?.key ?? "");
+  const [typeKey, setTypeKey] = useState(types.find((d) => missingAgents(d, team, specialists).length === 0)?.key ?? "");
   const [language, setLanguage] = useState<(typeof RUN_LANGUAGES)[number]>(locale === "ar" ? "ar" : "en");
   const [brief, setBrief] = useState("");
   const [requested, setRequested] = useState<Set<string>>(new Set());
@@ -75,7 +81,9 @@ export function StartRunDialog({
   const isCalendar = typeKey === "content_calendar";
   const answers = isCalendar ? completeCalendar(calendar) : null;
   // The content specialist always runs for a calendar, so it is not an extra to ask for.
-  const extras = isCalendar ? SPECIALIST_KEYS.filter((k) => k !== "content_social") : SPECIALIST_KEYS;
+  const extras = SPECIALIST_KEYS.filter((k) => specialists.includes(k) && (!team || team.includes(k)) && !(isCalendar && k === "content_social"));
+  const list = new Intl.ListFormat(locale, { type: "conjunction" });
+  const lacking = types.map((d) => missingAgents(d, team, specialists));
 
   function toggle(key: string, on: boolean) {
     setRequested((prev) => {
@@ -119,7 +127,8 @@ export function StartRunDialog({
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-2 text-sm font-medium">{t("typeLegend")}</legend>
             <div data-testid="run-type" className="grid gap-2 sm:grid-cols-2">
-              {types.map((d) => {
+              {types.map((d, i) => {
+                const needs = lacking[i];
                 const look = TYPE_LOOK[d.key] ?? FALLBACK_LOOK;
                 const Icon = look.icon;
                 const hintKey = `typeHint.${d.key}`;
@@ -127,13 +136,14 @@ export function StartRunDialog({
                   <label
                     key={d.key}
                     data-testid={`run-type-option-${d.key}`}
-                    className="group/type relative flex cursor-pointer items-start gap-3 rounded-2xl border bg-card p-3 transition-[border-color,box-shadow,background-color] duration-200 ease-out-expo hover:border-foreground/25 has-checked:border-primary has-checked:bg-primary/8 has-checked:shadow-glow has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+                    className="group/type relative flex cursor-pointer items-start gap-3 rounded-2xl border bg-card p-3 transition-[border-color,box-shadow,background-color] duration-200 ease-out-expo hover:border-foreground/25 has-checked:border-primary has-checked:bg-primary/8 has-checked:shadow-glow has-focus-visible:ring-3 has-focus-visible:ring-ring/50 has-disabled:cursor-not-allowed has-disabled:opacity-60 has-disabled:hover:border-border"
                   >
                     <input
                       type="radio"
                       name="runType"
                       value={d.key}
                       checked={typeKey === d.key}
+                      disabled={needs.length > 0}
                       onChange={() => setTypeKey(d.key)}
                       className="peer sr-only"
                     />
@@ -142,8 +152,12 @@ export function StartRunDialog({
                     </span>
                     <span className="flex min-w-0 flex-col gap-0.5">
                       <span className="text-sm font-semibold leading-snug">{locale === "ar" ? d.nameAr : d.nameEn}</span>
-                      {t.has(hintKey) && (
-                        <span className="text-xs leading-snug text-muted-foreground">{t(hintKey)}</span>
+                      {needs.length > 0 ? (
+                        <span className="text-xs leading-snug text-muted-foreground" data-testid={`run-type-needs-${d.key}`}>
+                          {t("typeNeeds", { agents: list.format(needs.map((k) => ta(k as (typeof SPECIALIST_KEYS)[number]))) })}
+                        </span>
+                      ) : (
+                        t.has(hintKey) && <span className="text-xs leading-snug text-muted-foreground">{t(hintKey)}</span>
                       )}
                     </span>
                     <CheckCircle2Icon
@@ -154,6 +168,15 @@ export function StartRunDialog({
                 );
               })}
             </div>
+            {lacking.some((n) => n.length > 0) && (
+              <Link
+                href={`/app/${agencyId}/projects/${clientId}#project-team`}
+                onClick={() => setOpen(false)}
+                className="self-start text-sm font-medium underline underline-offset-4"
+              >
+                {t("typeNeedsLink")}
+              </Link>
+            )}
           </fieldset>
           {isCalendar && <CalendarQuestions draft={calendar} onChange={setCalendar} />}
           <div className="flex flex-col gap-1.5">

@@ -14,6 +14,8 @@ export type Snapshot = {
   requested: string[];
   facts: { label: string; value: string; source: string }[];
   missing: string[];
+  /** The project's currency. Absent in snapshots stored before projects had one. */
+  currency?: string | null;
   documents: { fileName: string; digest: string[] | null; text: string | null }[];
   dataFiles: { fileName: string; kind: string; period: string | null; summary: string; preview: string }[];
   website: { url: string; fetchedAt: string; text: string } | null;
@@ -64,9 +66,11 @@ export function buildSnapshot(k: ClientKnowledge, brief: string, typeKey: string
     .filter((f) => f.source !== "missing" && formatValue(f.value) !== "")
     .sort((a, b) => (order.get(a.field) ?? 99) - (order.get(b.field) ?? 99))
     .map((f) => ({ label: label(f.field), value: formatValue(f.value), source: sourceLabels[f.source] ?? f.source }));
-  const missing = computeGaps(k.facts as FactRow[])
-    .filter((g) => g.reason !== "outdated")
-    .map((g) => label(g.key));
+  // Required fields with no answer, and optional ones the person said they do not have.
+  const gaps = computeGaps(k.facts as FactRow[]).filter((g) => g.reason !== "outdated");
+  const said = k.facts.filter((f) => f.source === "missing" && !gaps.some((g) => g.key === f.field));
+  const missing = [...gaps.map((g) => g.key), ...said.map((f) => f.field)].map(label);
+  const currency = k.facts.find((f) => f.field === "currency")?.value;
 
   const snap: Snapshot = {
     version: 1,
@@ -75,6 +79,7 @@ export function buildSnapshot(k: ClientKnowledge, brief: string, typeKey: string
     requested: [...requested],
     facts,
     missing,
+    currency: typeof currency === "string" ? currency : null,
     documents: k.documents.map((d) =>
       d.digest && d.digest.length
         ? { fileName: d.fileName, digest: d.digest.map(formatFact), text: null }
@@ -132,6 +137,13 @@ export function renderContext(s: Snapshot, budget = CONTEXT_CHAR_BUDGET): string
   for (const f of s.facts) out.push(`- ${f.label}: ${f.value} [${f.source}]`);
   for (const m of s.missing) out.push(`- ${m}: [missing]`);
   if (!s.facts.length && !s.missing.length) out.push("No profile facts were provided.");
+
+  if (s.currency)
+    out.push(
+      "",
+      "MONEY",
+      `The project works in ${s.currency}. Give every amount of money in ${s.currency}. Never convert an amount given in another currency: quote it as it is and say so.`,
+    );
 
   out.push("", "DOCUMENTS");
   if (!s.documents.length) out.push("No documents were provided.");

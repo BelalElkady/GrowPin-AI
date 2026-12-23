@@ -210,7 +210,7 @@ test("a calendar for a client with no account shows the skip to the agency only"
   await owner.goto(`/en/app/${agencyId}/runs/${runId}/report`);
   const skipped = owner.getByTestId("report-account-check-skipped");
   await expect(skipped).toContainText(en.reports.accountCheck.skipped.no_account);
-  await expect(skipped.getByRole("link")).toHaveAttribute("href", /\/clients\/[0-9a-f-]{36}\?tab=profile#client-accounts$/);
+  await expect(skipped.getByRole("link")).toHaveAttribute("href", /\/projects\/[0-9a-f-]{36}\?tab=profile#client-accounts$/);
   // Nothing to show the client, so no checkbox.
   await expect(owner.getByTestId("account-check-visible")).toHaveCount(0);
 

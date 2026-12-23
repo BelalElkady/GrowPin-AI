@@ -17,9 +17,9 @@ import {
 import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { choosePageAction, type ConnectedAccount, disconnectAccountAction } from "@/lib/clients/accounts";
-import { clientTabHref } from "@/lib/clients/tabs";
 import type { ErrorCode } from "@/lib/errors";
 import type { MetaPlatform } from "@/lib/meta/oauth";
+import { accountsHref } from "@/lib/projects/setup";
 
 const PLATFORMS: MetaPlatform[] = ["instagram", "facebook"];
 // The codes /api/meta/callback and the choose page send back in `?account_error=`.
@@ -34,12 +34,15 @@ export function ConnectedAccounts({
   accounts,
   canEdit,
   configured,
+  from = "profile",
 }: {
   agencyId: string;
   clientId: string;
   accounts: ConnectedAccount[];
   canEdit: boolean;
   configured: boolean;
+  /** Where Meta's sign-in brings the person back to. */
+  from?: "setup" | "profile";
 }) {
   const t = useTranslations("accounts");
   const te = useTranslations("errors");
@@ -56,7 +59,7 @@ export function ConnectedAccounts({
   const error = actionError ? te(actionError) : connectError ? t(`errors.${connectError}`) : null;
 
   const connectHref = (platform: MetaPlatform) =>
-    `/api/meta/connect?${new URLSearchParams({ agency: agencyId, client: clientId, platform, locale })}`;
+    `/api/meta/connect?${new URLSearchParams({ agency: agencyId, client: clientId, platform, locale, from })}`;
   const missing = PLATFORMS.filter((p) => !accounts.some((a) => a.platform === p));
   const canConnect = canEdit && configured;
 
@@ -171,10 +174,12 @@ export function ChoosePage({
   agencyId,
   choiceId,
   pages,
+  from,
 }: {
   agencyId: string;
   choiceId: string;
   pages: { id: string; name: string }[];
+  from: "setup" | "profile";
 }) {
   const t = useTranslations("accounts");
   const te = useTranslations("errors");
@@ -189,7 +194,7 @@ export function ChoosePage({
     setError(null);
     startTransition(async () => {
       const res = await choosePageAction(locale, choiceId, selected);
-      if (res.ok) router.push(clientTabHref(agencyId, res.data.clientId, "profile", "client-accounts"));
+      if (res.ok) router.push(accountsHref(agencyId, res.data.clientId, from));
       else setError(res.error);
     });
   }

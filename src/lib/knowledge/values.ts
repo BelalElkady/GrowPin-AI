@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { FieldDef } from "./fields";
+import { type FieldDef, TARGET_MEASURES } from "./fields";
 
 // Same list the agency country pickers offer (ISO-3166 alpha-2).
 export const COUNTRY_CODES = ["EG", "SA", "AE", "KW", "QA", "BH", "OM", "JO", "US", "GB"] as const;
@@ -18,6 +18,14 @@ const money = z.object({
   period: z.enum(["month", "quarter", "year", "total"]),
 });
 
+const target = z.object({
+  measure: z.enum(TARGET_MEASURES),
+  amount: z.number().positive(),
+  period: z.enum(["month", "quarter", "year", "total"]),
+});
+
+const link = z.string().trim().max(500).regex(/^https?:\/\//i).pipe(z.url());
+
 function schemaFor(field: FieldDef): z.ZodType {
   switch (field.type) {
     case "text":
@@ -32,6 +40,10 @@ function schemaFor(field: FieldDef): z.ZodType {
       return z.array(product).max(50);
     case "money":
       return money;
+    case "target":
+      return target;
+    case "links":
+      return z.array(link).min(1).max(20);
     case "country":
       return z.enum(COUNTRY_CODES);
   }

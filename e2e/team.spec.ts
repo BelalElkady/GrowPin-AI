@@ -113,7 +113,7 @@ test("invite, accept, mismatch, role change, removal and revoke", async ({
   await owner.getByTestId(`remove-${inviteeEmail}`).click();
   const dialog = owner.getByTestId("confirm-member-dialog");
   await expect(dialog).toContainText("Invited User");
-  await expect(dialog).toContainText("client assignments will be removed");
+  await expect(dialog).toContainText("project assignments will be removed");
   // Cancelling keeps the member
   await owner.getByTestId("confirm-member-cancel").click();
   await expect(dialog).toHaveCount(0);

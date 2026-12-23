@@ -1,5 +1,5 @@
 begin;
-select plan(46);
+select plan(47);
 
 -- Fixture (as postgres) ---------------------------------------------------
 create temp table fx as select
@@ -80,6 +80,8 @@ select throws_ok($$ select set_project_team((select id from ids where k = 'p'), 
 select throws_ok($$ select complete_project_setup((select id from ids where k = 'p')) $$, 'P0001', 'GP:setup_incomplete', 'the setup needs a team and the facts');
 select lives_ok($$ select set_project_team((select id from ids where k = 'p'), '{seo,content_social,seo}') $$, 'a team is chosen');
 select results_eq($$ select team from clients where id = (select id from ids where k = 'p') $$, $$ values ('{commercial,content_social,seo}'::text[]) $$, 'with Commercial added');
+
+select ok((select array_agg(k) @> '{commercial,seo}' and not (array_agg(k) && '{qa_reviewer,digest}') from active_specialists() k), 'anyone signed in can see which agents a team can have');
 
 -- Finishing ------------------------------------------------------------------------
 select set_client_fact((select id from ids where k = 'p'), f, '"x"'::jsonb, 'client_provided')

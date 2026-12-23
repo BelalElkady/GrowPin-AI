@@ -9,6 +9,8 @@ export type ClientSummary = {
   website: string | null;
   members: ClientMember[];
   gapCount: number;
+  /** False while the guided setup is unfinished. */
+  setupDone: boolean;
 };
 
 async function membersFor(
@@ -44,7 +46,7 @@ export async function listClients(agencyId: string): Promise<ClientSummary[]> {
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase
     .from("clients")
-    .select("id, name, website")
+    .select("id, name, website, setup_completed_at")
     .eq("agency_id", agencyId)
     .order("created_at", { ascending: true });
   const rows = data ?? [];
@@ -56,18 +58,19 @@ export async function listClients(agencyId: string): Promise<ClientSummary[]> {
     website: r.website,
     members: members.get(r.id) ?? [],
     gapCount: gaps.get(r.id) ?? 0,
+    setupDone: r.setup_completed_at !== null,
   }));
 }
 
 // Null for unknown, malformed or invisible ids.
 export async function getClient(
   clientId: string,
-): Promise<(Omit<ClientSummary, "gapCount"> & { agencyId: string; internalReview: boolean }) | null> {
+): Promise<(Omit<ClientSummary, "gapCount"> & { agencyId: string; internalReview: boolean; setupStep: number; team: string[] | null }) | null> {
   if (!isUuid(clientId)) return null;
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase
     .from("clients")
-    .select("id, agency_id, name, website, internal_review")
+    .select("id, agency_id, name, website, internal_review, setup_completed_at, setup_step, team")
     .eq("id", clientId)
     .maybeSingle();
   if (!data) return null;
@@ -78,6 +81,9 @@ export async function getClient(
     name: data.name,
     website: data.website,
     internalReview: data.internal_review,
+    setupDone: data.setup_completed_at !== null,
+    setupStep: data.setup_step,
+    team: data.team,
     members: members.get(data.id) ?? [],
   };
 }

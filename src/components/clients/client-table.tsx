@@ -1,6 +1,7 @@
 import { useTranslations } from "next-intl";
 import { MemberAvatars } from "@/components/clients/member-avatars";
 import { WebsiteLink } from "@/components/clients/website-link";
+import { Badge } from "@/components/ui/badge";
 import {
   Table,
   TableBody,
@@ -21,6 +22,7 @@ export function ClientTable({
   clients: ClientSummary[];
 }) {
   const t = useTranslations("clients.table");
+  const tc = useTranslations("clients");
   const required = FIELDS.filter((f) => f.required).length || 1;
   return (
     <Table data-testid="client-table">
@@ -37,7 +39,7 @@ export function ClientTable({
           <TableRow key={c.id} data-testid="client-row">
             <TableCell className="font-medium">
               <Link
-                href={`/app/${agencyId}/clients/${c.id}`}
+                href={`/app/${agencyId}/projects/${c.id}`}
                 className="flex items-center gap-3 underline-offset-4 hover:underline"
               >
                 <span
@@ -48,6 +50,11 @@ export function ClientTable({
                 </span>
                 {c.name}
               </Link>
+              {!c.setupDone && (
+                <Badge variant="warning" className="ms-12" data-testid={`client-setup-open-${c.id}`}>
+                  {tc("setupOpen")}
+                </Badge>
+              )}
             </TableCell>
             <TableCell>
               <WebsiteLink website={c.website} />

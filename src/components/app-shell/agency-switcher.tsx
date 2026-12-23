@@ -17,11 +17,14 @@ import { cn } from "@/lib/utils";
 export function AgencySwitcher({
   agencies,
   currentId,
+  canCreate,
   onNavigate,
   labelClassName,
 }: {
   agencies: { id: string; name: string }[];
   currentId: string;
+  // False for someone who already owns an agency: each person can own one.
+  canCreate: boolean;
   onNavigate?: () => void;
   // Applied to the parts that only show when the sidebar is open.
   labelClassName?: string;
@@ -61,8 +64,8 @@ export function AgencySwitcher({
             </Link>
           </DropdownMenuItem>
         ))}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
+        {canCreate && <DropdownMenuSeparator />}
+        {canCreate && <DropdownMenuItem asChild>
           <Link
             href="/app/new-agency"
             data-testid="create-agency-link"
@@ -71,7 +74,7 @@ export function AgencySwitcher({
             <PlusIcon aria-hidden />
             {t("createAgency")}
           </Link>
-        </DropdownMenuItem>
+        </DropdownMenuItem>}
       </DropdownMenuContent>
     </DropdownMenu>
   );

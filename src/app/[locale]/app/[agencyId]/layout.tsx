@@ -78,6 +78,7 @@ export default async function AgencyLayout({
     <AppShell
       agencyId={membership.agency.id}
       agencies={agencies.map(({ id, name }) => ({ id, name }))}
+      canCreateAgency={!agencies.some((a) => a.role === "owner")}
       userName={profile.data?.full_name ?? ""}
       userEmail={user.email ?? ""}
       isPlatformAdmin={admin}

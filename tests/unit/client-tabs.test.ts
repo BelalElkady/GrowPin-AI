@@ -19,12 +19,12 @@ describe("client contacts tab", () => {
 
 describe("clientTabHref", () => {
   it("has no query for the overview", () => {
-    expect(clientTabHref("a1", "c1", "overview")).toBe("/app/a1/clients/c1");
-    expect(clientTabHref("a1", "c1", "overview", "client-setup")).toBe("/app/a1/clients/c1#client-setup");
+    expect(clientTabHref("a1", "c1", "overview")).toBe("/app/a1/projects/c1");
+    expect(clientTabHref("a1", "c1", "overview", "client-setup")).toBe("/app/a1/projects/c1#client-setup");
   });
 
   it("puts the tab in the query, before the hash", () => {
-    expect(clientTabHref("a1", "c1", "profile")).toBe("/app/a1/clients/c1?tab=profile");
-    expect(clientTabHref("a1", "c1", "profile", "client-accounts")).toBe("/app/a1/clients/c1?tab=profile#client-accounts");
+    expect(clientTabHref("a1", "c1", "profile")).toBe("/app/a1/projects/c1?tab=profile");
+    expect(clientTabHref("a1", "c1", "profile", "client-accounts")).toBe("/app/a1/projects/c1?tab=profile#client-accounts");
   });
 });

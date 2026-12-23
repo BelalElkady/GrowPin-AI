@@ -26,7 +26,7 @@ import { encodeState } from "@/lib/meta/oauth";
 const SITE = "http://localhost:3000";
 const AGENCY = "11111111-1111-4111-8111-111111111111";
 const CLIENT = "22222222-2222-4222-8222-222222222222";
-const CLIENT_PAGE = `${SITE}/ar/app/${AGENCY}/clients/${CLIENT}`;
+const CLIENT_PAGE = `${SITE}/ar/app/${AGENCY}/projects/${CLIENT}`;
 
 const fetchMock = vi.fn();
 
@@ -94,7 +94,7 @@ describe("GET /api/meta/connect", () => {
     // The site is http://localhost, so the cookie cannot be Secure there.
     expect(cookie).not.toMatch(/Secure/i);
     const state = JSON.parse(Buffer.from(location.searchParams.get("state")!, "base64url").toString("utf8"));
-    expect(state).toEqual({ nonce, agencyId: AGENCY, clientId: CLIENT, platform: "instagram", locale: "ar" });
+    expect(state).toEqual({ nonce, agencyId: AGENCY, clientId: CLIENT, platform: "instagram", locale: "ar", from: "profile" });
   });
 
   it("sends Facebook to the Facebook dialog with its own callback", async () => {
@@ -108,7 +108,7 @@ describe("GET /api/meta/connect", () => {
     user = null;
     const res = await connectRequest();
     expect(res.headers.get("location")).toBe(
-      `${SITE}/ar/sign-in?next=${encodeURIComponent(`/ar/app/${AGENCY}/clients/${CLIENT}`)}`,
+      `${SITE}/ar/sign-in?next=${encodeURIComponent(`/ar/app/${AGENCY}/projects/${CLIENT}`)}`,
     );
     expect(res.headers.get("set-cookie")).toBeNull();
   });

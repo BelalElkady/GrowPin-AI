@@ -87,6 +87,13 @@ export async function listDeliverableTypes(activeOnly = true): Promise<(Delivera
   return (data ?? []).map((t) => ({ key: t.key, nameEn: t.name_en, nameAr: t.name_ar, coreAgents: t.core_agents, active: t.active }));
 }
 
+// The agents a project's team can be chosen from: names only, the registry itself is admin-only.
+export async function listActiveSpecialists(): Promise<string[]> {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase.rpc("active_specialists");
+  return data ?? [];
+}
+
 export async function getRunDetail(runId: string): Promise<RunDetail | null> {
   if (!isUuid(runId)) return null;
   const supabase = await createSupabaseServerClient();
