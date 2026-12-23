@@ -156,7 +156,7 @@ docs/superpowers/         design spec and implementation plans
 
 ## Hosted setup (owner steps)
 
-- Projects and guided setup: push migrations `20261223000100` and `20261223000200` before the new website and worker, as the pipeline does. The website from before keeps working in between: it makes projects with `create_client`, which count as finished.
+- Projects and guided setup: push migrations `20261223000100` and `20261223000200` before the new website and worker. The deploy pipeline does it only when the Supabase secrets are set; otherwise it skips that step and still passes. The website from before keeps working in between: it makes projects with `create_client`, which count as finished.
 - Posts and approval links: push migrations `20261222000100` to `20261222000700` (`npx supabase db push --remote`), then deploy the website and the worker together.
   - The new worker must be running with or before the new website: an old worker sends the notifications about posts as broken run emails. The same applies to rolling the image back while some are still unsent.
   - Rolling the image back to one from before this feature makes the links clients already have show a not-found page, until a newer image runs again.
