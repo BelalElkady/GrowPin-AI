@@ -253,6 +253,21 @@ describe("buildFlow with managers", () => {
     expect(arrows(f)).toContain("spec:seo>consolidate");
   });
 
+  it("a manager with work of its own waits for the consultant, and needs no specialists", () => {
+    const own = { managers: ["marketing", "sales", "bizdev"], handsOn: ["sales", "bizdev"], steps: team.steps };
+    const f = buildFlow(own, []);
+    expect(["spec:commercial", "combine:marketing", "combine:sales", "combine:bizdev", "consolidate"].map((k) => col(f, k))).toEqual([4, 5, 5, 5, 6]);
+    for (const a of ["spec:commercial>combine:sales", "spec:commercial>combine:bizdev", "brief:bizdev>combine:bizdev", "combine:bizdev>consolidate"]) expect(arrows(f)).toContain(a);
+    expect(arrows(f)).not.toContain("spec:commercial>combine:marketing");
+    expect(arrows(f)).not.toContain("plan>combine:bizdev");
+    expect(unfinishedBefore("combine:bizdev", f)).toContain("spec:commercial");
+  });
+
+  it("a manager alone with no specialists goes from its plan to the final report", () => {
+    const f = buildFlow({ managers: ["sales"], handsOn: ["sales"], steps: [] }, []);
+    expect(arrows(f)).toEqual(["brief:sales>consolidate", "consolidate>qa", "plan>brief:sales"]);
+  });
+
   it("the consultant alone starts from the direction", () => {
     const f = buildFlow({ managers: [], steps: [{ agent: "commercial", depends_on: [], by: "commercial" }] }, []);
     expect(arrows(f)).toEqual(["consolidate>qa", "plan>spec:commercial", "spec:commercial>consolidate"]);

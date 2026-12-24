@@ -533,14 +533,14 @@ isOneToOne: false
                   ]
                 },"deliverable_types": {
                   Row: {
-                    "active": boolean,"core_agents": (string)[],"expected_parts": (string)[],"key": string,"layout_key": string,"name_ar": string,"name_en": string,"optional_agents": (string)[],"required_inputs": (string)[],"sort_order": number,"updated_at": string
+                    "active": boolean,"core_agents": (string)[],"expected_parts": (string)[],"key": string,"layout_key": string,"managers": (string)[],"name_ar": string,"name_en": string,"optional_agents": (string)[],"required_inputs": (string)[],"sort_order": number,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"core_agents"?: (string)[],"expected_parts"?: (string)[],"key": string,"layout_key": string,"name_ar": string,"name_en": string,"optional_agents"?: (string)[],"required_inputs"?: (string)[],"sort_order"?: number,"updated_at"?: string
+                    "active"?: boolean,"core_agents"?: (string)[],"expected_parts"?: (string)[],"key": string,"layout_key": string,"managers"?: (string)[],"name_ar": string,"name_en": string,"optional_agents"?: (string)[],"required_inputs"?: (string)[],"sort_order"?: number,"updated_at"?: string
                   }
                   Update: {
-                    "active"?: boolean,"core_agents"?: (string)[],"expected_parts"?: (string)[],"key"?: string,"layout_key"?: string,"name_ar"?: string,"name_en"?: string,"optional_agents"?: (string)[],"required_inputs"?: (string)[],"sort_order"?: number,"updated_at"?: string
+                    "active"?: boolean,"core_agents"?: (string)[],"expected_parts"?: (string)[],"key"?: string,"layout_key"?: string,"managers"?: (string)[],"name_ar"?: string,"name_en"?: string,"optional_agents"?: (string)[],"required_inputs"?: (string)[],"sort_order"?: number,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -1319,6 +1319,9 @@ isOneToOne: false
 "delete_post":
 { Args: { "_post": string }; Returns: undefined
                            },
+"delete_project":
+{ Args: { "_client": string,"_name": string }; Returns: undefined
+                           },
 "disconnect_client_account":
 { Args: { "_id": string }; Returns: undefined
                            },
@@ -1377,6 +1380,11 @@ isOneToOne: false
 "page_choice":
 { Args: { "_id": string }; Returns: {
               "client_id": string,"pages": Json
+            }[]
+                           },
+"project_contents":
+{ Args: { "_client": string }; Returns: {
+              "accounts": number,"approvals": number,"busy": boolean,"contacts": number,"files": number,"posts": number,"reports": number
             }[]
                            },
 "record_approval":

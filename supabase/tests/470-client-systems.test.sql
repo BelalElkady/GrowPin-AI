@@ -174,6 +174,9 @@ select is((select count(*)::int from vault.secrets where id = (select secret_id 
 select is((select count(*)::int from audit_events where action = 'system.replaced' and agency_id = (select agency_a from fx)), 1, 'and replacing is audited as such');
 select is(worker_finish_system((select id from old), (select token from old), '{"version":1}', null), false, 'a read of the old one saves nothing');
 select is((select figures from client_systems where id = pg_temp.sid('hs2')), null::jsonb, 'not over the new one either');
+select tests.authenticate_as(owner_a) from fx;
+select is((select accounts from project_contents((select c1 from fx))), 2, 'deleting a project says that its connected systems go too');
+select tests.clear_authentication();
 create temp table secrets as select secret_id from client_systems where client_id = (select c1 from fx);
 select tests.authenticate_as(strat_a) from fx;
 select lives_ok($$ select disconnect_client_system(pg_temp.sid('hs2')) $$, 'an editor disconnects');

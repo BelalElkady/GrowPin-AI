@@ -478,6 +478,9 @@ test("the team's side: what stops sending, recorded approvals, moved dates, wait
   const stale = await team.context().newPage();
   await stale.goto(`${a.content("en")}/${changed}`);
   await expect(stale.getByTestId("post-markPosted")).toBeEnabled();
+  // A new page's pointer rests at (0, 0), on the sidebar rail, which can open over the button. Rest it
+  // on the content.
+  await stale.mouse.move(900, 300);
   await team.getByTestId("post-return").click();
   await expect(team.getByRole("dialog")).toContainText("takes the client's approval away");
   await team.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();

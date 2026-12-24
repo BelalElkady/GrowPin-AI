@@ -9,8 +9,9 @@ import { CONSULTANT } from "./departments";
 
 export type FlowStep = { stepKey: string; status: string };
 // `review` is false for a run started with the quality check switched off.
-// `managers` and each step's `by` (its department) are there when the run has managers.
-export type FlowPlan = { steps?: { agent: string; depends_on: string[]; by?: string }[]; review?: boolean; managers?: string[] } | null;
+// `managers` and each step's `by` (its department) are there when the run has managers. `handsOn` are those
+// who add work of their own, from the consultant's; a run from before that has none.
+export type FlowPlan = { steps?: { agent: string; depends_on: string[]; by?: string }[]; review?: boolean; managers?: string[]; handsOn?: string[] } | null;
 
 export type FlowNodeKind = "plan" | "check" | "brief" | "spec" | "combine" | "calendar" | "consolidate" | "qa";
 export type FlowNode = {
@@ -70,7 +71,11 @@ export function buildFlow(plan: FlowPlan, steps: FlowStep[], o: { rtl?: boolean 
   const hasCheck = status.has(CHECK_KEY);
   // Until the briefs are one plan, the managers are the ones already briefing.
   const managers = plan?.managers ?? steps.flatMap((s) => (s.stepKey.startsWith("brief:") ? [s.stepKey.slice("brief:".length)] : []));
-  const combining = managers.length > 1 && specs.length > 0;
+  // A manager may have nobody to brief, so a plan with managers and no specialists is a plan too.
+  const planned = specs.length > 0 || !!plan?.managers?.length;
+  const combining = managers.length > 1 && planned;
+  const handsOn = (plan?.handsOn ?? []).filter((m) => managers.includes(m));
+  const consulted = specs.some((s) => s.agent === CONSULTANT);
   const shift = (hasCheck ? 1 : 0) + (managers.length ? 1 : 0);
   const layerCount = specs.length ? Math.max(...specs.map((s) => depth.get(s.agent) ?? 0)) + 1 : 0;
 
@@ -92,8 +97,9 @@ export function buildFlow(plan: FlowPlan, steps: FlowStep[], o: { rtl?: boolean 
   // After the specialists: consolidation and QA, once the plan exists (before it, only the plan box).
   let col = 1 + shift + layerCount;
   if (combining) {
-    // The departments' reports stand beside the consultant, who also works after every specialist.
-    const last = Math.max(-1, ...specs.filter((s) => s.agent !== CONSULTANT).map((s) => depth.get(s.agent) ?? 0));
+    // The departments' reports stand beside the consultant, who also works after every specialist, or
+    // after the consultant when a manager's own work needs it.
+    const last = Math.max(-1, ...specs.filter((s) => handsOn.length > 0 || s.agent !== CONSULTANT).map((s) => depth.get(s.agent) ?? 0));
     const at = 1 + shift + last + 1;
     for (const m of managers) drafts.push({ key: `combine:${m}`, kind: "combine", status: st(`combine:${m}`), col: at, row: nextRow(at) });
     col = Math.max(col, at + 1);
@@ -104,7 +110,7 @@ export function buildFlow(plan: FlowPlan, steps: FlowStep[], o: { rtl?: boolean 
   // Where the last specialists hand their work on.
   const first = chain[0][0];
   if (status.has("consolidate_r1") || status.has("qa_r1")) chain.push(["consolidate_r1", "consolidate"], ["qa_r1", "qa"]);
-  if (specs.length || status.has("consolidate") || status.has("qa"))
+  if (planned || status.has("consolidate") || status.has("qa"))
     for (const [key, kind] of chain) drafts.push({ key, kind, status: st(key), col: col++, row: 0 });
 
   const cols = Math.max(...drafts.map((d) => d.col)) + 1;
@@ -139,13 +145,21 @@ export function buildFlow(plan: FlowPlan, steps: FlowStep[], o: { rtl?: boolean 
     // Its own manager's brief, unless a colleague's work already leads here from it.
     if (briefed && !deps.some((d) => specs.some((x) => x.agent === d && x.by === s.by))) pairs.push([`brief:${s.by}`, key]);
     else if (!deps.length) pairs.push([root, key]);
-    if (consults) pairs.push([key, first]);
-    else if (combining) {
+    // Delivered to the managers who use it, or straight to the final report.
+    if (consults) {
+      if (!combining || !handsOn.length) pairs.push([key, first]);
+    } else if (combining) {
       if (!waitedFor(s.agent, s.by)) pairs.push([key, s.by && managers.includes(s.by) ? `combine:${s.by}` : first]);
     } else if (!specs.some((x) => x.depends_on.includes(s.agent))) pairs.push([key, first]);
   }
-  if (combining) for (const m of managers) pairs.push([`combine:${m}`, first]);
-  if (!specs.length && at.has(first)) pairs.push([root, first]);
+  for (const m of managers) {
+    const report = combining ? `combine:${m}` : first;
+    if (combining && consulted && handsOn.includes(m)) pairs.push([`spec:${CONSULTANT}`, report]);
+    // Nobody to brief: the manager goes from its plan to its report.
+    if (planned && !specs.some((s) => s.by === m)) pairs.push([`brief:${m}`, report]);
+    if (combining) pairs.push([report, first]);
+  }
+  if (!specs.length && !managers.length && at.has(first)) pairs.push([root, first]);
   for (let i = 0; i + 1 < chain.length; i++) if (at.has(chain[i][0]) && at.has(chain[i + 1][0])) pairs.push([chain[i][0], chain[i + 1][0]]);
 
   const edges: FlowEdge[] = [];

@@ -197,6 +197,29 @@ begin
   return _n;
 end $$;
 
+-- As in 20261228000100_delete_project.sql, with the connected systems among the accounts that go too.
+create or replace function public.project_contents(_client uuid)
+returns table (reports int, posts int, approvals int, files int, contacts int, accounts int, busy boolean)
+language plpgsql stable security definer set search_path = '' as $$
+declare _agency uuid;
+begin
+  if auth.uid() is null then raise exception 'GP:not_authenticated'; end if;
+  select c.agency_id into _agency from public.clients c where c.id = _client;
+  if not found or not public.can_access_client(_client) then raise exception 'GP:not_found'; end if;
+  if not public.is_agency_manager(_agency) then raise exception 'GP:not_allowed'; end if;
+  return query select
+    (select count(*)::int from public.runs r where r.client_id = _client and r.result is not null),
+    (select count(*)::int from public.posts p where p.client_id = _client),
+    (select count(*)::int from public.approval_items i where i.client_id = _client and i.decision is not null),
+    (select count(*)::int from public.client_documents d where d.client_id = _client)
+      + (select count(*)::int from public.client_data_files f where f.client_id = _client)
+      + (select count(*)::int from public.work_files w where w.client_id = _client and w.removed_at is null),
+    (select count(*)::int from public.client_contacts k where k.client_id = _client),
+    (select count(*)::int from public.client_accounts a where a.client_id = _client)
+      + (select count(*)::int from public.client_systems s where s.client_id = _client),
+    private.project_is_busy(_client);
+end $$;
+
 -- Grants ---------------------------------------------------------------------------------------
 revoke execute on function
   public.connect_client_system(uuid, text, text, text, text, text, date),

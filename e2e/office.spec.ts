@@ -58,7 +58,7 @@ test("the team is on a break until a deliverable is run, then goes back to work"
   await ready(page);
   expect(asked.length).toBeGreaterThan(0);
   await expect(page.getByTestId("office-now")).toHaveText("The team is on a break. They go back to work when you run a deliverable.");
-  await expect(page.getByTestId("office-people").locator('[data-mood="break"]')).toHaveCount(18);
+  await expect(page.getByTestId("office-people").locator('[data-mood="break"]')).toHaveCount(16);
 
   // The office stays open on this device: the run's page opens in it, with the Director called back.
   const runId = await startRun(page, clientUrl);

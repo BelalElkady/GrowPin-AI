@@ -18,15 +18,15 @@ function crosses(a: { x: number; z: number }, b: { x: number; z: number }): bool
 describe("the office floor", () => {
   it("gives everyone their own desk, the same one every time", () => {
     const desks = placesFor(team);
-    expect(desks.size).toBe(18);
-    expect(new Set([...desks.values()].map((d) => `${d.x},${d.z}`)).size).toBe(18);
+    expect(desks.size).toBe(16);
+    expect(new Set([...desks.values()].map((d) => `${d.x},${d.z}`)).size).toBe(16);
     expect(placesFor(["seo", "strategy"]).get("seo")).toEqual(desks.get("seo"));
   });
 
-  it("finds a desk for agents it does not know", () => {
+  it("finds a place for agents it does not know", () => {
     const odd = [...team, "influencers", "events"];
     const desks = placesFor(odd);
-    expect(new Set([...desks.values()].map((d) => `${d.x},${d.z}`)).size).toBe(20);
+    expect(new Set([...desks.values()].map((d) => `${d.x},${d.z}`)).size).toBe(18);
   });
 
   it("has room for the whole team in the kitchen and the garden", () => {

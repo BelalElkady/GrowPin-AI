@@ -17,6 +17,7 @@ import { WebsitePanel } from "@/components/knowledge/website-panel";
 import { Panel } from "@/components/clients/panel";
 import { ProjectOffice } from "@/components/office/project-office";
 import { ContentSection } from "@/components/posts/content-section";
+import { ProjectActions } from "@/components/projects/project-actions";
 import { TeamPicker } from "@/components/projects/team-picker";
 import { StartRunDialog } from "@/components/runs/start-run-dialog";
 import { SupportPanel } from "@/components/support/support-panel";
@@ -147,6 +148,14 @@ export default async function ClientPage({
             )}
             {manager && (
               <AssignMembersDialog clientId={client.id} members={team} assigned={client.members.map((m) => m.userId)} />
+            )}
+            {editor && (
+              <ProjectActions
+                agencyId={agencyId}
+                project={{ id: client.id, name: client.name, website: client.website, setupDone: true }}
+                canDelete={manager}
+                place="page"
+              />
             )}
           </>
         }

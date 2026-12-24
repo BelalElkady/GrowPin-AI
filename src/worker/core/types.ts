@@ -8,6 +8,7 @@ import type { PostField } from "@/lib/reports/calendar-options";
 import type { Channel } from "@/lib/reports/channels";
 import type { Provider, SystemFigures } from "@/lib/systems/figures";
 import type { Database, Json } from "@/lib/supabase/database.types";
+import type { Manager } from "@/lib/runs/departments";
 import type { AccountReader } from "../meta/reader";
 import type { SystemError } from "../systems/http";
 import type { StepError } from "./limits";
@@ -65,7 +66,7 @@ export type AgentConfig = {
   version: number;
 };
 
-export type DeliverableType = { key: string; nameEn: string; coreAgents: string[]; optionalAgents: string[]; active: boolean };
+export type DeliverableType = { key: string; nameEn: string; coreAgents: string[]; optionalAgents: string[]; /** Managers the deliverable needs whoever is on the team. */ managers: Manager[]; active: boolean };
 
 export type StepOutcome = {
   status: "completed" | "failed" | "incomplete";
@@ -187,7 +188,7 @@ export interface RunStore {
   pastCalendar(clientId: string, channel: string, excludeRunId: string): Promise<{ date: string; format: string; topic: string }[]>;
 }
 
-export type PlanCheck = { specialists: string[]; core: string[]; requested: string[]; /** When set, steps for any other agent are dropped from the Director's plan. */ allowed?: string[]; /** Agents another manager briefs: a step may wait for one, but may not plan it. */ others?: string[] };
+export type PlanCheck = { specialists: string[]; core: string[]; requested: string[]; /** When set, steps for any other agent are dropped from the Director's plan. */ allowed?: string[]; /** Agents another manager briefs: a step may wait for one, but may not plan it. */ others?: string[]; /** A manager with nobody to brief: a plan without steps is right. */ mayBeEmpty?: boolean };
 
 export type StepSpec = {
   runId: string;

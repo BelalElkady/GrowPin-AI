@@ -28,8 +28,6 @@ const CAST: Record<string, Look> = {
   b2b_sales: mTee("#a33f4f", "#2b2f3a", "#a8742f", "#efc6a4"),
   crm_automation: mHoodie("#8c3b4a", "#2b2f3a", "#171312", "#a86b45"),
   sales_planner: fDress("#34506e", "#1f2a38", "#d8b46a", "#a86b45"),
-  sales_enablement: fTee("#c65a6a", "#2b2f3a", "#d7b26d", "#efc6a4"),
-  partnerships: mHoodie("#4a63a8", "#c8b48c", "#4a2d1c", "#d9a273"),
 };
 
 const OTHERS: Look[] = [mTee("#6c7a89", "#2b2f3a", "#4a2d1c", "#d9a273"), fTee("#8aa29e", "#39465f", "#3a2a22", "#c98d62"), mHoodie("#58633f", "#39465f", "#171312", "#8b5a3c")];

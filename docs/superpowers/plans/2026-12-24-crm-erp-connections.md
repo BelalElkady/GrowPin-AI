@@ -56,7 +56,7 @@ Task 2 needs the owner's test accounts. Tasks 1, 3, 4 and 5 do not and can go fi
 
 ### Task 1: Database
 
-**Files:** Create `supabase/migrations/20261229000100_client_systems.sql`, `supabase/tests/460-client-systems.test.sql`. Regenerate `src/lib/supabase/database.types.ts`.
+**Files:** Create `supabase/migrations/20261229000100_client_systems.sql`, `supabase/tests/470-client-systems.test.sql`. Regenerate `src/lib/supabase/database.types.ts`.
 
 **Interfaces, produces:**
 
@@ -81,7 +81,7 @@ Task 2 needs the owner's test accounts. Tasks 1, 3, 4 and 5 do not and can go fi
 Moving into `attention` from `connected` notifies once and writes `system.attention` to the audit log. A request by hand is always read, whatever the status.
 
 - [ ] **Step 1: Failing pgTAP tests**, one or more for each: an editor connects; a viewer, another agency and support access are refused with `GP:not_allowed`; `anon` has nothing; `select secret_id`, `address` or `database` as a browser user is refused; the secret is gone after disconnect, replace and client deletion; HubSpot with an address and Odoo without one give `GP:invalid_input`; a second refresh within 5 minutes gives `GP:rate_limited`; two claims never return the same row; finishing with an old token returns false and saves nothing; every row of the table above; one notification for each move into `attention`; reminders at 14 and 3 days, once each, and none without a date; no audit row contains the key.
-- [ ] **Step 2:** `npx supabase db reset && npx supabase test db supabase/tests/460-client-systems.test.sql`. Expected: FAIL, relation does not exist.
+- [ ] **Step 2:** `npx supabase db reset && npx supabase test db supabase/tests/470-client-systems.test.sql`. Expected: FAIL, relation does not exist.
 - [ ] **Step 3: Write the migration.** Follow `20261215000200_client_accounts.sql` for checks, grants and audit (`system.connected`, `system.disconnected`). Limits: key 4,096 characters, address 2,048, database and login 200, figures 64 KB. Extend `notifications_kind_check`; `notifications_subject_check` already allows a kind with a client and no link.
 - [ ] **Step 4:** `npx supabase db reset && npx supabase test db && npm run db:types`. Expected: all pass.
 
@@ -201,7 +201,7 @@ export function disconnectSystemAction(locale: Locale, id: string): Promise<Acti
 
 ### Task 6: Release A, HubSpot
 
-- [ ] **Step 1:** Add README rule 39: what `client_systems` holds, that only totals are kept, that keys stay in Vault and only the worker reads them, and that readers only read. Add `HUBSPOT_FAKE_BASE_URL` to `.env.example` as e2e only.
+- [ ] **Step 1:** Add README rule 40: what `client_systems` holds, that only totals are kept, that keys stay in Vault and only the worker reads them, and that readers only read. Add `HUBSPOT_FAKE_BASE_URL` to `.env.example` as e2e only.
 - [ ] **Step 2:** Run all suites, one heavy one at a time: `npx supabase test db`, `npm run check`, `npm run e2e`.
 - [ ] **Step 3:** With the HubSpot part of Task 2 done, connect the test account on the local site and run one real deliverable. Read the report: the figures used are right, tagged as client data, and carry their date.
 - [ ] **Step 4:** Show the owner. Commit on their word, push on their word.

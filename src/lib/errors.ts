@@ -37,6 +37,8 @@ export type ErrorCode =
   | "setup_incomplete"
   | "agent_not_on_team"
   | "inputs_missing"
+  | "project_busy"
+  | "name_mismatch"
   | "unknown";
 
 export type ActionResult<T = void> =
@@ -79,6 +81,8 @@ const GP_CODES = new Set<string>([
   "setup_incomplete",
   "agent_not_on_team",
   "inputs_missing",
+  "project_busy",
+  "name_mismatch",
 ]);
 
 const AUTH_CODES: Record<string, ErrorCode> = {

@@ -260,9 +260,10 @@ test("a finished run is re-run from a chosen box: that step and what follows run
 
   await expect(page.getByTestId("run-status")).toHaveText("Queued");
   await expect(page.getByTestId("flow-node-spec:paid_media")).toHaveAttribute("data-status", "queued");
-  // Its manager's report and the final one follow; the other department keeps its report.
-  await expect(page.getByTestId("flow-node-combine:marketing")).toHaveAttribute("data-status", "queued");
-  await expect(page.getByTestId("flow-node-combine:sales")).toHaveAttribute("data-status", "completed");
+  // Its manager's report and the final one follow. So does the Sales Manager's, whose own work uses the
+  // consultant's prices; the sales specialist's work is kept.
+  for (const key of ["combine:marketing", "spec:commercial", "combine:sales"]) await expect(page.getByTestId(`flow-node-${key}`)).toHaveAttribute("data-status", "queued");
+  await expect(page.getByTestId("flow-node-spec:crm_automation")).toHaveAttribute("data-status", "completed");
   await expect(page.getByTestId("flow-node-consolidate")).toHaveAttribute("data-status", "queued");
   await expect(page.getByTestId("flow-node-qa")).toHaveAttribute("data-status", "queued");
   await expect(page.getByTestId("flow-node-spec:strategy")).toHaveAttribute("data-status", "completed");

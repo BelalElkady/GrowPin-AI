@@ -16,8 +16,6 @@ export const SPECIALIST_KEYS = [
   "cro",
   "creative",
   "sales_planner",
-  "sales_enablement",
-  "partnerships",
 ] as const;
 
 export const RUN_LANGUAGES = ["en", "ar"] as const;

@@ -168,12 +168,12 @@ export function HubsSection() {
   );
 }
 
-// Who does the work: the Commercial Director, the specialists and the independent reviewer.
+// Who does the work: the Commercial Director, the team and the independent reviewer.
 export function TeamSection() {
   const t = useTranslations("landing.team");
   const ta = useTranslations("runs.agents");
   const tv = useTranslations("runs.verdict");
-  const specialists = ["strategy", "paid_media", "seo", "content_social", "crm_automation", "b2b_sales", "sales_planner", "partnerships", "commercial"] as const;
+  const specialists = ["strategy", "paid_media", "seo", "content_social", "crm_automation", "sales_manager", "b2b_sales", "sales_planner", "bizdev_manager", "commercial"] as const;
   const points = t.raw("points") as string[];
   return (
     <section id="team" className="scroll-mt-20 border-y bg-card/40 py-20" data-testid="landing-team">

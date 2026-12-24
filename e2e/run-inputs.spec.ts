@@ -57,7 +57,9 @@ for (const [locale, m] of [["en", en], ["ar", ar]] as const)
     expect(runLocalJob("run", page.url().split("/").pop()!)).toBe("done");
     await page.reload();
     await expect(page.getByTestId("flow-node-brief:bizdev")).toContainText(m.runs.agents.bizdev_manager);
-    await expect(page.getByTestId("flow-node-spec:partnerships")).toHaveAttribute("data-status", "completed");
+    // That manager has nobody to brief and writes the partner plan itself.
+    await expect(page.getByTestId("flow-node-combine:bizdev")).toHaveAttribute("data-status", "completed");
+    await expect(page.getByTestId("flow-node-spec:partnerships")).toHaveCount(0);
     await expect(page.getByTestId("flow-node-consolidate")).toContainText(m.runs.agents.commercial_director);
 
     // The answers are in the profile.

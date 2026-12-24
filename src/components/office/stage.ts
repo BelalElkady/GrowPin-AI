@@ -388,7 +388,8 @@ export class Stage {
     for (const s of ALL_SEATS) {
       const d = deskAt(s);
       put("desk", d.x, d.z, Math.PI);
-      put("computerScreen", d.x - 0.12, d.z + 0.14, Math.PI, 0.77);
+      // The model shows its display on the side the person sits, so it is not turned.
+      put("computerScreen", d.x, d.z + 0.14, 0, 0.77);
       put("computerKeyboard", d.x, d.z - 0.17, 0, 0.77);
       put("chairDesk", s.x, s.z, Math.PI);
     }

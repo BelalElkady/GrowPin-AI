@@ -380,3 +380,13 @@ export function systemIdForTest(projectId: string): string {
   const sql = `select id from public.client_systems where client_id = '${projectId}'`;
   return execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-tA", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" }).trim();
 }
+
+// Test only: gives a project a run waiting for an answer on the LOCAL stack, or cancels it. No worker takes a waiting run.
+export function waitingRunForTest(projectId: string, change: "add" | "cancel"): void {
+  if (!/^[0-9a-f-]{36}$/.test(projectId)) throw new Error("bad input");
+  const sql =
+    change === "add"
+      ? `insert into public.runs (agency_id, client_id, type_key, language, cost_ceiling_usd, status) select agency_id, id, 'custom', 'en', 1, 'waiting_for_input' from public.clients where id = '${projectId}'`
+      : `update public.runs set status = 'cancelled' where client_id = '${projectId}'`;
+  execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
+}
