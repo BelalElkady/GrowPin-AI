@@ -95,8 +95,10 @@ select results_eq($$ select get_shared_report(pg_temp.r('s1')) #>> '{brand,displ
 select tests.authenticate_as(strat_a) from fx;
 insert into res select 'p' || n, create_post(c, 'instagram', 'en', '{"topic":"T","caption_en":"Hello"}', null, null) from fx, lateral (values (1, c1), (2, c2)) v(n, c);
 insert into res select 'm' || n, save_client_contact(c, null, 'Mona', '', 'en', null, null) from fx, lateral (values (1, c1), (2, c2)) v(n, c);
-insert into res select 'a' || n, approval_link_token(create_approval_link(pg_temp.r('m' || n)::uuid, array[pg_temp.r('p' || n)::uuid],
-  array[(select edit_version from posts where id = pg_temp.r('p' || n)::uuid)])) from generate_series(1, 2) n;
+insert into res select 'l' || n, create_approval_link(pg_temp.r('m' || n)::uuid, array[pg_temp.r('p' || n)::uuid],
+  array[(select edit_version from posts where id = pg_temp.r('p' || n)::uuid)]) from generate_series(1, 2) n;
+-- On its own: a stable function does not see a link made in the same statement.
+insert into res select 'a' || n, approval_link_token(pg_temp.r('l' || n)::uuid) from generate_series(1, 2) n;
 select tests.clear_authentication();
 select results_eq($$ select get_approval_page(pg_temp.r('a1')) #>> '{brand,display_name}', get_approval_page(pg_temp.r('a2')) #>> '{brand,display_name}' $$,
   $$ values ('Sahel', 'Agency') $$, 'and so does each approval page');
