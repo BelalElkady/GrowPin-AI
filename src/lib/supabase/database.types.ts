@@ -521,14 +521,14 @@ isOneToOne: false
                   ]
                 },"digests": {
                   Row: {
-                    "agency_id": string,"attempts": number,"client_id": string,"data_file_id": string | null,"document_id": string | null,"error_code": string | null,"facts": Json | null,"id": string,"language": string | null,"lease_token": string | null,"lease_until": string | null,"model": string | null,"status": string,"updated_at": string
+                    "agency_id": string,"attempts": number,"client_id": string,"data_file_id": string | null,"document_id": string | null,"error_code": string | null,"facts": Json | null,"id": string,"language": string | null,"lease_token": string | null,"lease_until": string | null,"model": string | null,"snapshot_id": string | null,"status": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "agency_id": string,"attempts"?: number,"client_id": string,"data_file_id"?: string | null,"document_id"?: string | null,"error_code"?: string | null,"facts"?: Json | null,"id"?: string,"language"?: string | null,"lease_token"?: string | null,"lease_until"?: string | null,"model"?: string | null,"status"?: string,"updated_at"?: string
+                    "agency_id": string,"attempts"?: number,"client_id": string,"data_file_id"?: string | null,"document_id"?: string | null,"error_code"?: string | null,"facts"?: Json | null,"id"?: string,"language"?: string | null,"lease_token"?: string | null,"lease_until"?: string | null,"model"?: string | null,"snapshot_id"?: string | null,"status"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "agency_id"?: string,"attempts"?: number,"client_id"?: string,"data_file_id"?: string | null,"document_id"?: string | null,"error_code"?: string | null,"facts"?: Json | null,"id"?: string,"language"?: string | null,"lease_token"?: string | null,"lease_until"?: string | null,"model"?: string | null,"status"?: string,"updated_at"?: string
+                    "agency_id"?: string,"attempts"?: number,"client_id"?: string,"data_file_id"?: string | null,"document_id"?: string | null,"error_code"?: string | null,"facts"?: Json | null,"id"?: string,"language"?: string | null,"lease_token"?: string | null,"lease_until"?: string | null,"model"?: string | null,"snapshot_id"?: string | null,"status"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -554,6 +554,12 @@ isOneToOne: true
       columns: ["document_id"]
 isOneToOne: true
       referencedRelation: "client_documents"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "digests_snapshot_id_fkey"
+      columns: ["snapshot_id"]
+isOneToOne: true
+      referencedRelation: "website_snapshots"
       referencedColumns: ["id"]
     }
                   ]
@@ -985,6 +991,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"website_reads": {
+                  Row: {
+                    "agency_id": string,"client_id": string,"started_at": string,"url": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agency_id": string,"client_id": string,"started_at"?: string,"url": string
+                  }
+                  Update: {
+                    "agency_id"?: string,"client_id"?: string,"started_at"?: string,"url"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "website_reads_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "website_reads_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: true
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"website_snapshots": {
                   Row: {
                     "agency_id": string,"client_id": string,"created_by": string | null,"error": string | null,"fetched_at": string,"id": string,"pages": NonNullable<Json>,"status": string,"text_content": string | null,"url": string
@@ -1351,6 +1383,9 @@ isOneToOne: false
 "request_pdf_export":
 { Args: { "_appendices": boolean,"_override": boolean,"_run": string,"_version": number }; Returns: string
                            },
+"request_website_answers":
+{ Args: { "_language": string,"_snapshot": string }; Returns: string
+                           },
 "rerun_run_from":
 { Args: { "_run": string,"_step_key": string }; Returns: undefined
                            },
@@ -1413,6 +1448,9 @@ isOneToOne: false
                            },
 "start_run":
 { Args: { "_brief": string,"_client": string,"_language": string,"_options"?: Json,"_requested": (string)[],"_type": string }; Returns: string
+                           },
+"start_website_read":
+{ Args: { "_client": string }; Returns: boolean
                            },
 "submit_for_review":
 { Args: { "_post": string }; Returns: undefined
@@ -1560,7 +1598,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "agent_kind": "planner"|"specialist"|"consolidator"|"qa"|"digest"|"calendar"|"analyst","fact_source": "verified"|"client_provided"|"from_document"|"from_data_file"|"from_website"|"assumption"|"ai_suggestion"|"missing"|"outdated","qa_verdict": "pass"|"needs_revision"|"blocked"|"not_checked","run_status": "draft"|"queued"|"running"|"waiting_for_input"|"needs_revision"|"blocked"|"failed"|"cancelled"|"completed","step_status": "queued"|"running"|"completed"|"failed"|"incomplete"|"skipped"|"blocked"|"cancelled"
+            "agent_kind": "planner"|"specialist"|"consolidator"|"qa"|"digest"|"calendar"|"analyst"|"website","fact_source": "verified"|"client_provided"|"from_document"|"from_data_file"|"from_website"|"assumption"|"ai_suggestion"|"missing"|"outdated","qa_verdict": "pass"|"needs_revision"|"blocked"|"not_checked","run_status": "draft"|"queued"|"running"|"waiting_for_input"|"needs_revision"|"blocked"|"failed"|"cancelled"|"completed","step_status": "queued"|"running"|"completed"|"failed"|"incomplete"|"skipped"|"blocked"|"cancelled"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1680,7 +1718,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "agent_kind": ["planner", "specialist", "consolidator", "qa", "digest", "calendar", "analyst"],"fact_source": ["verified", "client_provided", "from_document", "from_data_file", "from_website", "assumption", "ai_suggestion", "missing", "outdated"],"qa_verdict": ["pass", "needs_revision", "blocked", "not_checked"],"run_status": ["draft", "queued", "running", "waiting_for_input", "needs_revision", "blocked", "failed", "cancelled", "completed"],"step_status": ["queued", "running", "completed", "failed", "incomplete", "skipped", "blocked", "cancelled"]
+            "agent_kind": ["planner", "specialist", "consolidator", "qa", "digest", "calendar", "analyst", "website"],"fact_source": ["verified", "client_provided", "from_document", "from_data_file", "from_website", "assumption", "ai_suggestion", "missing", "outdated"],"qa_verdict": ["pass", "needs_revision", "blocked", "not_checked"],"run_status": ["draft", "queued", "running", "waiting_for_input", "needs_revision", "blocked", "failed", "cancelled", "completed"],"step_status": ["queued", "running", "completed", "failed", "incomplete", "skipped", "blocked", "cancelled"]
           }
         }
 } as const

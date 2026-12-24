@@ -82,9 +82,10 @@ export async function acceptInvite(page: Page, link: string): Promise<void> {
 
 // Test only: finishes the guided setup of a project on the LOCAL stack, with every agent on its team
 // and its facts left as they are. e2e/project-setup.spec.ts goes through the real screens.
-export function finishSetupForTest(projectId: string): void {
-  if (!/^[0-9a-f-]{36}$/.test(projectId)) throw new Error("bad input");
-  const sql = `update public.clients set setup_completed_at = now(), setup_step = 7 where id = '${projectId}'`;
+// The website is set here and not typed, because the setup would start reading it.
+export function finishSetupForTest(projectId: string, website?: string): void {
+  if (!/^[0-9a-f-]{36}$/.test(projectId) || (website && !/^https?:\/\/[a-z0-9.:/-]+$/.test(website))) throw new Error("bad input");
+  const sql = `update public.clients set setup_completed_at = now(), setup_step = 7${website ? `, website = '${website}'` : ""} where id = '${projectId}'`;
   execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
 }
 
@@ -104,12 +105,11 @@ export async function createClient(
 ): Promise<string> {
   await page.goto(`/en/app/${agencyId}/projects/new`);
   await page.locator("#clientName").fill(name);
-  if (website) await page.locator("#clientWebsite").fill(website);
   await page.locator("#projectCountry").selectOption("EG");
   await page.getByTestId("setup-next").click();
   await page.waitForURL(/\/projects\/[0-9a-f-]{36}\/setup\?step=business$/);
   const projectUrl = page.url().split("/setup")[0]!;
-  finishSetupForTest(projectUrl.split("/").pop()!);
+  finishSetupForTest(projectUrl.split("/").pop()!, website);
   await page.goto(projectUrl);
   await expect(page.getByTestId("client-name")).toHaveText(name);
   return page.url();
@@ -326,4 +326,24 @@ export function approvalLinkIdForTest(token: string): string {
   if (!/^[0-9a-f]{64}$/.test(token)) throw new Error("bad input");
   const sql = `select id from public.approval_links where token = '${token}'`;
   return execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-tA", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" }).trim();
+}
+
+// Test only: runs the queued answers of a project's website reading on the LOCAL stack, once the
+// reading is stored.
+export async function answerFromWebsiteForTest(projectId: string): Promise<string> {
+  if (!/^[0-9a-f-]{36}$/.test(projectId)) throw new Error("bad input");
+  const sql = `select id from public.digests where client_id = '${projectId}' and snapshot_id is not null and status = 'pending'`;
+  let id = "";
+  await expect
+    .poll(() => (id = execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-tA", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" }).trim()), { timeout: 30_000 })
+    .toMatch(/^[0-9a-f-]{36}$/);
+  return runLocalJob("digest", id);
+}
+
+// Test only: where each saved fact of a project says it came from.
+export function factSourcesForTest(projectId: string): Record<string, string> {
+  if (!/^[0-9a-f-]{36}$/.test(projectId)) throw new Error("bad input");
+  const sql = `select field, source from public.client_facts where client_id = '${projectId}'`;
+  const out = execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-tA", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
+  return Object.fromEntries(out.trim().split(/\r?\n/).map((l) => l.split("|") as [string, string]));
 }

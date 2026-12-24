@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { toDraft } from "@/lib/knowledge/drafts";
 import { FIELDS, fieldByKey } from "@/lib/knowledge/fields";
 import type { KnowledgeFact } from "@/lib/knowledge/queries";
-import { accountsHref, missingRequired, nextStep, openStep, previousStep, SETUP_STEPS, setupHref, STEP_FIELDS, stepChanges, stepNumber, stepOfField } from "@/lib/projects/setup";
+import { accountsHref, missingRequired, nextStep, openStep, previousStep, SETUP_STEPS, setupHref, editedDraft, STEP_FIELDS, stepChanges, stepNumber, stepOfField } from "@/lib/projects/setup";
 import { missingAgents, TEAM_GROUPS, TEAM_LEAD } from "@/lib/projects/team";
 import { SPECIALIST_KEYS } from "@/lib/runs/validate";
 
@@ -72,6 +72,21 @@ describe("stepChanges", () => {
     expect(stepChanges([row("industry", cited, { text: "Retail" })]).changes).toEqual([
       { field: "industry", value: "Retail", source: "client_provided", sourceRef: null },
     ]);
+  });
+
+  it("keeps the source of a suggested answer until the person changes it", () => {
+    const site = { text: "Retail", source: "from_website" as const, ref: "s1" };
+    expect(stepChanges([row("industry", undefined, site)]).changes).toEqual([
+      { field: "industry", value: "Retail", source: "from_website", sourceRef: { snapshot_id: "s1" } },
+    ]);
+    expect(stepChanges([row("business_model", undefined, { text: "b2b", source: "assumption" })]).changes).toEqual([
+      { field: "business_model", value: "b2b", source: "assumption", sourceRef: null },
+    ]);
+    const changed = editedDraft({ ...row("industry", undefined, site).draft, text: "Wholesale" });
+    expect(stepChanges([{ key: "industry", fact: undefined, draft: changed }]).changes).toEqual([
+      { field: "industry", value: "Wholesale", source: "client_provided", sourceRef: null },
+    ]);
+    expect(editedDraft({ ...changed, source: "missing" }).source).toBe("missing");
   });
 
   it("names a value that cannot be saved", () => {

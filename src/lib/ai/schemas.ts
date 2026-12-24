@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { LEGACY_FIELDS, type PostField } from "@/lib/reports/calendar-options";
 import { CHANNELS } from "@/lib/reports/channels";
+import { websiteOutput } from "@/lib/website/answers";
 
 export const AGENT_KINDS = [
   "planner",
@@ -10,6 +11,7 @@ export const AGENT_KINDS = [
   "digest",
   "calendar",
   "analyst",
+  "website",
 ] as const;
 export type AgentKind = (typeof AGENT_KINDS)[number];
 
@@ -244,6 +246,7 @@ const SCHEMAS: Record<AgentKind, z.ZodType> = {
   digest: digestOutput,
   calendar: calendarOutput,
   analyst: analystOutput,
+  website: websiteOutput,
 };
 
 export function outputSchemaFor(kind: AgentKind): z.ZodType {
@@ -483,6 +486,18 @@ export function cannedOutput(kind: AgentKind): unknown {
         summary: "FAKE-MODEL-OUTPUT summary",
         findings: [{ text: "FAKE-MODEL-OUTPUT finding", post_ids: ["1"] }],
         missing: [],
+      };
+    case "website":
+      return {
+        company: "FAKE-MODEL-OUTPUT company",
+        industry: "Food delivery",
+        sub_industry: "Meal plans",
+        business_model: "hybrid",
+        products: [{ name: "Weekly meal plans", price: { amount: 400, currency: "EGP" } }, { name: "Office catering", price: null }],
+        ideal_customers: "Offices and homes in Cairo",
+        competitors: [],
+        sales_cycle: null,
+        sales_process: null,
       };
     case "calendar":
       return {

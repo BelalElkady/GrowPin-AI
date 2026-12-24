@@ -21,6 +21,7 @@ import { getClientKnowledge } from "@/lib/knowledge/queries";
 import { readMetaEnv } from "@/lib/meta/env";
 import { missingRequired, openStep, setupHref } from "@/lib/projects/setup";
 import { listActiveSpecialists, listDeliverableTypes } from "@/lib/runs/queries";
+import { getWebsiteFill } from "@/lib/website/fill";
 
 // A website read can take up to about 30 s; the platform default would cut the action short.
 export const maxDuration = 60;
@@ -54,8 +55,9 @@ export default async function ProjectSetupPage({
   if (project.setupDone || !canWrite(membership.role) || membership.support) redirect(`/${locale}/app/${agencyId}/projects/${clientId}`);
 
   const step = openStep((await searchParams).step, project.setupStep);
-  const [knowledge, accounts, types, active] = await Promise.all([
+  const [knowledge, fill, accounts, types, active] = await Promise.all([
     getClientKnowledge(clientId),
+    step === "business" ? getWebsiteFill(clientId, project.website) : undefined,
     step === "accounts" ? listClientAccounts(clientId) : [],
     step === "team" ? listDeliverableTypes() : [],
     step === "team" ? listActiveSpecialists() : [],
@@ -69,7 +71,7 @@ export default async function ProjectSetupPage({
       )}
       {(step === "business" || step === "goals") && (
         // Keyed by step: each one keeps its own unsaved answers.
-        <SetupFields key={step} agencyId={agencyId} clientId={clientId} step={step} facts={knowledge.facts} />
+        <SetupFields key={step} agencyId={agencyId} clientId={clientId} step={step} facts={knowledge.facts} fill={fill} />
       )}
       {step === "sources" && (
         <div className="flex flex-col gap-8">

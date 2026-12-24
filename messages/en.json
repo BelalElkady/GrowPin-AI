@@ -563,7 +563,8 @@
       "qa": "QA",
       "digest": "Digest",
       "calendar": "Calendar writer",
-      "analyst": "Analyst"
+      "analyst": "Analyst",
+      "website": "Website reader"
     },
     "agents": {
       "title": "Agents",
@@ -2008,6 +2009,16 @@
       "fixFirst": "Fill in the marked fields to continue.",
       "requiredField": "This is needed before the team can start.",
       "invalidField": "Check this value.",
+      "fill": {
+        "reading": "Reading the website to fill in what it can. You can start typing.",
+        "ready": "Filled in from the website. Check the answers and change anything that is not right.",
+        "readyEmpty": "We read the website but found no answers on it. Please fill in this step yourself.",
+        "unreadable": "{reason} Please fill in this step yourself, or try again.",
+        "failed": "We could not get answers from the website this time. Please fill in this step yourself, or try again.",
+        "retry": "Try again",
+        "fromWebsite": "From the website",
+        "check": "Suggested, please check"
+      },
       "systemsTitle": "CRM and ERP",
       "systemsBody": "Direct connections to Odoo, HubSpot, Zoho and Salesforce are not available yet. Until then, export your data as CSV or Excel and upload it in the Website and files step.",
       "review": {

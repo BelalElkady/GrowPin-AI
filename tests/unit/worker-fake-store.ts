@@ -38,6 +38,7 @@ const KINDS: Record<string, AgentKind> = {
   calendar_writer: "calendar",
   article_writer: "calendar",
   account_analyst: "analyst",
+  website_reader: "website",
   ...Object.fromEntries(SPECIALISTS.map((k) => [k, "specialist" as const])),
 };
 

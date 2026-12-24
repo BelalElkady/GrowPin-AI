@@ -180,11 +180,17 @@ export function createSupabaseStore(env: WorkerEnv): RunStore {
     async getDigestSource(digestId) {
       const { data: g, error } = await db
         .from("digests")
-        .select("id, document_id, data_file_id")
+        .select("id, document_id, data_file_id, snapshot_id, language")
         .eq("id", digestId)
         .maybeSingle();
       if (error) fail("getDigestSource", error);
       if (!g) return null;
+      if (g.snapshot_id) {
+        const { data: site, error: e1 } = await db.from("website_snapshots").select("url, text_content").eq("id", g.snapshot_id).single();
+        if (e1) fail("getDigestSource.website", e1);
+        const language = g.language === "ar" || g.language === "en" ? g.language : null;
+        return { digestId, kind: "website", fileName: site.url, text: site.text_content, summary: null, preview: null, language };
+      }
       if (g.document_id) {
         const { data: doc, error: e2 } = await db
           .from("client_documents")

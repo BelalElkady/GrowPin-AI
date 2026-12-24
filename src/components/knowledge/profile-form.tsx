@@ -70,6 +70,7 @@ export function ProfileFieldRow({
   saved = false,
   pending,
   guided = false,
+  mark,
   onChange,
   onClear,
 }: {
@@ -83,6 +84,8 @@ export function ProfileFieldRow({
   pending: boolean;
   /** In the guided setup: no source to choose, and an optional field can be marked as not known yet. */
   guided?: boolean;
+  /** Where a suggested answer came from, shown beside the label. */
+  mark?: string;
   onChange: (draft: Draft) => void;
   onClear?: () => void;
 }) {
@@ -243,10 +246,17 @@ export function ProfileFieldRow({
 
   return (
     <div className="flex flex-col gap-2" data-testid={`profile-row-${key}`}>
-      <Label htmlFor={id}>
-        {t(`fields.${key}.label`)}
-        {field.required && <span className="text-muted-foreground"> ({t("profile.required")})</span>}
-      </Label>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Label htmlFor={id}>
+          {t(`fields.${key}.label`)}
+          {field.required && <span className="text-muted-foreground"> ({t("profile.required")})</span>}
+        </Label>
+        {mark && (
+          <span data-testid={`profile-mark-${key}`} className="rounded-full border px-2 py-0.5 text-xs text-muted-foreground">
+            {mark}
+          </span>
+        )}
+      </div>
       <p className="text-xs text-muted-foreground">{t(`fields.${key}.hint`)}</p>
       {control}
       {guided && !field.required && (

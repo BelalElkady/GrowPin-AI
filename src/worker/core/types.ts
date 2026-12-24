@@ -1,3 +1,4 @@
+import type { WebsiteAnswers } from "@/lib/website/answers";
 import type { OutputLanguage } from "@/lib/ai/contract";
 import type { MetaPlatform } from "@/lib/meta/oauth";
 import type { callModel } from "@/lib/ai/openrouter";
@@ -79,17 +80,21 @@ export type StepOutcome = {
 
 export type DigestSource = {
   digestId: string;
-  kind: "document" | "data_file";
+  kind: "document" | "data_file" | "website";
+  /** The website's address for a website. */
   fileName: string;
   text: string | null;
   summary: Json | null;
   preview: Json | null;
+  /** The language asked for; without one the source's own is used. */
+  language?: OutputLanguage | null;
 };
 
 export type DigestRecord = {
   /** "pending" logs a failed attempt that the host will retry. */
   status: "ok" | "failed" | "pending";
-  facts: DigestFact[] | null;
+  /** Sourced facts, or for a website the profile answers. */
+  facts: DigestFact[] | WebsiteAnswers | null;
   language: OutputLanguage | null;
   model: string | null;
   error: string | null;
