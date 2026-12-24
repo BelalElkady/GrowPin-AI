@@ -99,6 +99,7 @@ export function makeRun(over: Partial<RunRow> = {}): RunRow {
     counts_toward_usage: true,
     account_check_visible: false,
     calendar_version: 1,
+    calendar_sent_version: null,
     flow: 1,
     ...over,
   };
@@ -137,6 +138,8 @@ export function createFakeStore(seed: {
   const runs = new Map<string, RunRow>((seed.runs ?? [makeRun()]).map((r) => [r.id, { ...r }]));
   const steps = new Map<string, StepRow>();
   const calls: FakeCall[] = [];
+  // Runs whose calendar the worker sent to the Content board.
+  const sent: string[] = [];
   const digests = new Map<string, DigestRecord>();
   const finishes: { stepId: string; outcome: StepOutcome }[] = [];
   let seq = 0;
@@ -285,6 +288,10 @@ export function createFakeStore(seed: {
         next.crashes = 0;
       }
       runs.set(runId, next);
+    },
+    async sendCalendar(runId) {
+      sent.push(runId);
+      return 1;
     },
     async runCost(runId) {
       return calls.filter((c) => c.runId === runId).reduce((s, c) => s + c.costUsd, 0);
@@ -451,7 +458,7 @@ export function createFakeStore(seed: {
     nowMs += ms;
   }
 
-  return { store, runs, steps, calls, digests, finishes, cancel, answer, advance, queue, renewals, releases, emailState, accounts, expired, deletions, choices, tokenReads, get emailClaims() { return emailClaims; } };
+  return { store, runs, steps, calls, sent, digests, finishes, cancel, answer, advance, queue, renewals, releases, emailState, accounts, expired, deletions, choices, tokenReads, get emailClaims() { return emailClaims; } };
 }
 
 export type ModelReply = ModelResult | ((req: ModelRequest) => ModelResult);

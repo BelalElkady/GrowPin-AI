@@ -8,6 +8,7 @@ export function deckLabels(m: typeof en) {
     headline: m.share.pptx.headline,
     moreFigures: m.reports.moreFigures,
     roadmap: m.reports.roadmap,
+    activities: m.reports.activities,
     calendar: m.reports.calendar,
     limitations: m.reports.clientEvidence.title,
     gaps: m.reports.evidence.gaps,

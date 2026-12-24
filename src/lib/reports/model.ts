@@ -6,7 +6,7 @@ export type ReportMetric = ReportData["metrics"][number];
 export type ReportChart = ReportData["charts"][number];
 export type Origin = ReportMetric["origin"];
 
-export const MAX_TILES = 4;
+export const MAX_TILES = 6;
 
 // The merged report spec saved on a finished run. A spec that does not match the schema is not
 // drawn at all, so a malformed chart can never show an invented number as a fact.
@@ -29,7 +29,7 @@ export function parseReportData(
 
 export function hasVisuals(d: ReportData): boolean {
   return (
-    d.metrics.length + d.charts.length + d.roadmap.length + d.calendar.length >
+    d.metrics.length + d.charts.length + d.roadmap.length + d.activities.length + d.calendar.length >
     0
   );
 }
@@ -76,10 +76,12 @@ export const emptyReport = (): ReportData => ({
   metrics: [],
   charts: [],
   roadmap: [],
+  activities: [],
   calendar: [],
   risks: [],
   assumptions: [],
   data_gaps: [],
+  budget: null,
 });
 
 export type ClientOrigin = "client_data" | "target" | "estimate" | "unknown";

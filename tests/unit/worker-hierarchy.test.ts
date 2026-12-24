@@ -11,7 +11,8 @@ import { createFakeStore, makeRun, modelError, okJson, scriptedModel } from "./w
 const agentOf = (req: ModelRequest) => /^PROMPT-([a-z0-9_]+)/.exec(req.system)?.[1] ?? "?";
 const step = (agent: string, depends_on: string[] = []) => ({ agent, task: `Do ${agent}`, depends_on, rationale: "r" });
 const planOf = (steps: ReturnType<typeof step>[], over: object = {}) => ({ ...(cannedOutput("planner") as object), objective: "OBJ", steps, ...over });
-const spec = (agent: string) => ({ ...(cannedOutput("specialist") as object), narrative: `NARR-${agent}` });
+// A writer answers with a whole report, a specialist with its part.
+const spec = (agent: string) => ({ ...(cannedOutput(/consolidate|combine|signoff/.test(agent) ? "consolidator" : "specialist") as object), narrative: `NARR-${agent}` });
 const qa = (verdict: string) => ({
   ...(cannedOutput("qa") as object),
   verdict,

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
-import { approvalLinkIdForTest, createAgency, createClient, runLocalJob, signUp, uniqueEmail } from "./helpers";
+import { approvalLinkIdForTest, calendarPostDatesForTest, createAgency, createClient, runLocalJob, signUp, uniqueEmail } from "./helpers";
 
 // From two finished calendars to "Posted", through the screens alone: the agency's in one browser, the
 // client's on a phone that is signed in to nothing. The helpers only finish what a worker would (the
@@ -66,19 +66,24 @@ async function calendar(page: Page, clientPage: string, o: { channel: "instagram
   return page.url();
 }
 
-// Adds a finished calendar's posts as drafts. Returns the date of the first.
-async function addPosts(page: Page, runPage: string, o: { override: boolean; count: number }): Promise<string> {
+// Where a finished calendar's posts are drafts: one that passed its check is on the board by itself, any
+// other is added by hand. Returns the date of the first.
+async function draftDate(page: Page, runPage: string, o: { passed: boolean; count: number }): Promise<string> {
   await page.goto(`${runPage}/report`);
+  if (o.passed) {
+    await expect(page.getByTestId("calendar-add-open")).toHaveCount(0);
+    await page.getByTestId("calendar-on-board").getByRole("link").click();
+    await expect(page).toHaveURL(/tab=content/);
+    const dates = calendarPostDatesForTest(runPage.split("/").pop()!);
+    expect(dates).toHaveLength(o.count);
+    return dates[0];
+  }
   await page.getByTestId("calendar-add-open").click();
   const dialog = page.getByTestId("calendar-add");
   const rows = dialog.getByTestId("calendar-add-post");
   await expect(rows).toHaveCount(o.count);
-  if (o.override) {
-    await expect(dialog.getByTestId("calendar-add-submit")).toBeDisabled();
-    await dialog.getByTestId("calendar-add-override").check();
-  } else {
-    await expect(dialog.getByTestId("calendar-add-override")).toHaveCount(0);
-  }
+  await expect(dialog.getByTestId("calendar-add-submit")).toBeDisabled();
+  await dialog.getByTestId("calendar-add-override").check();
   const first = (await rows.first().getAttribute("data-date"))!;
   await dialog.getByTestId("calendar-add-submit").click();
   await expect(dialog).toHaveCount(0);
@@ -134,8 +139,8 @@ for (const locale of ["en", "ar"] as const) {
     // An Instagram calendar that passed the quality check, and a blog calendar that was not checked.
     const instagramRun = await calendar(team, clientPage, { channel: "instagram", language: locale });
     const blogRun = await calendar(team, clientPage, { channel: "blog", language: locale });
-    const instagramDate = await addPosts(team, instagramRun, { override: false, count: 4 });
-    const blogDate = await addPosts(team, blogRun, { override: true, count: 2 });
+    const instagramDate = await draftDate(team, instagramRun, { passed: true, count: 4 });
+    const blogDate = await draftDate(team, blogRun, { passed: false, count: 2 });
 
     // Edited, and the designs attached.
     const blog = await prepare(team, content, { channel: "blog", date: blogDate, topic: text.blog });

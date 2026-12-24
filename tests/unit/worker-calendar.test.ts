@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ModelRequest, ModelResult } from "@/lib/ai/openrouter";
 import type { CalendarOptions as ChannelOptions, LegacyCalendarOptions as CalendarOptions } from "@/lib/reports/calendar-options";
 import { cannedOutput } from "@/lib/ai/schemas";
@@ -396,5 +396,35 @@ describe("an Instagram or Facebook calendar", () => {
     expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "retry_later" });
     expect(h.requests("content_social")).toHaveLength(0);
     expect(h.requests("account_analyst")).toHaveLength(0);
+  });
+});
+
+describe("a calendar that is finished", () => {
+  it("goes to the Content board when it passed, and is sent again if the worker stopped before that", async () => {
+    const h = answered();
+    await advanceRun(h.deps, "run-1");
+    expect(h.f.sent).toEqual(["run-1"]);
+    // The database adds a calendar's posts once, however often it is sent.
+    await advanceRun(h.deps, "run-1");
+    expect(h.f.sent).toEqual(["run-1", "run-1"]);
+  });
+
+  it("waits for a person when nobody checked it", async () => {
+    const h = answered({ review: false });
+    await advanceRun(h.deps, "run-1");
+    await advanceRun(h.deps, "run-1");
+    expect(h.f.sent).toEqual([]);
+  });
+
+  it("stays finished when the board cannot be reached", async () => {
+    const h = answered();
+    h.f.store.sendCalendar = async () => {
+      throw new Error("down");
+    };
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "done" });
+    expect(error).toHaveBeenCalledTimes(1);
+    error.mockRestore();
+    expect(h.run().status).toBe("completed");
   });
 });

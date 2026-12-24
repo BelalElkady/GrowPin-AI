@@ -125,6 +125,8 @@ export interface RunStore {
   ): Promise<{ step: StepRow; claimed: boolean } | null>;
   finishStep(stepId: string, outcome: StepOutcome): Promise<void>;
   updateRun(runId: string, patch: RunPatch): Promise<void>;
+  /** Puts a calendar that passed its check on the Content board as drafts, once. Returns how many. */
+  sendCalendar(runId: string): Promise<number>;
   runCost(runId: string): Promise<number>;
   listSteps(runId: string): Promise<StepRow[]>;
   getDigestSource(digestId: string): Promise<DigestSource | null>;
@@ -185,6 +187,8 @@ export type StepSpec = {
   postLanguage?: "ar" | "en" | null;
   /** Specialists: the first two attempts must come back with figures and something to draw. */
   requireVisuals?: boolean;
+  /** The final writer: what is missing from its answer. A short answer is sent back once, never more. */
+  reportCheck?: (data: unknown) => string[];
 };
 
 export type StepResult =

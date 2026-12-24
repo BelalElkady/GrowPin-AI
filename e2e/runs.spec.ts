@@ -106,13 +106,21 @@ test("a finished run opens as a visual report in English and Arabic", async ({ p
   await page.reload();
   await page.getByTestId("run-open-report").click();
   await expect(page).toHaveURL(/\/runs\/[0-9a-f-]{36}\/report$/);
-  await expect(page.getByTestId("report-tile")).toHaveCount(4);
+  await expect(page.getByTestId("report-tile")).toHaveCount(6);
   await expect(page.getByTestId("report-chart")).toHaveCount(4);
-  await expect(page.getByTestId("report-roadmap-item")).toHaveCount(2);
+  await expect(page.getByTestId("report-roadmap-item")).toHaveCount(3);
+  // Who does what, for how much: every figure says where it comes from, and code adds up the costs.
+  await expect(page.getByTestId("report-activity")).toHaveCount(10);
+  const ads = page.getByTestId("report-activity").filter({ hasText: "Launch search ads" });
+  await expect(ads).toContainText("Weeks 3 to 12");
+  await expect(ads.locator("[data-origin]")).toHaveText(["Assumption", "Target"]);
+  await expect(page.getByTestId("report-activity").last()).toContainText("Unknown, needs data");
+  await expect(page.getByTestId("report-activities-total")).toContainText("Activity costs: 2,550");
+  await expect(page.getByTestId("report-activities-total")).toContainText("1 cost needs data");
   await expect(page.getByTestId("report-calendar-item")).toHaveCount(1);
   await expect(page.getByTestId("report-qa-verdict")).toContainText("Pass");
   // A target is never presented as client data, and a missing figure says what it needs.
-  await expect(page.getByTestId("report-tiles").locator('[data-origin="target"]')).toHaveText("Target");
+  await expect(page.getByTestId("report-tiles").locator('[data-origin="target"]')).toHaveText(["Target", "Target"]);
   await expect(page.getByTestId("report-tiles")).toContainText("Needs: Ad account export");
   await expect(page.getByTestId("report-gaps")).toContainText("ad account export");
   await expect(page.getByTestId("report-narrative")).toContainText("FAKE-MODEL-OUTPUT narrative");
@@ -133,7 +141,8 @@ test("a finished run opens as a visual report in English and Arabic", async ({ p
 
   await page.goto(reportUrl.replace("/en/", "/ar/"));
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-  await expect(page.getByTestId("report-tiles").locator('[data-origin="target"]')).toHaveText("هدف");
+  await expect(page.getByTestId("report-tiles").locator('[data-origin="target"]')).toHaveText(["هدف", "هدف"]);
+  await expect(page.getByTestId("report-activities")).toContainText("النتيجة المتوقعة");
   await expect(page.getByTestId("report-chart")).toHaveCount(4);
 });
 
@@ -151,6 +160,7 @@ test("a strategist edits a report: the number is tagged edited, a new version is
   await page.getByTestId("edit-metric-value-0").fill("200");
   await page.getByTestId("edit-narrative").fill("Rewritten by the agency.");
   await page.getByTestId("edit-roadmap-item-0").fill("Fix tracking first");
+  await page.getByTestId("edit-activity-cost-1").fill("1200");
   await page.getByTestId("edit-save").click();
 
   await expect(page).toHaveURL(new RegExp(`/runs/${runId}/report$`));
@@ -160,6 +170,8 @@ test("a strategist edits a report: the number is tagged edited, a new version is
   await expect(page.getByTestId("report-tiles").locator('[data-origin="edited"]')).toHaveCount(1);
   await expect(page.getByTestId("report-tiles")).toContainText("200");
   await expect(page.getByTestId("report-roadmap")).toContainText("Fix tracking first");
+  await expect(page.getByTestId("report-activities").locator('[data-origin="edited"]')).toHaveCount(1);
+  await expect(page.getByTestId("report-activities-total")).toContainText("2,850");
 
   // Version 1 is untouched.
   await page.getByTestId("report-version-link-1").click();

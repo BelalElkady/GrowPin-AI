@@ -83,6 +83,8 @@ test("sharing needs a brand kit; a shared page shows the client view and can be 
   await expect(page).toContainText("From your data");
   await expect(page).toContainText("200");
   await expect(visitor.getByTestId("shared-narrative")).toBeVisible();
+  await expect(visitor.getByTestId("report-activity")).toHaveCount(10);
+  await expect(visitor.getByTestId("report-activities-total")).toContainText("2,550");
   await expect(visitor.getByTestId("shared-limitations")).toBeVisible();
   await expect(visitor.getByTestId("shared-appendices")).toHaveCount(0);
   // Nothing internal, and no GrowPin branding.

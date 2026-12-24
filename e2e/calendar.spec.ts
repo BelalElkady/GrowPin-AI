@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import JSZip from "jszip";
-import { changeCalendarForTest, createAgency, createClient, runLocalJob, signUp, uniqueEmail } from "./helpers";
+import { calendarPostDatesForTest, changeCalendarForTest, createAgency, createClient, runLocalJob, signUp, uniqueEmail } from "./helpers";
 
 const password = "Passw0rd!x";
 
@@ -71,7 +71,22 @@ for (const language of ["en", "ar"] as const) {
     await expect(post.locator('[dir="ltr"][lang="en"]').first()).toContainText("Does your website sell");
     await expect(page.getByTestId("report-posts-mix")).toBeVisible();
 
-    // Its posts become drafts on the content calendar. All are chosen to start with; the last is left.
+    // It passed its check, so its posts are drafts on the Content board without anybody asking.
+    const auto = calendarPostDatesForTest(runId);
+    expect(auto).toHaveLength(4);
+    await expect(page.getByTestId("calendar-add-open")).toHaveCount(0);
+    await expect(page.getByTestId("calendar-on-board")).toContainText(language === "ar" ? "كل منشورات هذا التقويم" : "Every post of this calendar");
+    await page.getByTestId("calendar-on-board").getByRole("link").click();
+    await expect(page).toHaveURL(/\/en\/app\/.*tab=content/);
+    for (const date of new Set(auto)) {
+      await page.goto(`/en/app/${agencyId}/content?view=list&month=${date.slice(0, 7)}`);
+      await expect(page.getByTestId(`agenda-${date}`).getByTestId("post-card")).toHaveCount(auto.filter((d) => d === date).length);
+    }
+
+    // The calendar is written again, and this time nobody sent it: a person chooses. All are chosen to
+    // start with; the last is left.
+    changeCalendarForTest(runId, "rewritten");
+    await page.goto(`${runUrl}/report`);
     await page.getByTestId("calendar-add-open").click();
     const dialog = page.getByTestId("calendar-add");
     await expect(dialog).toHaveAttribute("dir", language === "ar" ? "rtl" : "ltr");
@@ -113,11 +128,11 @@ for (const language of ["en", "ar"] as const) {
     await expect(rows.nth(3).getByRole("checkbox")).toBeChecked();
     await page.keyboard.press("Escape");
 
-    // They are on the content page, in the month of their date.
+    // They are on the content page, in the month of their date, beside the earlier calendar's.
     for (const date of new Set(dates)) {
       await page.goto(`/en/app/${agencyId}/content?view=list&month=${date.slice(0, 7)}`);
       const day = page.getByTestId(`agenda-${date}`);
-      await expect(day.getByTestId("post-card")).toHaveCount(dates.filter((d) => d === date).length);
+      await expect(day.getByTestId("post-card")).toHaveCount([...auto, ...dates].filter((d) => d === date).length);
       await expect(day.getByTestId("post-card").first()).toContainText("FAKE-MODEL-OUTPUT post idea");
     }
     await page.goto(`${runUrl}/report`);
@@ -125,14 +140,14 @@ for (const language of ["en", "ar"] as const) {
     // The calendar is written again while the dialog is open: what is shown is no longer what the run
     // holds, so nothing is added until the page is read again.
     await page.getByTestId("calendar-add-open").click();
-    await expect(dialog.getByTestId("calendar-add-earlier")).toHaveCount(0);
+    await expect(dialog.getByTestId("calendar-add-earlier")).toContainText(language === "ar" ? "4 منشورات" : "4 posts from the earlier run stay");
     changeCalendarForTest(runId, "rewritten");
     await dialog.getByTestId("calendar-add-submit").click();
     await expect(dialog.getByTestId("calendar-add-error")).toContainText(language === "ar" ? "كُتب هذا التقويم من جديد" : "written again");
     await expect(dialog.getByTestId("calendar-add-submit")).toHaveCount(0);
     await Promise.all([page.waitForEvent("load"), dialog.getByTestId("calendar-add-reload").click()]);
     await page.getByTestId("calendar-add-open").click();
-    await expect(dialog.getByTestId("calendar-add-earlier")).toContainText(language === "ar" ? "3 منشورات" : "3 posts from the earlier run stay");
+    await expect(dialog.getByTestId("calendar-add-earlier")).toContainText(language === "ar" ? "7 منشورات" : "7 posts from the earlier run stay");
     for (const row of await rows.all()) await expect(row.getByRole("checkbox")).toBeEnabled();
     await page.keyboard.press("Escape");
 

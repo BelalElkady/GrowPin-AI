@@ -1,6 +1,7 @@
 "use client";
 
 import { CalendarPlusIcon } from "lucide-react";
+import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -22,6 +23,8 @@ type Props = {
   version: number;
   added: number[];
   earlierVersion: number;
+  // The project's Content board, already with its language.
+  boardHref: string;
 };
 
 // Turns a finished calendar's entries into draft posts.
@@ -30,6 +33,16 @@ export function AddFromCalendar(props: Props) {
   // An Arabic report speaks Arabic in the English app too, and the dialog is drawn outside it.
   const locale = useLocale() as Locale;
   const [open, setOpen] = useState(false);
+  // A calendar that passed its check goes to the board by itself: there is nothing more to add.
+  if (props.entries.every((_, i) => props.added.includes(i + 1)))
+    return (
+      <p className="text-sm text-muted-foreground" data-testid="calendar-on-board">
+        {t("onBoard")}{" "}
+        <Link href={props.boardHref} className="underline underline-offset-4">
+          {t("openBoard")}
+        </Link>
+      </p>
+    );
   return (
     <>
       <Button type="button" className="self-start" onClick={() => setOpen(true)} data-testid="calendar-add-open">

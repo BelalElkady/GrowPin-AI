@@ -103,3 +103,7 @@ export function sortRoadmap(items: ReportData["roadmap"]): ReportData["roadmap"]
     .sort((a, b) => a.it.start_week - b.it.start_week || a.it.end_week - b.it.end_week || a.i - b.i)
     .map((x) => x.it);
 }
+
+// Activities in the order the work starts, for reading; edits keep the saved order.
+export const sortActivities = (items: ReportData["activities"]): ReportData["activities"] =>
+  [...items].sort((a, b) => a.start_week - b.start_week || a.end_week - b.end_week);

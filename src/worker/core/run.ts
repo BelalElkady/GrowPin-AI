@@ -3,7 +3,9 @@ import { buildSnapshot, renderContext, type Snapshot } from "./context";
 import { batches, calendarSkeleton, mergePosts, plannedSlots, type CalendarPost, type CalendarSlot } from "@/lib/reports/calendar";
 import { calendarSpec, type CalendarSpec, type PostField } from "@/lib/reports/calendar-options";
 import { guideText } from "@/lib/reports/channels";
-import { fillFromSpecialists } from "@/lib/reports/completeness";
+import { costLine, type PlanBudget } from "@/lib/reports/budget";
+import { fillFromSpecialists, mustCarry, writerGaps } from "@/lib/reports/completeness";
+import type { ReportData } from "@/lib/reports/model";
 import { CALENDAR_CONTEXT_CHARS, CALENDAR_PARALLEL } from "./limits";
 import { accountCheck } from "./account-check";
 import { allowedAgents, layers, onTeam, type PlanInput } from "./plan";
@@ -101,7 +103,21 @@ export async function advanceRun(
 ): Promise<AdvanceState> {
   const { store } = deps;
   let run = await store.getRun(runId);
-  if (isOver(run)) return DONE;
+  // A calendar that passed goes to the Content board by itself. The run is finished either way: the
+  // button on the report does the same.
+  const sendCalendar = async () => {
+    try {
+      await store.sendCalendar(runId);
+    } catch (e) {
+      console.error(`run ${runId}: the calendar was not added to the board (${e instanceof Error ? e.name : "error"})`);
+    }
+  };
+  const passedCalendar = (r: RunRow | null) => r?.type_key === "content_calendar" && r.status === "completed" && r.qa_verdict === "pass";
+  if (isOver(run)) {
+    // The worker may have stopped between finishing the run and this.
+    if (passedCalendar(run)) await sendCalendar();
+    return DONE;
+  }
 
   // Ends the run unless the user cancelled (or it finished) in the meantime.
   const end = async (patch: RunPatch): Promise<AdvanceState> => {
@@ -142,7 +158,9 @@ export async function advanceRun(
   }
   if (!(await reread())) return DONE;
   if (halted()) return LATER;
-  const context = renderContext(run!.context_snapshot as unknown as Snapshot);
+  const snapshot = run!.context_snapshot as unknown as Snapshot;
+  const context = renderContext(snapshot);
+  const budget: PlanBudget | null = snapshot.budget ?? null;
   const base = {
     runId,
     language: run!.language as "en" | "ar",
@@ -398,13 +416,16 @@ export async function advanceRun(
   }
 
   // 5. Consolidate, then 6. QA, with at most one automatic revision.
+  const carry = mustCarry(run!.type_key, budget);
+  const worked = plan.steps.map((s) => outputs.get(s.agent)?.data);
   const consolidate = async (stepKey: string, extra: string) =>
     executeStep(deps, {
       ...base,
       stepKey,
       agentKey: author,
       kind: "consolidator",
-      userMessage: ctx + material + extra,
+      userMessage: ctx + material + (carry && section("WHAT THE REPORT MUST CARRY", carry)) + extra,
+      reportCheck: carry ? (data) => writerGaps(run!.type_key, data, worked, budget) : undefined,
     });
   // The report keeps the consolidation's own figures and charts and gains the specialists' where it
   // has too few, so a report is never just text.
@@ -417,7 +438,8 @@ export async function advanceRun(
         narrative: r.narrative ?? "",
         data: (r.data as { data?: unknown } | null)?.data,
       },
-      plan!.steps.map((x) => outputs.get(x.agent)?.data),
+      worked,
+      budget,
     );
     // The written posts are the calendar; whatever the consolidation listed gives way to them.
     const data = slots.length ? { ...merged.data, calendar: mergePosts(slots, posts, answered?.channel ?? null) } : merged.data;
@@ -437,12 +459,19 @@ export async function advanceRun(
       userMessage:
         ctx +
         channelBlock(answered) +
-        section("CONSOLIDATED DELIVERABLE", outputBlock("deliverable", o)),
+        section("CONSOLIDATED DELIVERABLE", outputBlock("deliverable", o)) +
+        costBlock(o),
     });
 
+  // The sum is done here: a model asked to add up a column gets it wrong.
+  const costBlock = (o: Output) => {
+    const activities = (o.data as { data?: ReportData } | null)?.data?.activities ?? [];
+    return activities.length ? section("ACTIVITY COSTS (added up by the system, not by the writer)", costLine(activities, budget)) : "";
+  };
+
   // The result. Specialist outputs stay verbatim in their steps; the appendix points at them.
-  const finishWith = (o: Output, verdict: QaData["verdict"] | "not_checked") =>
-    end({
+  const finishWith = async (o: Output, verdict: QaData["verdict"] | "not_checked") => {
+    await end({
       status: verdict === "pass" || verdict === "not_checked" ? "completed" : verdict,
       qa_verdict: verdict,
       result: {
@@ -454,6 +483,9 @@ export async function advanceRun(
         ],
       },
     });
+    if (isCalendar && passedCalendar(await store.getRun(runId))) await sendCalendar();
+    return DONE;
+  };
   const summarize = !answered || answered.summary;
 
   if (halted()) return LATER;

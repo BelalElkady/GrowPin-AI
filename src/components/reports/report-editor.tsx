@@ -30,7 +30,35 @@ type Draft = {
     end_week: string;
     owner: string;
   }[];
+  activities: {
+    activity: string;
+    owner: string;
+    start_week: string;
+    end_week: string;
+    cost: string;
+    kpi: string;
+    result: string;
+    unit: string;
+  }[];
 };
+
+// Every field of an activity, in the order it is typed.
+type ActivityField = {
+  key: keyof Draft["activities"][number];
+  label: "activity" | "owner" | "startWeek" | "endWeek" | "kpi" | "cost" | "result" | "unit";
+  number?: "numeric" | "decimal";
+  wide?: boolean;
+};
+const ACTIVITY_FIELDS: ActivityField[] = [
+  { key: "activity", label: "activity", wide: true },
+  { key: "owner", label: "owner", wide: true },
+  { key: "start_week", label: "startWeek", number: "numeric" },
+  { key: "end_week", label: "endWeek", number: "numeric" },
+  { key: "kpi", label: "kpi", wide: true },
+  { key: "cost", label: "cost", number: "decimal", wide: true },
+  { key: "result", label: "result", number: "decimal" },
+  { key: "unit", label: "unit" },
+];
 
 const show = (v: number | null) => (v == null ? "" : String(v));
 
@@ -53,6 +81,14 @@ function toDraft(e: ReportEdits): Draft {
       ...r,
       start_week: String(r.start_week),
       end_week: String(r.end_week),
+    })),
+    activities: e.activities.map((a) => ({
+      ...a,
+      start_week: String(a.start_week),
+      end_week: String(a.end_week),
+      cost: show(a.cost),
+      result: show(a.result),
+      unit: a.unit ?? "",
     })),
   };
 }
@@ -89,6 +125,14 @@ function toEdits(d: Draft): ReportEdits | null {
       ...r,
       start_week: n(r.start_week) ?? 0,
       end_week: n(r.end_week) ?? 0,
+    })),
+    activities: d.activities.map((a) => ({
+      ...a,
+      start_week: n(a.start_week) ?? 0,
+      end_week: n(a.end_week) ?? 0,
+      cost: n(a.cost),
+      result: n(a.result),
+      unit: a.unit.trim() || null,
     })),
   };
   return bad ? null : out;
@@ -308,6 +352,29 @@ export function ReportEditor({
                 }
               />
             </div>
+          ))}
+        </section>
+      )}
+
+      {draft.activities.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-lg font-semibold">{t("activities")}</h2>
+          {draft.activities.map((a, i) => (
+            <fieldset key={i} className="grid grid-cols-2 gap-2 rounded-lg border p-3 sm:grid-cols-[2fr_1fr_5rem_5rem]" data-testid={`edit-activity-${i}`}>
+              {ACTIVITY_FIELDS.map(({ key, label, number, wide }) => (
+                <label key={key} className={`flex flex-col gap-1 text-xs text-muted-foreground ${wide ? "max-sm:col-span-2" : ""}`}>
+                  {t(label)}
+                  <Input
+                    className="text-foreground"
+                    dir={number ? "ltr" : textDirection(a[key])}
+                    inputMode={number}
+                    data-testid={`edit-activity-${key}-${i}`}
+                    value={a[key]}
+                    onChange={(e) => set((d) => void (d.activities[i][key] = e.target.value))}
+                  />
+                </label>
+              ))}
+            </fieldset>
           ))}
         </section>
       )}

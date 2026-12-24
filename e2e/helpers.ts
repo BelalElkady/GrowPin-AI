@@ -308,6 +308,16 @@ export function changeCalendarForTest(runId: string, change: "rewritten" | "mixe
   execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", `update public.runs set ${set} where id = '${runId}'`], { encoding: "utf8" });
 }
 
+// Test only: the dates of the posts on the board that came from a run's calendar, in its order.
+export function calendarPostDatesForTest(runId: string): string[] {
+  if (!/^[0-9a-f-]{36}$/.test(runId)) throw new Error("bad input");
+  const sql = `select scheduled_on from public.posts where source_run_id = '${runId}' order by source_calendar_version, source_position`;
+  return execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-Atc", sql], { encoding: "utf8" })
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+}
+
 // Test only: makes a file on a post count as this many bytes of the agency's storage, on the LOCAL stack.
 export function sizeWorkFileForTest(fileId: string, bytes: number): void {
   if (!/^[0-9a-f-]{36}$/.test(fileId) || !Number.isSafeInteger(bytes) || bytes < 1) throw new Error("bad input");

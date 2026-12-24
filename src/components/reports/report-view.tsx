@@ -69,7 +69,7 @@ export function ReportView({
     calendarActions: canEdit ? (
       <>
         {calendarPosts && canBecomePosts && run.qaVerdict !== "blocked" && (
-          <AddFromCalendar runId={run.id} entries={entries.map((e) => ({ date: e.date, topic: e.topic }))} qaVerdict={run.qaVerdict} {...calendarPosts} />
+          <AddFromCalendar runId={run.id} entries={entries.map((e) => ({ date: e.date, topic: e.topic }))} qaVerdict={run.qaVerdict} boardHref={`/${locale}${clientTabHref(agencyId, run.clientId, "content")}`} {...calendarPosts} />
         )}
         <div data-testid="report-download">
           <DownloadPanel

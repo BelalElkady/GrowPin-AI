@@ -155,6 +155,10 @@ export async function executeStep(
     const gaps = calendarGaps(spec.calendarSlots, (parsed.data as { posts: CalendarPost[] }).posts, spec.calendarFields, rules);
     if (gaps.length) return failWith("invalid_output", billed, { feedback: gaps });
   }
+  if (spec.reportCheck && !lastAttempt && !feedbackBlock(step.data)) {
+    const gaps = spec.reportCheck(parsed.data);
+    if (gaps.length) return failWith("invalid_output", billed, { feedback: gaps });
+  }
   if (agent.kind === "planner" && spec.planCheck) {
     const v = validatePlan(
       restrictPlan(parsed.data as PlanInput, spec.planCheck.allowed, spec.planCheck.others),

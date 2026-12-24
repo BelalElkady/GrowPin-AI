@@ -165,6 +165,12 @@ export function createSupabaseStore(env: WorkerEnv): RunStore {
       if (error) fail("updateRun", error);
     },
 
+    async sendCalendar(runId) {
+      const { data, error } = await db.rpc("worker_send_calendar", { _run: runId });
+      if (error) fail("sendCalendar", error);
+      return data ?? 0;
+    },
+
     async runCost(runId) {
       const { data, error } = await db.from("ai_calls").select("cost_usd").eq("run_id", runId);
       if (error) fail("runCost", error);

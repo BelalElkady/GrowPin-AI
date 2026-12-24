@@ -4,7 +4,7 @@ import type { ReportMetric } from "@/lib/reports/model";
 import { Bidi, Figures } from "./bidi";
 import { OriginTag, type Audience } from "./origin-tag";
 
-export function MetricValue({ m }: { m: ReportMetric }) {
+export function MetricValue({ m }: { m: Pick<ReportMetric, "value" | "unit"> }) {
   const format = useFormatter();
   if (m.value == null) return <span>—</span>;
   const value = format.number(m.value, { maximumFractionDigits: 2 });
@@ -45,7 +45,7 @@ export function KpiTiles({ metrics, audience = "agency", scope = "report" }: { m
   if (!metrics.length) return null;
   return (
     <div
-      className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+      className={`grid gap-3 sm:grid-cols-2 ${metrics.length > 4 ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}
       data-testid={`${scope}-tiles`}
     >
       {metrics.map((m, i) => (

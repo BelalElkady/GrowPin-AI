@@ -1,4 +1,5 @@
 import { FIELDS } from "@/lib/knowledge/fields";
+import { planBudget, type PlanBudget } from "@/lib/reports/budget";
 import { computeGaps, type FactRow } from "@/lib/knowledge/gaps";
 import en from "../../../messages/en.json";
 import { CONTEXT_CHAR_BUDGET } from "./limits";
@@ -16,6 +17,8 @@ export type Snapshot = {
   missing: string[];
   /** The project's currency. Absent in snapshots stored before projects had one. */
   currency?: string | null;
+  /** What the whole plan may spend. Absent in snapshots stored before plans were checked against it. */
+  budget?: PlanBudget | null;
   documents: { fileName: string; digest: string[] | null; text: string | null }[];
   dataFiles: { fileName: string; kind: string; period: string | null; summary: string; preview: string }[];
   website: { url: string; fetchedAt: string; text: string } | null;
@@ -80,6 +83,7 @@ export function buildSnapshot(k: ClientKnowledge, brief: string, typeKey: string
     facts,
     missing,
     currency: typeof currency === "string" ? currency : null,
+    budget: planBudget(typeKey, k.facts),
     documents: k.documents.map((d) =>
       d.digest && d.digest.length
         ? { fileName: d.fileName, digest: d.digest.map(formatFact), text: null }
@@ -143,6 +147,7 @@ export function renderContext(s: Snapshot, budget = CONTEXT_CHAR_BUDGET): string
       "",
       "MONEY",
       `The project works in ${s.currency}. Give every amount of money in ${s.currency}. Never convert an amount given in another currency: quote it as it is and say so.`,
+      ...(s.budget ? [`The budget for this whole plan, from start to end, is ${s.budget.value} ${s.budget.currency}. All costs together must fit it.`] : []),
     );
 
   out.push("", "DOCUMENTS");

@@ -89,6 +89,32 @@ export const roadmapItem = z
     path: ["end_week"],
   });
 
+// A figure of an activity: what it costs, or what it should bring.
+const buildFigure = (o: typeof origin | typeof reportOrigin) =>
+  z.object({
+    value: z.number().nullable(),
+    unit: z.string().nullable(),
+    origin: o,
+    // How it was worked out, or what is needed when it is unknown.
+    note: z.string().nullable(),
+  });
+
+const buildActivity = (o: typeof origin | typeof reportOrigin) =>
+  z
+    .object({
+      activity: z.string().min(1),
+      owner: z.string(),
+      start_week: z.number().int().min(1).max(52),
+      end_week: z.number().int().min(1).max(52),
+      cost: buildFigure(o),
+      kpi: z.string(),
+      result: buildFigure(o),
+    })
+    .refine((a) => a.end_week >= a.start_week, {
+      message: "end_week before start_week",
+      path: ["end_week"],
+    });
+
 export const calendarItem = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   channel: z.string(),
@@ -158,6 +184,7 @@ const buildReportData = <C extends z.ZodType>(o: typeof origin | typeof reportOr
     metrics: z.array(buildMetric(o)).default([]),
     charts: z.array(buildChart(o)).default([]),
     roadmap: z.array(roadmapItem).default([]),
+    activities: z.array(buildActivity(o)).default([]),
     calendar: z.array(entry).default([]),
     risks: z.array(z.string()).default([]),
     assumptions: z.array(z.string()).default([]),
@@ -165,8 +192,11 @@ const buildReportData = <C extends z.ZodType>(o: typeof origin | typeof reportOr
   });
 
 export const reportData = buildReportData(origin, calendarItem);
-// The shape of a saved report, including figures an agency has edited.
-export const editableReportData = buildReportData(reportOrigin, calendarEntry);
+// The shape of a saved report, including figures an agency has edited. The budget for the whole plan
+// comes from the profile (reports/budget.ts), never from a model.
+export const editableReportData = buildReportData(reportOrigin, calendarEntry).extend({
+  budget: z.object({ value: z.number(), currency: z.string() }).nullable().default(null),
+});
 
 export const specialistOutput = z.object({
   narrative: z.string().min(1),
@@ -323,6 +353,7 @@ const EMPTY_DATA = {
   metrics: [],
   charts: [],
   roadmap: [],
+  activities: [],
   calendar: [],
   risks: [],
   assumptions: [],
@@ -330,6 +361,28 @@ const EMPTY_DATA = {
 };
 
 const none = { kind: "none", ref: null } as const;
+// Ten activities. A cost names no currency, as the fake model cannot know the project's; one is unknown.
+const FAKE_ACTIVITIES = [
+  ["Fix call tracking", "Analytics lead", 1, 3, 0, "Calls tracked", 95, "%"],
+  ["Launch search ads", "Paid media lead", 3, 12, 900, "Leads", 180, "leads"],
+  ["Run social lead forms", "Paid media lead", 4, 12, 600, "Leads", 90, "leads"],
+  ["Rewrite the booking page", "Web lead", 2, 4, 300, "Booking rate", 8, "%"],
+  ["Publish service pages", "SEO lead", 2, 10, 250, "Organic visits", 2400, "visits"],
+  ["Film patient questions", "Content lead", 3, 9, 400, "Video views", 30000, "views"],
+  ["Answer leads in 10 minutes", "Sales lead", 1, 12, 0, "Reply time", 10, "minutes"],
+  ["Email past customers", "CRM lead", 5, 11, 100, "Bookings", 25, "bookings"],
+  ["Collect reviews", "Front desk", 2, 12, 0, "New reviews", 60, "reviews"],
+  ["Sign two referral partners", "Partnerships lead", 6, 12, null, "Referred leads", null, "leads"],
+].map(([activity, owner, start_week, end_week, cost, kpi, result, unit]) => ({
+  activity,
+  owner,
+  start_week,
+  end_week,
+  cost: { value: cost, unit: null, origin: cost == null ? "unknown" : "assumption", note: cost == null ? "The partners' terms" : "Fake estimate" },
+  kpi,
+  result: { value: result, unit, origin: result == null ? "unknown" : "target", note: result == null ? "The partners' size" : null },
+}));
+
 const FAKE_REPORT_DATA = {
   metrics: [
     {
@@ -371,6 +424,26 @@ const FAKE_REPORT_DATA = {
       source: none,
       rationale: null,
       needs: "Ad account export",
+    },
+    {
+      label: "Lead to booking rate",
+      value: 34,
+      unit: "%",
+      period: null,
+      origin: "assumption",
+      source: none,
+      rationale: "From the lead funnel",
+      needs: null,
+    },
+    {
+      label: "Bookings target",
+      value: 110,
+      unit: null,
+      period: "month",
+      origin: "target",
+      source: none,
+      rationale: "From the lead funnel",
+      needs: null,
     },
   ],
   charts: [
@@ -436,7 +509,16 @@ const FAKE_REPORT_DATA = {
       owner: "paid_media",
       depends_on: "Tracking",
     },
+    {
+      workstream: "Review",
+      item: "Review the first quarter",
+      start_week: 12,
+      end_week: 13,
+      owner: "strategy",
+      depends_on: "Paid",
+    },
   ],
+  activities: FAKE_ACTIVITIES,
   calendar: [
     {
       date: "2026-12-03",
@@ -529,7 +611,7 @@ export function cannedOutput(kind: AgentKind): unknown {
         ],
       };
     case "consolidator":
-      // A small but complete report, so e2e can see tiles, charts, roadmap and calendar.
+      // A small but complete report, so e2e can see tiles, charts, roadmap, activities and calendar.
       return {
         narrative:
           "FAKE-MODEL-OUTPUT narrative\n\n## Plan\n\n- **First** step\n- Second step",
