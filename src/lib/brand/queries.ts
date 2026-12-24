@@ -53,8 +53,9 @@ export async function getBrandKit(agencyId: string): Promise<BrandKit | null> {
 }
 
 // The kit a project's clients see: its own, else its agency's, as private.project_brand picks it.
+// `agencyHasKit`: there is one to go back to.
 // Throws when it cannot be read: the agency's must not stand in for one that failed to load.
-export async function getProjectBrandKit(agencyId: string, clientId: string): Promise<(BrandKit & { own: boolean }) | null> {
+export async function getProjectBrandKit(agencyId: string, clientId: string): Promise<(BrandKit & { own: boolean; agencyHasKit: boolean }) | null> {
   if (!isUuid(agencyId) || !isUuid(clientId)) return null;
   const supabase = await createSupabaseServerClient();
   const [own, agency] = await Promise.all([
@@ -62,7 +63,7 @@ export async function getProjectBrandKit(agencyId: string, clientId: string): Pr
     supabase.from("brand_kits").select(COLUMNS).eq("agency_id", agencyId).maybeSingle(),
   ]);
   if (own.error) throw own.error;
-  if (own.data) return { ...toKit(own.data), own: true };
+  if (own.data) return { ...toKit(own.data), own: true, agencyHasKit: !!agency.data };
   if (agency.error) throw agency.error;
-  return agency.data ? { ...toKit(agency.data), own: false } : null;
+  return agency.data ? { ...toKit(agency.data), own: false, agencyHasKit: true } : null;
 }

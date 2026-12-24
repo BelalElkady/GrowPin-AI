@@ -83,6 +83,7 @@ select tests.authenticate_as(strat_a) from fx;
 select lives_ok($$ insert into res select 's1', create_share_link((select run1 from fx), 1, false, null, false) $$, 'the project''s kit is enough to share');
 select lives_ok($$ select request_pdf_export((select run1 from fx), 1, false, false) $$, 'and for a PDF');
 select lives_ok($$ select authorize_report_download((select run1 from fx), 1, 'pptx', false, false) $$, 'and a deck');
+select throws_ok($$ select reset_project_brand_kit((select c1 from fx)) $$, 'P0001', 'GP:brand_kit_missing', 'with no agency kit there is nothing to go back to');
 select throws_ok($$ select create_share_link((select run2 from fx), 1, false, null, false) $$, 'P0001', 'GP:brand_kit_missing', 'of that project only');
 select tests.authenticate_as(owner_a) from fx;
 select save_brand_kit((select agency_a from fx), 'Agency', '#000001', '#000002', '', '', null, null);
@@ -102,6 +103,23 @@ insert into res select 'a' || n, approval_link_token(pg_temp.r('l' || n)::uuid) 
 select tests.clear_authentication();
 select results_eq($$ select get_approval_page(pg_temp.r('a1')) #>> '{brand,display_name}', get_approval_page(pg_temp.r('a2')) #>> '{brand,display_name}' $$,
   $$ values ('Sahel', 'Agency') $$, 'and so does each approval page');
+
+-- Back to the agency's kit -----------------------------------------------------------------
+select tests.authenticate_as(viewer_a) from fx;
+select throws_ok($$ select reset_project_brand_kit((select c1 from fx)) $$, 'P0001', 'GP:not_allowed', 'a viewer cannot take a project back to the agency''s kit');
+select tests.authenticate_as(support) from fx;
+select throws_ok($$ select reset_project_brand_kit((select c1 from fx)) $$, 'P0001', 'GP:not_allowed', 'nor can support');
+select tests.authenticate_as(owner_b) from fx;
+select throws_ok($$ select reset_project_brand_kit((select c1 from fx)) $$, 'P0001', 'GP:not_allowed', 'nor another agency');
+select tests.authenticate_as(strat_a) from fx;
+select lives_ok($$ select reset_project_brand_kit((select c1 from fx)) $$, 'an assigned strategist can');
+select lives_ok($$ select reset_project_brand_kit((select c1 from fx)) $$, 'and again, which changes nothing');
+select tests.clear_authentication();
+select is((select count(*)::int from audit_events where action = 'project.brand_kit_reset' and agency_id = (select agency_a from fx)), 1, 'recorded once');
+select is(get_shared_report(pg_temp.r('s1')) #>> '{brand,display_name}', 'Agency', 'a link already sent shows the agency''s kit');
+select tests.authenticate_as(strat_a) from fx;
+select lives_ok($$ select pg_temp.save((select c1 from fx), 'Sahel') $$, 'the project can have its own again');
+select tests.clear_authentication();
 
 -- The setup ---------------------------------------------------------------------------
 select is((select setup_step::int from clients where id = (select c1 from fx)), 8, 'a finished project is at the eighth step');

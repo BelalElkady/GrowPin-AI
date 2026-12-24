@@ -132,3 +132,20 @@ export async function saveProjectBrandKitAction(rawLocale: Locale, clientId: str
   }
   return saveKit(locale, supabase, clientId, current, form, (kit) => supabase.rpc("save_project_brand_kit", { _client: clientId, ...rpcFields(kit) }));
 }
+
+// Deletes a project's own kit, so that it uses its agency's again.
+export async function resetProjectBrandKitAction(rawLocale: Locale, clientId: string): Promise<ActionResult> {
+  const locale = resolveLocale(rawLocale);
+  if (!isUuid(clientId)) return { ok: false, error: "invalid_input" };
+  const supabase = await createSupabaseServerClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return { ok: false, error: "not_authenticated" };
+  const { data: own } = await supabase.from("client_brand_kits").select("logo_light, logo_dark").eq("client_id", clientId).maybeSingle();
+  const { error } = await supabase.rpc("reset_project_brand_kit", { _client: clientId });
+  if (error) return { ok: false, error: toErrorCode(error) };
+  // The project's own copies. A failure here only leaves an unused file behind.
+  const logos = [own?.logo_light, own?.logo_dark].filter((p) => isLogoPath(p));
+  if (logos.length) await supabase.storage.from(BUCKET).remove(logos);
+  revalidatePath(`/${locale}/app`, "layout");
+  return { ok: true, data: undefined };
+}

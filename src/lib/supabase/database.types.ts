@@ -1476,6 +1476,9 @@ isOneToOne: false
 "revoke_support_access":
 { Args: { "_grant": string }; Returns: undefined
                            },
+"reset_project_brand_kit":
+{ Args: { "_client": string }; Returns: undefined
+                           },
 "save_brand_kit":
 { Args: { "_accent": string,"_agency": string,"_contact": string,"_display_name": string,"_footer": string,"_logo_dark": string,"_logo_light": string,"_primary": string }; Returns: undefined
                            },
