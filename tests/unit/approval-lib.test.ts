@@ -299,7 +299,8 @@ describe("getApprovalPage", () => {
 describe("getApprovalLink", () => {
   const row = {
     id: LINK,
-    agency_id: "ag",
+    agency_id: "00000000-0000-4000-8000-0000000000d1",
+    client_id: "00000000-0000-4000-8000-0000000000d2",
     contact_id: CONTACT,
     contact_name: "Mona",
     language: "en",
@@ -314,7 +315,8 @@ describe("getApprovalLink", () => {
       approval_links: { data: row, error: null },
       approval_items: { data: [{ decision: "approved" }, { decision: null }], error: null },
       client_contact_details: { data: { phone: "+201001234567" }, error: null },
-      brand_kits: { data: { display_name: "Nile Studio" }, error: null },
+      client_brand_kits: { data: null, error: null },
+      brand_kits: { data: { display_name: "Nile Studio", primary_color: "#112233", accent_color: "#445566", contact_line: "", footer_text: "", logo_light: null, logo_dark: null }, error: null },
     };
   });
 
@@ -323,6 +325,14 @@ describe("getApprovalLink", () => {
     expect(link).toMatchObject({ state: "live", preview: "preparing", answered: 1, total: 2, contactName: "Mona" });
     expect(link.access!.url).toBe(`https://app.example.com/en/a/${token}`);
     expect(link.access!.whatsapp).toMatch(/^https:\/\/wa\.me\/201001234567\?text=/);
+  });
+
+  it("signs the message with the project's own brand when it has one, else the agency's", async () => {
+    const text = async () => decodeURIComponent((await getApprovalLink(LINK, true))!.access!.whatsapp);
+    expect(await text()).toContain("Nile Studio");
+    tables.client_brand_kits = { data: { display_name: "Sahel", primary_color: "#112233", accent_color: "#445566", contact_line: "", footer_text: "", logo_light: null, logo_dark: null }, error: null };
+    expect(await text()).toContain("Sahel");
+    expect(await text()).not.toContain("Nile Studio");
   });
 
   it("never asks for the token for a viewer or for a link that ended", async () => {

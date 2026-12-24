@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { BrandForm } from "@/components/brand/brand-form";
 import { ClientSystems } from "@/components/clients/client-systems";
 import { ConnectedAccounts } from "@/components/clients/connected-accounts";
 import { Panel } from "@/components/clients/panel";
@@ -16,6 +17,7 @@ import { canWrite } from "@/lib/agency/permissions";
 import { getMembership } from "@/lib/agency/queries";
 import { requireUser } from "@/lib/auth/require-user";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
+import { defaultBrandKit, getProjectBrandKit } from "@/lib/brand/queries";
 import { listClientAccounts } from "@/lib/clients/accounts";
 import { getClient } from "@/lib/clients/queries";
 import { getClientKnowledge } from "@/lib/knowledge/queries";
@@ -57,13 +59,14 @@ export default async function ProjectSetupPage({
   if (project.setupDone || !canWrite(membership.role) || membership.support) redirect(`/${locale}/app/${agencyId}/projects/${clientId}`);
 
   const step = openStep((await searchParams).step, project.setupStep);
-  const [knowledge, fill, accounts, systems, types, active] = await Promise.all([
+  const [knowledge, fill, accounts, systems, types, active, brand] = await Promise.all([
     getClientKnowledge(clientId),
     step === "business" ? getWebsiteFill(clientId, project.website) : undefined,
     step === "accounts" ? listClientAccounts(clientId) : [],
     step === "accounts" ? listClientSystems(clientId) : [],
     step === "team" ? listDeliverableTypes() : [],
     step === "team" ? listActiveSpecialists() : [],
+    step === "brand" || step === "review" ? getProjectBrandKit(agencyId, clientId) : null,
   ]);
   const heading = "text-lg font-semibold";
 
@@ -117,6 +120,13 @@ export default async function ProjectSetupPage({
       {step === "team" && (
         <TeamPicker agencyId={agencyId} clientId={clientId} initial={project.team} active={active} types={types} canEdit setup />
       )}
+      {step === "brand" && (
+        <BrandForm
+          agencyId={agencyId}
+          defaults={brand ?? defaultBrandKit(membership.agency.name)}
+          project={{ clientId, hasKit: brand !== null, setup: true }}
+        />
+      )}
       {step === "review" && (
         <SetupReview
           agencyId={agencyId}
@@ -126,6 +136,7 @@ export default async function ProjectSetupPage({
           hasWebsite={knowledge.website?.status === "ok"}
           hasFiles={knowledge.documents.length + knowledge.dataFiles.length > 0}
           team={project.team}
+          brand={brand}
         />
       )}
     </SetupShell>

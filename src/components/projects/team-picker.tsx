@@ -10,7 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { saveSetupStepAction, saveTeamAction } from "@/lib/projects/actions";
-import { setupHref } from "@/lib/projects/setup";
+import { nextStep, setupHref } from "@/lib/projects/setup";
 import { missingAgents, TEAM_GROUPS, TEAM_LEAD } from "@/lib/projects/team";
 import { DIRECTOR_KEY, isHandsOn, MANAGERS, managerKey } from "@/lib/runs/departments";
 import type { SPECIALIST_KEYS } from "@/lib/runs/validate";
@@ -80,7 +80,7 @@ export function TeamPicker({
         return;
       }
       const step = await saveSetupStepAction(locale, clientId, "team", { details: null, facts: [] });
-      if (step.ok) router.push(setupHref(agencyId, clientId, "review"));
+      if (step.ok) router.push(setupHref(agencyId, clientId, nextStep("team")!));
       else problem(te(step.error));
     });
   }

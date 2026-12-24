@@ -323,6 +323,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"client_brand_kits": {
+                  Row: {
+                    "accent_color": string,"agency_id": string,"client_id": string,"contact_line": string,"display_name": string,"footer_text": string,"logo_dark": string | null,"logo_light": string | null,"primary_color": string,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accent_color": string,"agency_id": string,"client_id": string,"contact_line"?: string,"display_name": string,"footer_text"?: string,"logo_dark"?: string | null,"logo_light"?: string | null,"primary_color": string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "accent_color"?: string,"agency_id"?: string,"client_id"?: string,"contact_line"?: string,"display_name"?: string,"footer_text"?: string,"logo_dark"?: string | null,"logo_light"?: string | null,"primary_color"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "client_brand_kits_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "client_brand_kits_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: true
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"client_contact_details": {
                   Row: {
                     "agency_id": string,"client_id": string,"contact_id": string,"email": string | null,"phone": string | null
@@ -1461,6 +1487,9 @@ isOneToOne: false
                            },
 "save_report_version":
 { Args: { "_base": number,"_data": Json,"_narrative": string,"_run": string }; Returns: number
+                           },
+"save_project_brand_kit":
+{ Args: { "_accent": string,"_client": string,"_contact": string,"_display_name": string,"_footer": string,"_logo_dark": string,"_logo_light": string,"_primary": string }; Returns: undefined
                            },
 "save_setup_step":
 { Args: { "_client": string,"_step": number }; Returns: undefined

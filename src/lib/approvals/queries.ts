@@ -2,6 +2,7 @@ import { cache } from "react";
 import type { z } from "zod";
 import type { Locale } from "@/i18n/routing";
 import { isUuid } from "@/lib/agency/queries";
+import { getProjectBrandKit } from "@/lib/brand/queries";
 import { isHttpUrl } from "@/lib/clients/schema";
 import { publicEnv } from "@/lib/env";
 import { toErrorCode } from "@/lib/errors";
@@ -130,7 +131,7 @@ export async function getApprovalLink(id: string, withAccess: boolean): Promise<
     // Named one by one: the table does not give out its secret, so reading it whole is refused.
     supabase
       .from("approval_links")
-      .select("id, agency_id, contact_id, contact_name, language, expires_at, withdrawn_at, expired_at, preview_status")
+      .select("id, agency_id, client_id, contact_id, contact_name, language, expires_at, withdrawn_at, expired_at, preview_status")
       .eq("id", id)
       .maybeSingle(),
     supabase.from("approval_items").select("decision").eq("link_id", id),
@@ -147,15 +148,14 @@ export async function getApprovalLink(id: string, withAccess: boolean): Promise<
     const [token, details, kit] = await Promise.all([
       supabase.rpc("approval_link_token", { _link: id }),
       l.contact_id ? supabase.from("client_contact_details").select("phone").eq("contact_id", l.contact_id).maybeSingle() : { data: null, error: null },
-      supabase.from("brand_kits").select("display_name").eq("agency_id", l.agency_id).maybeSingle(),
+      getProjectBrandKit(l.agency_id, l.client_id),
     ]);
     if (token.error && toErrorCode(token.error) !== "not_allowed") throw token.error;
     if (details.error) throw details.error;
-    if (kit.error) throw kit.error;
     if (token.data) {
       const language = l.language === "ar" ? "ar" : "en";
       const url = approvalUrl(publicEnv().siteUrl, language, token.data);
-      const text = approvalMessage(language, { contact: l.contact_name, agency: kit.data?.display_name ?? "", count: total, url });
+      const text = approvalMessage(language, { contact: l.contact_name, agency: kit?.displayName ?? "", count: total, url });
       access = { url, whatsapp: whatsappUrl(details.data?.phone ?? null, text) };
     }
   }

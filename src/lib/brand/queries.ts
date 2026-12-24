@@ -11,22 +11,58 @@ export type BrandKit = {
   logoDark: string | null;
 };
 
+const COLUMNS = "display_name, primary_color, accent_color, contact_line, footer_text, logo_light, logo_dark";
+
+type Row = {
+  display_name: string;
+  primary_color: string;
+  accent_color: string;
+  contact_line: string;
+  footer_text: string;
+  logo_light: string | null;
+  logo_dark: string | null;
+};
+
+const toKit = (r: Row): BrandKit => ({
+  displayName: r.display_name,
+  primaryColor: r.primary_color,
+  accentColor: r.accent_color,
+  contactLine: r.contact_line,
+  footerText: r.footer_text,
+  logoLight: r.logo_light,
+  logoDark: r.logo_dark,
+});
+
+// What the form starts from when no kit was saved.
+export const defaultBrandKit = (name: string): BrandKit => ({
+  displayName: name,
+  primaryColor: "#1f2937",
+  accentColor: "#f5ef42",
+  contactLine: "",
+  footerText: "",
+  logoLight: null,
+  logoDark: null,
+});
+
+// The agency's kit: the default of its projects.
 export async function getBrandKit(agencyId: string): Promise<BrandKit | null> {
   if (!isUuid(agencyId)) return null;
   const supabase = await createSupabaseServerClient();
-  const { data } = await supabase
-    .from("brand_kits")
-    .select("display_name, primary_color, accent_color, contact_line, footer_text, logo_light, logo_dark")
-    .eq("agency_id", agencyId)
-    .maybeSingle();
-  if (!data) return null;
-  return {
-    displayName: data.display_name,
-    primaryColor: data.primary_color,
-    accentColor: data.accent_color,
-    contactLine: data.contact_line,
-    footerText: data.footer_text,
-    logoLight: data.logo_light,
-    logoDark: data.logo_dark,
-  };
+  const { data } = await supabase.from("brand_kits").select(COLUMNS).eq("agency_id", agencyId).maybeSingle();
+  return data ? toKit(data) : null;
+}
+
+// The kit a project's clients see: its own, else its agency's, as private.project_brand picks it.
+// Throws when it cannot be read: the agency's must not stand in for one that failed to load.
+export async function getProjectBrandKit(agencyId: string, clientId: string): Promise<(BrandKit & { own: boolean }) | null> {
+  if (!isUuid(agencyId) || !isUuid(clientId)) return null;
+  const supabase = await createSupabaseServerClient();
+  const [own, agency] = await Promise.all([
+    supabase.from("client_brand_kits").select(COLUMNS).eq("client_id", clientId).maybeSingle(),
+    supabase.from("brand_kits").select(COLUMNS).eq("agency_id", agencyId).maybeSingle(),
+  ]);
+  if (own.error) throw own.error;
+  if (own.data) return { ...toKit(own.data), own: true };
+  if (agency.error) throw agency.error;
+  return agency.data ? { ...toKit(agency.data), own: false } : null;
 }

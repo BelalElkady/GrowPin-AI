@@ -8,7 +8,8 @@ import { canWrite } from "@/lib/agency/permissions";
 import { getMembership } from "@/lib/agency/queries";
 import { requireUser } from "@/lib/auth/require-user";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
-import { getBrandKit } from "@/lib/brand/queries";
+import { getProjectBrandKit } from "@/lib/brand/queries";
+import { clientTabHref } from "@/lib/clients/tabs";
 import { hasArticles, hasPosts } from "@/lib/reports/calendar";
 import { parseReportData } from "@/lib/reports/model";
 import { listReportVersions } from "@/lib/reports/queries";
@@ -55,7 +56,7 @@ export default async function SharePage({
     );
 
   const [kit, versions, links, exports] = await Promise.all([
-    getBrandKit(agencyId),
+    getProjectBrandKit(agencyId, run.clientId),
     listReportVersions(run),
     listShareLinks(runId),
     listPdfExports(runId),
@@ -73,7 +74,7 @@ export default async function SharePage({
           testId="share-needs-brand"
           title={t("needsBrandTitle")}
           body={t("needsBrandBody")}
-          backHref={`/app/${agencyId}/brand-kit`}
+          backHref={clientTabHref(agencyId, run.clientId, "profile", "client-brand")}
           backLabel={t("openBrandKit")}
         />
         {/* The calendar spreadsheet carries no branding, so it needs no brand kit. */}

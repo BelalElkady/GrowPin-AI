@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Locale } from "@/i18n/routing";
 import { isUuid } from "@/lib/agency/queries";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
-import { getBrandKit } from "@/lib/brand/queries";
+import { getProjectBrandKit } from "@/lib/brand/queries";
 import { type ActionResult, toErrorCode } from "@/lib/errors";
 import { buildBlogDocument } from "@/lib/docx/blog-document";
 import { blogDocumentLabels } from "@/lib/docx/labels";
@@ -113,7 +113,7 @@ export async function downloadReportAction(
         labels: workbookLabels(m),
       }),
     );
-  const kit = await getBrandKit(run.agencyId);
+  const kit = await getProjectBrandKit(run.agencyId, run.clientId);
   if (!kit) return { ok: false, error: "brand_kit_missing" };
   let logo = null;
   if (kit.logoLight) {

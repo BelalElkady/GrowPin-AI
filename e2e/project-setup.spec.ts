@@ -92,7 +92,18 @@ for (const locale of ["en", "ar"] as const) {
     await expect(page.getByTestId("team-type-paid_ads")).toHaveAttribute("data-able", "false");
     await next(page);
 
+    // The brand kit: with none in the agency, the project gets its own.
+    await page.waitForURL(/step=brand$/);
+    await expect(page.locator("#displayName")).toHaveValue("Setup Agency");
+    await page.locator("#primaryColor").fill("blue");
+    await expect(page.getByTestId("setup-next")).toBeDisabled();
+    await page.locator("#primaryColor").fill("#0f766e");
+    await page.locator("#displayName").fill("Nile Studio");
+    await expect(page.getByTestId("brand-header")).toContainText("Nile Studio");
+    await next(page);
+
     await page.waitForURL(/step=review$/);
+    await expect(page.getByTestId("review-brand")).toContainText("Nile Studio");
     await expect(page.getByTestId("review-ready")).toBeVisible();
     await expect(page.getByTestId("review-later")).toContainText(m.knowledge.fields.budget.label);
     await expect(page.getByTestId("review-later")).toContainText(m.knowledge.fields.competitors.label);
