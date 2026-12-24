@@ -4,6 +4,7 @@ import { CheckCircle2Icon, ImageIcon, UploadIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { BrandPreview } from "@/components/brand/brand-preview";
+import { ResetBrandKit } from "@/components/brand/reset-brand-kit";
 import { SetupNav } from "@/components/projects/setup/setup-nav";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -198,16 +199,23 @@ function LogoField({
 
 // The brand kit: the form first, and beside it a preview that follows every change. It is the agency's,
 // or with `project` that project's own, on its page or as a step of its setup.
-export function BrandForm({
-  agencyId,
-  defaults,
-  project,
-}: {
+type BrandFormProps = {
   agencyId: string;
   defaults: BrandDefaults;
-  // hasKit: the defaults are a saved kit, the project's or its agency's.
-  project?: { clientId: string; hasKit: boolean; setup: boolean };
-}) {
+  // hasKit: the defaults are a saved kit, the project's or its agency's. own: they are the project's.
+  // canReset: they are, and its agency has one to go back to.
+  project?: { clientId: string; hasKit: boolean; own: boolean; canReset: boolean; setup: boolean };
+};
+
+export function BrandForm(props: BrandFormProps) {
+  const own = props.project?.own ?? false;
+  // Back on the agency's kit, the form starts again from it. Saving does not start it again.
+  const [seen, setSeen] = useState({ own, resets: 0 });
+  if (own !== seen.own) setSeen({ own, resets: seen.resets + (own ? 0 : 1) });
+  return <BrandFields key={seen.resets} {...props} />;
+}
+
+function BrandFields({ agencyId, defaults, project }: BrandFormProps) {
   const t = useTranslations("brandKit");
   const ts = useTranslations("projects.setup");
   const router = useRouter();
@@ -269,6 +277,7 @@ export function BrandForm({
           });
         }}
       >
+        {project?.canReset && <ResetBrandKit clientId={project.clientId} disabled={pending} />}
         <Section title={t("sectionIdentity")} hint={t("sectionIdentityHint")}>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="displayName">{t("name")}</Label>

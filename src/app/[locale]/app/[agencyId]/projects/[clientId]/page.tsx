@@ -287,7 +287,7 @@ export default async function ClientPage({
                 <BrandForm
                   agencyId={agencyId}
                   defaults={brand ?? defaultBrandKit(membership.agency.name)}
-                  project={{ clientId: client.id, hasKit: brand !== null, setup: false }}
+                  project={{ clientId: client.id, hasKit: brand !== null, own: brand?.own ?? false, canReset: !!brand?.own && brand.agencyHasKit, setup: false }}
                 />
               ) : (
                 brand && <BrandPreview kit={brand} />

@@ -124,7 +124,7 @@ export default async function ProjectSetupPage({
         <BrandForm
           agencyId={agencyId}
           defaults={brand ?? defaultBrandKit(membership.agency.name)}
-          project={{ clientId, hasKit: brand !== null, setup: true }}
+          project={{ clientId, hasKit: brand !== null, own: brand?.own ?? false, canReset: !!brand?.own && brand.agencyHasKit, setup: true }}
         />
       )}
       {step === "review" && (

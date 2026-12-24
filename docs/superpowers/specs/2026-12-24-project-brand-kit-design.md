@@ -5,7 +5,7 @@ Status: approved by the owner on 24 Dec 2026.
 **Why:** a report cannot be shared, nor posts sent for approval, without a brand kit, and the setup never says so. Every project should be ready to share when its setup ends.
 
 **Goals:** a Brand kit step just before Review; each project may have its own kit.
-**Non-goals:** the AI team reading the kit; a button that returns a project to the agency's kit.
+**Non-goals:** the AI team reading the kit.
 **Anti-goals:** a change in one project showing on another; anything already sent changing by itself.
 
 ## Approaches
@@ -23,6 +23,7 @@ Status: approved by the owner on 24 Dec 2026.
 - Continue without a change saves nothing when a kit already exists, so the project keeps following the agency's. With no kit anywhere, Continue saves one for the project.
 - Review names the kit with its name and colours and an Edit link. The setup cannot be finished without a kit (the project's or the agency's).
 - After the setup, the kit is a section of the project's "Profile and sources" tab. Those who may only read see the preview.
+- "Use the agency's kit" (added at the owner's request, 24 Dec 2026) deletes the project's kit after a confirmation. It shows, in the setup and on the project, only when the project has its own kit and the agency has one.
 - "Save your brand kit first", when sharing or sending posts, leads to the project's kit, which a strategist can save too.
 - English and Arabic.
 

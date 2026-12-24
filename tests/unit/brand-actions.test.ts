@@ -11,19 +11,20 @@ const upload = vi.fn();
 const download = vi.fn();
 const remove = vi.fn();
 let kit: (BrandKit & { own: boolean }) | null = null;
+let row: Record<string, unknown> = {};
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/brand/queries", () => ({ getBrandKit: async () => kit, getProjectBrandKit: async () => kit }));
 vi.mock("@/lib/supabase/server", () => ({
   createSupabaseServerClient: async () => ({
     auth: { getUser: async () => ({ data: { user: { id: "u1" } } }) },
-    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { agency_id: AGENCY } }) }) }) }),
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: row }) }) }) }),
     rpc,
     storage: { from: () => ({ upload, download, remove }) },
   }),
 }));
 
-const { saveBrandKitAction, saveProjectBrandKitAction } = await import("@/lib/brand/actions");
+const { resetProjectBrandKitAction, saveBrandKitAction, saveProjectBrandKitAction } = await import("@/lib/brand/actions");
 
 const form = (more: Record<string, string | File> = {}) => {
   const f = new FormData();
@@ -38,6 +39,7 @@ const inProject = expect.stringMatching(new RegExp(`^${PROJECT}/[0-9a-f-]{36}\\.
 
 beforeEach(() => {
   kit = null;
+  row = { agency_id: AGENCY };
   rpc.mockReset().mockResolvedValue({ error: null });
   upload.mockReset().mockResolvedValue({ error: null });
   download.mockReset().mockResolvedValue({ data: new Blob([PNG]) });
@@ -79,6 +81,19 @@ describe("saveProjectBrandKitAction", () => {
     rpc.mockResolvedValue({ error: { message: "GP:not_allowed" } });
     expect(await saveProjectBrandKitAction("en", PROJECT, form({ logoLight: png() }))).toEqual({ ok: false, error: "not_allowed" });
     expect(remove).toHaveBeenCalledWith([inProject]);
+  });
+});
+
+describe("resetProjectBrandKitAction", () => {
+  it("deletes the project's logos once its kit is gone, and not before", async () => {
+    row = { logo_light: `${PROJECT}/${FILE}`, logo_dark: null };
+    rpc.mockResolvedValue({ error: { message: "GP:brand_kit_missing" } });
+    expect(await resetProjectBrandKitAction("en", PROJECT)).toEqual({ ok: false, error: "brand_kit_missing" });
+    expect(remove).not.toHaveBeenCalled();
+    rpc.mockResolvedValue({ error: null });
+    expect(await resetProjectBrandKitAction("en", PROJECT)).toEqual({ ok: true, data: undefined });
+    expect(rpc).toHaveBeenLastCalledWith("reset_project_brand_kit", { _client: PROJECT });
+    expect(remove).toHaveBeenCalledWith([`${PROJECT}/${FILE}`]);
   });
 });
 

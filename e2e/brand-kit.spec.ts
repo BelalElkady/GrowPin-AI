@@ -89,6 +89,7 @@ test("a project starts from the agency's brand kit, follows it until it has its 
   await strategist.goto(`${project}?tab=profile`);
   await expect(strategist.getByTestId("project-brand-source")).toContainText("agency's brand kit");
   await expect(strategist.locator("#displayName")).toHaveValue("Nile Studio");
+  await expect(strategist.getByTestId("brand-reset")).toHaveCount(0);
   await strategist.locator("#displayName").fill("Sahel by Nile");
   await strategist.getByTestId("brand-save").click();
   await expect(strategist.getByTestId("brand-saved")).toBeVisible();
@@ -105,6 +106,15 @@ test("a project starts from the agency's brand kit, follows it until it has its 
   await owner.goto(`${project}?tab=profile`);
   await expect(owner.locator("#displayName")).toHaveValue("Sahel by Nile");
   expect((await owner.request.get(logo)).status()).toBe(200);
+
+  // Back to the agency's kit: asked first, and the form shows it at once, unsaved typing gone.
+  await owner.locator("#footerText").fill("Never saved");
+  await owner.getByTestId("brand-reset").click();
+  await owner.getByTestId("brand-reset-confirm").click();
+  await expect(owner.locator("#displayName")).toHaveValue("Nile Studio Two");
+  await expect(owner.locator("#footerText")).toHaveValue("");
+  await expect(owner.getByTestId("brand-reset")).toHaveCount(0);
+  await expect(owner.getByTestId("project-brand-source")).toContainText("agency's brand kit");
 });
 
 test("the Arabic brand kit page renders right to left", async ({ page }) => {
