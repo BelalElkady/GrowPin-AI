@@ -9,6 +9,7 @@ import {
   runLocalJob,
   signUp,
   uniqueEmail,
+  untilSaved,
 } from "./helpers";
 
 const password = "Passw0rd!x";
@@ -192,8 +193,7 @@ test("an Instagram calendar checks the connected account first, and the check ca
   const visible = owner.getByTestId("account-check-visible");
   await expect(visible).not.toBeChecked();
   // The change is saved by a server action; wait for its whole response before reloading.
-  const [resp] = await Promise.all([owner.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/report")), visible.check()]);
-  await resp.finished();
+  await untilSaved(owner, () => visible.check());
   await expect(visible).toBeChecked();
   await owner.reload();
   await expect(owner.getByTestId("account-check-visible")).toBeChecked();

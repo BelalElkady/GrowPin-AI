@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
-import { approvalLinkIdForTest, calendarPostDatesForTest, createAgency, createClient, runLocalJob, signUp, uniqueEmail } from "./helpers";
+import { approvalLinkIdForTest, calendarPostDatesForTest, createAgency, createClient, runLocalJob, signUp, uniqueEmail, untilSaved } from "./helpers";
 
 // From two finished calendars to "Posted", through the screens alone: the agency's in one browser, the
 // client's on a phone that is signed in to nothing. The helpers only finish what a worker would (the
@@ -38,11 +38,8 @@ const items = (page: Page) => page.getByTestId("approval-item");
 const markPosted = (page: Page) => page.getByTestId("post-markPosted");
 
 async function save(page: Page) {
-  // The button is also disabled while the save is on its way, so wait for the server's answer first. Saves
-  // go out one after another: a reload that took this answer for the next save's would cut that one off.
-  const answered = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/content/"));
-  await page.getByTestId("post-save").click();
-  await (await answered).finished();
+  // The button is also disabled while the save is on its way, so wait for the server's answer first.
+  await untilSaved(page, () => page.getByTestId("post-save").click());
   await expect(page.getByTestId("post-save")).toBeDisabled();
   await expect(page.getByTestId("post-save-first")).toHaveCount(0);
 }
@@ -104,9 +101,7 @@ async function prepare(page: Page, content: string, o: { channel: string; date: 
   await save(page);
   await page.locator("#scheduleDate").fill(DAY);
   // An earlier message may still be on screen, so the server's own answer is waited for.
-  const answered = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/content/"));
-  await page.getByTestId("schedule-save").click();
-  await (await answered).finished();
+  await untilSaved(page, () => page.getByTestId("schedule-save").click());
   await page.reload();
   await expect(page.locator("#scheduleDate")).toHaveValue(DAY);
   await expect(page.getByTestId("post-title")).toHaveText(o.topic);

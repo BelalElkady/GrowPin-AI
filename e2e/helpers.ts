@@ -381,6 +381,16 @@ export function systemIdForTest(projectId: string, provider: "hubspot" | "odoo" 
   return execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-tA", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" }).trim();
 }
 
+// Does something that saves, and waits for that save's own whole answer, so that a reload cannot cut it off.
+// Every page also asks for the running work every few seconds, from the same address, so the answer is
+// known by what was sent: the id of the post or run whose page this is.
+export async function untilSaved(page: Page, act: () => Promise<unknown>): Promise<void> {
+  const id = page.url().match(/[0-9a-f]{8}-[0-9a-f-]{27}/g)!.at(-1)!;
+  const answered = page.waitForResponse((r) => r.request().method() === "POST" && !!r.request().postData()?.includes(id));
+  await act();
+  await (await answered).finished();
+}
+
 // Test only: gives a project a run waiting for an answer on the LOCAL stack, or cancels it. No worker takes a waiting run.
 export function waitingRunForTest(projectId: string, change: "add" | "cancel"): void {
   if (!/^[0-9a-f-]{36}$/.test(projectId)) throw new Error("bad input");
