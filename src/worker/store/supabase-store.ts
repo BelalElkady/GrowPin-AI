@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { AgentKind } from "@/lib/ai/schemas";
+import { isManager } from "@/lib/runs/departments";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import type { ClientKnowledge, DigestFact, RunStore } from "../core/types";
 import type { WorkerEnv } from "../env";
@@ -118,7 +119,7 @@ export function createSupabaseStore(env: WorkerEnv): RunStore {
     async getDeliverableType(key) {
       const { data, error } = await db.from("deliverable_types").select("*").eq("key", key).maybeSingle();
       if (error) fail("getDeliverableType", error);
-      return data ? { key: data.key, nameEn: data.name_en, coreAgents: data.core_agents, optionalAgents: data.optional_agents, active: data.active } : null;
+      return data ? { key: data.key, nameEn: data.name_en, coreAgents: data.core_agents, optionalAgents: data.optional_agents, managers: data.managers.filter(isManager), active: data.active } : null;
     },
 
     async claimStep(runId, stepKey, agentKey, dependsOn, task) {

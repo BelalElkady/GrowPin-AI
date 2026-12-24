@@ -155,7 +155,7 @@ describe("routing by the Commercial Director", () => {
     expect(h.order()[0]).toBe("commercial_route");
     expect(h.asked("commercial_route")[0]).toContain("THE-BRIEF");
     expect(h.asked("commercial_route")[0].split("AVAILABLE AGENTS\n")[1].split("\n")[0]).toBe("marketing, sales, bizdev, commercial");
-    // Business development is only there because its specialist is on the team: the Director may leave it out.
+    // Business development can always be brought in: the Director may leave it out.
     expect(h.plan().managers).toEqual(["marketing", "sales"]);
     expect(h.asked("director_plan")[0]).toContain("DIRECTION-M");
     expect(h.plan().steps.find((s) => s.agent === "commercial")!.task).toBe("CHECK-THE-MARGIN");
@@ -172,9 +172,10 @@ describe("routing by the Commercial Director", () => {
     const h = harness({ run: { type_key: "custom", team: ["commercial", "seo", "b2b_sales"] }, replies: {
       commercial_route: okJson(planOf([step("sales"), step("bizdev")])),
       sales_brief: okJson(planOf([step("b2b_sales"), step("crm_automation")])),
+      bizdev_brief: okJson(planOf([])),
     } });
     await go(h);
-    expect(h.plan()).toMatchObject({ managers: ["sales"], steps: [{ agent: "b2b_sales", by: "sales" }] });
+    expect(h.plan()).toMatchObject({ managers: ["sales", "bizdev"], handsOn: ["sales", "bizdev"], steps: [{ agent: "b2b_sales", by: "sales" }] });
     expect(h.order()).not.toContain("director_plan");
     expect(h.run().status).toBe("completed");
   });
@@ -305,13 +306,89 @@ describe("specialists who join when they are on the team", () => {
 
   it("bring their own department: a business development plan is led by its manager, with sales beside it", async () => {
     const h = harness({ run: { type_key: "business_development" }, replies: {
-      bizdev_brief: okJson(planOf([step("partnerships")])),
-      sales_brief: okJson(planOf([step("b2b_sales", ["partnerships"]), step("sales_planner")])),
+      bizdev_brief: okJson(planOf([])),
+      sales_brief: okJson(planOf([step("b2b_sales"), step("sales_planner")])),
     } });
     expect(await go(h)).toEqual({ state: "done" });
     expect(h.plan().managers).toEqual(["sales", "bizdev"]);
-    expect(h.asked("b2b_sales")[0]).toContain("NARR-partnerships");
+    expect(h.asked("bizdev_combine")[0]).toContain("NARR-commercial");
     expect(h.keys()).toContain("combine:bizdev");
     expect(h.step("consolidate").agent_key).toBe("commercial_signoff");
+  });
+});
+
+describe("managers who do work of their own", () => {
+  const OWN = "YOUR OWN WORK IN THIS RUN";
+  const noSteps = okJson(planOf([]));
+
+  it("write it from the consultant's work, beside other departments", async () => {
+    const h = harness({ run: { type_key: "go_to_market" }, replies: {
+      commercial_route: okJson(planOf([step("marketing"), step("sales"), step("bizdev"), step("commercial")])),
+      director_plan: okJson(planOf([step("strategy"), step("paid_media"), step("content_social")])),
+      sales_brief: okJson(planOf([step("sales_planner")])),
+      bizdev_brief: noSteps,
+    } });
+    expect(await go(h)).toEqual({ state: "done" });
+    expect(h.run().status).toBe("completed");
+    for (const a of ["sales_combine", "bizdev_combine"]) {
+      expect(h.asked(a)[0]).toContain(OWN);
+      expect(h.asked(a)[0]).toContain("NARR-commercial");
+    }
+    expect(h.asked("sales_combine")[0]).toContain("NARR-sales_planner");
+    expect(h.asked("bizdev_combine")[0]).not.toContain("SPECIALIST OUTPUTS");
+    // Marketing only leads.
+    expect(h.asked("director_consolidate")[0]).not.toContain(OWN);
+    expect(h.asked("director_consolidate")[0]).not.toContain("NARR-commercial");
+    expect(h.asked("commercial_signoff")[0]).toContain("NARR-bizdev_combine");
+  });
+
+  it("a business development plan needs no specialist but the consultant", async () => {
+    const h = harness({ run: { type_key: "business_development", team: ["commercial", "seo"] }, replies: { bizdev_brief: noSteps } });
+    expect(await go(h)).toEqual({ state: "done" });
+    expect(h.keys()).toEqual(["plan", "brief:bizdev", "spec:commercial", "consolidate", "qa"]);
+    expect(h.step("consolidate").agent_key).toBe("bizdev_combine");
+    expect(h.asked("bizdev_combine")[0]).toContain(OWN);
+    expect(h.asked("bizdev_combine")[0]).toContain("NARR-commercial");
+    expect(h.asked("bizdev_brief")[0].split("AVAILABLE AGENTS\n")[1].split("\n")[0]).toBe("none");
+  });
+
+  it("a sales kit is the Sales Manager's, not a custom brief for everyone", async () => {
+    const h = harness({ run: { type_key: "sales_enablement", team: ["commercial", "seo"] }, replies: { sales_brief: noSteps } });
+    expect(await go(h)).toEqual({ state: "done" });
+    expect(h.keys()).toEqual(["plan", "brief:sales", "consolidate", "qa"]);
+    expect(h.order()).not.toContain("commercial_route");
+    expect(h.run().status).toBe("completed");
+  });
+
+  it("a plan with no steps is still refused from a manager who has specialists", async () => {
+    const h = harness({ replies: { sales_brief: noSteps } });
+    expect(await go(h)).toEqual({ state: "retry_later" });
+  });
+
+  it("asks again when their part comes back as words only", async () => {
+    const words = okJson({ ...spec("bizdev_combine"), data: { ...(spec("bizdev_combine") as { data?: object }).data, metrics: [], charts: [], roadmap: [], calendar: [] } });
+    const h = harness({ run: { type_key: "business_development" }, replies: {
+      bizdev_brief: noSteps,
+      sales_brief: okJson(planOf([step("b2b_sales"), step("sales_planner")])),
+      bizdev_combine: (_r, n) => (n === 1 ? words : okJson(spec("bizdev_combine"))),
+    } });
+    expect(await go(h)).toEqual({ state: "retry_later" });
+    expect(await go(h)).toEqual({ state: "done" });
+    expect(h.asked("bizdev_combine")).toHaveLength(2);
+  });
+
+  it("a run planned before this finishes with its own agents and the old rules", async () => {
+    const plan = { ...planOf([]), managers: ["sales", "bizdev"], steps: [{ ...step("b2b_sales"), by: "sales" }, { ...step("partnerships"), by: "bizdev" }, { ...step("commercial", ["b2b_sales", "partnerships"]), by: "commercial" }] };
+    const h = harness({ run: { status: "running", type_key: "business_development", plan: plan as unknown as RunRow["plan"] } });
+    expect(await go(h)).toEqual({ state: "done" });
+    expect(h.keys()).toContain("spec:partnerships");
+    expect(h.asked("bizdev_combine")[0]).toContain("NARR-partnerships");
+    expect(h.asked("bizdev_combine")[0]).not.toContain(OWN);
+  });
+
+  it("a waiting run that asked for a retired agent is planned without it", async () => {
+    const h = harness({ run: { requested_agents: ["partnerships", "sales_enablement"] } });
+    expect(await go(h)).toEqual({ state: "done" });
+    expect(h.plan().steps.map((s) => s.agent)).toEqual(["strategy", "paid_media", "crm_automation", "commercial"]);
   });
 });

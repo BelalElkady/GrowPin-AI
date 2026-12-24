@@ -2,7 +2,7 @@
 // Worked out from the run's saved steps and nothing else, so the office can never show work that is
 // not happening. No 3D here: src/components/office draws it.
 
-import { CONSULTANT, DEPARTMENTS, DIRECTOR_KEY, finalAuthor, isManager, managerKey, MANAGERS } from "./departments";
+import { CONSULTANT, DEPARTMENTS, DIRECTOR_KEY, finalAuthor, isHandsOn, isManager, managerKey, MANAGERS, RETIRED } from "./departments";
 import { buildFlow, type FlowNode, type FlowPlan, type FlowStep } from "./flow";
 import { stepName } from "./step-name";
 
@@ -21,16 +21,16 @@ export type Office = { people: Person[]; handovers: Handover[]; report: boolean;
 
 const ACTIVE = ["queued", "running", "waiting_for_input"];
 
-// Everyone who works on a project: its specialists, the managers they answer to, the Director, the
-// consultant and the quality check. Null is the full team.
+// Everyone who works on a project: its specialists, the managers they answer to, the managers who do
+// work of their own, the Director, the consultant and the quality check. Null is the full team.
 export function fullTeam(team: readonly string[] | null): string[] {
   const has = (a: string) => !team || team.includes(a);
   return [
     DIRECTOR_KEY,
     CONSULTANT,
     ...MANAGERS.flatMap((m) => {
-      const people = DEPARTMENTS[m].filter(has);
-      return people.length ? [managerKey(m), ...people] : [];
+      const people = (DEPARTMENTS[m] as readonly string[]).filter(has);
+      return people.length || isHandsOn(m) ? [managerKey(m), ...people] : [];
     }),
     QUALITY_KEY,
   ];
@@ -40,7 +40,9 @@ export function fullTeam(team: readonly string[] | null): string[] {
 function ownerOf(node: FlowNode, run: OfficeRun): string {
   if (node.kind === "qa") return QUALITY_KEY;
   if (node.kind === "check" || node.kind === "calendar") return PLANNER;
-  return stepName(node.key, { flow: run.flow, managers: run.plan?.managers }).who ?? PLANNER;
+  const who = stepName(node.key, { flow: run.flow, managers: run.plan?.managers }).who ?? PLANNER;
+  // An older run's agent whose work is now its manager's.
+  return RETIRED[who] ? managerKey(RETIRED[who]) : who;
 }
 
 function moodOf(nodes: FlowNode[], active: boolean, planned: boolean): { mood: Mood; node: string } {
@@ -84,7 +86,7 @@ export function officeOf(run: OfficeRun | null, team: readonly string[] | null):
     const nodes = work.get(id);
     if (id === asker) return { id, mood: "asking", place: "front", node: nodes?.[0].key ?? "plan" };
     if (!nodes) return { id, mood: "break", place: "break", node: null };
-    const { mood, node } = moodOf(nodes, active, !!run.plan?.steps?.length);
+    const { mood, node } = moodOf(nodes, active, !!run.plan?.steps?.length || !!run.plan?.managers?.length);
     return { id, mood, place: waiting && mood !== "failed" ? "break" : placeOf(mood), node };
   });
 

@@ -650,13 +650,14 @@
     },
     "deliverables": {
       "title": "Deliverable types",
-      "intro": "Choose the specialists for each deliverable. The core ones must be on the project's team. The others join when they are on it. Only these run, plus any a person asks for on a run, so this sets what a deliverable costs. A custom brief has none selected, so the Commercial Director and the managers choose.",
+      "intro": "Choose the specialists for each deliverable. The core ones must be on the project's team. The others join when they are on it. Only these run, plus any a person asks for on a run, so this sets what a deliverable costs. A manager who leads one joins on every project. A custom brief has none selected, so the Commercial Director and the managers choose.",
       "active": "Available to agencies",
       "coreAgents": "Core specialists",
       "inactive": "inactive",
       "save": "Save",
       "saved": "Deliverable type saved.",
-      "optionalAgents": "Also joins when on the project's team"
+      "optionalAgents": "Also joins when on the project's team",
+      "ledBy": "Led by"
     },
     "plans": {
       "title": "Plans",
@@ -1005,8 +1006,8 @@
       "sales_manager": "Sales Manager",
       "bizdev_manager": "Business Development Manager",
       "sales_planner": "Sales Planner",
-      "sales_enablement": "Sales Enablement",
-      "partnerships": "Partnerships"
+      "sales_enablement": "Sales Manager: scripts and training",
+      "partnerships": "Business Development Manager: partners"
     },
     "start": {
       "open": "Run a deliverable",
@@ -2151,9 +2152,12 @@
         "b2b_sales": "Target accounts, outreach and sales steps",
         "crm_automation": "Lead handling, follow-up and automation",
         "commercial": "Pricing, offers and whether the numbers work",
-        "sales_planner": "Sales targets, quotas and forecasts",
-        "sales_enablement": "Scripts, objection replies and sales training",
-        "partnerships": "Partners, resellers and referral deals"
+        "sales_planner": "Sales targets, quotas and forecasts"
+      },
+      "managerAbout": {
+        "marketing": "Turns the direction into marketing work and checks what comes back.",
+        "sales": "Takes the commercial plan and applies it with customers: scripts, objection replies and training.",
+        "bizdev": "Takes the commercial plan and applies it with customers: partners, resellers and referral deals."
       },
       "consultant": "always on the team",
       "manager": "Joins by itself when the work needs this department"

@@ -12,7 +12,7 @@ import type { Locale } from "@/i18n/routing";
 import { saveSetupStepAction, saveTeamAction } from "@/lib/projects/actions";
 import { setupHref } from "@/lib/projects/setup";
 import { missingAgents, TEAM_GROUPS, TEAM_LEAD } from "@/lib/projects/team";
-import { DIRECTOR_KEY, MANAGERS, managerKey } from "@/lib/runs/departments";
+import { DIRECTOR_KEY, isHandsOn, MANAGERS, managerKey } from "@/lib/runs/departments";
 import type { SPECIALIST_KEYS } from "@/lib/runs/validate";
 import { cn } from "@/lib/utils";
 
@@ -51,8 +51,8 @@ export function TeamPicker({
   const choices = active.filter((k) => k !== TEAM_LEAD);
   const saved = (initial ?? (setup ? [] : choices)).filter((k) => choices.includes(k));
   const [team, setTeam] = useState<string[]>(saved);
-  // A department nobody can work in yet is not shown.
-  const departments = MANAGERS.filter((m) => TEAM_GROUPS[m].some((k) => active.includes(k)));
+  // A department nobody can work in yet is not shown. Some managers work without specialists.
+  const departments = MANAGERS.filter((m) => isHandsOn(m) || TEAM_GROUPS[m].some((k) => active.includes(k)));
   const full = [TEAM_LEAD, ...team];
   const changed = team.length !== saved.length || team.some((k) => !saved.includes(k));
   const agent = (k: string) => ta(k as Key);
@@ -119,6 +119,7 @@ export function TeamPicker({
               </span>
               <span className="flex flex-col gap-0.5">
                 <span className="text-sm font-semibold">{ta(managerKey(g))}</span>
+                <span className="text-xs text-muted-foreground">{t(`managerAbout.${g}`)}</span>
                 <span className="text-xs text-muted-foreground">{t("manager")}</span>
               </span>
             </div>

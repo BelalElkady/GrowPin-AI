@@ -10,9 +10,10 @@ import { CALENDAR_CONTEXT_CHARS, CALENDAR_PARALLEL } from "./limits";
 import { accountCheck } from "./account-check";
 import { allowedAgents, layers, onTeam, type PlanInput } from "./plan";
 import {
-  briefSpec, COMBINE_AGENT, departmentsOf, fixedRoute, managersIn, mergeBriefs, partTitle, readsBriefFirst,
-  ROUTE_AGENT, routeSpec, SIGNOFF_AGENT, writerRole, type RunNeeds, type TeamPlan,
+  briefSpec, COMBINE_AGENT, departmentsOf, fixedRoute, managersIn, mergeBriefs, ownWork, partTitle, readsBriefFirst,
+  ROUTE_AGENT, routeSpec, SIGNOFF_AGENT, withoutRetired, writerRole, type RunNeeds, type TeamPlan,
 } from "./hierarchy";
+import type { Manager } from "@/lib/runs/departments";
 import { section } from "./section";
 import { executeStep } from "./step";
 import type { Deps, RunPatch, RunRow, StepResult, StepSpec } from "./types";
@@ -200,23 +201,29 @@ export async function advanceRun(
     const type = await store.getDeliverableType(run!.type_key);
     const core = type?.coreAgents ?? [];
     const optional = type?.optionalAgents ?? [];
+    const managed = type?.managers ?? [];
+    const named = [...core, ...optional];
+    const requested = withoutRetired(run!.requested_agents);
+    const specialists = withoutRetired(onTeam(await store.listSpecialists(), run!.team));
     const needs: RunNeeds = {
       typeKey: run!.type_key,
       typeName: type?.nameEn ?? null,
       core,
       optional,
-      requested: run!.requested_agents,
-      allowed: allowedAgents([...core, ...optional], run!.requested_agents, onTeam(await store.listSpecialists(), run!.team)),
+      requested,
+      // Naming nobody offers everyone, unless the deliverable names its managers.
+      allowed: !named.length && managed.length ? requested.filter((a) => specialists.includes(a)) : allowedAgents(named, requested, specialists),
+      managers: managed,
     };
     // Every agent this deliverable uses is switched off.
-    if (!needs.allowed.length) return end({ status: "failed", error_code: "not_configured" });
+    if (!needs.allowed.length && !managed.length) return end({ status: "failed", error_code: "not_configured" });
     let route: PlanInput;
-    if (readsBriefFirst(needs.typeKey, core)) {
+    if (readsBriefFirst(needs.typeKey, core, managed)) {
       const r = await executeStep(deps, routeSpec(base, context, needs));
       if (r.status !== "completed") return settle([r]);
       route = r.data as PlanInput;
     } else {
-      const fixed = fixedRoute(departmentsOf(needs.allowed), base.language);
+      const fixed = fixedRoute(departmentsOf(needs.allowed, managed), base.language);
       const saved = await record("plan", ROUTE_AGENT, fixed.objective, fixed);
       if (!saved) return DONE;
       route = saved.data as PlanInput;
@@ -340,12 +347,14 @@ export async function advanceRun(
       outputs.set(s.agent, { narrative: r.narrative, data: r.data });
     });
   }
-  const specialistBlock = section(
-    "SPECIALIST OUTPUTS",
-    plan.steps
-      .map((s) => outputBlock(s.agent, outputs.get(s.agent)!))
-      .join("\n\n"),
-  );
+  const specialistBlock = plan.steps.length
+    ? section(
+        "SPECIALIST OUTPUTS",
+        plan.steps
+          .map((s) => outputBlock(s.agent, outputs.get(s.agent)!))
+          .join("\n\n"),
+      )
+    : "";
 
   // A content calendar's posts are written in full from the dates the specialists planned, a few
   // posts to a step, so each is billed once and a failed batch is retried alone.
@@ -386,44 +395,58 @@ export async function advanceRun(
   // Each manager checks its specialists' work and writes its department's part. Alone, its part is the
   // final report, so there is nothing to combine first.
   const managers = plan.managers;
+  // Some managers also do work of their own, from the consultant's prices and margins.
+  const handsOn = (m: Manager) => !!plan!.handsOn?.includes(m);
+  const own = (m: Manager) => (handsOn(m) ? ownWork(m) : "");
+  const hasTeam = (m: Manager) => plan!.steps.some((s) => s.by === m);
+  const parts: { manager: Manager; output: Output }[] = [];
   let author = "director_consolidate";
   let material = specialistBlock;
   if (managers?.length === 1) {
     author = COMBINE_AGENT[managers[0]];
-    material = writerRole(managers[0], true) + specialistBlock;
+    material = writerRole(managers[0], true, hasTeam(managers[0])) + own(managers[0]) + specialistBlock;
   } else if (managers) {
     author = SIGNOFF_AGENT;
     if (managers.length) {
       if (halted()) return LATER;
       const work = (by: string) =>
         plan!.steps.filter((s) => s.by === by).map((s) => outputBlock(s.agent, outputs.get(s.agent)!)).join("\n\n");
-      const parts = await deps.runner.runSpecialists(
+      const consultant = work("commercial");
+      const results = await deps.runner.runSpecialists(
         managers.map((m) => ({
           ...base,
           stepKey: `combine:${m}`,
           agentKey: COMBINE_AGENT[m],
           kind: "consolidator",
-          userMessage: ctx + writerRole(m, false) + section("SPECIALIST OUTPUTS", work(m)),
+          // Work nobody else did must come with figures and something to draw, like a specialist's.
+          requireVisuals: handsOn(m),
+          userMessage:
+            ctx +
+            writerRole(m, false, hasTeam(m)) +
+            own(m) +
+            (hasTeam(m) ? section("SPECIALIST OUTPUTS", work(m)) : "") +
+            (handsOn(m) && consultant ? section("THE COMMERCIAL CONSULTANT'S WORK", consultant) : ""),
         })),
       );
       if (!(await reread())) return DONE;
-      if (parts.some((r) => r.status !== "completed")) return settle(parts);
-      const consultant = work("commercial");
+      if (results.some((r) => r.status !== "completed")) return settle(results);
+      managers.forEach((manager, i) => parts.push({ manager, output: results[i] as Extract<StepResult, { status: "completed" }> }));
       material =
-        section("DEPARTMENTS' PARTS", managers.map((m, i) => outputBlock(partTitle(m), parts[i] as Extract<StepResult, { status: "completed" }>)).join("\n\n")) +
+        section("DEPARTMENTS' PARTS", parts.map((p) => outputBlock(partTitle(p.manager), p.output)).join("\n\n")) +
         (consultant ? section("THE COMMERCIAL CONSULTANT'S CHECK", consultant) : "");
     }
   }
 
   // 5. Consolidate, then 6. QA, with at most one automatic revision.
   const carry = mustCarry(run!.type_key, budget);
-  const worked = plan.steps.map((s) => outputs.get(s.agent)?.data);
+  const worked = [...plan.steps.map((s) => outputs.get(s.agent)?.data), ...parts.filter((p) => handsOn(p.manager)).map((p) => p.output.data)];
   const consolidate = async (stepKey: string, extra: string) =>
     executeStep(deps, {
       ...base,
       stepKey,
       agentKey: author,
       kind: "consolidator",
+      requireVisuals: managers?.length === 1 && handsOn(managers[0]),
       userMessage: ctx + material + (carry && section("WHAT THE REPORT MUST CARRY", carry)) + extra,
       reportCheck: carry ? (data) => writerGaps(run!.type_key, data, worked, budget) : undefined,
     });

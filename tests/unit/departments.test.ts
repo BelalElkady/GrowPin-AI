@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { departmentOf, finalAuthor, MANAGERS, managerKey, reportParts, sectionAuthor } from "@/lib/runs/departments";
+import { departmentOf, DEPARTMENTS, finalAuthor, HANDS_ON, MANAGERS, managerKey, reportParts, RETIRED, sectionAuthor } from "@/lib/runs/departments";
 import { SPECIALIST_KEYS } from "@/lib/runs/validate";
 import { fakeTransport } from "@/lib/ai/transport";
 import { stepName } from "@/lib/runs/step-name";
@@ -16,6 +16,16 @@ describe("departments", () => {
     expect(departmentOf("strategy")).toBe("marketing");
   });
 
+  it("a retired agent keeps its department and its name, and is nobody's specialist", () => {
+    for (const [agent, m] of Object.entries(RETIRED)) {
+      expect(SPECIALIST_KEYS as readonly string[]).not.toContain(agent);
+      expect(Object.values(DEPARTMENTS).flat()).not.toContain(agent);
+      expect(HANDS_ON).toContain(m);
+      // Older reports carry the manager's title.
+      for (const l of [en, ar]) expect((l.runs.agents as Record<string, string>)[agent]).toContain((l.runs.agents as Record<string, string>)[managerKey(m)]);
+    }
+  });
+
   it("every specialist has a name and a line about it in both languages", () => {
     for (const m of [en, ar])
       for (const k of SPECIALIST_KEYS) {
@@ -25,6 +35,8 @@ describe("departments", () => {
   });
 
   it("every role that writes has a name in both languages", () => {
+    for (const m of [en, ar])
+      for (const m2 of MANAGERS) expect(m.projects.team.managerAbout[m2]).toBeTruthy();
     for (const m of [en, ar])
       for (const k of [...MANAGERS.map(managerKey), "commercial_director"]) expect((m.runs.agents as Record<string, string>)[k], k).toBeTruthy();
   });

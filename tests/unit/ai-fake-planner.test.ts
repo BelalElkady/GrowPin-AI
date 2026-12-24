@@ -21,7 +21,7 @@ describe("fake planner (e2e only)", () => {
   it("plans every specialist with no dependencies, so every deliverable type validates", async () => {
     const p = await plan("BRIEF\nGrow leads");
     expect(p.steps.map((s) => s.agent).sort()).toEqual(
-      ["analytics", "b2b_sales", "commercial", "content_social", "creative", "crm_automation", "cro", "paid_media", "partnerships", "sales_enablement", "sales_planner", "seo", "strategy"],
+      ["analytics", "b2b_sales", "commercial", "content_social", "creative", "crm_automation", "cro", "paid_media", "sales_planner", "seo", "strategy"],
     );
     expect(p.steps.every((s) => s.depends_on.length === 0)).toBe(true);
     expect(p.questions).toEqual([]);

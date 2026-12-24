@@ -60,7 +60,7 @@ export function restrictPlan(plan: PlanInput, allowed: string[] | undefined, oth
 export function validatePlan(plan: PlanInput, o: PlanCheck): PlanValidation {
   const reasons: string[] = [];
   const steps = plan.steps;
-  if (!steps.length) reasons.push("the plan has no steps");
+  if (!steps.length && !o.mayBeEmpty) reasons.push("the plan has no steps");
 
   if (plan.questions.length > MAX_PLAN_QUESTIONS) reasons.push(`more than ${MAX_PLAN_QUESTIONS} questions`);
   if (plan.questions.some((q) => q.length > MAX_QUESTION_CHARS)) reasons.push("a question is too long");

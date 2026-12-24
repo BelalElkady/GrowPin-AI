@@ -18,18 +18,18 @@ const briefed = [step("plan"), step("brief:marketing"), step("brief:sales")];
 
 describe("fullTeam", () => {
   it("is everyone when the project has the full team", () => {
-    expect(fullTeam(null)).toHaveLength(18);
-    expect(new Set(fullTeam(null)).size).toBe(18);
+    expect(fullTeam(null)).toHaveLength(16);
+    expect(new Set(fullTeam(null)).size).toBe(16);
   });
-  it("has only the managers whose people are on the team", () => {
-    expect(fullTeam(["commercial", "seo"])).toEqual(["commercial_director", "commercial", "marketing_manager", "seo", "quality_reviewer"]);
+  it("has the managers whose people are on the team, and those who work themselves", () => {
+    expect(fullTeam(["commercial", "seo"])).toEqual(["commercial_director", "commercial", "marketing_manager", "seo", "sales_manager", "bizdev_manager", "quality_reviewer"]);
   });
 });
 
 describe("officeOf", () => {
   it("has the whole team on a break when nothing runs", () => {
     const o = officeOf(null, null);
-    expect(o.people).toHaveLength(18);
+    expect(o.people).toHaveLength(16);
     expect(o.people.every((p) => p.mood === "break" && p.place === "break" && p.node === null)).toBe(true);
     expect(o).toMatchObject({ active: false, report: false, handovers: [] });
   });
@@ -92,6 +92,23 @@ describe("officeOf", () => {
     expect(one.people.filter((p) => p.mood === "asking").map((p) => p.id)).toEqual(["sales_manager"]);
     const old = officeOf(run([step("plan")], { status: "waiting_for_input", plan: null, flow: 1 }), null);
     expect(old.people.filter((p) => p.mood === "asking").map((p) => p.id)).toEqual(["marketing_manager"]);
+  });
+
+  it("has a manager without specialists wait for the consultant and then write its part", () => {
+    const own = { managers: ["marketing", "bizdev"], handsOn: ["bizdev"], steps: [{ agent: "seo", depends_on: [], by: "marketing" }, { agent: "commercial", depends_on: ["seo"], by: "commercial" }] };
+    const start = [step("plan"), step("brief:marketing"), step("brief:bizdev"), step("spec:seo")];
+    const before = officeOf(run([...start, step("spec:commercial", "running")], { plan: own }), null);
+    expect(who(before, "bizdev_manager")).toMatchObject({ mood: "ready", place: "desk" });
+    const after = officeOf(run([...start, step("spec:commercial"), step("combine:bizdev", "running")], { plan: own }), null);
+    expect(who(after, "bizdev_manager")).toMatchObject({ mood: "working", node: "combine:bizdev" });
+    expect(walksBetween(before, after)).toEqual([{ key: "spec:commercial>combine:bizdev", who: "commercial", to: "bizdev_manager", fetch: false }]);
+  });
+
+  it("gives an older run's Partnerships and Sales Enablement work to their managers", () => {
+    const old = { managers: ["sales", "bizdev"], steps: [{ agent: "sales_enablement", depends_on: [], by: "sales" }, { agent: "partnerships", depends_on: [], by: "bizdev" }] };
+    const o = officeOf(run([step("plan"), step("brief:sales"), step("brief:bizdev"), step("spec:sales_enablement"), step("spec:partnerships", "running")], { plan: old }), null);
+    expect(who(o, "bizdev_manager")).toMatchObject({ mood: "working", node: "spec:partnerships" });
+    expect(o.people).toHaveLength(16);
   });
 
   it("lets the only manager write the final report", () => {

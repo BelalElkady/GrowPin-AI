@@ -36,8 +36,8 @@ export const deskAt = (s: Spot): Point => ({ x: s.x, z: s.z + SEAT_BACK });
 const grid = (xs: number[]) => [-4.7, -2.3].flatMap((z) => xs.map((x) => seat(x, z)));
 const ROOMS: Record<RoomKey, Spot[]> = {
   marketing: grid([-7.9, -5.9, -3.9, -1.9]),
-  sales: grid([0.55, 2.5, 4.45]),
-  bizdev: grid([7.15]),
+  sales: grid([1.1, 3.8]),
+  bizdev: [seat(7.15, -3.4)],
   front: [seat(0, 3.2), seat(-2.3, 3.2), seat(2.3, 3.2)],
 };
 // Whose desk each seat is, in the order of the seats above.

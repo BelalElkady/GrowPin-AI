@@ -5,16 +5,16 @@ select plan(28);
 select results_eq($$ select key, kind::text from agents where key in ('sales_planner', 'sales_enablement', 'partnerships') order by key $$,
   $$ values ('partnerships', 'specialist'), ('sales_enablement', 'specialist'), ('sales_planner', 'specialist') $$, 'three new specialists');
 select is((select count(*)::int from agents a join agents b on b.key = 'b2b_sales'
-            where a.key in ('sales_planner', 'sales_enablement', 'partnerships') and a.active and (a.model, a.max_tokens, a.temperature) = (b.model, b.max_tokens, b.temperature)), 3, 'with the B2B Sales model and limits');
+            where a.key in ('sales_planner', 'sales_enablement', 'partnerships') and (a.model, a.max_tokens, a.temperature) = (b.model, b.max_tokens, b.temperature)), 3, 'with the B2B Sales model and limits');
 select is((select count(*)::int from agents a join prompt_versions p on p.agent_key = a.key and p.version = a.active_version
             where a.key in ('sales_planner', 'sales_enablement', 'partnerships') and p.body like '%Evidence discipline%REPORT STANDARDS v1%REPORT STANDARDS v2%'), 3, 'who follow the evidence rules and the report standards');
 
 -- The deliverables -----------------------------------------------------------------------------------
 select results_eq($$ select key, core_agents, optional_agents from deliverable_types where key in ('go_to_market', 'sales_plan', 'sales_enablement', 'business_development') order by sort_order $$,
-  $$ values ('go_to_market', '{strategy,commercial,sales_planner}'::text[], '{paid_media,content_social,partnerships}'::text[]),
+  $$ values ('go_to_market', '{strategy,commercial,sales_planner}'::text[], '{paid_media,content_social}'::text[]),
             ('sales_plan', '{sales_planner,commercial}', '{b2b_sales,crm_automation}'),
-            ('sales_enablement', '{sales_enablement}', '{b2b_sales,creative}'),
-            ('business_development', '{partnerships,commercial}', '{b2b_sales,sales_planner}') $$, 'who works on each, and who joins when on the team');
+            ('sales_enablement', '{}', '{b2b_sales,creative}'),
+            ('business_development', '{commercial}', '{b2b_sales,sales_planner}') $$, 'who works on each, and who joins when on the team');
 select is_empty($$ select 1 from deliverable_types t, unnest(t.core_agents || t.optional_agents) a where not exists (select 1 from agents g where g.key = a and g.kind = 'specialist') $$, 'every one of them is a specialist');
 select results_eq($$ select key, required_inputs from deliverable_types order by sort_order $$,
   $$ values ('lead_gen_90', '{target,budget,currency}'::text[]),
@@ -64,10 +64,10 @@ select throws_ok($$ select start_run((select client_b from fx), 'sales_plan', 'e
 -- Optional specialists -----------------------------------------------------------------------------------
 select set_project_team((select client_a from fx), '{strategy,sales_planner}');
 select lives_ok($$ select start_run((select client_a from fx), 'go_to_market', 'en', '', '{}') $$, 'a team without the optional agents can still make it');
-select throws_ok($$ select start_run((select client_a from fx), 'business_development', 'en', '', '{}') $$, 'P0001', 'GP:agent_not_on_team', 'a core one must be on the team');
+select throws_ok($$ select start_run((select client_a from fx), 'lead_gen_90', 'en', '', '{}') $$, 'P0001', 'GP:agent_not_on_team', 'a core one must be on the team');
 select set_project_team((select client_a from fx), array(select k from active_specialists() k));
-select lives_ok($$ select start_run((select client_a from fx), 'custom', 'en', '', array(select k from active_specialists() k)) $$, 'all thirteen specialists can be asked for');
-select is((select max(cardinality(requested_agents)) from runs), 13, 'and are kept');
+select lives_ok($$ select start_run((select client_a from fx), 'custom', 'en', '', array(select k from active_specialists() k)) $$, 'all eleven specialists can be asked for');
+select is((select max(cardinality(requested_agents)) from runs), 11, 'and are kept');
 select tests.authenticate_as(viewer_a) from fx;
 select throws_ok($$ select start_run((select client_a from fx), 'sales_plan', 'en', '', '{}') $$, 'P0001', 'GP:not_allowed', 'a viewer still cannot start one');
 

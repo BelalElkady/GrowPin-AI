@@ -337,8 +337,6 @@ const FAKE_SPECIALISTS = [
   "cro",
   "creative",
   "sales_planner",
-  "sales_enablement",
-  "partnerships",
 ];
 
 const FAKE_SPECIALIST_METRICS = [
@@ -372,7 +370,7 @@ const FAKE_ACTIVITIES = [
   ["Answer leads in 10 minutes", "Sales lead", 1, 12, 0, "Reply time", 10, "minutes"],
   ["Email past customers", "CRM lead", 5, 11, 100, "Bookings", 25, "bookings"],
   ["Collect reviews", "Front desk", 2, 12, 0, "New reviews", 60, "reviews"],
-  ["Sign two referral partners", "Partnerships lead", 6, 12, null, "Referred leads", null, "leads"],
+  ["Sign two referral partners", "Business Development Manager", 6, 12, null, "Referred leads", null, "leads"],
 ].map(([activity, owner, start_week, end_week, cost, kpi, result, unit]) => ({
   activity,
   owner,

@@ -29,8 +29,6 @@ export const SPECIALISTS = [
   "cro",
   "creative",
   "sales_planner",
-  "sales_enablement",
-  "partnerships",
 ];
 
 const KINDS: Record<string, AgentKind> = {
@@ -48,17 +46,21 @@ const KINDS: Record<string, AgentKind> = {
   article_writer: "calendar",
   account_analyst: "analyst",
   website_reader: "website",
+  // Switched off, but older runs still use them.
+  sales_enablement: "specialist",
+  partnerships: "specialist",
   ...Object.fromEntries(SPECIALISTS.map((k) => [k, "specialist" as const])),
 };
 
 export const TYPES: DeliverableType[] = [
-  { key: "lead_gen_90", nameEn: "90-day lead generation plan", coreAgents: ["strategy", "paid_media", "crm_automation", "commercial"], optionalAgents: [], active: true },
-  { key: "go_to_market", nameEn: "Go-to-market", coreAgents: ["strategy", "commercial", "sales_planner"], optionalAgents: ["paid_media", "content_social", "partnerships"], active: true },
-  { key: "paid_ads", nameEn: "Paid ads", coreAgents: ["paid_media", "creative"], optionalAgents: [], active: true },
-  { key: "content_calendar", nameEn: "Content calendar", coreAgents: ["content_social", "creative"], optionalAgents: [], active: true },
-  { key: "sales_plan", nameEn: "Sales plan", coreAgents: ["sales_planner", "commercial"], optionalAgents: ["b2b_sales", "crm_automation"], active: true },
-  { key: "business_development", nameEn: "Business development plan", coreAgents: ["partnerships", "commercial"], optionalAgents: ["b2b_sales", "sales_planner"], active: true },
-  { key: "custom", nameEn: "Custom", coreAgents: [], optionalAgents: [], active: true },
+  { key: "lead_gen_90", nameEn: "90-day lead generation plan", coreAgents: ["strategy", "paid_media", "crm_automation", "commercial"], optionalAgents: [], managers: [], active: true },
+  { key: "go_to_market", nameEn: "Go-to-market", coreAgents: ["strategy", "commercial", "sales_planner"], optionalAgents: ["paid_media", "content_social"], managers: [], active: true },
+  { key: "paid_ads", nameEn: "Paid ads", coreAgents: ["paid_media", "creative"], optionalAgents: [], managers: [], active: true },
+  { key: "content_calendar", nameEn: "Content calendar", coreAgents: ["content_social", "creative"], optionalAgents: [], managers: [], active: true },
+  { key: "sales_plan", nameEn: "Sales plan", coreAgents: ["sales_planner", "commercial"], optionalAgents: ["b2b_sales", "crm_automation"], managers: [], active: true },
+  { key: "business_development", nameEn: "Business development plan", coreAgents: ["commercial"], optionalAgents: ["b2b_sales", "sales_planner"], managers: ["bizdev"], active: true },
+  { key: "sales_enablement", nameEn: "Sales enablement kit", coreAgents: [], optionalAgents: ["b2b_sales", "creative"], managers: ["sales"], active: true },
+  { key: "custom", nameEn: "Custom", coreAgents: [], optionalAgents: [], managers: [], active: true },
 ];
 
 const FINISHED = new Set(["needs_revision", "blocked", "failed", "cancelled", "completed"]);

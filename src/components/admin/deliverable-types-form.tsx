@@ -7,12 +7,14 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { Locale } from "@/i18n/routing";
 import { updateDeliverableTypeAction } from "@/lib/admin/actions";
+import { isManager, managerKey } from "@/lib/runs/departments";
 
-type TypeRow = { key: string; nameEn: string; nameAr: string; coreAgents: string[]; optionalAgents: string[]; active: boolean };
+type TypeRow = { key: string; nameEn: string; nameAr: string; coreAgents: string[]; optionalAgents: string[]; managers: string[]; active: boolean };
 type Specialist = { key: string; name: string; active: boolean };
 
 function TypeCard({ type, specialists }: { type: TypeRow; specialists: Specialist[] }) {
   const t = useTranslations("admin.deliverables");
+  const ta = useTranslations("runs.agents");
   const te = useTranslations("errors");
   const locale = useLocale() as Locale;
   const [core, setCore] = useState<string[]>(type.coreAgents);
@@ -51,6 +53,11 @@ function TypeCard({ type, specialists }: { type: TypeRow; specialists: Specialis
           {t("active")}
         </label>
       </div>
+      {type.managers.length > 0 && (
+        <p className="text-sm" data-testid={`deliverable-managers-${type.key}`}>
+          <span className="font-medium">{t("ledBy")}:</span> {type.managers.filter(isManager).map((m) => ta(managerKey(m))).join(", ")}
+        </p>
+      )}
       {lists.map((l) => (
         <fieldset key={l.id} className="flex flex-col gap-2">
           <legend className="mb-1 text-sm font-medium">{l.label}</legend>

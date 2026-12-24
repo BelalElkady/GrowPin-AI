@@ -1,12 +1,13 @@
 // The managers' part of a run (runs.flow = 2): who is needed, what each is asked, and how their briefs
 // become one plan. Pure: the steps themselves are run by advanceRun.
-import { CONSULTANT, departmentOf, MANAGERS, DEPARTMENTS, type Department, type Manager } from "@/lib/runs/departments";
+import { CONSULTANT, departmentOf, DEPARTMENTS, HANDS_ON, isHandsOn, MANAGERS, RETIRED, type Department, type Manager } from "@/lib/runs/departments";
 import { MAX_PLAN_QUESTIONS, type PlanInput, type PlanStep } from "./plan";
 import { section } from "./section";
 import type { StepSpec } from "./types";
 
-// "by" is the department a step belongs to. A plan without managers is one Director's.
-export type TeamPlan = Omit<PlanInput, "steps"> & { steps: (PlanStep & { by?: Department })[]; managers?: Manager[] };
+// "by" is the department a step belongs to. "handsOn" are the managers who do work of their own when they
+// write their part; a plan made before that has none, and is finished without it. A plan without managers is one Director's.
+export type TeamPlan = Omit<PlanInput, "steps"> & { steps: (PlanStep & { by?: Department })[]; managers?: Manager[]; handsOn?: Manager[] };
 
 export const BRIEF_AGENT: Record<Manager, string> = { marketing: "director_plan", sales: "sales_brief", bizdev: "bizdev_brief" };
 export const COMBINE_AGENT: Record<Manager, string> = { marketing: "director_consolidate", sales: "sales_combine", bizdev: "bizdev_combine" };
@@ -28,42 +29,49 @@ const STANDARD = {
     needs: "This deliverable goes to: ",
     brief: "Plan your department's part of this deliverable and brief your specialists.",
     consultant: "Check the offer, prices, margins and budget behind what the other specialists propose, and say whether the numbers work.",
+    terms: " Set the prices, margins, discounts and commissions the managers may use with customers and partners.",
   },
   ar: {
     needs: "هذا المُخرَج من عمل: ",
     brief: "خطّط جزء إدارتك من هذا المُخرَج وكلّف متخصصيك بمهامهم.",
     consultant: "راجع العرض والأسعار وهوامش الربح والميزانية وراء ما يقترحه المتخصصون الآخرون، وبيّن هل الأرقام مجدية.",
+    terms: " حدّد الأسعار وهوامش الربح والخصومات والعمولات التي يمكن للمديرين استخدامها مع العملاء والشركاء.",
   },
 };
 
 const unique = <T>(v: T[]) => [...new Set(v)];
 
-// The departments these agents work in, managers first.
-export function departmentsOf(agents: string[]): Department[] {
-  const used = new Set(agents.map(departmentOf));
+// The departments these agents work in and those of the managers named, managers first.
+export function departmentsOf(agents: string[], managers: readonly Manager[] = []): Department[] {
+  const used = new Set<Department>([...agents.map(departmentOf), ...managers]);
   return [...MANAGERS, "commercial" as const].filter((d) => used.has(d));
 }
 
-// A go-to-market plan, and a deliverable that names no agents, need someone to read the brief before
+// Never offered, even when someone switches one back on: a manager does their work.
+export const withoutRetired = (agents: string[]) => agents.filter((a) => !RETIRED[a]);
+
+// A go-to-market plan, and a deliverable that names nobody, need someone to read the brief before
 // it is known who works on it. For the others the agents already say.
-export const readsBriefFirst = (typeKey: string, core: string[]) => typeKey === "go_to_market" || core.length === 0;
+export const readsBriefFirst = (typeKey: string, core: string[], managers: readonly Manager[]) =>
+  typeKey === "go_to_market" || (core.length === 0 && managers.length === 0);
 
 // The direction of a deliverable whose departments are known: no model, no cost.
 export function fixedRoute(departments: Department[], language: "en" | "ar"): PlanInput {
   const t = STANDARD[language];
+  const consultant = t.consultant + (departments.some(isHandsOn) ? t.terms : "");
   return {
     objective: `${t.needs}${departments.map((d) => DEPARTMENT_NAME[language][d]).join(language === "ar" ? "، " : ", ")}.`,
     gaps: [],
     assumptions: [],
     questions: [],
-    steps: departments.map((d) => ({ agent: d, task: d === "commercial" ? t.consultant : t.brief, depends_on: [], rationale: "Set by the deliverable" })),
+    steps: departments.map((d) => ({ agent: d, task: d === "commercial" ? consultant : t.brief, depends_on: [], rationale: "Set by the deliverable" })),
     omissions: [],
   };
 }
 
 // "optional" are the deliverable's specialists who join when they are on the team; "allowed" holds everyone
-// this run may use, so it already leaves out those who are not.
-export type RunNeeds = { typeKey: string; typeName: string | null; core: string[]; optional: string[]; requested: string[]; allowed: string[] };
+// this run may use, so it already leaves out those who are not. "managers" are needed whoever is on the team.
+export type RunNeeds = { typeKey: string; typeName: string | null; core: string[]; optional: string[]; requested: string[]; allowed: string[]; managers: Manager[] };
 
 const deliverable = (n: RunNeeds, core: string[]) =>
   section("DELIVERABLE TYPE", `${n.typeKey}${n.typeName ? ` (${n.typeName})` : ""}. Core agents: ${core.join(", ") || "none"}`);
@@ -71,11 +79,14 @@ const deliverable = (n: RunNeeds, core: string[]) =>
 type Base = Pick<StepSpec, "runId" | "language" | "dependsOn" | "task">;
 
 export function routeSpec(base: Base, context: string, n: RunNeeds): StepSpec {
-  const departments = departmentsOf(n.allowed);
-  const core = departmentsOf([...n.core, ...n.requested].filter((a) => n.allowed.includes(a)));
-  const who = departments.map((d) =>
-    d === "commercial" ? `- ${d}: ${TITLE[d]}` : `- ${d}: ${TITLE[d]}, with ${(DEPARTMENTS[d] as readonly string[]).filter((a) => n.allowed.includes(a)).join(", ")}`,
-  );
+  // The managers who do work of their own can always be brought in.
+  const departments = departmentsOf(n.allowed, [...n.managers, ...HANDS_ON]);
+  const core = departmentsOf([...n.core, ...n.requested].filter((a) => n.allowed.includes(a)), n.managers);
+  const who = departments.map((d) => {
+    if (d === "commercial") return `- ${d}: ${TITLE[d]}`;
+    const team = (DEPARTMENTS[d] as readonly string[]).filter((a) => n.allowed.includes(a)).join(", ");
+    return `- ${d}: ${TITLE[d]}${isHandsOn(d) ? `, who does this work: ${OWN_WORK[d as HandsOn]}` : ""}${team ? `, with ${team}` : ""}`;
+  });
   return {
     ...base,
     stepKey: "plan",
@@ -89,6 +100,23 @@ export function routeSpec(base: Base, context: string, n: RunNeeds): StepSpec {
       section("REQUESTED AGENTS", n.requested.join(", ") || "none"),
     planCheck: { specialists: departments, core, requested: [], allowed: departments },
   };
+}
+
+type HandsOn = (typeof HANDS_ON)[number];
+// What these managers make themselves. How they make it is in their prompts.
+const OWN_WORK: Record<HandsOn, string> = {
+  sales: "the sales material (value proposition, openings, discovery questions, objection replies) and the training plan",
+  bizdev: "the partner plan (partner types in order, the offer to each, the first steps and the numbers)",
+};
+
+// What a manager writes itself in its part of the report. Empty for one who only leads.
+export function ownWork(manager: Manager): string {
+  if (!isHandsOn(manager)) return "";
+  return section(
+    "YOUR OWN WORK IN THIS RUN",
+    `You take the commercial plan and apply it with customers. Nobody else makes this, so write it yourself, as far as the brief needs it: ${OWN_WORK[manager as HandsOn]}. ` +
+      "Follow the direction from the Commercial Director. Where the Commercial Consultant's work gives prices, margins, discounts or commissions, use those and never others.",
+  );
 }
 
 // One manager's brief: its own specialists only. It may wait for another department's agents by name.
@@ -110,20 +138,22 @@ export function briefSpec(base: Base, context: string, n: RunNeeds, route: PlanI
       context +
       section(
         "YOUR ROLE IN THIS RUN",
-        `You are the ${TITLE[manager]}. The Commercial Director leads the run. Brief only your own specialists, listed under AVAILABLE AGENTS. ` +
+        `You are the ${TITLE[manager]}. The Commercial Director leads the run. ` +
+          (own.length ? "Brief only your own specialists, listed under AVAILABLE AGENTS. " : "You have no specialists in this run: return no steps and no omissions, only the objective, the gaps, the assumptions and any question. ") +
+          (isHandsOn(manager) ? `You make this yourself after the plan is approved: ${OWN_WORK[manager as HandsOn]}. Never add a step for it, and ask now for what it needs. ` : "") +
           "Other departments are briefed by their own managers at the same time. " +
-          (needed.has("commercial") ? "The Commercial Consultant checks prices, margins and budget after your specialists, so do not plan that step. " : "") +
+          (needed.has("commercial") ? "The Commercial Consultant checks prices, margins and budget after your specialists, so do not plan that step. " + (isHandsOn(manager) ? "You receive that work before you write yours. " : "") : "") +
           "Ask at most 4 questions, only about your own department's work.",
       ) +
       section("DIRECTION FROM THE COMMERCIAL DIRECTOR", `${route.objective}\n${direction}`) +
       (route.questions.length ? section("QUESTIONS ALREADY ASKED (do not repeat them)", route.questions.map((q) => `- ${q}`).join("\n")) : "") +
-      section("AVAILABLE AGENTS", own.join(", ")) +
+      section("AVAILABLE AGENTS", own.join(", ") || "none") +
       (others.length
         ? section("IN OTHER DEPARTMENTS", `${others.join(", ")}\nA step of yours may depend on one of these when it truly needs that work. Never add a step for them.`)
         : "") +
       deliverable(n, core) +
       section("REQUESTED AGENTS", mine(n.requested).join(", ") || "none"),
-    planCheck: { specialists: own, core, requested: mine(n.requested), allowed: own, others },
+    planCheck: { specialists: own, core, requested: mine(n.requested), allowed: own, others, mayBeEmpty: own.length === 0 },
   };
 }
 
@@ -165,16 +195,18 @@ export function mergeBriefs(route: PlanInput, briefs: { manager: Manager; plan: 
     steps: merged,
     omissions: all.flatMap((p) => p.omissions),
     managers: briefs.map((b) => b.manager),
+    handsOn: briefs.map((b) => b.manager).filter(isHandsOn),
   };
 }
 
 export const managersIn = (route: PlanInput): Manager[] => MANAGERS.filter((m) => route.steps.some((s) => s.agent === m));
 
 // What a manager is told when it writes: its department's part, or the whole report when it is alone.
-export function writerRole(manager: Manager, alone: boolean): string {
+export function writerRole(manager: Manager, alone: boolean, team = true): string {
   return section(
     "YOUR ROLE IN THIS RUN",
-    `You are the ${TITLE[manager]}. Check your specialists' work against the brief and the evidence before you use it. ` +
+    `You are the ${TITLE[manager]}. ` +
+      (team ? "Check your specialists' work against the brief and the evidence before you use it. " : "You have no specialists in this run. ") +
       (alone
         ? "Yours is the only department in this run, so what you write is the final report."
         : "Write only your department's part of the report. The Commercial Director puts the departments' parts together."),
