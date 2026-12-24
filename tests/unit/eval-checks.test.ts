@@ -40,6 +40,21 @@ function input(over: Partial<EvalInput> = {}, data: Record<string, unknown> = {}
     ...over,
   };
 }
+// What a real plan carries.
+const SOUND = {
+  metrics: Array.from({ length: 6 }, (_, i) => metric({ label: `M${i}` })),
+  charts: ["A", "B", "C"].map((title) => ({ type: "bar", title, series: [{ name: "s", origin: "target", points: [{ label: "a", value: 1 }, { label: "b", value: 2 }] }] })),
+  roadmap: [1, 2, 3].map((n) => ({ workstream: "w", item: `i${n}`, start_week: n, end_week: n + 1, owner: "o", depends_on: null })),
+  activities: Array.from({ length: 10 }, (_, i) => ({
+    activity: `Activity ${i}`,
+    owner: "o",
+    start_week: 1,
+    end_week: 2,
+    cost: { value: 100, unit: "USD", origin: "assumption", note: "n" },
+    kpi: "Leads",
+    result: { value: 5, unit: null, origin: "target", note: null },
+  })),
+};
 const find = (f: ReturnType<typeof runChecks>, check: string) => f.find((x) => x.check === check);
 
 describe("number reading", () => {
@@ -63,8 +78,17 @@ describe("number reading", () => {
 
 describe("runChecks", () => {
   it("passes a sound report", () => {
-    const f = runChecks(input());
+    const f = runChecks(input({}, SOUND));
     expect(worst(f)).toBe("pass");
+  });
+
+  it("warns of a thin plan and of activities over the budget, and fails a cost made up as client data", () => {
+    const parts = (data: object) => find(runChecks(input({}, { ...SOUND, ...data })), "expected parts present");
+    expect(parts({ activities: SOUND.activities.slice(0, 4) })?.detail).toContain("only 4 of 10 activities");
+    expect(parts({ budget: { value: 500, currency: "USD" } })?.detail).toContain("over the budget of 500");
+    expect(parts({ budget: { value: 1000, currency: "USD" } })?.status).toBe("pass");
+    const invented = { ...SOUND.activities[0], cost: { value: 777, unit: "USD", origin: "client_data", note: null } };
+    expect(find(runChecks(input({}, { ...SOUND, activities: [invented] })), "no invented client numbers")?.detail).toContain("777");
   });
 
   it("fails an invented client_data number and one with no source", () => {

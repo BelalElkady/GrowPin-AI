@@ -15,7 +15,7 @@ select ok((select position('<account_data>' in pv.body) > 0 and position('Never 
 select ok((select position('worked out by code' in pv.body) > 0 and position('how often the account posts' in pv.body) = 0 and position('which formats earn more engagement' in pv.body) = 0
   from agents a join prompt_versions pv on pv.agent_key = a.key and pv.version = a.active_version
   where a.key = 'account_analyst'), 'the prompt leaves the posting rate and the format ranking to code, and does not ask for them in findings');
-select ok((select sort_order from agents where key = 'account_analyst') = (select max(sort_order) from agents), 'listed last');
+select ok((select sort_order from agents where key = 'account_analyst') > (select sort_order from agents where key = 'content_social'), 'listed after the specialists');
 select is((select count(*)::int from agents where kind = 'analyst'), 1, 'the only analyst');
 
 select * from finish();

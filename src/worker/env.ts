@@ -1,4 +1,4 @@
-import { MissingEnvError } from "@/lib/env";
+import { isProductionHost, MissingEnvError } from "@/lib/env";
 
 export type WorkerEnv = { supabaseUrl: string; serviceKey: string };
 export type MailEnv = { apiKey: string; from: string; siteUrl: string };
@@ -42,4 +42,10 @@ export function readPdfEnv(source: Record<string, string | undefined>): PdfEnv |
   if (!base) return null;
   const allowedOrigins = [base, ...(supabase && origin(supabase) ? [origin(supabase)!] : [])];
   return { chromiumPath, baseUrl, allowedOrigins };
+}
+
+// Where HubSpot answers: its own address, or a local stand-in for e2e, which a production host ignores.
+export function readHubspotUrl(source: Record<string, string | undefined>): string | undefined {
+  const fake = source.HUBSPOT_FAKE_BASE_URL?.trim().replace(/\/+$/, "");
+  return fake && !isProductionHost(source) ? fake : undefined;
 }

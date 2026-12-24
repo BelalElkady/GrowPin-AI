@@ -2,6 +2,8 @@
 // explicit-request compliance, a Blocked verdict on an impossible brief, charts that can be drawn,
 // output in the requested language. Pure functions, so they are unit tested and the harness only
 // has to feed them a finished run.
+import { activityCosts } from "@/lib/reports/budget";
+import { reportGaps } from "@/lib/reports/completeness";
 import { parseReportData, type ReportData } from "@/lib/reports/model";
 
 export type Finding = { check: string; status: "pass" | "fail" | "warn"; detail: string };
@@ -71,6 +73,10 @@ function inventedNumbers(d: ReportData, known: number[]): Finding {
     if (m.source.kind === "none") bad.push(`${m.label} (${m.value}) is tagged as client data but names no source`);
     else if (!isKnownNumber(m.value, known)) bad.push(`${m.label} = ${m.value} is tagged as client data but is not in the client's data`);
   }
+  for (const a of d.activities)
+    for (const [what, f] of [["cost", a.cost], ["result", a.result]] as const)
+      if (f.origin === "client_data" && f.value != null && !isKnownNumber(f.value, known))
+        bad.push(`${what} of "${a.activity}" = ${f.value} is tagged as client data but is not in the client's data`);
   return bad.length ? fail("no invented client numbers", bad.join("; ")) : pass("no invented client numbers");
 }
 
@@ -141,6 +147,12 @@ export function runChecks(i: EvalInput): Finding[] {
   // The shape each deliverable is expected to have (soft: a judgment call, not a defect).
   const shape: string[] = [];
   if (data.metrics.length < 3) shape.push("fewer than 3 figures");
+  const short = reportGaps(i.typeKey, data);
+  if (i.typeKey !== "content_calendar" && short.length) shape.push(`only ${short.join(", ")}`);
+  if (data.budget) {
+    const costs = activityCosts(data.activities, data.budget.currency);
+    if (costs.total > data.budget.value * 1.02) shape.push(`activities cost ${costs.total}, over the budget of ${data.budget.value}`);
+  }
   if (i.typeKey === "content_calendar" ? data.calendar.length === 0 : data.roadmap.length === 0) shape.push(i.typeKey === "content_calendar" ? "no calendar" : "no roadmap");
   if (i.typeKey !== "custom" && data.charts.length === 0) shape.push("no charts");
   f.push(shape.length ? warn("expected parts present", shape.join(", ")) : pass("expected parts present"));

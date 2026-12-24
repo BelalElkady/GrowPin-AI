@@ -4,15 +4,19 @@ import { CheckCircle2Icon, ImageIcon, UploadIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { BrandPreview } from "@/components/brand/brand-preview";
+import { SetupNav } from "@/components/projects/setup/setup-nav";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
-import { saveBrandKitAction } from "@/lib/brand/actions";
+import { saveBrandKitAction, saveProjectBrandKitAction } from "@/lib/brand/actions";
 import { BRAND_PRESETS, parseHex } from "@/lib/brand/colors";
 import { logoUrl } from "@/lib/brand/logo-url";
 import type { BrandKit } from "@/lib/brand/queries";
 import type { ErrorCode } from "@/lib/errors";
+import { saveSetupStepAction } from "@/lib/projects/actions";
+import { nextStep, previousStep, setupHref } from "@/lib/projects/setup";
 import { cn } from "@/lib/utils";
 
 export type BrandDefaults = {
@@ -192,9 +196,21 @@ function LogoField({
   );
 }
 
-// The brand kit: the form first, and beside it a preview that follows every change.
-export function BrandForm({ agencyId, defaults }: { agencyId: string; defaults: BrandDefaults }) {
+// The brand kit: the form first, and beside it a preview that follows every change. It is the agency's,
+// or with `project` that project's own, on its page or as a step of its setup.
+export function BrandForm({
+  agencyId,
+  defaults,
+  project,
+}: {
+  agencyId: string;
+  defaults: BrandDefaults;
+  // hasKit: the defaults are a saved kit, the project's or its agency's.
+  project?: { clientId: string; hasKit: boolean; setup: boolean };
+}) {
   const t = useTranslations("brandKit");
+  const ts = useTranslations("projects.setup");
+  const router = useRouter();
   const te = useTranslations("errors");
   const locale = useLocale() as Locale;
   const [error, setError] = useState<ErrorCode | null>(null);
@@ -217,10 +233,19 @@ export function BrandForm({ agencyId, defaults }: { agencyId: string; defaults: 
     logoLight,
     logoDark,
   };
+  // Left as it is, a project goes on using its agency's kit, and later changes to that reach it too.
+  const unchanged =
+    name === defaults.displayName &&
+    primary === defaults.primaryColor &&
+    accent === defaults.accentColor &&
+    contact === defaults.contactLine &&
+    footer === defaults.footerText &&
+    logoLight === defaults.logoLight &&
+    logoDark === defaults.logoDark;
   const colorsOk = parseHex(primary) !== null && parseHex(accent) !== null;
 
   return (
-    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
+    <div className={cn("grid items-start gap-8", project?.setup ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]" : "lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]")}>
       <form
         className="flex flex-col gap-5"
         data-testid="brand-form"
@@ -233,9 +258,14 @@ export function BrandForm({ agencyId, defaults }: { agencyId: string; defaults: 
           setError(null);
           setSaved(false);
           startTransition(async () => {
-            const res = await saveBrandKitAction(locale, agencyId, form);
-            if (!res.ok) setError(res.error);
-            else setSaved(true);
+            if (!(project?.setup && project.hasKit && unchanged)) {
+              const res = project ? await saveProjectBrandKitAction(locale, project.clientId, form) : await saveBrandKitAction(locale, agencyId, form);
+              if (!res.ok) return setError(res.error);
+            }
+            if (!project?.setup) return setSaved(true);
+            const step = await saveSetupStepAction(locale, project.clientId, "brand", { details: null, facts: [] });
+            if (step.ok) router.push(setupHref(agencyId, project.clientId, nextStep("brand")!));
+            else setError(step.error);
           });
         }}
       >
@@ -267,22 +297,32 @@ export function BrandForm({ agencyId, defaults }: { agencyId: string; defaults: 
           </div>
         </Section>
 
-        <div className="flex flex-wrap items-center gap-4">
-          <Button type="submit" disabled={pending || !colorsOk} data-testid="brand-save">
-            {t("save")}
-          </Button>
-          {error && (
-            <p role="alert" className="text-sm text-destructive" data-testid="brand-error">
-              {te(error)}
-            </p>
-          )}
-          {saved && (
-            <p role="status" className="flex items-center gap-1.5 text-sm text-emerald-600 dark:text-emerald-400" data-testid="brand-saved">
-              <CheckCircle2Icon className="size-4" aria-hidden />
-              {t("saved")}
-            </p>
-          )}
-        </div>
+        {project?.setup ? (
+          <SetupNav
+            back={setupHref(agencyId, project.clientId, previousStep("brand")!)}
+            label={ts("next")}
+            pending={pending}
+            disabled={!colorsOk}
+            error={error && te(error)}
+          />
+        ) : (
+          <div className="flex flex-wrap items-center gap-4">
+            <Button type="submit" disabled={pending || !colorsOk} data-testid="brand-save">
+              {t("save")}
+            </Button>
+            {error && (
+              <p role="alert" className="text-sm text-destructive" data-testid="brand-error">
+                {te(error)}
+              </p>
+            )}
+            {saved && (
+              <p role="status" className="flex items-center gap-1.5 text-sm text-emerald-600 dark:text-emerald-400" data-testid="brand-saved">
+                <CheckCircle2Icon className="size-4" aria-hidden />
+                {t("saved")}
+              </p>
+            )}
+          </div>
+        )}
       </form>
       <div className="lg:sticky lg:top-6">
         <BrandPreview kit={kit} />

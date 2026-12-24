@@ -1,7 +1,9 @@
 import { isUuid } from "@/lib/agency/queries";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { PAGE_SIZE, type RunFilters } from "./filters";
+import { isManager, MANAGERS, type Manager } from "./departments";
 import { summarizeRun, type LiveSummary } from "./live";
+import type { OfficeRun } from "./office";
 
 // Reads go through RLS: a run, its steps and its type are visible to anyone who can access the
 // client. No prompt text is stored in these tables (README rule 16).
@@ -20,6 +22,8 @@ export type RunStatus =
 export const ACTIVE_RUN_STATUSES: readonly RunStatus[] = ["queued", "running", "waiting_for_input"];
 
 export type DeliverableTypeOption = { key: string; nameEn: string; nameAr: string };
+// Who works on it, who joins when on the team, and the profile fields it needs answered to start.
+export type DeliverableTypeDetail = DeliverableTypeOption & { coreAgents: string[]; optionalAgents: string[]; managers: string[]; requiredInputs: string[]; active: boolean };
 
 export type StepView = {
   id: string;
@@ -34,6 +38,8 @@ export type StepView = {
   narrative: string | null;
   data: unknown;
   task: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
 };
 
 export type RunDetail = {
@@ -48,7 +54,9 @@ export type RunDetail = {
   requested: string[];
   status: RunStatus;
   errorCode: string | null;
-  plan: { objective?: string; steps?: { agent: string; task: string; depends_on: string[] }[] } | null;
+  plan: { objective?: string; steps?: { agent: string; task: string; depends_on: string[]; by?: string }[]; managers?: string[]; handsOn?: string[] } | null;
+  // 2 when the run has managers, 1 when one Director did it all (older runs and calendars).
+  flow: number;
   questions: string[];
   answers: string[];
   result: { narrative?: string | null; data?: unknown } | null;
@@ -60,6 +68,8 @@ export type RunDetail = {
   startedAt: string | null;
   finishedAt: string | null;
   steps: StepView[];
+  // The project's team when the run started; null is everyone.
+  team: string[] | null;
   // Whether the client's shared page shows the account check.
   accountCheckVisible: boolean;
 };
@@ -70,6 +80,9 @@ function stepOrder(key: string, plan: RunDetail["plan"]): number {
   if (key === "plan") return 0;
   // A calendar's account check comes right after the plan.
   if (key === "check:account") return 0.5;
+  // The managers brief before the specialists work, and report after them.
+  if (key.startsWith("brief:")) return 0.1 + (isManager(key.slice(6)) ? MANAGERS.indexOf(key.slice(6) as Manager) : 9) / 100;
+  if (key.startsWith("combine:")) return 1.995 + (isManager(key.slice(8)) ? MANAGERS.indexOf(key.slice(8) as Manager) : 9) / 10_000;
   if (key.startsWith("spec:")) {
     const i = plan?.steps?.findIndex((s) => `spec:${s.agent}` === key) ?? -1;
     return 1 + (i < 0 ? 99 : i) / 100;
@@ -79,12 +92,21 @@ function stepOrder(key: string, plan: RunDetail["plan"]): number {
   return ["consolidate", "qa", "consolidate_r1", "qa_r1"].indexOf(key) + 2;
 }
 
-export async function listDeliverableTypes(activeOnly = true): Promise<(DeliverableTypeOption & { coreAgents: string[]; active: boolean })[]> {
+export async function listDeliverableTypes(activeOnly = true): Promise<DeliverableTypeDetail[]> {
   const supabase = await createSupabaseServerClient();
-  let q = supabase.from("deliverable_types").select("key, name_en, name_ar, core_agents, active").order("sort_order");
+  let q = supabase.from("deliverable_types").select("key, name_en, name_ar, core_agents, optional_agents, managers, required_inputs, active").order("sort_order");
   if (activeOnly) q = q.eq("active", true);
   const { data } = await q;
-  return (data ?? []).map((t) => ({ key: t.key, nameEn: t.name_en, nameAr: t.name_ar, coreAgents: t.core_agents, active: t.active }));
+  return (data ?? []).map((t) => ({
+    key: t.key,
+    nameEn: t.name_en,
+    nameAr: t.name_ar,
+    coreAgents: t.core_agents,
+    optionalAgents: t.optional_agents,
+    managers: t.managers,
+    requiredInputs: t.required_inputs,
+    active: t.active,
+  }));
 }
 
 // The agents a project's team can be chosen from: names only, the registry itself is admin-only.
@@ -100,7 +122,7 @@ export async function getRunDetail(runId: string): Promise<RunDetail | null> {
   const { data: r } = await supabase
     .from("runs")
     .select(
-      "id, agency_id, client_id, type_key, language, brief, requested_agents, status, error_code, plan, questions, answers, result, qa_verdict, revision_count, created_at, started_at, finished_at, account_check_visible",
+      "id, agency_id, client_id, type_key, language, brief, requested_agents, status, error_code, flow, plan, questions, answers, result, qa_verdict, revision_count, created_at, started_at, finished_at, account_check_visible, team",
     )
     .eq("id", runId)
     .maybeSingle();
@@ -108,7 +130,7 @@ export async function getRunDetail(runId: string): Promise<RunDetail | null> {
   const [steps, type, client] = await Promise.all([
     supabase
       .from("run_steps")
-      .select("id, step_key, agent_key, status, attempt, tokens_in, tokens_out, cost_usd, error_code, narrative, data, task")
+      .select("id, step_key, agent_key, status, attempt, tokens_in, tokens_out, cost_usd, error_code, narrative, data, task, started_at, finished_at")
       .eq("run_id", runId),
     supabase.from("deliverable_types").select("name_en, name_ar").eq("key", r.type_key).maybeSingle(),
     supabase.from("clients").select("name").eq("id", r.client_id).maybeSingle(),
@@ -128,6 +150,8 @@ export async function getRunDetail(runId: string): Promise<RunDetail | null> {
       narrative: s.narrative,
       data: s.data,
       task: s.task,
+      startedAt: s.started_at,
+      finishedAt: s.finished_at,
     }))
     .sort((a, b) => stepOrder(a.stepKey, plan) - stepOrder(b.stepKey, plan));
   // The last QA step's issues explain the verdict.
@@ -145,6 +169,7 @@ export async function getRunDetail(runId: string): Promise<RunDetail | null> {
     requested: r.requested_agents,
     status: r.status as RunStatus,
     errorCode: r.error_code,
+    flow: r.flow,
     plan,
     questions: strings(r.questions),
     answers: strings(r.answers),
@@ -157,6 +182,7 @@ export async function getRunDetail(runId: string): Promise<RunDetail | null> {
     startedAt: r.started_at,
     finishedAt: r.finished_at,
     steps: views,
+    team: r.team,
     accountCheckVisible: r.account_check_visible,
   };
 }
@@ -317,6 +343,36 @@ export async function listActiveRuns(agencyId: string, limit = 5): Promise<LiveR
       (steps ?? []).filter((x) => x.run_id === r.id).map((x) => ({ stepKey: x.step_key, status: x.status })),
     ),
   }));
+}
+
+export type OfficeRunView = OfficeRun & { id: string; typeName: { en: string; ar: string } };
+
+// The run a project's team is working on now (the newest one still going), for the office on its page.
+export async function getOfficeRun(clientId: string): Promise<OfficeRunView | null> {
+  if (!isUuid(clientId)) return null;
+  const supabase = await createSupabaseServerClient();
+  const { data: r } = await supabase
+    .from("runs")
+    .select("id, type_key, status, flow, plan")
+    .eq("client_id", clientId)
+    .in("status", [...ACTIVE_RUN_STATUSES])
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (!r) return null;
+  const [steps, type] = await Promise.all([
+    supabase.from("run_steps").select("step_key, status").eq("run_id", r.id),
+    supabase.from("deliverable_types").select("name_en, name_ar").eq("key", r.type_key).maybeSingle(),
+  ]);
+  return {
+    id: r.id,
+    typeName: { en: type.data?.name_en ?? r.type_key, ar: type.data?.name_ar ?? r.type_key },
+    status: r.status,
+    flow: r.flow,
+    plan: (r.plan as RunDetail["plan"]) ?? null,
+    steps: (steps.data ?? []).map((s) => ({ stepKey: s.step_key, status: s.status })),
+    hasReport: false,
+  };
 }
 
 // How many runs a client has had (any status), for the client page's setup steps.

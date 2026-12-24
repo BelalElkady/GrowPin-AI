@@ -5,7 +5,7 @@ import { fieldByKey } from "@/lib/knowledge/fields";
 import { computeGaps, type FactRow } from "@/lib/knowledge/gaps";
 import type { KnowledgeFact } from "@/lib/knowledge/queries";
 
-export const SETUP_STEPS = ["basics", "business", "goals", "sources", "accounts", "team", "review"] as const;
+export const SETUP_STEPS = ["basics", "business", "goals", "sources", "accounts", "team", "brand", "review"] as const;
 export type SetupStep = (typeof SETUP_STEPS)[number];
 
 // The profile fields each step asks for, in the order shown.
@@ -16,6 +16,7 @@ export const STEP_FIELDS: Record<SetupStep, readonly string[]> = {
   sources: [],
   accounts: ["channels", "social_profiles"],
   team: [],
+  brand: [],
   review: [],
 };
 
@@ -56,7 +57,10 @@ export const stepOfField = (key: string): SetupStep => SETUP_STEPS.find((s) => S
 
 export type StepProblem = "required" | "invalid";
 
-const isBlank = (d: Draft) => d.text.trim() === "" && d.amount.trim() === "";
+export const isBlank = (d: Draft) => d.text.trim() === "" && d.amount.trim() === "";
+
+// A draft the person has changed is their own answer, whatever it started from.
+export const editedDraft = (d: Draft): Draft => (d.source === "missing" ? d : { ...d, source: "client_provided", ref: "" });
 
 // What saving a step writes. An optional field left empty is stored as missing, so the team knows it
 // is unknown; a required one left empty holds the step back.
@@ -73,8 +77,10 @@ export function stepChanges(
       continue;
     }
     if (!isChanged(field, fact, draft)) continue;
-    // Typed here by the agency, whatever an earlier value was taken from.
-    const change = toChange(field, { ...draft, source: "client_provided", ref: "" }, []);
+    // An answer suggested from the website and left as it was keeps saying where it came from.
+    // Anything else was typed here by the agency, whatever an earlier value was taken from.
+    const suggested = !fact && (draft.source === "from_website" || draft.source === "assumption");
+    const change = suggested ? toChange(field, draft, [draft.ref]) : toChange(field, editedDraft(draft), []);
     if (change) changes.push(change);
     else problems[key] = "invalid";
   }

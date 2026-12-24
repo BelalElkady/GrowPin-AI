@@ -1,10 +1,9 @@
 // The AI team of a project: who may be on it, and what it can make.
 
-export const TEAM_LEAD = "commercial";
-export const TEAM_GROUPS = {
-  marketing: ["strategy", "paid_media", "seo", "content_social", "creative", "cro", "analytics"],
-  sales: ["b2b_sales", "crm_automation"],
-} as const;
+import { CONSULTANT, DEPARTMENTS } from "@/lib/runs/departments";
+
+export const TEAM_LEAD = CONSULTANT;
+export const TEAM_GROUPS = DEPARTMENTS;
 
 type Type = { key: string; coreAgents: string[] };
 

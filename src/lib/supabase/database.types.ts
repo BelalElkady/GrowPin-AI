@@ -323,6 +323,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"client_brand_kits": {
+                  Row: {
+                    "accent_color": string,"agency_id": string,"client_id": string,"contact_line": string,"display_name": string,"footer_text": string,"logo_dark": string | null,"logo_light": string | null,"primary_color": string,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accent_color": string,"agency_id": string,"client_id": string,"contact_line"?: string,"display_name": string,"footer_text"?: string,"logo_dark"?: string | null,"logo_light"?: string | null,"primary_color": string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "accent_color"?: string,"agency_id"?: string,"client_id"?: string,"contact_line"?: string,"display_name"?: string,"footer_text"?: string,"logo_dark"?: string | null,"logo_light"?: string | null,"primary_color"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "client_brand_kits_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "client_brand_kits_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: true
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"client_contact_details": {
                   Row: {
                     "agency_id": string,"client_id": string,"contact_id": string,"email": string | null,"phone": string | null
@@ -485,6 +511,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"client_systems": {
+                  Row: {
+                    "address": string | null,"agency_id": string,"client_id": string,"connected_at": string,"connected_by": string | null,"database": string | null,"error_code": string | null,"failing_since": string | null,"figures": Json | null,"figures_at": string | null,"id": string,"key_expires_on": string | null,"last_reminder": number | null,"lease_token": string | null,"lease_until": string | null,"next_read_at": string | null,"provider": string,"read_requested_at": string | null,"secret_id": string,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "address"?: string | null,"agency_id": string,"client_id": string,"connected_at"?: string,"connected_by"?: string | null,"database"?: string | null,"error_code"?: string | null,"failing_since"?: string | null,"figures"?: Json | null,"figures_at"?: string | null,"id"?: string,"key_expires_on"?: string | null,"last_reminder"?: number | null,"lease_token"?: string | null,"lease_until"?: string | null,"next_read_at"?: string | null,"provider": string,"read_requested_at"?: string | null,"secret_id": string,"status"?: string
+                  }
+                  Update: {
+                    "address"?: string | null,"agency_id"?: string,"client_id"?: string,"connected_at"?: string,"connected_by"?: string | null,"database"?: string | null,"error_code"?: string | null,"failing_since"?: string | null,"figures"?: Json | null,"figures_at"?: string | null,"id"?: string,"key_expires_on"?: string | null,"last_reminder"?: number | null,"lease_token"?: string | null,"lease_until"?: string | null,"next_read_at"?: string | null,"provider"?: string,"read_requested_at"?: string | null,"secret_id"?: string,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "client_systems_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "client_systems_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"clients": {
                   Row: {
                     "agency_id": string,"created_at": string,"created_by": string,"id": string,"internal_review": boolean,"name": string,"setup_completed_at": string | null,"setup_step": number,"team": (string)[] | null,"updated_at": string,"website": string | null
@@ -507,28 +559,28 @@ isOneToOne: false
                   ]
                 },"deliverable_types": {
                   Row: {
-                    "active": boolean,"core_agents": (string)[],"expected_parts": (string)[],"key": string,"layout_key": string,"name_ar": string,"name_en": string,"sort_order": number,"updated_at": string
+                    "active": boolean,"core_agents": (string)[],"expected_parts": (string)[],"key": string,"layout_key": string,"managers": (string)[],"name_ar": string,"name_en": string,"optional_agents": (string)[],"required_inputs": (string)[],"sort_order": number,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"core_agents"?: (string)[],"expected_parts"?: (string)[],"key": string,"layout_key": string,"name_ar": string,"name_en": string,"sort_order"?: number,"updated_at"?: string
+                    "active"?: boolean,"core_agents"?: (string)[],"expected_parts"?: (string)[],"key": string,"layout_key": string,"managers"?: (string)[],"name_ar": string,"name_en": string,"optional_agents"?: (string)[],"required_inputs"?: (string)[],"sort_order"?: number,"updated_at"?: string
                   }
                   Update: {
-                    "active"?: boolean,"core_agents"?: (string)[],"expected_parts"?: (string)[],"key"?: string,"layout_key"?: string,"name_ar"?: string,"name_en"?: string,"sort_order"?: number,"updated_at"?: string
+                    "active"?: boolean,"core_agents"?: (string)[],"expected_parts"?: (string)[],"key"?: string,"layout_key"?: string,"managers"?: (string)[],"name_ar"?: string,"name_en"?: string,"optional_agents"?: (string)[],"required_inputs"?: (string)[],"sort_order"?: number,"updated_at"?: string
                   }
                   Relationships: [
                     
                   ]
                 },"digests": {
                   Row: {
-                    "agency_id": string,"attempts": number,"client_id": string,"data_file_id": string | null,"document_id": string | null,"error_code": string | null,"facts": Json | null,"id": string,"language": string | null,"lease_token": string | null,"lease_until": string | null,"model": string | null,"status": string,"updated_at": string
+                    "agency_id": string,"attempts": number,"client_id": string,"data_file_id": string | null,"document_id": string | null,"error_code": string | null,"facts": Json | null,"id": string,"language": string | null,"lease_token": string | null,"lease_until": string | null,"model": string | null,"snapshot_id": string | null,"status": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "agency_id": string,"attempts"?: number,"client_id": string,"data_file_id"?: string | null,"document_id"?: string | null,"error_code"?: string | null,"facts"?: Json | null,"id"?: string,"language"?: string | null,"lease_token"?: string | null,"lease_until"?: string | null,"model"?: string | null,"status"?: string,"updated_at"?: string
+                    "agency_id": string,"attempts"?: number,"client_id": string,"data_file_id"?: string | null,"document_id"?: string | null,"error_code"?: string | null,"facts"?: Json | null,"id"?: string,"language"?: string | null,"lease_token"?: string | null,"lease_until"?: string | null,"model"?: string | null,"snapshot_id"?: string | null,"status"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "agency_id"?: string,"attempts"?: number,"client_id"?: string,"data_file_id"?: string | null,"document_id"?: string | null,"error_code"?: string | null,"facts"?: Json | null,"id"?: string,"language"?: string | null,"lease_token"?: string | null,"lease_until"?: string | null,"model"?: string | null,"status"?: string,"updated_at"?: string
+                    "agency_id"?: string,"attempts"?: number,"client_id"?: string,"data_file_id"?: string | null,"document_id"?: string | null,"error_code"?: string | null,"facts"?: Json | null,"id"?: string,"language"?: string | null,"lease_token"?: string | null,"lease_until"?: string | null,"model"?: string | null,"snapshot_id"?: string | null,"status"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -554,6 +606,12 @@ isOneToOne: true
       columns: ["document_id"]
 isOneToOne: true
       referencedRelation: "client_documents"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "digests_snapshot_id_fkey"
+      columns: ["snapshot_id"]
+isOneToOne: true
+      referencedRelation: "website_snapshots"
       referencedColumns: ["id"]
     }
                   ]
@@ -845,14 +903,14 @@ isOneToOne: false
                   ]
                 },"runs": {
                   Row: {
-                    "account_check_visible": boolean,"agency_id": string,"answers": Json | null,"brief": string,"calendar_version": number,"client_id": string,"context_snapshot": Json | null,"cost_ceiling_usd": number,"counts_toward_usage": boolean,"crashes": number,"created_at": string,"created_by": string | null,"error_code": string | null,"finished_at": string | null,"id": string,"language": string,"lease_token": string | null,"lease_until": string | null,"not_before": string | null,"options": Json | null,"pauses": number,"plan": Json | null,"qa_verdict": Database["public"]['Enums']["qa_verdict"] | null,"questions": Json | null,"requested_agents": (string)[],"result": Json | null,"revision_count": number,"started_at": string | null,"status": Database["public"]['Enums']["run_status"],"team": (string)[] | null,"type_key": string,"updated_at": string
+                    "account_check_visible": boolean,"agency_id": string,"answers": Json | null,"brief": string,"calendar_sent_version": number | null,"calendar_version": number,"client_id": string,"context_snapshot": Json | null,"cost_ceiling_usd": number,"counts_toward_usage": boolean,"crashes": number,"created_at": string,"created_by": string | null,"error_code": string | null,"finished_at": string | null,"flow": number,"id": string,"language": string,"lease_token": string | null,"lease_until": string | null,"not_before": string | null,"options": Json | null,"pauses": number,"plan": Json | null,"qa_verdict": Database["public"]['Enums']["qa_verdict"] | null,"questions": Json | null,"requested_agents": (string)[],"result": Json | null,"revision_count": number,"started_at": string | null,"status": Database["public"]['Enums']["run_status"],"team": (string)[] | null,"type_key": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "account_check_visible"?: boolean,"agency_id": string,"answers"?: Json | null,"brief"?: string,"calendar_version"?: number,"client_id": string,"context_snapshot"?: Json | null,"cost_ceiling_usd": number,"counts_toward_usage"?: boolean,"crashes"?: number,"created_at"?: string,"created_by"?: string | null,"error_code"?: string | null,"finished_at"?: string | null,"id"?: string,"language": string,"lease_token"?: string | null,"lease_until"?: string | null,"not_before"?: string | null,"options"?: Json | null,"pauses"?: number,"plan"?: Json | null,"qa_verdict"?: Database["public"]['Enums']["qa_verdict"] | null,"questions"?: Json | null,"requested_agents"?: (string)[],"result"?: Json | null,"revision_count"?: number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["run_status"],"team"?: (string)[] | null,"type_key": string,"updated_at"?: string
+                    "account_check_visible"?: boolean,"agency_id": string,"answers"?: Json | null,"brief"?: string,"calendar_sent_version"?: number | null,"calendar_version"?: number,"client_id": string,"context_snapshot"?: Json | null,"cost_ceiling_usd": number,"counts_toward_usage"?: boolean,"crashes"?: number,"created_at"?: string,"created_by"?: string | null,"error_code"?: string | null,"finished_at"?: string | null,"flow"?: number,"id"?: string,"language": string,"lease_token"?: string | null,"lease_until"?: string | null,"not_before"?: string | null,"options"?: Json | null,"pauses"?: number,"plan"?: Json | null,"qa_verdict"?: Database["public"]['Enums']["qa_verdict"] | null,"questions"?: Json | null,"requested_agents"?: (string)[],"result"?: Json | null,"revision_count"?: number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["run_status"],"team"?: (string)[] | null,"type_key": string,"updated_at"?: string
                   }
                   Update: {
-                    "account_check_visible"?: boolean,"agency_id"?: string,"answers"?: Json | null,"brief"?: string,"calendar_version"?: number,"client_id"?: string,"context_snapshot"?: Json | null,"cost_ceiling_usd"?: number,"counts_toward_usage"?: boolean,"crashes"?: number,"created_at"?: string,"created_by"?: string | null,"error_code"?: string | null,"finished_at"?: string | null,"id"?: string,"language"?: string,"lease_token"?: string | null,"lease_until"?: string | null,"not_before"?: string | null,"options"?: Json | null,"pauses"?: number,"plan"?: Json | null,"qa_verdict"?: Database["public"]['Enums']["qa_verdict"] | null,"questions"?: Json | null,"requested_agents"?: (string)[],"result"?: Json | null,"revision_count"?: number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["run_status"],"team"?: (string)[] | null,"type_key"?: string,"updated_at"?: string
+                    "account_check_visible"?: boolean,"agency_id"?: string,"answers"?: Json | null,"brief"?: string,"calendar_sent_version"?: number | null,"calendar_version"?: number,"client_id"?: string,"context_snapshot"?: Json | null,"cost_ceiling_usd"?: number,"counts_toward_usage"?: boolean,"crashes"?: number,"created_at"?: string,"created_by"?: string | null,"error_code"?: string | null,"finished_at"?: string | null,"flow"?: number,"id"?: string,"language"?: string,"lease_token"?: string | null,"lease_until"?: string | null,"not_before"?: string | null,"options"?: Json | null,"pauses"?: number,"plan"?: Json | null,"qa_verdict"?: Database["public"]['Enums']["qa_verdict"] | null,"questions"?: Json | null,"requested_agents"?: (string)[],"result"?: Json | null,"revision_count"?: number,"started_at"?: string | null,"status"?: Database["public"]['Enums']["run_status"],"team"?: (string)[] | null,"type_key"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -982,6 +1040,32 @@ isOneToOne: false
       columns: ["last_agency_id"]
 isOneToOne: false
       referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"website_reads": {
+                  Row: {
+                    "agency_id": string,"client_id": string,"started_at": string,"url": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agency_id": string,"client_id": string,"started_at"?: string,"url": string
+                  }
+                  Update: {
+                    "agency_id"?: string,"client_id"?: string,"started_at"?: string,"url"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "website_reads_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "website_reads_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: true
+      referencedRelation: "clients"
       referencedColumns: ["id"]
     }
                   ]
@@ -1154,7 +1238,7 @@ isOneToOne: false
 { Args: { "_active": boolean,"_key": string,"_max_tokens": number,"_model": string,"_temperature": number }; Returns: undefined
                            },
 "admin_update_deliverable_type":
-{ Args: { "_active": boolean,"_core_agents": (string)[],"_key": string }; Returns: undefined
+{ Args: { "_active": boolean,"_core_agents": (string)[],"_key": string,"_optional_agents"?: (string)[] }; Returns: undefined
                            },
 "admin_worker_status":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -1225,6 +1309,9 @@ isOneToOne: false
 "connect_client_page":
 { Args: { "_client": string,"_meta_user_id": string,"_page": Json }; Returns: string
                            },
+"connect_client_system":
+{ Args: { "_address": string,"_client": string,"_database": string,"_expires_on": string,"_key": string,"_login": string,"_provider": string }; Returns: string
+                           },
 "create_agency":
 { Args: { "_country"?: string,"_name": string }; Returns: string
                            },
@@ -1258,7 +1345,13 @@ isOneToOne: false
 "delete_post":
 { Args: { "_post": string }; Returns: undefined
                            },
+"delete_project":
+{ Args: { "_client": string,"_name": string }; Returns: undefined
+                           },
 "disconnect_client_account":
+{ Args: { "_id": string }; Returns: undefined
+                           },
+"disconnect_client_system":
 { Args: { "_id": string }; Returns: undefined
                            },
 "fail_client_data_file":
@@ -1315,6 +1408,11 @@ isOneToOne: false
               "client_id": string,"pages": Json
             }[]
                            },
+"project_contents":
+{ Args: { "_client": string }; Returns: {
+              "accounts": number,"approvals": number,"busy": boolean,"contacts": number,"files": number,"posts": number,"reports": number
+            }[]
+                           },
 "record_approval":
 { Args: { "_base": number,"_contact": string,"_note": string,"_post": string }; Returns: undefined
                            },
@@ -1351,6 +1449,12 @@ isOneToOne: false
 "request_pdf_export":
 { Args: { "_appendices": boolean,"_override": boolean,"_run": string,"_version": number }; Returns: string
                            },
+"request_system_refresh":
+{ Args: { "_id": string }; Returns: undefined
+                           },
+"request_website_answers":
+{ Args: { "_language": string,"_snapshot": string }; Returns: string
+                           },
 "rerun_run_from":
 { Args: { "_run": string,"_step_key": string }; Returns: undefined
                            },
@@ -1384,6 +1488,9 @@ isOneToOne: false
 "save_report_version":
 { Args: { "_base": number,"_data": Json,"_narrative": string,"_run": string }; Returns: number
                            },
+"save_project_brand_kit":
+{ Args: { "_accent": string,"_client": string,"_contact": string,"_display_name": string,"_footer": string,"_logo_dark": string,"_logo_light": string,"_primary": string }; Returns: undefined
+                           },
 "save_setup_step":
 { Args: { "_client": string,"_step": number }; Returns: undefined
                            },
@@ -1413,6 +1520,9 @@ isOneToOne: false
                            },
 "start_run":
 { Args: { "_brief": string,"_client": string,"_language": string,"_options"?: Json,"_requested": (string)[],"_type": string }; Returns: string
+                           },
+"start_website_read":
+{ Args: { "_client": string }; Returns: boolean
                            },
 "submit_for_review":
 { Args: { "_post": string }; Returns: undefined
@@ -1487,6 +1597,11 @@ isOneToOne: false
               "attempt": number,"claimed": boolean,"status": Database["public"]['Enums']["step_status"],"step_id": string
             }[]
                            },
+"worker_claim_system":
+{ Args: { "_id": string,"_lease_seconds": number }; Returns: {
+              "address": string,"client_id": string,"database": string,"id": string,"provider": string,"secret": string,"token": string
+            }[]
+                           },
 "worker_clear_expired_choices":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
@@ -1513,6 +1628,9 @@ isOneToOne: false
                            },
 "worker_finish_step":
 { Args: { "_agent": string,"_cost": number,"_data": Json,"_error": string,"_latency": number,"_model": string,"_narrative": string,"_outcome": string,"_status": Database["public"]['Enums']["step_status"],"_step": string,"_tokens_in": number,"_tokens_out": number,"_version": number }; Returns: undefined
+                           },
+"worker_finish_system":
+{ Args: { "_error": string,"_figures": Json,"_id": string,"_token": string }; Returns: boolean
                            },
 "worker_heartbeat":
 { Args: { "_name": string,"_started_at": string }; Returns: undefined
@@ -1552,6 +1670,12 @@ isOneToOne: false
 "worker_renew_run":
 { Args: { "_lease_seconds": number,"_run": string,"_token": string }; Returns: boolean
                            },
+"worker_send_calendar":
+{ Args: { "_run": string }; Returns: number
+                           },
+"worker_system_reminders":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "worker_update_account_token":
 { Args: { "_expires_at": string,"_id": string,"_token": string }; Returns: undefined
                            },
@@ -1560,7 +1684,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "agent_kind": "planner"|"specialist"|"consolidator"|"qa"|"digest"|"calendar"|"analyst","fact_source": "verified"|"client_provided"|"from_document"|"from_data_file"|"from_website"|"assumption"|"ai_suggestion"|"missing"|"outdated","qa_verdict": "pass"|"needs_revision"|"blocked"|"not_checked","run_status": "draft"|"queued"|"running"|"waiting_for_input"|"needs_revision"|"blocked"|"failed"|"cancelled"|"completed","step_status": "queued"|"running"|"completed"|"failed"|"incomplete"|"skipped"|"blocked"|"cancelled"
+            "agent_kind": "planner"|"specialist"|"consolidator"|"qa"|"digest"|"calendar"|"analyst"|"website","fact_source": "verified"|"client_provided"|"from_document"|"from_data_file"|"from_website"|"assumption"|"ai_suggestion"|"missing"|"outdated","qa_verdict": "pass"|"needs_revision"|"blocked"|"not_checked","run_status": "draft"|"queued"|"running"|"waiting_for_input"|"needs_revision"|"blocked"|"failed"|"cancelled"|"completed","step_status": "queued"|"running"|"completed"|"failed"|"incomplete"|"skipped"|"blocked"|"cancelled"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1680,7 +1804,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "agent_kind": ["planner", "specialist", "consolidator", "qa", "digest", "calendar", "analyst"],"fact_source": ["verified", "client_provided", "from_document", "from_data_file", "from_website", "assumption", "ai_suggestion", "missing", "outdated"],"qa_verdict": ["pass", "needs_revision", "blocked", "not_checked"],"run_status": ["draft", "queued", "running", "waiting_for_input", "needs_revision", "blocked", "failed", "cancelled", "completed"],"step_status": ["queued", "running", "completed", "failed", "incomplete", "skipped", "blocked", "cancelled"]
+            "agent_kind": ["planner", "specialist", "consolidator", "qa", "digest", "calendar", "analyst", "website"],"fact_source": ["verified", "client_provided", "from_document", "from_data_file", "from_website", "assumption", "ai_suggestion", "missing", "outdated"],"qa_verdict": ["pass", "needs_revision", "blocked", "not_checked"],"run_status": ["draft", "queued", "running", "waiting_for_input", "needs_revision", "blocked", "failed", "cancelled", "completed"],"step_status": ["queued", "running", "completed", "failed", "incomplete", "skipped", "blocked", "cancelled"]
           }
         }
 } as const

@@ -211,3 +211,78 @@ describe("a calendar's account check", () => {
     expect(unfinishedBefore("spec:content_social", f)).toEqual([]);
   });
 });
+
+describe("buildFlow with managers", () => {
+  const team = {
+    managers: ["marketing", "sales"],
+    steps: [
+      { agent: "strategy", depends_on: [], by: "marketing" },
+      { agent: "seo", depends_on: ["strategy"], by: "marketing" },
+      { agent: "b2b_sales", depends_on: ["strategy"], by: "sales" },
+      { agent: "commercial", depends_on: ["strategy", "seo", "b2b_sales"], by: "commercial" },
+    ],
+  };
+  const arrows = (f: ReturnType<typeof buildFlow>) => f.edges.map((e) => `${e.from}>${e.to}`).sort();
+
+  it("draws the direction, the briefs, the specialists, the departments' reports and the sign-off", () => {
+    const f = buildFlow(team, done("plan"));
+    expect(["plan", "brief:marketing", "spec:strategy", "spec:seo", "combine:marketing", "consolidate", "qa"].map((k) => col(f, k))).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(col(f, "combine:sales")).toBe(4);
+    expect(col(f, "spec:commercial")).toBe(4);
+    expect(arrows(f)).toEqual(
+      [
+        "plan>brief:marketing", "plan>brief:sales",
+        "brief:marketing>spec:strategy", "brief:sales>spec:b2b_sales",
+        "spec:strategy>spec:seo", "spec:strategy>spec:b2b_sales",
+        "spec:seo>combine:marketing", "spec:b2b_sales>combine:sales",
+        "spec:seo>spec:commercial", "spec:b2b_sales>spec:commercial",
+        "combine:marketing>consolidate", "combine:sales>consolidate", "spec:commercial>consolidate",
+        "consolidate>qa",
+      ].sort(),
+    );
+  });
+
+  it("a department's work reaches its own report even when only another department waits for it", () => {
+    const f = buildFlow({ managers: ["marketing", "sales"], steps: [team.steps[0], team.steps[2]] }, []);
+    expect(arrows(f)).toContain("spec:strategy>combine:marketing");
+  });
+
+  it("a manager alone has no department report before the final one", () => {
+    const f = buildFlow({ managers: ["marketing"], steps: team.steps.slice(0, 2) }, []);
+    expect(f.nodes.map((n) => n.key)).toEqual(["plan", "brief:marketing", "spec:strategy", "spec:seo", "consolidate", "qa"]);
+    expect(arrows(f)).toContain("spec:seo>consolidate");
+  });
+
+  it("a manager with work of its own waits for the consultant, and needs no specialists", () => {
+    const own = { managers: ["marketing", "sales", "bizdev"], handsOn: ["sales", "bizdev"], steps: team.steps };
+    const f = buildFlow(own, []);
+    expect(["spec:commercial", "combine:marketing", "combine:sales", "combine:bizdev", "consolidate"].map((k) => col(f, k))).toEqual([4, 5, 5, 5, 6]);
+    for (const a of ["spec:commercial>combine:sales", "spec:commercial>combine:bizdev", "brief:bizdev>combine:bizdev", "combine:bizdev>consolidate"]) expect(arrows(f)).toContain(a);
+    expect(arrows(f)).not.toContain("spec:commercial>combine:marketing");
+    expect(arrows(f)).not.toContain("plan>combine:bizdev");
+    expect(unfinishedBefore("combine:bizdev", f)).toContain("spec:commercial");
+  });
+
+  it("a manager alone with no specialists goes from its plan to the final report", () => {
+    const f = buildFlow({ managers: ["sales"], handsOn: ["sales"], steps: [] }, []);
+    expect(arrows(f)).toEqual(["brief:sales>consolidate", "consolidate>qa", "plan>brief:sales"]);
+  });
+
+  it("the consultant alone starts from the direction", () => {
+    const f = buildFlow({ managers: [], steps: [{ agent: "commercial", depends_on: [], by: "commercial" }] }, []);
+    expect(arrows(f)).toEqual(["consolidate>qa", "plan>spec:commercial", "spec:commercial>consolidate"]);
+  });
+
+  it("shows the managers while they are still writing their briefs", () => {
+    const f = buildFlow(null, [...done("plan", "brief:marketing"), { stepKey: "brief:sales", status: "running" }]);
+    expect(f.nodes.map((n) => [n.key, n.status])).toEqual([["plan", "completed"], ["brief:marketing", "completed"], ["brief:sales", "running"]]);
+    expect(arrows(f)).toEqual(["plan>brief:marketing", "plan>brief:sales"]);
+  });
+
+  it("a department report needs its own specialists, not another department's", () => {
+    const f = buildFlow(team, [...done("plan", "brief:marketing", "brief:sales", "spec:strategy", "spec:seo"), { stepKey: "spec:b2b_sales", status: "failed" }]);
+    expect(unfinishedBefore("combine:marketing", f)).toEqual([]);
+    expect(unfinishedBefore("combine:sales", f)).toEqual(["spec:b2b_sales"]);
+    expect(unfinishedBefore("consolidate", f)).toContain("spec:b2b_sales");
+  });
+});

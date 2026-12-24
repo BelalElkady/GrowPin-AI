@@ -3,7 +3,8 @@
 import JSZip from "jszip";
 import PptxGenJS from "pptxgenjs";
 import { markNumbers } from "@/lib/i18n/numbers";
-import { dedupeCharts, normalizeChart, sortRoadmap } from "@/lib/reports/chart-shape";
+import { activityCosts, knownValue, type ActivityFigure } from "@/lib/reports/budget";
+import { dedupeCharts, normalizeChart, sortActivities, sortRoadmap } from "@/lib/reports/chart-shape";
 import { hasPosts, type CalendarEntry } from "@/lib/reports/calendar";
 import { entryParts } from "@/lib/reports/channels";
 import { parseInline, parseMarkdown, type MdBlock } from "@/lib/reports/markdown";
@@ -47,6 +48,9 @@ const RULE = "D1D5DB";
 const LINES_PER_SLIDE = 14;
 const CHARS_PER_LINE = 100;
 const ROWS_PER_SLIDE = 10;
+// An activity takes two or three lines of its table.
+const ACTIVITIES_PER_SLIDE = 6;
+const TILES_PER_ROW = 4;
 
 const hex = (c: string) => c.replace("#", "").toUpperCase();
 const fill = (text: string, values: Record<string, string | number>) =>
@@ -113,9 +117,9 @@ function writer(input: DeckInput) {
   }
 
   // A table with a shaded header, split over slides. In Arabic the columns run from the right.
-  function table(title: string, header: Cell[], rows: Cell[][], widths: number[]) {
+  function table(title: string, header: Cell[], rows: Cell[][], widths: number[], perSlide = ROWS_PER_SLIDE) {
     const order = <T>(r: T[]) => (rtl ? [...r].reverse() : r);
-    chunk(rows, ROWS_PER_SLIDE).forEach((page, i) => {
+    chunk(rows, perSlide).forEach((page, i) => {
       const s = slide(i === 0 ? title : `${title} ${L.continued}`);
       const head = order(header).map((c) => ({ text: t(c), options: { ...base, bold: true, fill: { color: PANEL } } }));
       const body = page.map((r) => order(r).map((c) => ({ text: t(c), options: { ...base } })));
@@ -132,7 +136,7 @@ function writer(input: DeckInput) {
     });
   }
 
-  const value = (m: ReportMetric) =>
+  const value = (m: Pick<ReportMetric, "value" | "unit">) =>
     m.value == null ? "—" : `${m.value.toLocaleString("en-US", { maximumFractionDigits: 2 })}${m.unit ? ` ${m.unit}` : ""}`;
   const origin = (o: ReportMetric["origin"]) => L.origin[clientOrigin(o)];
   const why = (m: ReportMetric) => (m.origin === "unknown" && m.needs ? fill(L.needs, { what: m.needs }) : (m.rationale ?? ""));
@@ -141,17 +145,29 @@ function writer(input: DeckInput) {
     if (!metrics.length) return;
     const s = slide(L.headline);
     const gap = 0.25;
-    const w = (BODY_W - gap * (metrics.length - 1)) / Math.max(metrics.length, 1);
+    // One tall row up to four figures, two rows of three above that.
+    const two = metrics.length > TILES_PER_ROW;
+    const across = two ? Math.ceil(metrics.length / 2) : metrics.length;
+    const w = (BODY_W - gap * (across - 1)) / across;
     metrics.forEach((m, i) => {
-      const x = at(MARGIN + i * (w + gap), w);
-      s.addShape("rect", { x, y: 1.8, w, h: 4.2, fill: { color: PANEL }, line: { color: PANEL } });
-      s.addShape("rect", { x, y: 1.8, w, h: 0.09, fill: { color: primary }, line: { color: primary } });
+      const x = at(MARGIN + (i % across) * (w + gap), w);
+      const top = two ? BODY_Y + Math.floor(i / across) * 2.7 : 1.8;
+      s.addShape("rect", { x, y: top, w, h: two ? 2.5 : 4.2, fill: { color: PANEL }, line: { color: PANEL } });
+      s.addShape("rect", { x, y: top, w, h: 0.09, fill: { color: primary }, line: { color: primary } });
       const line = (text: string, y: number, h: number, extra: object) =>
         s.addText(t(text), { ...base, x: x + 0.1, y, w: w - 0.2, h, valign: "top", fit: "shrink", ...extra });
-      line(m.period ? `${m.label} · ${m.period}` : m.label, 2.1, 0.8, { fontSize: 14, color: MUTED });
-      line(value(m), 2.95, 0.9, { fontSize: 32, bold: true });
-      line(origin(m.origin), 3.9, 0.35, { fontSize: 12, bold: true });
-      line(why(m), 4.35, 1.5, { fontSize: 12, color: MUTED });
+      const label = m.period ? `${m.label} · ${m.period}` : m.label;
+      if (two) {
+        line(label, top + 0.15, 0.45, { fontSize: 13, color: MUTED });
+        line(value(m), top + 0.6, 0.65, { fontSize: 28, bold: true });
+        line(origin(m.origin), top + 1.25, 0.3, { fontSize: 11, bold: true });
+        line(why(m), top + 1.55, 0.85, { fontSize: 11, color: MUTED });
+      } else {
+        line(label, 2.1, 0.8, { fontSize: 14, color: MUTED });
+        line(value(m), 2.95, 0.9, { fontSize: 32, bold: true });
+        line(origin(m.origin), 3.9, 0.35, { fontSize: 12, bold: true });
+        line(why(m), 4.35, 1.5, { fontSize: 12, color: MUTED });
+      }
     });
   }
 
@@ -295,6 +311,31 @@ function writer(input: DeckInput) {
     );
   }
 
+  function activities(data: ReportData) {
+    if (!data.activities.length) return;
+    const a = L.activities;
+    const costs = activityCosts(data.activities, data.budget?.currency ?? null);
+    const figure = (f: ActivityFigure, unit: string | null) => `${value({ value: knownValue(f), unit })} (${origin(f.origin)})`;
+    const money = (n: number, currency: string | null) => value({ value: n, unit: currency });
+    table(
+      a.title,
+      [a.activity, a.owner, a.weeks, a.cost, a.kpi, a.result],
+      [
+        ...sortActivities(data.activities).map((x) => [
+          x.activity,
+          x.owner,
+          x.start_week === x.end_week ? `${x.start_week}` : `${x.start_week}-${x.end_week}`,
+          figure(x.cost, x.cost.unit ?? costs.currency),
+          x.kpi,
+          figure(x.result, x.result.unit),
+        ]),
+        [a.total, "", "", money(costs.total, costs.currency), data.budget ? a.budget : "", data.budget ? money(data.budget.value, data.budget.currency) : ""],
+      ],
+      [0.28, 0.14, 0.08, 0.18, 0.14, 0.18],
+      ACTIVITIES_PER_SLIDE,
+    );
+  }
+
   const category = (i: CalendarEntry) =>
     i.category ? L.posts[i.category === "lead_generation" ? "leadGeneration" : "engagement"] : "";
 
@@ -361,7 +402,7 @@ function writer(input: DeckInput) {
     if (items.length) paragraphs(L.limitations, items);
   }
 
-  return { pptx, cover, tiles, chart, markdown, roadmap, calendar, limitations, table, value, origin, why };
+  return { pptx, cover, tiles, chart, markdown, roadmap, activities, calendar, limitations, table, value, origin, why };
 }
 
 const plain = (s: string) => s.replace(/\*\*/g, "");
@@ -383,6 +424,7 @@ export async function buildDeck(input: DeckInput): Promise<Uint8Array> {
   for (const c of dedupeCharts(data?.charts ?? [])) deck.chart(c);
   if (data) {
     deck.roadmap(data.roadmap);
+    deck.activities(data);
     deck.calendar(data.calendar);
     if (rest.length)
       deck.table(

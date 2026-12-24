@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { toDraft } from "@/lib/knowledge/drafts";
 import { FIELDS, fieldByKey } from "@/lib/knowledge/fields";
 import type { KnowledgeFact } from "@/lib/knowledge/queries";
-import { accountsHref, missingRequired, nextStep, openStep, previousStep, SETUP_STEPS, setupHref, STEP_FIELDS, stepChanges, stepNumber, stepOfField } from "@/lib/projects/setup";
+import { accountsHref, missingRequired, nextStep, openStep, previousStep, SETUP_STEPS, setupHref, editedDraft, STEP_FIELDS, stepChanges, stepNumber, stepOfField } from "@/lib/projects/setup";
 import { missingAgents, TEAM_GROUPS, TEAM_LEAD } from "@/lib/projects/team";
 import { SPECIALIST_KEYS } from "@/lib/runs/validate";
 
@@ -26,7 +26,10 @@ describe("setup steps", () => {
     expect(openStep("business", 3)).toBe("business");
     expect(openStep("team", 3)).toBe("goals");
     expect(openStep(undefined, 3)).toBe("goals");
-    expect(openStep("nonsense", 7)).toBe("review");
+    expect(openStep("nonsense", 8)).toBe("review");
+    // A project that had reached Review when it was the seventh step.
+    expect(openStep(undefined, 7)).toBe("brand");
+    expect(openStep("review", 7)).toBe("brand");
     expect(openStep(["team"], 0)).toBe("basics");
   });
 
@@ -34,6 +37,8 @@ describe("setup steps", () => {
     expect(stepNumber("basics")).toBe(1);
     expect(previousStep("basics")).toBeNull();
     expect(nextStep("basics")).toBe("business");
+    expect(nextStep("team")).toBe("brand");
+    expect(nextStep("brand")).toBe("review");
     expect(nextStep("review")).toBeNull();
     expect(stepOfField("currency")).toBe("goals");
   });
@@ -74,6 +79,21 @@ describe("stepChanges", () => {
     ]);
   });
 
+  it("keeps the source of a suggested answer until the person changes it", () => {
+    const site = { text: "Retail", source: "from_website" as const, ref: "s1" };
+    expect(stepChanges([row("industry", undefined, site)]).changes).toEqual([
+      { field: "industry", value: "Retail", source: "from_website", sourceRef: { snapshot_id: "s1" } },
+    ]);
+    expect(stepChanges([row("business_model", undefined, { text: "b2b", source: "assumption" })]).changes).toEqual([
+      { field: "business_model", value: "b2b", source: "assumption", sourceRef: null },
+    ]);
+    const changed = editedDraft({ ...row("industry", undefined, site).draft, text: "Wholesale" });
+    expect(stepChanges([{ key: "industry", fact: undefined, draft: changed }]).changes).toEqual([
+      { field: "industry", value: "Wholesale", source: "client_provided", sourceRef: null },
+    ]);
+    expect(editedDraft({ ...changed, source: "missing" }).source).toBe("missing");
+  });
+
   it("names a value that cannot be saved", () => {
     expect(stepChanges([row("products", undefined, { text: "Box | cheap" })]).problems).toEqual({ products: "invalid" });
     expect(stepChanges([row("target", undefined, { amount: "10" })]).problems).toEqual({ target: "invalid" });
@@ -84,7 +104,7 @@ describe("team", () => {
   const active = [...SPECIALIST_KEYS];
 
   it("places every specialist once", () => {
-    expect([TEAM_LEAD, ...TEAM_GROUPS.marketing, ...TEAM_GROUPS.sales].sort()).toEqual([...SPECIALIST_KEYS].sort());
+    expect([TEAM_LEAD, ...Object.values(TEAM_GROUPS).flat()].sort()).toEqual([...SPECIALIST_KEYS].sort());
   });
 
   it("names the agents a deliverable still needs", () => {

@@ -36,6 +36,9 @@ export type ErrorCode =
   | "agency_limit"
   | "setup_incomplete"
   | "agent_not_on_team"
+  | "inputs_missing"
+  | "project_busy"
+  | "name_mismatch"
   | "unknown";
 
 export type ActionResult<T = void> =
@@ -55,6 +58,7 @@ const GP_CODES = new Set<string>([
   "file_too_large",
   "unsupported_type",
   "parse_failed",
+  "rate_limited",
   "limit_runs",
   "trial_ended",
   "limit_clients",
@@ -76,6 +80,9 @@ const GP_CODES = new Set<string>([
   "agency_limit",
   "setup_incomplete",
   "agent_not_on_team",
+  "inputs_missing",
+  "project_busy",
+  "name_mismatch",
 ]);
 
 const AUTH_CODES: Record<string, ErrorCode> = {

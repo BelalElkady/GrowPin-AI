@@ -1,4 +1,5 @@
 import type { AiEnv } from "./env";
+import { MANAGERS } from "@/lib/runs/departments";
 import { cannedOutput, kindFromSchemaName } from "./schemas";
 
 export type Transport = (
@@ -135,6 +136,14 @@ export function fakeAgentTurn(body: unknown): unknown {
   });
 }
 
+// The canned direction: every department the Commercial Director is offered, one step each. Null when
+// the planner is a manager, who plans specialists.
+function fakeRoute(prompt: string): object | null {
+  const offered = /AVAILABLE AGENTS\n([^\n]+)/.exec(prompt)?.[1].split(", ") ?? [];
+  if (!prompt.includes("\nDEPARTMENTS (") || !offered.some((a) => a === "commercial" || MANAGERS.some((m) => m === a))) return null;
+  return { steps: offered.map((agent) => ({ agent, task: `FAKE-MODEL-OUTPUT direction for ${agent}`, depends_on: [], rationale: "Fake plan" })) };
+}
+
 // E2E only: canned valid output per kind. A planner whose input contains ASK-QUESTION also asks
 // one clarification question, so e2e can exercise the waiting state.
 export const fakeTransport: Transport = async (body) => {
@@ -142,6 +151,7 @@ export const fakeTransport: Transport = async (body) => {
   const b = body as { response_format?: { json_schema?: { name?: string } }; messages?: { content?: string }[] };
   const kind = kindFromSchemaName(b.response_format?.json_schema?.name ?? "");
   let out: unknown = kind ? cannedOutput(kind) : {};
+  if (kind === "planner") out = { ...(out as object), ...fakeRoute(b.messages?.map((m) => m.content).join("\n") ?? "") };
   if (kind === "planner" && b.messages?.some((m) => m.content?.includes("ASK-QUESTION")))
     out = { ...(out as object), questions: ["FAKE-QUESTION: What is the monthly budget?"] };
   // The calendar writer answers whichever posts its batch lists.

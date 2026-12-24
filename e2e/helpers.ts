@@ -82,9 +82,22 @@ export async function acceptInvite(page: Page, link: string): Promise<void> {
 
 // Test only: finishes the guided setup of a project on the LOCAL stack, with every agent on its team
 // and its facts left as they are. e2e/project-setup.spec.ts goes through the real screens.
-export function finishSetupForTest(projectId: string): void {
+// The website is set here and not typed, because the setup would start reading it.
+export function finishSetupForTest(projectId: string, website?: string): void {
+  if (!/^[0-9a-f-]{36}$/.test(projectId) || (website && !/^https?:\/\/[a-z0-9.:/-]+$/.test(website))) throw new Error("bad input");
+  const sql = `update public.clients set setup_completed_at = now(), setup_step = 8${website ? `, website = '${website}'` : ""} where id = '${projectId}'`;
+  execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
+}
+
+// Test only: answers what every deliverable asks before it starts ("I don't have this" for all but the
+// currency), so specs that are not about those questions start a run in one step.
+export function answerInputsForTest(projectId: string): void {
   if (!/^[0-9a-f-]{36}$/.test(projectId)) throw new Error("bad input");
-  const sql = `update public.clients set setup_completed_at = now(), setup_step = 7 where id = '${projectId}'`;
+  const sql = `insert into public.client_facts (agency_id, client_id, field, value, source, contributed_by)
+    select c.agency_id, c.id, v.f, v.v::jsonb, v.s::public.fact_source, c.created_by from public.clients c,
+      (values ('currency', '"EGP"', 'client_provided'), ('plan_period', null, 'missing'), ('target', null, 'missing'), ('budget', null, 'missing'),
+              ('sales_cycle', null, 'missing'), ('sales_process', null, 'missing')) v(f, v, s)
+     where c.id = '${projectId}' on conflict (client_id, field) do nothing`;
   execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
 }
 
@@ -104,12 +117,11 @@ export async function createClient(
 ): Promise<string> {
   await page.goto(`/en/app/${agencyId}/projects/new`);
   await page.locator("#clientName").fill(name);
-  if (website) await page.locator("#clientWebsite").fill(website);
   await page.locator("#projectCountry").selectOption("EG");
   await page.getByTestId("setup-next").click();
   await page.waitForURL(/\/projects\/[0-9a-f-]{36}\/setup\?step=business$/);
   const projectUrl = page.url().split("/setup")[0]!;
-  finishSetupForTest(projectUrl.split("/").pop()!);
+  finishSetupForTest(projectUrl.split("/").pop()!, website);
   await page.goto(projectUrl);
   await expect(page.getByTestId("client-name")).toHaveText(name);
   return page.url();
@@ -153,7 +165,7 @@ export function ageObjectsForTest(bucket: "work-files" | "approval-previews", na
 // and the fake model, and returns the state it printed ("done", "waiting", ...). For "previews" the
 // link's own state is returned once it has settled ("ready", "failed" or "retry"): another process
 // may have claimed it.
-export function runLocalJob(kind: "run" | "digest" | "pdf" | "previews", id: string): string {
+export function runLocalJob(kind: "run" | "digest" | "pdf" | "previews" | "system", id: string): string {
   if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("bad id");
   if (kind !== "previews") return runScript(kind, id);
   const drain = () => {
@@ -190,6 +202,9 @@ function runScript(kind: string, id: string): string {
       META_APP_ID: "test-app",
       META_APP_SECRET: "test-secret",
       META_FAKE_BASE_URL: "http://127.0.0.1:3998",
+      // The pretend HubSpot of e2e/fixtures/systems-server.mjs, which the guard lets through by name.
+      HUBSPOT_FAKE_BASE_URL: "http://127.0.0.1:3997/hubspot",
+      WEBSITE_FETCH_ALLOW_HOSTS: "127.0.0.1:3997",
       // Only the pdf job uses these: the browser Playwright installed, and the e2e web server.
       CHROMIUM_PATH: chromium.executablePath(),
       PDF_BASE_URL: "http://localhost:3000",
@@ -296,6 +311,16 @@ export function changeCalendarForTest(runId: string, change: "rewritten" | "mixe
   execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", `update public.runs set ${set} where id = '${runId}'`], { encoding: "utf8" });
 }
 
+// Test only: the dates of the posts on the board that came from a run's calendar, in its order.
+export function calendarPostDatesForTest(runId: string): string[] {
+  if (!/^[0-9a-f-]{36}$/.test(runId)) throw new Error("bad input");
+  const sql = `select scheduled_on from public.posts where source_run_id = '${runId}' order by source_calendar_version, source_position`;
+  return execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-Atc", sql], { encoding: "utf8" })
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+}
+
 // Test only: makes a file on a post count as this many bytes of the agency's storage, on the LOCAL stack.
 export function sizeWorkFileForTest(fileId: string, bytes: number): void {
   if (!/^[0-9a-f-]{36}$/.test(fileId) || !Number.isSafeInteger(bytes) || bytes < 1) throw new Error("bad input");
@@ -326,4 +351,42 @@ export function approvalLinkIdForTest(token: string): string {
   if (!/^[0-9a-f]{64}$/.test(token)) throw new Error("bad input");
   const sql = `select id from public.approval_links where token = '${token}'`;
   return execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-tA", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" }).trim();
+}
+
+// Test only: runs the queued answers of a project's website reading on the LOCAL stack, once the
+// reading is stored.
+export async function answerFromWebsiteForTest(projectId: string): Promise<string> {
+  if (!/^[0-9a-f-]{36}$/.test(projectId)) throw new Error("bad input");
+  const sql = `select id from public.digests where client_id = '${projectId}' and snapshot_id is not null and status = 'pending'`;
+  let id = "";
+  await expect
+    .poll(() => (id = execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-tA", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" }).trim()), { timeout: 30_000 })
+    .toMatch(/^[0-9a-f-]{36}$/);
+  return runLocalJob("digest", id);
+}
+
+// Test only: where each saved fact of a project says it came from.
+export function factSourcesForTest(projectId: string): Record<string, string> {
+  if (!/^[0-9a-f-]{36}$/.test(projectId)) throw new Error("bad input");
+  const sql = `select field, source from public.client_facts where client_id = '${projectId}'`;
+  const out = execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-tA", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
+  return Object.fromEntries(out.trim().split(/\r?\n/).map((l) => l.split("|") as [string, string]));
+}
+
+// Test only: the connected system of a project, as the database owner (the browser is not told ids of
+// other people's rows, and the page does not show them).
+export function systemIdForTest(projectId: string, provider: "hubspot" | "odoo" = "hubspot"): string {
+  if (!/^[0-9a-f-]{36}$/.test(projectId)) throw new Error("bad id");
+  const sql = `select id from public.client_systems where client_id = '${projectId}' and provider = '${provider}'`;
+  return execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-tA", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" }).trim();
+}
+
+// Test only: gives a project a run waiting for an answer on the LOCAL stack, or cancels it. No worker takes a waiting run.
+export function waitingRunForTest(projectId: string, change: "add" | "cancel"): void {
+  if (!/^[0-9a-f-]{36}$/.test(projectId)) throw new Error("bad input");
+  const sql =
+    change === "add"
+      ? `insert into public.runs (agency_id, client_id, type_key, language, cost_ceiling_usd, status) select agency_id, id, 'custom', 'en', 1, 'waiting_for_input' from public.clients where id = '${projectId}'`
+      : `update public.runs set status = 'cancelled' where client_id = '${projectId}'`;
+  execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
 }

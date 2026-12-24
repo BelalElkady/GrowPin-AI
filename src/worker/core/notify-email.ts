@@ -103,7 +103,7 @@ export function buildEmail(job: EmailJob, siteUrl: string): BuiltEmail {
   return job.runId === null ? buildWorkEmail(job, l, url) : buildRunEmail(job, l, url);
 }
 
-type WorkKind = keyof Omit<(typeof en)["notifications"]["email"], "link">;
+type WorkKind = keyof Omit<(typeof en)["notifications"]["email"], "link" | "projectLink">;
 
 function buildWorkEmail(job: EmailJob, l: "en" | "ar", url: string): BuiltEmail {
   const t = createTranslator({ locale: l, messages: l === "ar" ? ar : en, namespace: "notifications" });
@@ -118,7 +118,7 @@ function buildWorkEmail(job: EmailJob, l: "en" | "ar", url: string): BuiltEmail 
     unanswered,
     waiting,
   }).replace(/\.$/, "");
-  const b = { open: t(`email.${kind}.open`), link: t("email.link"), footer: t(`email.${kind}.footer`) };
+  const b = { open: t(`email.${kind}.open`), link: t(kind.startsWith("system_") ? "email.projectLink" : "email.link"), footer: t(`email.${kind}.footer`) };
   const text = `${subject}\n\n${b.open}\n${url}\n\n${b.footer}\n`;
   // Some mail apps drop the attributes of <html>, so the direction is also set inside.
   const html = paragraphs(subject, url, b);

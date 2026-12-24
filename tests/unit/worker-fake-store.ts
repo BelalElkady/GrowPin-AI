@@ -28,30 +28,44 @@ export const SPECIALISTS = [
   "analytics",
   "cro",
   "creative",
+  "sales_planner",
 ];
 
 const KINDS: Record<string, AgentKind> = {
   director_plan: "planner",
   director_consolidate: "consolidator",
+  commercial_route: "planner",
+  commercial_signoff: "consolidator",
+  sales_brief: "planner",
+  sales_combine: "consolidator",
+  bizdev_brief: "planner",
+  bizdev_combine: "consolidator",
   qa_reviewer: "qa",
   digest: "digest",
   calendar_writer: "calendar",
   article_writer: "calendar",
   account_analyst: "analyst",
+  website_reader: "website",
+  // Switched off, but older runs still use them.
+  sales_enablement: "specialist",
+  partnerships: "specialist",
   ...Object.fromEntries(SPECIALISTS.map((k) => [k, "specialist" as const])),
 };
 
 export const TYPES: DeliverableType[] = [
-  { key: "lead_gen_90", nameEn: "90-day lead generation plan", coreAgents: ["strategy", "paid_media", "crm_automation", "commercial"], active: true },
-  { key: "go_to_market", nameEn: "Go-to-market", coreAgents: ["strategy", "commercial"], active: true },
-  { key: "paid_ads", nameEn: "Paid ads", coreAgents: ["paid_media", "creative"], active: true },
-  { key: "content_calendar", nameEn: "Content calendar", coreAgents: ["content_social", "creative"], active: true },
-  { key: "custom", nameEn: "Custom", coreAgents: [], active: true },
+  { key: "lead_gen_90", nameEn: "90-day lead generation plan", coreAgents: ["strategy", "paid_media", "crm_automation", "commercial"], optionalAgents: [], managers: [], active: true },
+  { key: "go_to_market", nameEn: "Go-to-market", coreAgents: ["strategy", "commercial", "sales_planner"], optionalAgents: ["paid_media", "content_social"], managers: [], active: true },
+  { key: "paid_ads", nameEn: "Paid ads", coreAgents: ["paid_media", "creative"], optionalAgents: [], managers: [], active: true },
+  { key: "content_calendar", nameEn: "Content calendar", coreAgents: ["content_social", "creative"], optionalAgents: [], managers: [], active: true },
+  { key: "sales_plan", nameEn: "Sales plan", coreAgents: ["sales_planner", "commercial"], optionalAgents: ["b2b_sales", "crm_automation"], managers: [], active: true },
+  { key: "business_development", nameEn: "Business development plan", coreAgents: ["commercial"], optionalAgents: ["b2b_sales", "sales_planner"], managers: ["bizdev"], active: true },
+  { key: "sales_enablement", nameEn: "Sales enablement kit", coreAgents: [], optionalAgents: ["b2b_sales", "creative"], managers: ["sales"], active: true },
+  { key: "custom", nameEn: "Custom", coreAgents: [], optionalAgents: [], managers: [], active: true },
 ];
 
 const FINISHED = new Set(["needs_revision", "blocked", "failed", "cancelled", "completed"]);
 
-export const EMPTY_KNOWLEDGE: ClientKnowledge = { facts: [], documents: [], dataFiles: [], website: null };
+export const EMPTY_KNOWLEDGE: ClientKnowledge = { facts: [], documents: [], dataFiles: [], website: null, systems: [] };
 
 export function makeRun(over: Partial<RunRow> = {}): RunRow {
   return {
@@ -87,6 +101,8 @@ export function makeRun(over: Partial<RunRow> = {}): RunRow {
     counts_toward_usage: true,
     account_check_visible: false,
     calendar_version: 1,
+    calendar_sent_version: null,
+    flow: 1,
     ...over,
   };
 }
@@ -124,6 +140,8 @@ export function createFakeStore(seed: {
   const runs = new Map<string, RunRow>((seed.runs ?? [makeRun()]).map((r) => [r.id, { ...r }]));
   const steps = new Map<string, StepRow>();
   const calls: FakeCall[] = [];
+  // Runs whose calendar the worker sent to the Content board.
+  const sent: string[] = [];
   const digests = new Map<string, DigestRecord>();
   const finishes: { stepId: string; outcome: StepOutcome }[] = [];
   let seq = 0;
@@ -273,6 +291,10 @@ export function createFakeStore(seed: {
       }
       runs.set(runId, next);
     },
+    async sendCalendar(runId) {
+      sent.push(runId);
+      return 1;
+    },
     async runCost(runId) {
       return calls.filter((c) => c.runId === runId).reduce((s, c) => s + c.costUsd, 0);
     },
@@ -399,6 +421,19 @@ export function createFakeStore(seed: {
       d.status = "done";
       return n;
     },
+    // Connected CRMs and ERPs: none, unless a test replaces these.
+    async claimSystem() {
+      return null;
+    },
+    async finishSystem() {
+      return false;
+    },
+    async staleSystems() {
+      return [];
+    },
+    async systemReminders() {
+      return 0;
+    },
     async clearExpiredChoices() {
       let n = 0;
       for (const [id, c] of choices) {
@@ -438,7 +473,7 @@ export function createFakeStore(seed: {
     nowMs += ms;
   }
 
-  return { store, runs, steps, calls, digests, finishes, cancel, answer, advance, queue, renewals, releases, emailState, accounts, expired, deletions, choices, tokenReads, get emailClaims() { return emailClaims; } };
+  return { store, runs, steps, calls, sent, digests, finishes, cancel, answer, advance, queue, renewals, releases, emailState, accounts, expired, deletions, choices, tokenReads, get emailClaims() { return emailClaims; } };
 }
 
 export type ModelReply = ModelResult | ((req: ModelRequest) => ModelResult);

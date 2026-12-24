@@ -1,6 +1,6 @@
 // Runs a deliverable run or a digest in-process against the LOCAL Supabase, for e2e tests and
 // local development. Usage: npx tsx scripts/run-local-job.ts run <runId> | digest <digestId> | pdf <exportId>
-// | previews <linkId>
+// | previews <linkId> | system <connectionId>
 // Needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (from `npx supabase status`). It refuses any
 // non-local database, so it can never touch the hosted project.
 import { pathToFileURL } from "node:url";
@@ -18,6 +18,8 @@ import { createChromiumRenderer } from "@/worker/pdf/chromium";
 import { runPdfExport } from "@/worker/pdf/job";
 import { createPdfStore } from "@/worker/pdf/store";
 import { createSupabaseStore } from "@/worker/store/supabase-store";
+import { readSystem, refreshForRun } from "@/worker/systems/read";
+import { systemReaders } from "@/worker/systems/readers";
 
 export function assertLocalUrl(url: string): void {
   let host: string;
@@ -32,11 +34,15 @@ export function assertLocalUrl(url: string): void {
 
 async function main(): Promise<string> {
   const [kind, id] = process.argv.slice(2);
-  if ((kind !== "run" && kind !== "digest" && kind !== "pdf" && kind !== "previews") || !id)
-    throw new Error("Usage: run-local-job.ts run <runId> | digest <digestId> | pdf <exportId> | previews <linkId>");
+  if ((kind !== "run" && kind !== "digest" && kind !== "pdf" && kind !== "previews" && kind !== "system") || !id)
+    throw new Error("Usage: run-local-job.ts run <runId> | digest <digestId> | pdf <exportId> | previews <linkId> | system <connectionId>");
   const env = readWorkerEnv(process.env);
   assertLocalUrl(env.supabaseUrl);
   const store = createSupabaseStore(env);
+
+  // "read", "failed", or "none" when another process has it.
+  const systems = { store, readers: systemReaders(process.env), log: (line: string) => console.error(line) };
+  if (kind === "system") return readSystem(systems, id);
 
   if (kind === "previews") {
     const store = createApprovalStore(env);
@@ -87,6 +93,7 @@ async function main(): Promise<string> {
     store,
     callModel,
     accountReader: accountReaderFor(readMetaEnv(process.env)),
+    refreshSystems: (clientId) => refreshForRun(systems, clientId),
     runner: { runSpecialists: (specs) => Promise.all(specs.map((s) => executeStep(deps, s))) },
     // No durable wait here: the run stays waiting_for_input and is resumed by running again.
     waitForAnswers: async (runId) => ((await store.getRun(runId))?.answers ? "answered" : "pending"),

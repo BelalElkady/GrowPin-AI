@@ -23,6 +23,7 @@ import { createChromiumRenderer } from "./pdf/chromium";
 import { runPdfExport } from "./pdf/job";
 import { createPdfStore } from "./pdf/store";
 import { createSupabaseStore } from "./store/supabase-store";
+import { systemReaders } from "./systems/readers";
 
 function positiveInt(v: string | undefined, fallback: number): number {
   const n = Number.parseInt(v ?? "", 10);
@@ -45,6 +46,7 @@ const worker = createQueueWorker(
     runConcurrency: positiveInt(process.env.WORKER_RUN_CONCURRENCY, DEFAULT_RUN_CONCURRENCY),
     digestConcurrency: positiveInt(process.env.WORKER_DIGEST_CONCURRENCY, DEFAULT_DIGEST_CONCURRENCY),
     meta: { env: meta },
+    systems: systemReaders(process.env),
     mailer: mail ? createResendMailer(mail) : undefined,
     pdf:
       pdfEnv && pdfStore && pdfRender

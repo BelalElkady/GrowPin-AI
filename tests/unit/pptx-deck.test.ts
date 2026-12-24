@@ -43,6 +43,16 @@ describe("PowerPoint report", () => {
     expect(deck.names.filter((n) => /^ppt\/charts\/chart\d+\.xml$/.test(n))).toHaveLength(3);
   });
 
+  it("lists the activities with their costs, results and the total against the budget", async () => {
+    const deck = await open(await buildDeck(input({ data: { ...data, budget: { value: 3000, currency: "EGP" } } })));
+    for (const s of ["Activities", "Launch search ads", "900 EGP (Estimate)", "180 leads (Target)", "— (Needs data)", "3-12", "Activity costs", "2,550 EGP", "Budget for the whole plan", "3,000 EGP"])
+      expect(deck.text, s).toContain(s);
+    // Ten activities and the total do not fit on one slide.
+    expect(deck.text).toContain("Activities (continued)");
+    const none = await open(await buildDeck(input({ data: { ...data, activities: [] } })));
+    expect(none.text).not.toContain("Activity costs");
+  });
+
   it("tags figures as a client reads them and never as the agency does", async () => {
     const edited = { ...data, metrics: [{ ...data.metrics[0], origin: "edited" as const }, data.metrics[2], data.metrics[3]] };
     const deck = await open(await buildDeck(input({ data: edited })));

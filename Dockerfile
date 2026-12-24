@@ -39,6 +39,8 @@ RUN apt-get update \
 ENV CHROMIUM_PATH=/usr/bin/chromium
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
+# The office's 3D models; the standalone server does not include public/ by itself.
+COPY --from=build --chown=node:node /app/public ./public
 COPY --from=build --chown=node:node /app/dist/worker.mjs ./worker.mjs
 USER node
 EXPOSE 3000

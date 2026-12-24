@@ -1,5 +1,5 @@
 begin;
-select plan(47);
+select plan(49);
 
 -- Fixture (as postgres) ---------------------------------------------------
 create temp table fx as select
@@ -28,6 +28,8 @@ insert into agency_members(agency_id, user_id, role)
   select agency_b, multi, 'owner' from fx union all
   select agency_c, multi, 'owner' from fx;
 insert into clients(id, agency_id, name, created_by) select old_client, agency_a, 'Old', owner_a from fx;
+insert into client_facts(agency_id, client_id, field, source, contributed_by)
+  select agency_a, old_client, f, 'missing', owner_a from fx, unnest(array['target', 'budget', 'currency']) f;
 
 -- One owned agency ---------------------------------------------------------
 select tests.authenticate_as(owner_a) from fx;
@@ -70,7 +72,7 @@ select throws_ok($$ select save_setup_step((select id from ids where k = 'p'), 4
 select lives_ok($$ select save_setup_step((select id from ids where k = 'p'), 3) $$, 'the next step opens');
 select lives_ok($$ select save_setup_step((select id from ids where k = 'p'), 2) $$, 'an earlier step can be saved again');
 select is((select setup_step::int from clients where id = (select id from ids where k = 'p')), 3, 'without going back');
-select throws_ok($$ select save_setup_step((select id from ids where k = 'p'), 8) $$, 'P0001', 'GP:invalid_input', 'there is no step 8');
+select throws_ok($$ select save_setup_step((select id from ids where k = 'p'), 9) $$, 'P0001', 'GP:invalid_input', 'there is no step 9');
 
 -- Team ----------------------------------------------------------------------------
 select throws_ok($$ select set_project_team((select id from ids where k = 'p'), '{}') $$, 'P0001', 'GP:invalid_input', 'a team needs someone besides Commercial');
@@ -99,7 +101,10 @@ insert into support_grants(client_id, agency_id, grantee_id, granted_by, expires
 select tests.authenticate_as(support) from fx;
 select throws_ok($$ select set_project_team((select id from ids where k = 'p'), '{seo}') $$, 'P0001', 'GP:not_allowed', 'support access is read-only');
 select tests.authenticate_as(strat) from fx;
+select throws_ok($$ select complete_project_setup((select id from ids where k = 'p')) $$, 'P0001', 'GP:setup_incomplete', 'nor is it finished without a brand kit');
+select save_project_brand_kit((select id from ids where k = 'p'), 'Nile', '#112233', '#ffaa00', '', '', null, null);
 select lives_ok($$ select complete_project_setup((select id from ids where k = 'p')) $$, 'the setup is finished');
+select is((select setup_step::int from clients where id = (select id from ids where k = 'p')), 8, 'at its last step');
 select lives_ok($$ select complete_project_setup((select id from ids where k = 'p')) $$, 'finishing twice changes nothing');
 
 -- Runs follow the team ----------------------------------------------------------------

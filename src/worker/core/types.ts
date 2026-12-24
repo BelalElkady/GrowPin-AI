@@ -1,3 +1,4 @@
+import type { WebsiteAnswers } from "@/lib/website/answers";
 import type { OutputLanguage } from "@/lib/ai/contract";
 import type { MetaPlatform } from "@/lib/meta/oauth";
 import type { callModel } from "@/lib/ai/openrouter";
@@ -5,8 +6,11 @@ import type { AgentKind } from "@/lib/ai/schemas";
 import type { CalendarSlot } from "@/lib/reports/calendar";
 import type { PostField } from "@/lib/reports/calendar-options";
 import type { Channel } from "@/lib/reports/channels";
+import type { Provider, SystemFigures } from "@/lib/systems/figures";
 import type { Database, Json } from "@/lib/supabase/database.types";
+import type { Manager } from "@/lib/runs/departments";
 import type { AccountReader } from "../meta/reader";
+import type { SystemError } from "../systems/http";
 import type { StepError } from "./limits";
 import type { EmailJob } from "./notify-email";
 
@@ -47,6 +51,8 @@ export type ClientKnowledge = {
     digest: DigestFact[] | null;
   }[];
   website: { url: string; fetchedAt: string; text: string } | null;
+  /** The totals of the connected CRM or ERP, with when they were read. */
+  systems: { figures: SystemFigures; readAt: string }[];
 };
 
 export type AgentConfig = {
@@ -60,7 +66,7 @@ export type AgentConfig = {
   version: number;
 };
 
-export type DeliverableType = { key: string; nameEn: string; coreAgents: string[]; active: boolean };
+export type DeliverableType = { key: string; nameEn: string; coreAgents: string[]; optionalAgents: string[]; /** Managers the deliverable needs whoever is on the team. */ managers: Manager[]; active: boolean };
 
 export type StepOutcome = {
   status: "completed" | "failed" | "incomplete";
@@ -79,17 +85,21 @@ export type StepOutcome = {
 
 export type DigestSource = {
   digestId: string;
-  kind: "document" | "data_file";
+  kind: "document" | "data_file" | "website";
+  /** The website's address for a website. */
   fileName: string;
   text: string | null;
   summary: Json | null;
   preview: Json | null;
+  /** The language asked for; without one the source's own is used. */
+  language?: OutputLanguage | null;
 };
 
 export type DigestRecord = {
   /** "pending" logs a failed attempt that the host will retry. */
   status: "ok" | "failed" | "pending";
-  facts: DigestFact[] | null;
+  /** Sourced facts, or for a website the profile answers. */
+  facts: DigestFact[] | WebsiteAnswers | null;
   language: OutputLanguage | null;
   model: string | null;
   error: string | null;
@@ -120,6 +130,8 @@ export interface RunStore {
   ): Promise<{ step: StepRow; claimed: boolean } | null>;
   finishStep(stepId: string, outcome: StepOutcome): Promise<void>;
   updateRun(runId: string, patch: RunPatch): Promise<void>;
+  /** Puts a calendar that passed its check on the Content board as drafts, once. Returns how many. */
+  sendCalendar(runId: string): Promise<number>;
   runCost(runId: string): Promise<number>;
   listSteps(runId: string): Promise<StepRow[]>;
   getDigestSource(digestId: string): Promise<DigestSource | null>;
@@ -153,11 +165,30 @@ export interface RunStore {
   finishMetaDeletion(id: string, metaUserId: string | null): Promise<number>;
   /** Deletes the Page choices nobody finished (their Page tokens go with them) and returns how many. */
   clearExpiredChoices(): Promise<number>;
+  /**
+   * Takes a connected CRM or ERP to read: the given one, or the one that has waited longest. `secret` is
+   * {"key","login"} from Vault. Null when it is taken, gone or none is due.
+   */
+  claimSystem(id: string | null, leaseSeconds: number): Promise<{
+    id: string;
+    clientId: string;
+    provider: Provider;
+    address: string | null;
+    database: string | null;
+    secret: string;
+    token: string;
+  } | null>;
+  /** Records the totals or the reason there are none. False when the claim no longer holds: nothing was kept. */
+  finishSystem(id: string, token: string, figures: SystemFigures | null, error: SystemError | null): Promise<boolean>;
+  /** The client's connections that work and whose figures are over a day old. */
+  staleSystems(clientId: string): Promise<string[]>;
+  /** Reminds people of keys about to expire, and returns how many. */
+  systemReminders(): Promise<number>;
   /** The newest other finished content calendar for this client and channel, at its newest version (60 entries at most). */
   pastCalendar(clientId: string, channel: string, excludeRunId: string): Promise<{ date: string; format: string; topic: string }[]>;
 }
 
-export type PlanCheck = { specialists: string[]; core: string[]; requested: string[]; /** When set, steps for any other agent are dropped from the Director's plan. */ allowed?: string[] };
+export type PlanCheck = { specialists: string[]; core: string[]; requested: string[]; /** When set, steps for any other agent are dropped from the Director's plan. */ allowed?: string[]; /** Agents another manager briefs: a step may wait for one, but may not plan it. */ others?: string[]; /** A manager with nobody to brief: a plan without steps is right. */ mayBeEmpty?: boolean };
 
 export type StepSpec = {
   runId: string;
@@ -180,6 +211,8 @@ export type StepSpec = {
   postLanguage?: "ar" | "en" | null;
   /** Specialists: the first two attempts must come back with figures and something to draw. */
   requireVisuals?: boolean;
+  /** The final writer: what is missing from its answer. A short answer is sent back once, never more. */
+  reportCheck?: (data: unknown) => string[];
 };
 
 export type StepResult =
@@ -200,6 +233,8 @@ export type Deps = {
   waitForAnswers(runId: string): Promise<"answered" | "timeout" | "pending">;
   /** True when the host is stopping or lost the run's lease: stop at the next stage. */
   shouldStop?: () => boolean;
+  /** Brings the client's sales figures up to date before the run takes its picture of the client. Never throws, never takes long. */
+  refreshSystems?: (clientId: string) => Promise<void>;
   /** A reader for a connected account, or null (or absent) when Meta is not set up: the account check is skipped. */
   accountReader?: (platform: MetaPlatform, account: { externalId: string; token: string }) => AccountReader | null;
 };

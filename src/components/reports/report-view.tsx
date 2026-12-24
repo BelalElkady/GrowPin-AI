@@ -6,6 +6,7 @@ import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { clientTabHref } from "@/lib/clients/tabs";
 import { getDirection } from "@/lib/i18n/direction";
+import { reportParts } from "@/lib/runs/departments";
 import type { RunDetail } from "@/lib/runs/queries";
 import { parseAccountCheck } from "@/lib/reports/account-check";
 import { parseReportData } from "@/lib/reports/model";
@@ -61,16 +62,14 @@ export function ReportView({
     data,
     unreadable: !data && version.data != null,
     narrative: version.narrative,
-    specialists: run.steps
-      .filter((s) => s.stepKey.startsWith("spec:") && s.status === "completed" && s.narrative)
-      .map((s) => ({ id: s.id, agent: s.stepKey.slice("spec:".length), narrative: s.narrative!, data: s.data })),
+    specialists: reportParts(run.steps),
     qaIssues: run.qaIssues.map((i) => ({ severity: i.severity, location: i.location, problem: i.problem })),
     // Adding to the content calendar, then the posts of the version being read, downloaded from the
     // calendar itself.
     calendarActions: canEdit ? (
       <>
         {calendarPosts && canBecomePosts && run.qaVerdict !== "blocked" && (
-          <AddFromCalendar runId={run.id} entries={entries.map((e) => ({ date: e.date, topic: e.topic }))} qaVerdict={run.qaVerdict} {...calendarPosts} />
+          <AddFromCalendar runId={run.id} entries={entries.map((e) => ({ date: e.date, topic: e.topic }))} qaVerdict={run.qaVerdict} boardHref={`/${locale}${clientTabHref(agencyId, run.clientId, "content")}`} {...calendarPosts} />
         )}
         <div data-testid="report-download">
           <DownloadPanel

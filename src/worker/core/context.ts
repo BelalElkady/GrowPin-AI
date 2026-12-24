@@ -1,7 +1,10 @@
 import { FIELDS } from "@/lib/knowledge/fields";
+import { planBudget, type PlanBudget } from "@/lib/reports/budget";
+import { playbookOf, type PlaybookKey } from "@/lib/runs/playbook";
 import { computeGaps, type FactRow } from "@/lib/knowledge/gaps";
 import en from "../../../messages/en.json";
 import { CONTEXT_CHAR_BUDGET } from "./limits";
+import { renderSystems, type RunSystem } from "./sales-figures";
 import type { ClientKnowledge, DigestFact } from "./types";
 
 // What every agent of a run is given, stored with the run so the run can be reproduced.
@@ -16,6 +19,12 @@ export type Snapshot = {
   missing: string[];
   /** The project's currency. Absent in snapshots stored before projects had one. */
   currency?: string | null;
+  /** What the whole plan may spend. Absent in snapshots stored before plans were checked against it. */
+  budget?: PlanBudget | null;
+  /** The go-to-market playbook this run follows. Absent for other deliverables, and in snapshots stored before there were any. */
+  playbook?: PlaybookKey;
+  /** Totals of the connected CRM or ERP. Absent when there is none, and in snapshots stored before there were any. */
+  systems?: RunSystem[];
   documents: { fileName: string; digest: string[] | null; text: string | null }[];
   dataFiles: { fileName: string; kind: string; period: string | null; summary: string; preview: string }[];
   website: { url: string; fetchedAt: string; text: string } | null;
@@ -23,6 +32,7 @@ export type Snapshot = {
 
 const TRUNCATED = " [truncated]";
 const SUMMARY_CHARS = 4_000;
+const OLD_FIGURES_MS = 30 * 86_400_000;
 const PREVIEW_ROWS = 21; // header plus 20 rows
 
 const fieldLabels = en.knowledge.fields as Record<string, { label: string }>;
@@ -60,7 +70,7 @@ function clip(s: string, max: number): string {
   return s.length <= max ? s : s.slice(0, Math.max(0, max - TRUNCATED.length)) + TRUNCATED;
 }
 
-export function buildSnapshot(k: ClientKnowledge, brief: string, typeKey: string, requested: string[]): Snapshot {
+export function buildSnapshot(k: ClientKnowledge, brief: string, typeKey: string, requested: string[], now = new Date()): Snapshot {
   const order = new Map(FIELDS.map((f, i) => [f.key, i]));
   const facts = k.facts
     .filter((f) => f.source !== "missing" && formatValue(f.value) !== "")
@@ -72,6 +82,8 @@ export function buildSnapshot(k: ClientKnowledge, brief: string, typeKey: string
   const missing = [...gaps.map((g) => g.key), ...said.map((f) => f.field)].map(label);
   const currency = k.facts.find((f) => f.field === "currency")?.value;
 
+  const playbook = playbookOf(typeKey, k.facts.find((f) => f.field === "business_model")?.value);
+
   const snap: Snapshot = {
     version: 1,
     typeKey,
@@ -80,6 +92,11 @@ export function buildSnapshot(k: ClientKnowledge, brief: string, typeKey: string
     facts,
     missing,
     currency: typeof currency === "string" ? currency : null,
+    budget: planBudget(typeKey, k.facts),
+    ...(playbook ? { playbook } : {}),
+    ...(k.systems.length
+      ? { systems: k.systems.map((s) => ({ ...s, old: now.getTime() - Date.parse(s.readAt) > OLD_FIGURES_MS })) }
+      : {}),
     documents: k.documents.map((d) =>
       d.digest && d.digest.length
         ? { fileName: d.fileName, digest: d.digest.map(formatFact), text: null }
@@ -143,7 +160,11 @@ export function renderContext(s: Snapshot, budget = CONTEXT_CHAR_BUDGET): string
       "",
       "MONEY",
       `The project works in ${s.currency}. Give every amount of money in ${s.currency}. Never convert an amount given in another currency: quote it as it is and say so.`,
+      ...(s.budget ? [`The budget for this whole plan, from start to end, is ${s.budget.value} ${s.budget.currency}. All costs together must fit it.`] : []),
     );
+
+  const systems = renderSystems(s.systems);
+  if (systems.length) out.push("", ...systems);
 
   out.push("", "DOCUMENTS");
   if (!s.documents.length) out.push("No documents were provided.");

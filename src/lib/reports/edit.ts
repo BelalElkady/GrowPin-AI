@@ -3,7 +3,7 @@ import { editableReportData } from "@/lib/ai/schemas";
 import type { ReportData } from "./model";
 
 // What an agency may change on a finished report (spec 7.6): the narrative, figure and chart
-// values and labels, and roadmap items. Everything else (sources, rationales, the origin of
+// values and labels, roadmap items and activities. Everything else (sources, rationales, the origin of
 // untouched figures) is taken from the version being edited, never from the browser.
 
 const text = z.string().trim().min(1).max(500);
@@ -47,6 +47,21 @@ export const reportEditsSchema = z.object({
       }),
     )
     .max(300),
+  activities: z
+    .array(
+      z.object({
+        activity: text,
+        owner: z.string().trim().max(500),
+        start_week: week,
+        end_week: week,
+        cost: value,
+        kpi: z.string().trim().max(500),
+        result: value,
+        unit: z.string().trim().max(40).nullable(),
+      }),
+    )
+    .max(300)
+    .default([]),
 });
 
 export type ReportEdits = z.infer<typeof reportEditsSchema>;
@@ -72,8 +87,22 @@ export function editsFromReport(d: ReportData): Omit<ReportEdits, "narrative"> {
       end_week: r.end_week,
       owner: r.owner,
     })),
+    activities: d.activities.map((a) => ({
+      activity: a.activity,
+      owner: a.owner,
+      start_week: a.start_week,
+      end_week: a.end_week,
+      cost: a.cost.value,
+      kpi: a.kpi,
+      result: a.result.value,
+      unit: a.result.unit,
+    })),
   };
 }
+
+// A figure keeps its origin until its number changes.
+const changed = <F extends { value: number | null; origin: string }>(f: F, value: number | null) =>
+  value === f.value ? f : { ...f, value, origin: "edited" as const };
 
 export type ApplyResult = { ok: true; data: ReportData } | { ok: false };
 
@@ -90,6 +119,7 @@ export function applyEdits(
     e.metrics.length !== base.metrics.length ||
     e.charts.length !== base.charts.length ||
     e.roadmap.length !== base.roadmap.length ||
+    e.activities.length !== base.activities.length ||
     e.charts.some(
       (c, i) =>
         c.series.length !== base.charts[i].series.length ||
@@ -115,18 +145,22 @@ export function applyEdits(
       title: e.charts[i].title,
       series: c.series.map((s, si) => {
         const ed = e.charts[i].series[si];
-        const changed = ed.points.some(
+        const moved = ed.points.some(
           (p, pi) => p.value !== s.points[pi].value,
         );
         return {
           ...s,
           name: ed.name,
-          origin: changed ? "edited" : s.origin,
+          origin: moved ? "edited" : s.origin,
           points: ed.points,
         };
       }),
     })),
     roadmap: base.roadmap.map((r, i) => ({ ...r, ...e.roadmap[i] })),
+    activities: base.activities.map((a, i) => {
+      const { cost, result, unit, ...words } = e.activities[i];
+      return { ...a, ...words, cost: changed(a.cost, cost), result: { ...changed(a.result, result), unit } };
+    }),
   };
   const checked = editableReportData.safeParse(next);
   return checked.success ? { ok: true, data: checked.data } : { ok: false };

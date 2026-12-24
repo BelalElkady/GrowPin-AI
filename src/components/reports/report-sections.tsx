@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import type { AccountCheck } from "@/lib/reports/account-check";
 import { parseReportData, splitMetrics, type ReportData } from "@/lib/reports/model";
 import { AccountCheckSection } from "./account-check-section";
+import { Activities } from "./activities";
 import { CalendarPosts } from "./calendar-posts";
 import { ChartGrid } from "./chart-card";
 import { EvidencePanel } from "./evidence-panel";
@@ -48,6 +49,7 @@ export function ReportSections({ data, unreadable, narrative, specialists, qaIss
       {data && <KpiTiles metrics={tiles} />}
       {data && <ChartGrid charts={data.charts} testId="report-charts" />}
       {data && <Roadmap items={data.roadmap} />}
+      {data && <Activities data={data} />}
       {accountCheck && <AccountCheckSection check={accountCheck.check} audience="agency" clientHref={accountCheck.clientHref} />}
       {data && <CalendarView items={data.calendar} />}
       {data && <CalendarPosts items={data.calendar} actions={calendarActions} />}

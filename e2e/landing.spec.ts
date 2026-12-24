@@ -53,7 +53,7 @@ test("the privacy policy is public, in English and Arabic, and linked from where
   await page.getByTestId("footer-privacy").click();
   await expect(page).toHaveURL(/\/en\/privacy$/);
   await expect(page).toHaveTitle(/Privacy policy/);
-  await expect(page.getByTestId("privacy-section")).toHaveCount(11);
+  await expect(page.getByTestId("privacy-section")).toHaveCount(12);
   await expect(page.locator("#accounts")).toContainText("We never publish, edit or delete anything on these accounts.");
   await expect(page.locator("#delete").getByRole("link")).toHaveAttribute("href", /^mailto:.+@growpin\.co$/);
 

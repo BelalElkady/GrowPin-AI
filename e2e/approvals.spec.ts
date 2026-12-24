@@ -414,7 +414,7 @@ test("the team's side: what stops sending, recorded approvals, moved dates, wait
 
   // No brand kit yet.
   await team.getByTestId("send-open").click();
-  await expect(team.getByTestId("send-needs-brand").getByRole("link")).toHaveAttribute("href", `/en/app/${a.agency}/brand-kit`);
+  await expect(team.getByTestId("send-needs-brand").getByRole("link")).toHaveAttribute("href", `/en/app/${a.agency}/projects/${a.client}?tab=profile#client-brand`);
   ok(await a.api.rpc("save_brand_kit", { _agency: a.agency, _display_name: "Nile Studio", _primary: "#0f766e", _accent: "#445566", _contact: "", _footer: "", _logo_light: null, _logo_dark: null }));
 
   // A post with something to fix is named, and nothing is sent.
@@ -466,7 +466,11 @@ test("the team's side: what stops sending, recorded approvals, moved dates, wait
   expect(ok(await a.api.from("posts").select("status").eq("id", changed).single())!.status).toBe("draft");
   await team.getByTestId("record-read-again").click();
   await expect(team.locator("#field-caption_en")).toHaveValue("Something else.");
-  await team.getByTestId("post-record").click();
+  // The page was loaded again: its text is there before its buttons answer, so a first click can be lost.
+  await expect(async () => {
+    await team.getByTestId("post-record").click();
+    await expect(team.getByTestId("record-submit")).toBeVisible({ timeout: 1_000 });
+  }).toPass();
   await team.getByTestId("record-submit").click();
   await expect(status(team)).toHaveAttribute("data-status", "approved");
 
@@ -474,6 +478,9 @@ test("the team's side: what stops sending, recorded approvals, moved dates, wait
   const stale = await team.context().newPage();
   await stale.goto(`${a.content("en")}/${changed}`);
   await expect(stale.getByTestId("post-markPosted")).toBeEnabled();
+  // A new page's pointer rests at (0, 0), on the sidebar rail, which can open over the button. Rest it
+  // on the content.
+  await stale.mouse.move(900, 300);
   await team.getByTestId("post-return").click();
   await expect(team.getByRole("dialog")).toContainText("takes the client's approval away");
   await team.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
@@ -780,6 +787,7 @@ test("the look of it: the tab icon, short values beside their labels, and one cl
   expect(await side(visitor, "Reel")).toEqual({ near: "right", dir: "ltr" });
   await expect(icon(visitor)).toHaveCount(1);
   await expect(icon(visitor)).toHaveAttribute("href", "data:,");
+  await expect(visitor.locator('link[rel="apple-touch-icon"]')).toHaveCount(0);
   await visitor.goto(`/en/a/${en.token}`);
   expect(await side(visitor, "ريل")).toEqual({ near: "left", dir: "rtl" });
   await visitor.goto(`/en/a/${"0".repeat(64)}`);

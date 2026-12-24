@@ -45,6 +45,21 @@ describe("applyEdits", () => {
     expect(r.ok && r.data.metrics[3]).toMatchObject({ value: 25, origin: "edited" });
   });
 
+  it("edits an activity: a new cost or result is the agency's, the rest keeps its origin", () => {
+    const e = same();
+    e.activities[1] = { ...e.activities[1], activity: "Launch ads", end_week: 10, cost: 950 };
+    e.activities[9].result = 12;
+    e.activities[2].unit = "contacts";
+    const r = applyEdits(base(), e);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.data.activities[1]).toMatchObject({ activity: "Launch ads", end_week: 10, cost: { value: 950, origin: "edited", note: "Fake estimate" }, result: { origin: "target" } });
+    expect(r.data.activities[9].result).toMatchObject({ value: 12, origin: "edited" });
+    expect(r.data.activities[2].result).toMatchObject({ unit: "contacts", origin: "target" });
+    expect(applyEdits(base(), { ...e, activities: e.activities.slice(1) }).ok).toBe(false);
+    expect(applyEdits(base(), { ...e, activities: e.activities.map((a) => ({ ...a, start_week: 9, end_week: 2 })) }).ok).toBe(false);
+  });
+
   it("marks a chart series edited when one of its points changed", () => {
     const e = same();
     e.charts[1].series[0].points[0].value = 55;

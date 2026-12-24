@@ -107,6 +107,14 @@ describe("the bell's text", () => {
     expect(say("ar", { ...work("post_review_needed"), reviews: false }, { waiting: 3 })).toBe("لم تعد مراجعة منشورات Nakhla من مهامك.");
     expect(bellKey({ ...work("approval_answered"), reviews: false })).toBe("approval_answered");
   });
+  it("speaks of a connected system, and leads to it on the project page", () => {
+    expect(say("en", work("system_attention"))).toBe("A CRM or ERP connection of Nakhla needs your attention.");
+    expect(say("ar", work("system_key_expiring"))).toContain("Nakhla");
+    expect(say("en", work("system_attention", ""))).toBe("You no longer have access to this project.");
+    const n = { runId: null, agencyId: "a1", clientId: "c1", month: "2026-12" };
+    expect(notificationHref({ ...n, kind: "system_attention", clientName: "Nakhla" })).toBe("/app/a1/projects/c1?tab=profile#client-systems");
+    expect(notificationHref({ ...n, kind: "system_attention", clientName: "" })).toBe("/app/a1/projects");
+  });
   it("says why a link cannot be answered, while posts are unanswered", () => {
     const n = { ...work("approval_expiring"), unanswered: 2 };
     expect(say("en", { ...n, previewStatus: "failed" })).toBe("The link sent to Mona (Nakhla) expires within 2 days and cannot be answered: its designs could not be prepared.");

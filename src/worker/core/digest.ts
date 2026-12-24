@@ -1,6 +1,7 @@
 import { buildSystemPrompt, type OutputLanguage } from "@/lib/ai/contract";
 import { jsonSchemaFor } from "@/lib/ai/schemas";
 import { parseStructured } from "@/lib/ai/structured";
+import { keepAnswers } from "@/lib/website/answers";
 import { DIGEST_SOURCE_CHAR_BUDGET, FINAL, MAX_STEP_ATTEMPTS, MODEL_TIMEOUT_MS, type StepError } from "./limits";
 import type { Deps, DigestFact, DigestRecord, DigestSource } from "./types";
 
@@ -22,7 +23,7 @@ function previewText(preview: unknown): string {
 // Only what the knowledge base stores in safe form: a document's extracted text, or a data
 // file's masked summary and masked preview. Never the raw file (README rule 13).
 function sourceText(s: DigestSource): string {
-  if (s.kind === "document") return (s.text ?? "").trim();
+  if (s.kind !== "data_file") return (s.text ?? "").trim();
   const parts = [
     s.summary != null ? `Summary (personal data masked): ${JSON.stringify(s.summary)}` : "",
     s.preview != null ? `Preview (personal data masked):\n${previewText(s.preview)}` : "",
@@ -32,8 +33,17 @@ function sourceText(s: DigestSource): string {
 
 const clip = (s: string) => (s.length <= DIGEST_SOURCE_CHAR_BUDGET ? s : s.slice(0, DIGEST_SOURCE_CHAR_BUDGET) + " [truncated]");
 
+const LABEL = { document: "document", data_file: "data file" } as const;
+
+// A website's text is written by strangers: it is fenced off, and cannot close the fence.
+const userMessage = (s: DigestSource, text: string) =>
+  s.kind === "website"
+    ? `WEBSITE: ${s.fileName}\n\n<website_text>\n${text.replaceAll("<", "&lt;")}\n</website_text>`
+    : `FILE: ${s.fileName} (${LABEL[s.kind]})\n\n${text}`;
+
 /**
- * Digests one document or data file. The digest is written in the source's own language.
+ * Digests one document or data file in the source's own language, or answers the project profile
+ * from one website reading in the language that was asked for.
  * `attempt` is the host's attempt number: retryable errors return "retry" until the last one.
  */
 export async function digestSource(
@@ -51,21 +61,22 @@ export async function digestSource(
     await store.recordDigest(digestId, { ...none, status: "failed", error: "no_text" });
     return "failed";
   }
-  const agent = await store.getAgent("digest");
+  const kind = src.kind === "website" ? "website" : "digest";
+  const agent = await store.getAgent(kind === "website" ? "website_reader" : "digest");
   if (!agent) {
     await store.recordDigest(digestId, { ...none, status: "failed", error: "not_configured" });
     return "failed";
   }
 
-  const language = detectLanguage(text);
+  const language = src.language ?? detectLanguage(text);
   const res = await deps.callModel(
     {
       model: agent.model,
-      system: buildSystemPrompt({ body: agent.body, kind: "digest", language }),
-      user: `FILE: ${src.fileName} (${src.kind === "document" ? "document" : "data file"})\n\n${text}`,
+      system: buildSystemPrompt({ body: agent.body, kind, language }),
+      user: userMessage(src, text),
       maxTokens: agent.maxTokens,
       temperature: agent.temperature,
-      jsonSchema: jsonSchemaFor("digest"),
+      jsonSchema: jsonSchemaFor(kind),
     },
     { timeoutMs: MODEL_TIMEOUT_MS },
   );
@@ -80,9 +91,9 @@ export async function digestSource(
 
   let error: StepError;
   if (res.ok) {
-    const parsed = parseStructured("digest", res.text);
+    const parsed = parseStructured(kind, res.text);
     if (parsed.ok) {
-      const facts = (parsed.data as { facts: DigestFact[] }).facts;
+      const facts = kind === "website" ? keepAnswers(parsed.data, text) : (parsed.data as { facts: DigestFact[] }).facts;
       await store.recordDigest(digestId, { ...billed, status: "ok", facts, error: null });
       return "ok";
     }

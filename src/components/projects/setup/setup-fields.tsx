@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { ProfileFieldRow } from "@/components/knowledge/profile-form";
+import { WebsiteFillNote } from "@/components/projects/setup/website-fill-note";
 import { SetupNav } from "@/components/projects/setup/setup-nav";
 import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
@@ -11,7 +12,9 @@ import { type Draft, projectCurrency, toDraft } from "@/lib/knowledge/drafts";
 import { fieldByKey } from "@/lib/knowledge/fields";
 import type { KnowledgeFact } from "@/lib/knowledge/queries";
 import { saveSetupStepAction } from "@/lib/projects/actions";
-import { nextStep, previousStep, setupHref, STEP_FIELDS, stepChanges, type SetupStep, type StepProblem } from "@/lib/projects/setup";
+import { answerDraft } from "@/lib/website/answers";
+import type { WebsiteFill } from "@/lib/website/fill";
+import { editedDraft, nextStep, previousStep, setupHref, STEP_FIELDS, stepChanges, type SetupStep, type StepProblem } from "@/lib/projects/setup";
 
 const NO_SOURCES = { documents: [], dataFiles: [], snapshots: [] };
 
@@ -21,14 +24,14 @@ export function SetupFields({
   clientId,
   step,
   facts,
-  children,
+  fill,
 }: {
   agencyId: string;
   clientId: string;
   step: SetupStep;
   facts: KnowledgeFact[];
-  // Shown under the fields.
-  children?: React.ReactNode;
+  /** On the Business step: the answers read from the project's website. */
+  fill?: WebsiteFill;
 }) {
   const t = useTranslations("projects.setup");
   const te = useTranslations("errors");
@@ -44,10 +47,15 @@ export function SetupFields({
   const currency = edits.currency?.text || projectCurrency(facts);
   const rows = STEP_FIELDS[step].map((key) => {
     const fact = facts.find((f) => f.field === key);
-    return { key, fact, draft: edits[key] ?? toDraft(fieldByKey(key)!, fact, currency) };
+    // The website only answers what nobody has answered or started to.
+    const suggested = !fact && fill?.state === "ready" ? answerDraft(key, fill.answers, fill.snapshotId) : null;
+    return { key, fact, draft: edits[key] ?? suggested ?? toDraft(fieldByKey(key)!, fact, currency) };
   });
+  const mark = (d: Draft) => (d.source === "from_website" ? t("fill.fromWebsite") : d.source === "assumption" ? t("fill.check") : undefined);
+  const unanswered = rows.some((r) => !r.fact);
 
-  function edit(key: string, draft: Draft) {
+  function edit(key: string, changed: Draft) {
+    const draft = editedDraft(changed);
     setEdits((e) => {
       const next = { ...e, [key]: draft };
       if (key === "currency" && next.budget && draft.text) next.budget = { ...next.budget, currency: draft.text };
@@ -83,12 +91,14 @@ export function SetupFields({
   return (
     <form onSubmit={submit} className="flex flex-col gap-8" noValidate>
       <div className="flex max-w-2xl flex-col gap-7">
+        {fill && unanswered && <WebsiteFillNote clientId={clientId} fill={fill} />}
         {rows.map((r) => {
           const problem = problems[r.key];
           return (
             <ProfileFieldRow
               key={r.key}
               guided
+              mark={mark(r.draft)}
               field={fieldByKey(r.key)!}
               fact={r.fact}
               draft={r.draft}
@@ -100,7 +110,6 @@ export function SetupFields({
           );
         })}
       </div>
-      {children}
       <SetupNav back={setupHref(agencyId, clientId, previousStep(step)!)} label={t("next")} pending={pending} error={error} />
     </form>
   );

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { GrowPinLogo } from "@/components/brand/growpin-logo";
 import { LocaleSwitch } from "@/components/locale-switch";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Link } from "@/i18n/navigation";
@@ -32,15 +33,13 @@ export default async function PrivacyPage({ params }: Props) {
   const locale = resolveLocale((await params).locale);
   setRequestLocale(locale);
   const t = await getTranslations("privacy");
-  const tc = await getTranslations("common");
 
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-b">
         <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-4 px-6 py-3">
-          <Link href="/" className="flex items-center gap-2 text-xl font-extrabold">
-            <span aria-hidden className="size-3 rounded-sm bg-primary" />
-            {tc("appName")}
+          <Link href="/" className="flex items-center">
+            <GrowPinLogo />
           </Link>
           <div className="flex items-center gap-2">
             <LocaleSwitch />

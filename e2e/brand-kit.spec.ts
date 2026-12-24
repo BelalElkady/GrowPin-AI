@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { acceptInvite, createAgency, inviteMember, signUp, uniqueEmail } from "./helpers";
+import { acceptInvite, assignForTest, createAgency, createClient, inviteMember, signUp, uniqueEmail } from "./helpers";
 
 const password = "Passw0rd!x";
 // A 1x1 transparent PNG.
@@ -59,6 +59,52 @@ test("an owner saves the brand kit with a logo; a strategist only reads it", asy
   await expect(strategist.getByTestId("brand-readonly")).toBeVisible();
   await expect(strategist.getByTestId("brand-form")).toHaveCount(0);
   await expect(strategist.getByTestId("brand-header")).toContainText("Nile Studio");
+});
+
+test("a project starts from the agency's brand kit, follows it until it has its own, and keeps its own logo", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const owner = await (await browser.newContext()).newPage();
+  const strategist = await (await browser.newContext()).newPage();
+  await signUp(owner, { name: "Kit Owner", email: uniqueEmail("kitowner"), password });
+  await owner.waitForURL(/\/en\/app\/new-agency$/);
+  const agencyId = await createAgency(owner, { name: "Kit Agency" });
+  const saveAgency = async (name: string, logo?: boolean) => {
+    await owner.goto(`/en/app/${agencyId}/brand-kit`);
+    await owner.locator("#displayName").fill(name);
+    if (logo) await owner.getByTestId("logo-input-light").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: PNG });
+    await owner.getByTestId("brand-save").click();
+    await expect(owner.getByTestId("brand-saved")).toBeVisible();
+  };
+  await saveAgency("Nile Studio", true);
+  const project = new URL(await createClient(owner, agencyId, "Sahel Dental")).pathname;
+  const other = new URL(await createClient(owner, agencyId, "Nakhla")).pathname;
+
+  // A strategist of the project may change its kit, though not the agency's.
+  const email = uniqueEmail("kitstrat");
+  const link = await inviteMember(owner, { agencyId, email, role: "strategist" });
+  await signUp(strategist, { name: "Kit Strategist", email, password });
+  await strategist.waitForURL(/\/en\/app\/new-agency$/);
+  await acceptInvite(strategist, link);
+  assignForTest(project.split("/").pop()!, email);
+  await strategist.goto(`${project}?tab=profile`);
+  await expect(strategist.getByTestId("project-brand-source")).toContainText("agency's brand kit");
+  await expect(strategist.locator("#displayName")).toHaveValue("Nile Studio");
+  await strategist.locator("#displayName").fill("Sahel by Nile");
+  await strategist.getByTestId("brand-save").click();
+  await expect(strategist.getByTestId("brand-saved")).toBeVisible();
+  await strategist.reload();
+  await expect(strategist.getByTestId("project-brand-source")).toContainText("its own brand kit");
+  await expect(strategist.locator("#displayName")).toHaveValue("Sahel by Nile");
+  const logo = (await strategist.getByTestId("brand-header").locator("img").getAttribute("src"))!;
+  expect(logo).toContain(`/brand-logos/${project.split("/").pop()}/`);
+
+  // The agency's kit changes: the other project follows, this one does not and its logo still opens.
+  await saveAgency("Nile Studio Two", true);
+  await owner.goto(`${other}?tab=profile`);
+  await expect(owner.locator("#displayName")).toHaveValue("Nile Studio Two");
+  await owner.goto(`${project}?tab=profile`);
+  await expect(owner.locator("#displayName")).toHaveValue("Sahel by Nile");
+  expect((await owner.request.get(logo)).status()).toBe(200);
 });
 
 test("the Arabic brand kit page renders right to left", async ({ page }) => {

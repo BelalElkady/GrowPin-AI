@@ -3,8 +3,8 @@ import type { ModelRequest, ModelResult } from "@/lib/ai/openrouter";
 import { cannedOutput } from "@/lib/ai/schemas";
 import { advanceRun } from "@/worker/core/run";
 import { executeStep } from "@/worker/core/step";
-import type { Deps, RunRow, StepSpec } from "@/worker/core/types";
-import { createFakeStore, makeRun, modelError, okJson, scriptedModel } from "./worker-fake-store";
+import type { ClientKnowledge, Deps, RunRow, StepSpec } from "@/worker/core/types";
+import { createFakeStore, EMPTY_KNOWLEDGE, makeRun, modelError, okJson, scriptedModel } from "./worker-fake-store";
 
 const agentOf = (req: ModelRequest) => /^PROMPT-([a-z0-9_]+)/.exec(req.system)?.[1] ?? "?";
 const step = (agent: string, depends_on: string[] = []) => ({ agent, task: `Do ${agent}`, depends_on, rationale: "r" });
@@ -20,10 +20,12 @@ const qa = (verdict: "pass" | "needs_revision" | "blocked") => ({
 });
 const spec = (agent: string) => ({ ...(cannedOutput("specialist") as object), narrative: `NARR-${agent}` });
 
+const report = (narrative: string) => ({ ...(cannedOutput("consolidator") as { data: object }), narrative });
+
 type Overrides = Partial<Record<string, ModelResult | ((req: ModelRequest, n: number) => ModelResult)>>;
 
-function harness(o: { run?: Partial<RunRow>; replies?: Overrides; wait?: () => "answered" | "timeout" | "pending" } = {}) {
-  const f = createFakeStore({ runs: [makeRun(o.run)] });
+function harness(o: { run?: Partial<RunRow>; knowledge?: ClientKnowledge; replies?: Overrides; wait?: () => "answered" | "timeout" | "pending" } = {}) {
+  const f = createFakeStore({ runs: [makeRun(o.run)], knowledge: o.knowledge });
   const counts: Record<string, number> = {};
   const model = scriptedModel((req) => {
     const a = agentOf(req);
@@ -32,7 +34,7 @@ function harness(o: { run?: Partial<RunRow>; replies?: Overrides; wait?: () => "
     if (r) return typeof r === "function" ? r(req, counts[a]) : r;
     if (a === "director_plan") return okJson(GOOD_PLAN);
     if (a === "qa_reviewer") return okJson(qa("pass"));
-    if (a === "director_consolidate") return okJson({ ...spec(a), narrative: "CONSOLIDATED" });
+    if (a === "director_consolidate") return okJson(report("CONSOLIDATED"));
     return okJson(spec(a));
   });
   const layers: string[][] = [];
@@ -52,14 +54,73 @@ function harness(o: { run?: Partial<RunRow>; replies?: Overrides; wait?: () => "
 }
 
 describe("advanceRun", () => {
+  it("brings the sales figures up to date before its picture of the client, once", async () => {
+    const h = harness();
+    const seen: string[] = [];
+    const load = h.f.store.loadKnowledge;
+    h.f.store.loadKnowledge = async (id) => {
+      seen.push(`load ${id}`);
+      return load(id);
+    };
+    h.deps.refreshSystems = async (id) => void seen.push(`refresh ${id}`);
+    await advanceRun(h.deps, "run-1");
+    await advanceRun(h.deps, "run-1");
+    expect(seen).toEqual(["refresh client-1", "load client-1"]);
+  });
+
+  it("takes no picture of the client when the worker stops during the refresh", async () => {
+    const h = harness();
+    let stop = false;
+    h.deps.shouldStop = () => stop;
+    h.deps.refreshSystems = async () => void (stop = true);
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "retry_later" });
+    expect(h.run().context_snapshot).toBeNull();
+  });
+
   it("fills the report's figures and charts from the specialists when the consolidation left them out", async () => {
     const bare = { narrative: "CONSOLIDATED", data: { metrics: [], charts: [], roadmap: [], calendar: [], risks: [], assumptions: [], data_gaps: [] } };
     const h = harness({ run: { type_key: "lead_gen_90" }, replies: { director_consolidate: okJson(bare) } });
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "retry_later" });
     await advanceRun(h.deps, "run-1");
     const result = h.run().result as { narrative: string; data: { data: { metrics: unknown[]; charts: unknown[] } } };
     expect(result.narrative).toBe("CONSOLIDATED");
     expect(result.data.data.metrics.length).toBeGreaterThan(0);
     expect(result.data.data.charts.length).toBeGreaterThan(0);
+  });
+
+  it("sends a short report back once, saying what is missing, and never a second time", async () => {
+    const thin = report("CONSOLIDATED");
+    const h = harness({ replies: { director_consolidate: okJson({ ...thin, data: { ...thin.data, activities: [] } }) } });
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "retry_later" });
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "done" });
+    const asked = h.model.requests.filter((r) => agentOf(r) === "director_consolidate");
+    expect(asked).toHaveLength(2);
+    expect(asked[0].user).toContain("WHAT THE REPORT MUST CARRY");
+    expect(asked[0].user).toContain("At least 6 metrics, 3 charts, 3 roadmap items and 10 activities");
+    expect(asked[1].user).toContain("the report has only 0 of 10 activities");
+    expect(asked[1].user).toContain("Never invent a figure");
+    expect(h.run().status).toBe("completed");
+  });
+
+  it("checks the costs against the profile's budget, keeps the budget with the report and tells the reviewer the sum", async () => {
+    const h = harness({
+      knowledge: {
+        ...EMPTY_KNOWLEDGE,
+        facts: [
+          { field: "currency", value: "EGP", source: "client_provided" },
+          { field: "budget", value: { amount: 500, currency: "EGP", period: "month" }, source: "client_provided" },
+        ],
+      },
+    });
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "retry_later" });
+    await advanceRun(h.deps, "run-1");
+    const asked = h.model.requests.filter((r) => agentOf(r) === "director_consolidate");
+    expect(asked[0].user).toContain("The budget for this whole plan, from start to end, is 1500 EGP");
+    expect(asked[1].user).toContain("the activity costs add up to 2,550 EGP, and the budget for the whole plan is 1,500 EGP");
+    expect(h.run().result).toMatchObject({ data: { data: { budget: { value: 1500, currency: "EGP" } } } });
+    const review = h.model.requests.find((r) => agentOf(r) === "qa_reviewer")!;
+    expect(review.user).toContain("Known costs: 2,550 EGP over 9 of 10 activities");
+    expect(h.f.sent).toEqual([]);
   });
 
   it("runs only the deliverable's own agents when the Director plans more", async () => {
@@ -284,7 +345,7 @@ describe("advanceRun", () => {
   });
 
   it("re-running an interrupted run reuses every completed step without new calls", async () => {
-    const h = harness({ replies: { director_consolidate: (_r, n) => (n === 1 ? modelError("upstream") : okJson({ ...spec("c"), narrative: "CONSOLIDATED" })) } });
+    const h = harness({ replies: { director_consolidate: (_r, n) => (n === 1 ? modelError("upstream") : okJson(report("CONSOLIDATED"))) } });
     expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "retry_later" });
     const specialistCalls = h.order().filter((a) => !a.startsWith("director") && a !== "qa_reviewer").length;
     expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "done" });

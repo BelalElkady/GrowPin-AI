@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Locale } from "@/i18n/routing";
 import { isUuid } from "@/lib/agency/queries";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
-import { getBrandKit } from "@/lib/brand/queries";
+import { getProjectBrandKit } from "@/lib/brand/queries";
 import { type ActionResult, toErrorCode } from "@/lib/errors";
 import { buildBlogDocument } from "@/lib/docx/blog-document";
 import { blogDocumentLabels } from "@/lib/docx/labels";
@@ -21,6 +21,7 @@ import { buildCalendarWorkbook } from "@/lib/xlsx/calendar-workbook";
 import { workbookLabels } from "@/lib/xlsx/labels";
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
+import { reportParts } from "@/lib/runs/departments";
 
 const MESSAGES = { en, ar: ar as typeof en };
 
@@ -112,7 +113,7 @@ export async function downloadReportAction(
         labels: workbookLabels(m),
       }),
     );
-  const kit = await getBrandKit(run.agencyId);
+  const kit = await getProjectBrandKit(run.agencyId, run.clientId);
   if (!kit) return { ok: false, error: "brand_kit_missing" };
   let logo = null;
   if (kit.logoLight) {
@@ -138,12 +139,7 @@ export async function downloadReportAction(
     narrative: picked.narrative,
     data,
     appendices: appendices
-      ? run.steps
-          .filter((s) => s.stepKey.startsWith("spec:") && s.status === "completed" && s.narrative)
-          .map((s) => {
-            const agent = s.stepKey.slice("spec:".length);
-            return { title: agents[agent] ?? agent, narrative: s.narrative! };
-          })
+      ? reportParts(run.steps).map((s) => ({ title: agents[s.agent] ?? s.agent, narrative: s.narrative }))
       : [],
     labels: deckLabels(m),
   });

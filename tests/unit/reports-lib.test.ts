@@ -19,14 +19,14 @@ const fake = () => cannedOutput("consolidator") as { narrative: string; data: un
 describe("parseReportData", () => {
   it("reads a valid spec", () => {
     const d = parseReportData(fake());
-    expect(d?.metrics).toHaveLength(4);
+    expect(d?.metrics).toHaveLength(6);
     expect(hasVisuals(d!)).toBe(true);
   });
 
   it("reads the spec inside the consolidator's saved answer, as the worker stores it", () => {
     const answer = fake();
-    expect(parseReportData({ data: answer })?.metrics).toHaveLength(4);
-    expect(parseReportData({ data: answer.data })?.metrics).toHaveLength(4);
+    expect(parseReportData({ data: answer })?.metrics).toHaveLength(6);
+    expect(parseReportData({ data: answer.data })?.metrics).toHaveLength(6);
   });
 
   it("returns null for a missing or malformed spec instead of drawing it", () => {
@@ -39,18 +39,24 @@ describe("parseReportData", () => {
     expect(hasVisuals(parseReportData({ data: {} })!)).toBe(false);
   });
 
-  it("splits at most four tiles and keeps the rest", () => {
+  it("splits at most six tiles and keeps the rest", () => {
     const d = parseReportData(fake())!;
     const many = [...d.metrics, ...d.metrics];
     const { tiles, rest } = splitMetrics(many);
-    expect(tiles).toHaveLength(4);
-    expect(rest).toHaveLength(4);
+    expect(tiles).toHaveLength(6);
+    expect(rest).toHaveLength(6);
+  });
+
+  it("takes a connected system as a figure's source", () => {
+    const raw = structuredClone(fake()) as { narrative: string; data: { metrics: { source: unknown }[] } };
+    raw.data.metrics[0].source = { kind: "system", ref: "HubSpot, 2026-12-24" };
+    expect(sourcesUsed(parseReportData(raw)!)).toContainEqual({ kind: "system", ref: "HubSpot, 2026-12-24" });
   });
 
   it("lists distinct sources and counts origins", () => {
     const d = parseReportData(fake())!;
     expect(sourcesUsed(d)).toEqual([{ kind: "profile", ref: "goals" }]);
-    expect(originCounts(d)).toEqual({ client_data: 1, target: 1, assumption: 1, benchmark: 0, unknown: 1, edited: 0 });
+    expect(originCounts(d)).toEqual({ client_data: 1, target: 2, assumption: 2, benchmark: 0, unknown: 1, edited: 0 });
   });
 });
 

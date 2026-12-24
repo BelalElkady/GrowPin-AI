@@ -63,6 +63,11 @@ async function makeUser(url: string, anon: string, i: number): Promise<User> {
   if (e1 || !agencyId) throw new Error(`create_agency failed: ${e1?.message}`);
   const { data: clientId, error: e2 } = await supabase.rpc("create_client", { _agency: agencyId, _name: `Load Client ${i}` });
   if (e2 || !clientId) throw new Error(`create_client failed: ${e2?.message}`);
+  // What the deliverable asks before it starts.
+  for (const field of ["target", "budget", "currency"]) {
+    const { error: e3 } = await supabase.rpc("set_client_fact", { _client: clientId, _field: field, _value: null, _source: "missing" });
+    if (e3) throw new Error(`set_client_fact failed: ${e3.message}`);
+  }
   const cookie = [...jar].map(([k, v]) => `${k}=${v}`).join("; ");
   return { email, agencyId, clientId, cookie };
 }

@@ -16,6 +16,8 @@ import {
   UsersIcon,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { RisingArrows, SolidMark } from "@/components/brand/growpin-graphics";
+import { GrowPinLogo } from "@/components/brand/growpin-logo";
 import { OriginTag } from "@/components/reports/origin-tag";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
@@ -101,6 +103,7 @@ export function HowItWorks() {
   const t = useTranslations("landing.how");
   return (
     <section id="how" className={`${wrap} scroll-mt-20 py-20`} data-testid="landing-how">
+      <RisingArrows className="mb-5 w-14 text-foreground dark:text-primary" />
       <h2 className={`${h2} max-w-2xl`}>{t("title")}</h2>
       <WorkflowStrip />
       <ol className="mt-12 grid gap-10 lg:grid-cols-3">
@@ -165,12 +168,12 @@ export function HubsSection() {
   );
 }
 
-// Who does the work: the Director, the specialists and the independent reviewer.
+// Who does the work: the Commercial Director, the team and the independent reviewer.
 export function TeamSection() {
   const t = useTranslations("landing.team");
   const ta = useTranslations("runs.agents");
   const tv = useTranslations("runs.verdict");
-  const specialists = ["strategy", "paid_media", "seo", "content_social", "crm_automation", "b2b_sales", "commercial"] as const;
+  const specialists = ["strategy", "paid_media", "seo", "content_social", "crm_automation", "sales_manager", "b2b_sales", "sales_planner", "bizdev_manager", "commercial"] as const;
   const points = t.raw("points") as string[];
   return (
     <section id="team" className="scroll-mt-20 border-y bg-card/40 py-20" data-testid="landing-team">
@@ -261,7 +264,8 @@ export function CtaBand({ signedIn }: { signedIn: boolean }) {
   const t = useTranslations("landing.cta");
   const tn = useTranslations("landing.nav");
   return (
-    <section className="bg-primary text-primary-foreground" data-testid="landing-cta">
+    <section className="relative isolate overflow-hidden bg-primary text-primary-foreground" data-testid="landing-cta">
+      <SolidMark className="absolute -end-16 -top-24 -z-10 w-[36rem] opacity-[0.07]" />
       <div className={`${wrap} flex flex-col items-start justify-between gap-8 py-16 md:flex-row md:items-center`}>
         <div className="flex max-w-xl flex-col gap-3">
           <h2 className={h2}>{t("title")}</h2>
@@ -290,14 +294,13 @@ export function CtaBand({ signedIn }: { signedIn: boolean }) {
 
 export function LandingFooter() {
   const t = useTranslations("landing.footer");
-  const tc = useTranslations("common");
   const tn = useTranslations("landing.nav");
   const tp = useTranslations("privacy");
   return (
     <footer className="border-t" data-testid="landing-footer">
       <div className={`${wrap} grid gap-10 py-12 sm:grid-cols-[1.4fr_1fr_1fr]`}>
         <div className="flex flex-col gap-2">
-          <span className="flex items-center gap-2 text-xl font-extrabold"><span aria-hidden className="size-3 rounded-sm bg-primary" />{tc("appName")}</span>
+          <GrowPinLogo />
           <p className="max-w-[32ch] text-sm text-muted-foreground">{t("tagline")}</p>
         </div>
         <nav className="flex flex-col gap-2 text-sm" aria-label={t("product")}>

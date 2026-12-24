@@ -3,10 +3,18 @@ import { buildSnapshot, renderContext, type Snapshot } from "./context";
 import { batches, calendarSkeleton, mergePosts, plannedSlots, type CalendarPost, type CalendarSlot } from "@/lib/reports/calendar";
 import { calendarSpec, type CalendarSpec, type PostField } from "@/lib/reports/calendar-options";
 import { guideText } from "@/lib/reports/channels";
-import { fillFromSpecialists } from "@/lib/reports/completeness";
+import { costLine, type PlanBudget } from "@/lib/reports/budget";
+import { fillFromSpecialists, mustCarry, writerGaps } from "@/lib/reports/completeness";
+import type { ReportData } from "@/lib/reports/model";
 import { CALENDAR_CONTEXT_CHARS, CALENDAR_PARALLEL } from "./limits";
 import { accountCheck } from "./account-check";
 import { allowedAgents, layers, onTeam, type PlanInput } from "./plan";
+import {
+  briefSpec, COMBINE_AGENT, departmentsOf, fixedRoute, managersIn, mergeBriefs, ownWork, partTitle, readsBriefFirst,
+  ROUTE_AGENT, routeSpec, SIGNOFF_AGENT, withoutRetired, writerRole, type RunNeeds, type TeamPlan,
+} from "./hierarchy";
+import { playbookAgents, playbookBrief, playbookCheck, playbookPart, playbookReport, playbookRoute } from "./playbooks";
+import type { Manager } from "@/lib/runs/departments";
 import { section } from "./section";
 import { executeStep } from "./step";
 import type { Deps, RunPatch, RunRow, StepResult, StepSpec } from "./types";
@@ -97,7 +105,21 @@ export async function advanceRun(
 ): Promise<AdvanceState> {
   const { store } = deps;
   let run = await store.getRun(runId);
-  if (isOver(run)) return DONE;
+  // A calendar that passed goes to the Content board by itself. The run is finished either way: the
+  // button on the report does the same.
+  const sendCalendar = async () => {
+    try {
+      await store.sendCalendar(runId);
+    } catch (e) {
+      console.error(`run ${runId}: the calendar was not added to the board (${e instanceof Error ? e.name : "error"})`);
+    }
+  };
+  const passedCalendar = (r: RunRow | null) => r?.type_key === "content_calendar" && r.status === "completed" && r.qa_verdict === "pass";
+  if (isOver(run)) {
+    // The worker may have stopped between finishing the run and this.
+    if (passedCalendar(run)) await sendCalendar();
+    return DONE;
+  }
 
   // Ends the run unless the user cancelled (or it finished) in the meantime.
   const end = async (patch: RunPatch): Promise<AdvanceState> => {
@@ -125,6 +147,9 @@ export async function advanceRun(
   if (run!.status === "queued")
     await store.updateRun(runId, { status: "running", started_at: now() });
   if (!run!.context_snapshot) {
+    await deps.refreshSystems?.(run!.client_id);
+    // A refresh cut short by a stop must not leave its old figures in the run for good.
+    if (halted()) return LATER;
     const k = await store.loadKnowledge(run!.client_id);
     const snapshot = buildSnapshot(
       k,
@@ -138,7 +163,10 @@ export async function advanceRun(
   }
   if (!(await reread())) return DONE;
   if (halted()) return LATER;
-  const context = renderContext(run!.context_snapshot as unknown as Snapshot);
+  const snapshot = run!.context_snapshot as unknown as Snapshot;
+  const context = renderContext(snapshot);
+  const budget: PlanBudget | null = snapshot.budget ?? null;
+  const playbook = snapshot.playbook ?? null;
   const base = {
     runId,
     language: run!.language as "en" | "ar",
@@ -151,7 +179,7 @@ export async function advanceRun(
   // A step the worker settles by itself: kept like any other, with no model call and no cost.
   const record = async (stepKey: string, agentKey: string, narrative: string | null, data: unknown) => {
     const claim = await store.claimStep(runId, stepKey, agentKey, [], null);
-    if (!claim) return false;
+    if (!claim) return null;
     if (claim.claimed)
       await store.finishStep(claim.step.id, {
         status: "completed",
@@ -167,11 +195,58 @@ export async function advanceRun(
         latencyMs: 0,
         outcome: "ok",
       });
-    return true;
+    // What an earlier pass settled stays, even when the answer would be different now.
+    return { data: claim.claimed ? data : claim.step.data };
   };
 
   // 2. Plan.
-  let plan = run!.plan as PlanInput | null;
+  let plan = run!.plan as TeamPlan | null;
+  if (!plan && !answered && run!.flow === 2) {
+    // The Commercial Director's direction, then every needed manager's brief at once, then one plan.
+    const type = await store.getDeliverableType(run!.type_key);
+    const core = type?.coreAgents ?? [];
+    // The playbook's specialists join like the deliverable's optional ones: when they are on the team.
+    const optional = [...new Set([...(type?.optionalAgents ?? []), ...playbookAgents(playbook)])].filter((a) => !core.includes(a));
+    const managed = type?.managers ?? [];
+    const named = [...core, ...optional];
+    const requested = withoutRetired(run!.requested_agents);
+    const specialists = withoutRetired(onTeam(await store.listSpecialists(), run!.team));
+    const needs: RunNeeds = {
+      typeKey: run!.type_key,
+      typeName: type?.nameEn ?? null,
+      core,
+      optional,
+      requested,
+      // Naming nobody offers everyone, unless the deliverable names its managers.
+      allowed: !named.length && managed.length ? requested.filter((a) => specialists.includes(a)) : allowedAgents(named, requested, specialists),
+      managers: managed,
+    };
+    // Every agent this deliverable uses is switched off.
+    if (!needs.allowed.length && !managed.length) return end({ status: "failed", error_code: "not_configured" });
+    let route: PlanInput;
+    if (readsBriefFirst(needs.typeKey, core, managed)) {
+      const r = await executeStep(deps, routeSpec(base, context + playbookRoute(playbook), needs));
+      if (r.status !== "completed") return settle([r]);
+      route = r.data as PlanInput;
+    } else {
+      const fixed = fixedRoute(departmentsOf(needs.allowed, managed), base.language);
+      const saved = await record("plan", ROUTE_AGENT, fixed.objective, fixed);
+      if (!saved) return DONE;
+      route = saved.data as PlanInput;
+    }
+    if (!(await reread())) return DONE;
+    if (halted()) return LATER;
+    const managers = managersIn(route);
+    const briefs = await deps.runner.runSpecialists(managers.map((m) => briefSpec(base, context + playbookBrief(playbook, m), needs, route, m)));
+    if (!(await reread())) return DONE;
+    if (briefs.some((r) => r.status !== "completed")) return settle(briefs);
+    plan = mergeBriefs(
+      route,
+      managers.map((manager, i) => ({ manager, plan: (briefs[i] as Extract<StepResult, { status: "completed" }>).data as PlanInput })),
+      route.steps.find((s) => s.agent === "commercial")?.task ?? null,
+    );
+    await store.updateRun(runId, { plan: plan as unknown as RunPatch["plan"] });
+  }
   if (!plan && answered) {
     const fixed = calendarPlan(answered, run!.requested_agents, onTeam(await store.listSpecialists(), run!.team));
     if (!fixed) return end({ status: "failed", error_code: "not_configured" });
@@ -260,6 +335,7 @@ export async function advanceRun(
         // A calendar is dated from today; no model knows the date.
         (isCalendar ? section("TODAY", run!.created_at.slice(0, 10)) : "") +
         (s.agent === "content_social" ? channelBlock(answered) + accountBlock : "") +
+        playbookPart(playbook, s.agent) +
         section("YOUR TASK", s.task) +
         (s.depends_on.length
           ? section(
@@ -278,12 +354,14 @@ export async function advanceRun(
       outputs.set(s.agent, { narrative: r.narrative, data: r.data });
     });
   }
-  const specialistBlock = section(
-    "SPECIALIST OUTPUTS",
-    plan.steps
-      .map((s) => outputBlock(s.agent, outputs.get(s.agent)!))
-      .join("\n\n"),
-  );
+  const specialistBlock = plan.steps.length
+    ? section(
+        "SPECIALIST OUTPUTS",
+        plan.steps
+          .map((s) => outputBlock(s.agent, outputs.get(s.agent)!))
+          .join("\n\n"),
+      )
+    : "";
 
   // A content calendar's posts are written in full from the dates the specialists planned, a few
   // posts to a step, so each is billed once and a failed batch is retried alone.
@@ -321,14 +399,64 @@ export async function advanceRun(
       if (r.status === "completed") posts.push(...(r.data as { posts: CalendarPost[] }).posts);
   }
 
+  // Each manager checks its specialists' work and writes its department's part. Alone, its part is the
+  // final report, so there is nothing to combine first.
+  const managers = plan.managers;
+  // Some managers also do work of their own, from the consultant's prices and margins.
+  const handsOn = (m: Manager) => !!plan!.handsOn?.includes(m);
+  const own = (m: Manager) => (handsOn(m) ? ownWork(m) : "");
+  const hasTeam = (m: Manager) => plan!.steps.some((s) => s.by === m);
+  const parts: { manager: Manager; output: Output }[] = [];
+  let author = "director_consolidate";
+  let material = specialistBlock;
+  if (managers?.length === 1) {
+    author = COMBINE_AGENT[managers[0]];
+    material = writerRole(managers[0], true, hasTeam(managers[0])) + own(managers[0]) + playbookPart(playbook, managers[0]) + specialistBlock;
+  } else if (managers) {
+    author = SIGNOFF_AGENT;
+    if (managers.length) {
+      if (halted()) return LATER;
+      const work = (by: string) =>
+        plan!.steps.filter((s) => s.by === by).map((s) => outputBlock(s.agent, outputs.get(s.agent)!)).join("\n\n");
+      const consultant = work("commercial");
+      const results = await deps.runner.runSpecialists(
+        managers.map((m) => ({
+          ...base,
+          stepKey: `combine:${m}`,
+          agentKey: COMBINE_AGENT[m],
+          kind: "consolidator",
+          // Work nobody else did must come with figures and something to draw, like a specialist's.
+          requireVisuals: handsOn(m),
+          userMessage:
+            ctx +
+            writerRole(m, false, hasTeam(m)) +
+            own(m) +
+            playbookPart(playbook, m) +
+            (hasTeam(m) ? section("SPECIALIST OUTPUTS", work(m)) : "") +
+            (handsOn(m) && consultant ? section("THE COMMERCIAL CONSULTANT'S WORK", consultant) : ""),
+        })),
+      );
+      if (!(await reread())) return DONE;
+      if (results.some((r) => r.status !== "completed")) return settle(results);
+      managers.forEach((manager, i) => parts.push({ manager, output: results[i] as Extract<StepResult, { status: "completed" }> }));
+      material =
+        section("DEPARTMENTS' PARTS", parts.map((p) => outputBlock(partTitle(p.manager), p.output)).join("\n\n")) +
+        (consultant ? section("THE COMMERCIAL CONSULTANT'S CHECK", consultant) : "");
+    }
+  }
+
   // 5. Consolidate, then 6. QA, with at most one automatic revision.
+  const carry = mustCarry(run!.type_key, budget);
+  const worked = [...plan.steps.map((s) => outputs.get(s.agent)?.data), ...parts.filter((p) => handsOn(p.manager)).map((p) => p.output.data)];
   const consolidate = async (stepKey: string, extra: string) =>
     executeStep(deps, {
       ...base,
       stepKey,
-      agentKey: "director_consolidate",
+      agentKey: author,
       kind: "consolidator",
-      userMessage: ctx + specialistBlock + extra,
+      requireVisuals: managers?.length === 1 && handsOn(managers[0]),
+      userMessage: ctx + material + (carry && section("WHAT THE REPORT MUST CARRY", carry)) + playbookReport(playbook) + extra,
+      reportCheck: carry ? (data) => writerGaps(run!.type_key, data, worked, budget) : undefined,
     });
   // The report keeps the consolidation's own figures and charts and gains the specialists' where it
   // has too few, so a report is never just text.
@@ -341,7 +469,8 @@ export async function advanceRun(
         narrative: r.narrative ?? "",
         data: (r.data as { data?: unknown } | null)?.data,
       },
-      plan!.steps.map((x) => outputs.get(x.agent)?.data),
+      worked,
+      budget,
     );
     // The written posts are the calendar; whatever the consolidation listed gives way to them.
     const data = slots.length ? { ...merged.data, calendar: mergePosts(slots, posts, answered?.channel ?? null) } : merged.data;
@@ -361,20 +490,34 @@ export async function advanceRun(
       userMessage:
         ctx +
         channelBlock(answered) +
-        section("CONSOLIDATED DELIVERABLE", outputBlock("deliverable", o)),
+        playbookCheck(playbook) +
+        section("CONSOLIDATED DELIVERABLE", outputBlock("deliverable", o)) +
+        costBlock(o),
     });
 
+  // The sum is done here: a model asked to add up a column gets it wrong.
+  const costBlock = (o: Output) => {
+    const activities = (o.data as { data?: ReportData } | null)?.data?.activities ?? [];
+    return activities.length ? section("ACTIVITY COSTS (added up by the system, not by the writer)", costLine(activities, budget)) : "";
+  };
+
   // The result. Specialist outputs stay verbatim in their steps; the appendix points at them.
-  const finishWith = (o: Output, verdict: QaData["verdict"] | "not_checked") =>
-    end({
+  const finishWith = async (o: Output, verdict: QaData["verdict"] | "not_checked") => {
+    await end({
       status: verdict === "pass" || verdict === "not_checked" ? "completed" : verdict,
       qa_verdict: verdict,
       result: {
         narrative: o.narrative,
         data: o.data as RunPatch["result"],
-        appendix: plan!.steps.map((s) => ({ agent: s.agent, step_key: `spec:${s.agent}` })),
+        appendix: [
+          ...(managers && managers.length > 1 ? managers.map((m) => ({ agent: COMBINE_AGENT[m], step_key: `combine:${m}` })) : []),
+          ...plan!.steps.map((s) => ({ agent: s.agent, step_key: `spec:${s.agent}` })),
+        ],
       },
     });
+    if (isCalendar && passedCalendar(await store.getRun(runId))) await sendCalendar();
+    return DONE;
+  };
   const summarize = !answered || answered.summary;
 
   if (halted()) return LATER;

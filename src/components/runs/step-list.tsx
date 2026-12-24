@@ -1,17 +1,11 @@
 import { useFormatter, useTranslations } from "next-intl";
 import type { StepView } from "@/lib/runs/queries";
-
-function stepLabel(t: ReturnType<typeof useTranslations>, ta: ReturnType<typeof useTranslations>, s: StepView): string {
-  if (s.stepKey.startsWith("spec:")) return ta.has(s.stepKey.slice(5)) ? ta(s.stepKey.slice(5)) : s.stepKey.slice(5);
-  if (s.stepKey === "check:account") return t("steps.accountCheck");
-  if (s.stepKey.startsWith("cal:")) return t("steps.calendarBatch", { n: s.stepKey.slice(4) });
-  return t(`steps.${s.stepKey}`);
-}
+import { useStepLabel } from "./use-step-label";
 
 // Every step with its status, attempts, tokens, cost and error; outputs fold away.
-export function StepList({ steps }: { steps: StepView[] }) {
+export function StepList({ steps, flow, managers }: { steps: StepView[]; flow: number; managers?: string[] }) {
   const t = useTranslations("runs.detail");
-  const ta = useTranslations("runs.agents");
+  const label = useStepLabel({ flow, managers });
   const ts = useTranslations("runs.stepStatus");
   const format = useFormatter();
   if (!steps.length) return <p className="text-sm text-muted-foreground">{t("noSteps")}</p>;
@@ -20,7 +14,7 @@ export function StepList({ steps }: { steps: StepView[] }) {
       {steps.map((s) => (
         <li key={s.id} data-testid={`step-${s.stepKey}`} className="flex flex-col gap-1 rounded-xl border bg-card p-3 shadow-card">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-medium">{stepLabel(t, ta, s)}</span>
+            <span className="text-sm font-medium">{label(s.stepKey).full}</span>
             <span className="text-xs text-muted-foreground">
               {ts.has(s.status) ? ts(s.status) : s.status}
               {` · ${t("attempts", { count: s.attempt })}`}

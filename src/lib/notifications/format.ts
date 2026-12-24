@@ -19,10 +19,11 @@ type Subject = {
   month: string | null;
 };
 
-// Where a notification leads, in the bell and in its email: the run, or the client's posts in their
+// Where a notification leads, in the bell and in its email: the run, the connected system on the project page, or the client's posts in their
 // month. Without a name the reader has lost the client, so the page is not narrowed to it.
-export function notificationHref(n: Pick<Subject, "runId" | "agencyId" | "clientId" | "clientName" | "month">): string {
+export function notificationHref(n: Pick<Subject, "runId" | "agencyId" | "clientId" | "clientName" | "month"> & { kind?: string }): string {
   if (n.runId) return `/app/${n.agencyId}/runs/${n.runId}`;
+  if (n.kind?.startsWith("system_")) return `/app/${n.agencyId}/projects${n.clientId && n.clientName ? `/${n.clientId}?tab=profile#client-systems` : ""}`;
   const base = `/app/${n.agencyId}/content`;
   if (!n.clientId || !n.clientName) return base;
   return `${base}?client=${n.clientId}${n.month ? `&month=${n.month}` : ""}`;

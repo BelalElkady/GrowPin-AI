@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cannedOutput } from "@/lib/ai/schemas";
 import { detectLanguage, digestSource } from "@/worker/core/digest";
 import { DIGEST_SOURCE_CHAR_BUDGET } from "@/worker/core/limits";
-import type { DigestSource } from "@/worker/core/types";
+import type { DigestFact, DigestSource } from "@/worker/core/types";
 import { createFakeStore, modelError, okJson, scriptedModel } from "./worker-fake-store";
 
 const DOC: DigestSource = { digestId: "g1", kind: "document", fileName: "brand.pdf", text: "Founded in 2015 in Cairo.", summary: null, preview: null };
@@ -41,7 +41,7 @@ describe("digestSource", () => {
     const m = scriptedModel([okJson(cannedOutput("digest"), 0.0007)]);
     expect(await digestSource({ store: f.store, callModel: m.fn }, "g1")).toBe("ok");
     expect(f.digests.get("g1")).toMatchObject({ status: "ok", language: "en", model: "test/model", costUsd: 0.0007 });
-    expect(f.digests.get("g1")!.facts![0].text).toBe("FAKE-MODEL-OUTPUT fact");
+    expect((f.digests.get("g1")!.facts as DigestFact[])[0].text).toBe("FAKE-MODEL-OUTPUT fact");
     expect(f.calls).toEqual([expect.objectContaining({ purpose: "digest", costUsd: 0.0007 })]);
     expect(m.requests[0].user).toContain("Founded in 2015");
     expect(m.requests[0].system.startsWith("PROMPT-digest")).toBe(true);

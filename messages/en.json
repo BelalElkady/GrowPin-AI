@@ -148,7 +148,8 @@
       "name": "Name",
       "website": "Website",
       "team": "Team",
-      "gaps": "Gaps"
+      "gaps": "Gaps",
+      "actions": "Actions"
     },
     "summary": {
       "label": "Projects at a glance",
@@ -270,7 +271,10 @@
     "post_not_ready": "This post has missing text or breaks a limit of its channel. Fix it before sending it to the client.",
     "agency_limit": "Each person can own one agency, and this person already owns one.",
     "setup_incomplete": "Finish the project setup first. Some required information is still missing.",
-    "agent_not_on_team": "This work needs an agent who is not on the project's team. Add them to the team first."
+    "agent_not_on_team": "This work needs an agent who is not on the project's team. Add them to the team first.",
+    "inputs_missing": "Answer the questions about this project first, then start the run.",
+    "project_busy": "The AI team is working on this project, or waiting for an answer from you. Wait for the run to finish, or cancel it, then delete the project.",
+    "name_mismatch": "The name does not match this project's name. If it was just changed, reload the page and try again."
   },
   "soon": {
     "title": "Coming soon",
@@ -563,7 +567,8 @@
       "qa": "QA",
       "digest": "Digest",
       "calendar": "Calendar writer",
-      "analyst": "Analyst"
+      "analyst": "Analyst",
+      "website": "Website reader"
     },
     "agents": {
       "title": "Agents",
@@ -648,12 +653,14 @@
     },
     "deliverables": {
       "title": "Deliverable types",
-      "intro": "Choose the specialists that run for each deliverable. Only these run (plus any a person asks for on a run), so this sets what a deliverable costs. A custom brief has none selected, so the Director chooses.",
+      "intro": "Choose the specialists for each deliverable. The core ones must be on the project's team. The others join when they are on it. Only these run, plus any a person asks for on a run, so this sets what a deliverable costs. A manager who leads one joins on every project. A custom brief has none selected, so the Commercial Director and the managers choose.",
       "active": "Available to agencies",
       "coreAgents": "Core specialists",
       "inactive": "inactive",
       "save": "Save",
-      "saved": "Deliverable type saved."
+      "saved": "Deliverable type saved.",
+      "optionalAgents": "Also joins when on the project's team",
+      "ledBy": "Led by"
     },
     "plans": {
       "title": "Plans",
@@ -807,6 +814,7 @@
       "unknown": "Unknown, needs data"
     },
     "sourceKinds": {
+      "system": "Sales system",
       "profile": "Project profile",
       "document": "Document",
       "data_file": "Data file",
@@ -836,6 +844,11 @@
       "label": "Label",
       "value": "Value",
       "unit": "Unit",
+      "activities": "Activities",
+      "activity": "Activity",
+      "cost": "Cost",
+      "kpi": "KPI",
+      "result": "Expected result",
       "chartTitle": "Chart title",
       "seriesName": "Series name",
       "roadmap": "Roadmap",
@@ -919,7 +932,22 @@
       "countArticles": "{count, plural, one {# article} other {# articles}}"
     },
     "notChecked": "This report was not quality-checked. Read it carefully before using it.",
+    "activities": {
+      "title": "Activities",
+      "activity": "Activity",
+      "owner": "Owner",
+      "weeks": "Weeks",
+      "cost": "Cost",
+      "kpi": "KPI",
+      "result": "Expected result",
+      "total": "Activity costs",
+      "budget": "Budget for the whole plan",
+      "unknown": "{count, plural, one {# cost needs data and is not in the total.} other {# costs need data and are not in the total.}}",
+      "foreign": "{count, plural, one {# cost in another currency is not in the total.} other {# costs in another currency are not in the total.}}"
+    },
     "addPosts": {
+      "onBoard": "Every post of this calendar is on the Content board.",
+      "openBoard": "Open the Content board",
       "open": "Add to content calendar",
       "title": "Add posts to the content calendar",
       "hint": "Each chosen post becomes a draft on its date, ready to edit.",
@@ -969,14 +997,21 @@
       "strategy": "Strategy",
       "paid_media": "Paid Media",
       "crm_automation": "CRM & Automation",
-      "commercial": "Commercial",
+      "commercial": "Commercial Consultant",
       "seo": "SEO",
       "content_social": "Content & Social",
       "b2b_sales": "B2B Sales",
       "analytics": "Analytics",
       "cro": "Conversion (CRO)",
       "creative": "Creative",
-      "account_analyst": "Account analyst"
+      "account_analyst": "Account analyst",
+      "commercial_director": "Commercial Director",
+      "marketing_manager": "Marketing Manager",
+      "sales_manager": "Sales Manager",
+      "bizdev_manager": "Business Development Manager",
+      "sales_planner": "Sales Planner",
+      "sales_enablement": "Sales Manager: scripts and training",
+      "partnerships": "Business Development Manager: partners"
     },
     "start": {
       "open": "Run a deliverable",
@@ -987,7 +1022,7 @@
       "brief": "Brief",
       "briefHint": "Goals, constraints, timing, anything the team should know.",
       "requested": "Specialists to include (optional)",
-      "requestedHint": "The Director always includes the deliverable's core specialists and any you tick here.",
+      "requestedHint": "The team always includes the deliverable's core specialists and any you tick here.",
       "submit": "Start run",
       "starting": "Starting…",
       "typeLegend": "What should the team make?",
@@ -996,12 +1031,27 @@
         "go_to_market": "How to launch and position an offer.",
         "paid_ads": "Channels, budget split and campaigns.",
         "content_calendar": "Posts and themes, week by week.",
-        "custom": "Describe what you need in the brief."
+        "custom": "Describe what you need in the brief.",
+        "sales_plan": "Targets, quotas and the steps to reach them.",
+        "sales_enablement": "Scripts, objection replies and training for the sales team.",
+        "business_development": "Partners and new markets that bring customers."
+      },
+      "playbook": {
+        "b2b": "This strategy follows the B2B playbook: decision-makers, target accounts, outreach and the path to a signed deal. It comes from the project's business model.",
+        "b2c": "This strategy follows the B2C playbook: customer groups, the ad funnel, content, and cost and value per customer. It comes from the project's business model.",
+        "hybrid": "This strategy follows the hybrid playbook: one track for companies and one for consumers, with a budget split between them. It comes from the project's business model."
       },
       "reportLanguage": "Language of the report",
       "requestedCalendarHint": "Content & Social always runs. Add other specialists only if you need them; each adds to the cost.",
       "typeNeeds": "Needs {agents} on the team",
-      "typeNeedsLink": "Change the team"
+      "typeNeedsLink": "Change the team",
+      "inputs": {
+        "title": "A few answers before the team starts",
+        "hint": "Your answers are saved to the project. If you do not have one, say so and the team will plan around it.",
+        "required": "Answer this, or tick \"I don't have this yet\".",
+        "choose": "Choose one to continue.",
+        "invalid": "Check this value."
+      }
     },
     "detail": {
       "notFoundTitle": "Run not found",
@@ -1013,7 +1063,7 @@
       "errors": {
         "no_answer": "Cancelled: the questions were not answered within 7 days.",
         "cost_ceiling": "Stopped: the run reached its cost limit.",
-        "invalid_plan": "Failed: the Director did not produce a valid plan after 3 attempts.",
+        "invalid_plan": "Failed: the team did not produce a valid plan after 3 attempts.",
         "credits": "Failed: the AI provider account is out of credits.",
         "not_configured": "Failed: the AI service is not configured.",
         "upstream": "Failed: the AI provider did not respond in time.",
@@ -1022,16 +1072,16 @@
       },
       "cancel": "Cancel run",
       "brief": "Brief",
-      "questions": "Questions from the Director",
-      "jumpToQuestions": "Answer the Director's questions below",
+      "questions": "Questions from the team",
+      "jumpToQuestions": "Answer the team's questions below",
       "submitAnswers": "Send answers",
       "answersIntroTitle": "A few details before it starts",
-      "answersIntro": "The Director asks only what it cannot responsibly guess. Short answers are fine. The run starts as soon as you send them, and it is cancelled if the questions wait more than 7 days.",
+      "answersIntro": "The managers ask only what they cannot responsibly guess. Short answers are fine. The run starts as soon as you send them, and it is cancelled if the questions wait more than 7 days.",
       "answerProgress": "{done} of {total} answered",
       "answerPlaceholder": "Type your answer",
       "dontKnow": "I don't know",
       "dontKnowText": "I don't know. Please assume a sensible default and say so in the report.",
-      "dontKnowNote": "The Director will assume a default and mark it as an assumption.",
+      "dontKnowNote": "The team will assume a default and mark it as an assumption.",
       "sending": "Sending…",
       "answerAll": "Answer every question to send.",
       "noAnswer": "Not answered",
@@ -1039,14 +1089,17 @@
       "plan": "Plan",
       "steps": {
         "title": "Steps",
-        "plan": "Director: plan",
-        "consolidate": "Director: consolidation",
+        "plan": "plan",
         "qa": "QA review",
-        "consolidate_r1": "Director: revision",
         "qa_r1": "QA review of the revision",
         "calendar": "Writing the posts",
         "calendarBatch": "Writing posts, batch {n}",
-        "accountCheck": "Account check"
+        "accountCheck": "Account check",
+        "direction": "direction",
+        "brief": "brief for the team",
+        "combine": "department report",
+        "final": "final report",
+        "revision": "revision"
       },
       "noSteps": "No steps have run yet.",
       "attempts": "{count, plural, one {# attempt} other {# attempts}}",
@@ -1067,10 +1120,11 @@
         "rerun": "Re-run from this step",
         "rerunConfirm": "Re-run",
         "rerunCancel": "Keep as is",
-        "rerunPlanWarning": "The Director plans again, using the project's latest information, and every step runs again. Earlier results of this run are replaced.",
-        "rerunSpecWarning": "This step, the steps that depend on it, the consolidation and the QA review run again. Earlier steps keep their results. The run's current report is replaced when it finishes.",
+        "rerunPlanWarning": "The work is planned again, using the project's latest information, and every step runs again. Earlier results of this run are replaced.",
+        "rerunSpecWarning": "This step, the steps that depend on it, the final report and the QA review run again. Earlier steps keep their results. The run's current report is replaced when it finishes.",
         "rerunLaterWarning": "This step and the ones after it run again. Earlier steps keep their results. The run's current report is replaced when it finishes.",
-        "rerunBlocked": "Earlier steps must be completed first:"
+        "rerunBlocked": "Earlier steps must be completed first:",
+        "rerunBriefWarning": "This manager briefs the team again, then the specialists and everything after them run again. You may be asked questions again. The other managers keep their briefs, and the run's current report is replaced when it finishes."
       },
       "retry": "Retry from where it stopped",
       "retryHint": "Finished steps are kept. Only the steps that failed run again."
@@ -1123,7 +1177,7 @@
           "hint": "A ready-to-paste image prompt for each post."
         },
         "summary": {
-          "title": "Marketing Director's summary",
+          "title": "Executive summary",
           "hint": "A written strategy summary. Without it, the content plan's own overview is used."
         },
         "review": {
@@ -1175,6 +1229,55 @@
       "willWriteArticles": "{count, plural, one {# article will be written.} other {# articles will be written.}}"
     }
   },
+  "office": {
+    "title": "The office",
+    "intro": "Your AI team at work, or on a break when there is nothing to do.",
+    "open": "Open the office",
+    "showDiagram": "Show the diagram",
+    "close": "Close the office",
+    "hint": "Click a person to see what they did. Drag to turn the office.",
+    "loading": "Opening the office…",
+    "failed": "The office could not be opened on this device.",
+    "slowDiagram": "The office runs slowly on this device. The diagram shows the same work.",
+    "slowProject": "The office runs slowly on this device. You can close it without missing anything.",
+    "reset": "Reset the view",
+    "people": "People in the office",
+    "notInRun": "{name} is not part of this deliverable and is on a break.",
+    "quality": "Quality Reviewer",
+    "openRun": "Open the run",
+    "workingOn": "Working on: {name}",
+    "now": {
+      "working": "{names} {count, plural, one {is} other {are}} working.",
+      "asking": "{name} needs your answers.",
+      "failed": "{names} could not finish.",
+      "waiting": "The team is getting the next step ready.",
+      "done": "The work is finished and the team is on a break.",
+      "stopped": "The run has stopped and the team is on a break.",
+      "break": "The team is on a break. They go back to work when you run a deliverable."
+    },
+    "replay": {
+      "open": "Replay",
+      "label": "Replay",
+      "hint": "This is a replay of finished work, at the last attempt of each step.",
+      "play": "Play",
+      "pause": "Pause",
+      "again": "Play again",
+      "close": "Back to now",
+      "time": "Replay position",
+      "at": "{at} of {total} seconds",
+      "speed": "Speed"
+    },
+    "mood": {
+      "break": "On a break",
+      "ready": "Waiting for their turn",
+      "briefed": "Has the brief",
+      "working": "Working",
+      "done": "Finished",
+      "failed": "Could not finish",
+      "stopped": "Stopped",
+      "asking": "Needs your answers"
+    }
+  },
   "liveRuns": {
     "title": "Running now ({count})",
     "open": "Open",
@@ -1189,7 +1292,7 @@
       "waiting_for_input": "Needs your answer"
     },
     "phase": {
-      "planning": "The Director is planning the work",
+      "planning": "The work is being planned",
       "agent": "{agent} is writing",
       "consolidating": "Putting the report together",
       "review": "Quality review in progress",
@@ -1197,7 +1300,9 @@
       "answer": "Open the run and answer the questions",
       "queued": "It will start as soon as a worker is free",
       "writing": "Writing the posts",
-      "checking": "Checking the client's account"
+      "checking": "Checking the client's account",
+      "briefing": "{manager} is briefing the team",
+      "combining": "{manager} is putting the department's part together"
     }
   },
   "plans": {
@@ -1259,11 +1364,14 @@
       "approval_expiring": "{unanswered, plural, =0 {The link sent to {contact} ({client}) no longer waits for an answer.} one {The link sent to {contact} ({client}) expires within 2 days, with # post unanswered.} other {The link sent to {contact} ({client}) expires within 2 days, with # posts unanswered.}}",
       "approval_expiring_failed": "The link sent to {contact} ({client}) expires within 2 days and cannot be answered: its designs could not be prepared.",
       "approval_expiring_preparing": "The link sent to {contact} ({client}) expires within 2 days and cannot be answered yet: its designs are still being prepared.",
+      "system_attention": "A CRM or ERP connection of {client} needs your attention.",
+      "system_key_expiring": "The key of a CRM or ERP connection of {client} is about to expire.",
       "not_reviewing": "You no longer review the posts of {client}.",
       "hidden": "You no longer have access to this project."
     },
     "email": {
       "link": "Open the content calendar",
+      "projectLink": "Open the project",
       "post_review_needed": {
         "open": "Open the content calendar to review.",
         "footer": "You get this email because you review posts for this agency in GrowPin."
@@ -1283,12 +1391,20 @@
       "approval_expiring_preparing": {
         "open": "Open one of its posts to follow it; if it fails, you can try again there.",
         "footer": "You get this email because you sent the approval link in GrowPin."
+      },
+      "system_attention": {
+        "open": "The figures can no longer be read. Open the project to see why and what to do.",
+        "footer": "You get this email because you connected this system in GrowPin."
+      },
+      "system_key_expiring": {
+        "open": "Create a new key in the client's system, then replace the old one in the project.",
+        "footer": "You get this email because you connected this system in GrowPin."
       }
     }
   },
   "brandKit": {
     "title": "Brand kit",
-    "intro": "Your name, colours and logos. Clients see them on shared reports and PDFs, with no GrowPin branding.",
+    "intro": "Your name, colours and logos. Clients see them on shared reports and PDFs, with no GrowPin branding. A project can have its own instead.",
     "unset": "No brand kit saved yet. Reports shared with clients stay unavailable until you save one.",
     "readonly": "Only owners and admins can change the brand kit.",
     "name": "Agency name shown to clients",
@@ -1319,6 +1435,9 @@
     "chosenFile": "Selected: {name}. Save to keep it.",
     "willRemove": "It will be removed when you save.",
     "logoTooBig": "That file is over 512 KB. Choose a smaller one.",
+    "projectOwn": "This project has its own brand kit. Its reports, PDFs and approval pages use it.",
+    "projectAgency": "This project uses the agency's brand kit. Save changes here to give it its own.",
+    "projectUnset": "No brand kit saved yet. Save one before you share a report or send posts for approval.",
     "previewDark": "On a dark background"
   },
   "share": {
@@ -1537,7 +1656,7 @@
       },
       "s2": {
         "title": "Start a deliverable",
-        "body": "Pick a 90-day lead generation plan, a go-to-market plan, a paid ads plan or a content calendar. A Director plans the work, specialists write it and an independent reviewer checks it."
+        "body": "Pick a 90-day lead generation plan, a go-to-market plan, a paid ads plan or a content calendar. A Commercial Director leads the work, managers brief their specialists, and an independent reviewer checks it."
       },
       "s3": {
         "title": "Review, edit, share",
@@ -1550,8 +1669,8 @@
         "body": "Profile, files and website, with personal data masked."
       },
       "plan": {
-        "title": "Director plans",
-        "body": "Picks only the specialists the job needs."
+        "title": "Managers plan",
+        "body": "The Commercial Director brings in only the departments the job needs."
       },
       "write": {
         "title": "Specialists write",
@@ -1568,7 +1687,7 @@
     },
     "hubs": {
       "title": "One workspace, six hubs",
-      "intro": "Each hub is a group of AI specialists. When you start a deliverable, the Director brings in only the hubs the work needs.",
+      "intro": "Each hub is a group of AI specialists. When you start a deliverable, the Commercial Director brings in only the hubs the work needs.",
       "cta": "Try it free",
       "strategy": {
         "name": "Strategy Hub",
@@ -1615,13 +1734,13 @@
     },
     "team": {
       "title": "A team of specialists, not one chatbot",
-      "body": "The Director decides who is needed. Strategy, paid media, SEO, content, CRM and automation, sales and a commercial consultant each write their part from your client's data. Then a separate reviewer reads the finished report against the evidence and can stop it.",
+      "body": "The Commercial Director decides which departments are needed, and their managers brief the specialists. Strategy, paid media, SEO, content, CRM and automation, sales and a commercial consultant each write their part from your client's data. Then a separate reviewer reads the finished report against the evidence and can stop it.",
       "points": [
         "It asks you a question when it cannot responsibly assume the answer.",
         "It says so when the data is too thin, instead of inventing numbers.",
         "Every step, model and cost is recorded, so a run can be explained."
       ],
-      "director": "Marketing Director",
+      "director": "Commercial Director",
       "qa": "Independent QA reviewer"
     },
     "evidence": {
@@ -1710,6 +1829,114 @@
       "expired_choice": "The Page choice expired after 10 minutes. Please connect again."
     },
     "privacy": "How we use this data"
+  },
+  "systems": {
+    "title": "CRM and ERP",
+    "intro": "Connect the client's sales system, and the team plans with its real figures. GrowPin only reads, and keeps totals only: never a customer's name, email or phone number.",
+    "files": "No key? Export the data as CSV or Excel and upload it with the data files instead.",
+    "privacy": "How we use this data",
+    "provider": {
+      "hubspot": "HubSpot",
+      "odoo": "Odoo"
+    },
+    "none": "No sales system is connected.",
+    "status": {
+      "checking": "Reading",
+      "connected": "Connected",
+      "attention": "Needs attention"
+    },
+    "checking": "Reading the figures. This can take a few minutes for a large account. You can go on meanwhile.",
+    "slow": "This is taking longer than usual. The figures will appear here once they are read, and you can leave this page.",
+    "error": {
+      "key_refused": "The key was refused. It may have been deleted or copied incompletely. Create a new one and replace it.",
+      "key_expired": "The key has expired. Create a new one and replace it.",
+      "access_missing": "The key works but may not read deals. Give it the read access named in the steps, then refresh.",
+      "plan_excluded": "The client's plan does not allow connections from outside. Upload a file instead.",
+      "blocked_address": "This address cannot be used. It must be a public address that starts with https.",
+      "unreachable": "The system does not answer. We keep trying.",
+      "timeout": "The system took too long to answer. We keep trying.",
+      "rate_limited": "The system is busy with too many requests. We keep trying.",
+      "bad_answer": "The system gave an answer we could not read. We keep trying."
+    },
+    "lastTry": "The last refresh failed.",
+    "oldFigures": "The team keeps using the last figures below, with their date.",
+    "readAt": "Read on {date}, for {from} to {to}",
+    "keyExpires": "The key expires on {date}",
+    "open": "Open deals",
+    "won": "Won deals in the period",
+    "wonHint": "Value of won deals, not revenue",
+    "winRate": "Win rate",
+    "average": "Average won deal",
+    "cycle": "From created to won",
+    "days": "{n, plural, one {# day} other {# days}}",
+    "unknown": "Not enough data",
+    "currencyUnknown": "{value} (currency unknown)",
+    "ofClosed": "{n, plural, one {of # closed deal} other {of # closed deals}}",
+    "look": "Do these look right? If they are too low, the key may see only some of the deals.",
+    "lookOdoo": "Do these look right? Compare them with the pipeline and sales reports in Odoo. If they are too low, the GrowPin user may see only some of the sales.",
+    "undated": "{n, plural, one {# won or lost deal has} other {# won or lost deals have}} no closing date in Odoo and {n, plural, one {is} other {are}} not in these totals. Some may be old.",
+    "empty": "No deals were found. Check that the key can see everyone's sales, then refresh.",
+    "few": "Fewer than 20 deals were closed, so the team will not build a target on these alone.",
+    "incomplete": "These totals are not complete: the account has more deals or stages than GrowPin reads.",
+    "connect": "Connect {provider}",
+    "replace": "Replace key",
+    "refresh": "Refresh now",
+    "refreshSoon": "You can refresh once every 5 minutes. Please try again shortly.",
+    "disconnect": "Disconnect",
+    "disconnectConfirm": "Disconnect {provider}? GrowPin deletes the key and the figures. Finished reports keep the figures they used.",
+    "key": "Service key",
+    "keyHint": "Stored encrypted. Nobody can see it again after you save it.",
+    "keyInvalid": "Paste the whole key, without spaces.",
+    "save": "Save and read the figures",
+    "odoo": {
+      "address": "Odoo address",
+      "addressHint": "What you open in the browser, such as company.odoo.com.",
+      "database": "Database name",
+      "databaseHint": "On odoo.com it is usually the first part of the address.",
+      "login": "Sign-in name",
+      "loginHint": "The GrowPin user's email address in Odoo. Stored encrypted, like the key.",
+      "key": "API key",
+      "expiresOn": "The key expires on",
+      "expiresOnHint": "Leave it empty if Odoo gave no date. We remind you 14 and 3 days before.",
+      "invalid": "Please check the fields. The address must be a public one that starts with https and has no port such as :8069. The database name has only English letters, numbers, dots, dashes and underscores, the key has no spaces, and the date must be after today."
+    },
+    "odooPaid": "Odoo may count the GrowPin user as a paid user.",
+    "odooWrites": "A standard sales role could also change data in Odoo. GrowPin only reads. To be safe, ask your Odoo administrator for a group that can only read.",
+    "odooError": {
+      "key_refused": "Odoo refused the sign-in. Check the database name, the sign-in name and the key, and enter them again with \"Replace key\".",
+      "access_missing": "The key works, but its user may not read opportunities or orders. Give the user that access in Odoo, then refresh.",
+      "unreachable": "Nothing answers at this address. We keep trying. If the address is wrong, enter it again with \"Replace key\".",
+      "bad_answer": "This address did not answer the way Odoo does. Check it, and enter it again with \"Replace key\" if it is wrong."
+    },
+    "revenue": "Revenue in the period",
+    "revenueHint": "Confirmed orders, before tax. Odoo converts orders in other currencies.",
+    "noOrders": "No orders",
+    "products": "Top products by revenue",
+    "part": {
+      "pipeline": "open deals",
+      "closed": "won and lost deals",
+      "revenue": "revenue",
+      "products": "products"
+    },
+    "unavailable": {
+      "access_missing": "Not available because the key has no access: {parts}.",
+      "not_offered": "Not available from {provider}: {parts}."
+    },
+    "stepsTitle": "How to create the key",
+    "steps": {
+      "odoo": {
+        "1": "Check your plan first: Odoo's own hosting allows connections only on the Custom plan. Then create a separate Odoo user named GrowPin.",
+        "2": "Let that user see the sales of all salespeople (\"All Documents\"), not only its own. Otherwise most sales will be missing from the totals, with no error.",
+        "3": "Sign in as that user, open its preferences, then the security tab, and create an API key with the longest period offered.",
+        "4": "Copy the key and fill in the fields here. It works with Odoo 17, 18 and 19."
+      },
+      "hubspot": {
+        "1": "Sign in to HubSpot as a super admin, or as someone with Developer tools access.",
+        "2": "Open Development, then Keys, then Service keys.",
+        "3": "Create a key named GrowPin. Under scopes, add only crm.objects.deals.read. It lets GrowPin read deals and change nothing.",
+        "4": "Copy the key and paste it here."
+      }
+    }
   },
   "metaDeletion": {
     "title": "Data deletion request",
@@ -1966,9 +2193,35 @@
     }
   },
   "projects": {
+    "actions": {
+      "menu": "Actions for {name}",
+      "edit": "Edit project",
+      "delete": "Delete project",
+      "editMore": "Everything else about the project is in its profile.",
+      "openProfile": "Open the profile",
+      "openSetup": "Continue the setup",
+      "deleteTitle": "Delete <bdi>{name}</bdi>?",
+      "deleteBody": "This is permanent. No one can bring the project back, not even GrowPin support.",
+      "lost": "You will lose:",
+      "lostProfile": "The project's profile, team and settings",
+      "count": {
+        "reports": "{count, plural, one {# report} other {# reports}}",
+        "posts": "{count, plural, one {# post} other {# posts}}",
+        "approvals": "{count, plural, one {# recorded client answer} other {# recorded client answers}}",
+        "files": "{count, plural, one {# file} other {# files}}",
+        "contacts": "{count, plural, one {# contact} other {# contacts}}",
+        "accounts": "{count, plural, one {# connected account} other {# connected accounts}}"
+      },
+      "linksStop": "Links you shared with the client stop working at once. Runs already used still count toward your plan.",
+      "understood": "I understand that everything in this project will be deleted and cannot be recovered.",
+      "typeName": "To confirm, type the project's name: <bdi>{name}</bdi>",
+      "deleteForever": "Delete forever",
+      "deleting": "Deleting...",
+      "deleted": "Project deleted"
+    },
     "setup": {
       "title": "Set up <bdi>{name}</bdi>",
-      "newSubtitle": "Seven short steps. The more the team knows, the better its work.",
+      "newSubtitle": "Eight short steps. The more the team knows, the better its work.",
       "progress": "Step {step} of {total}",
       "stepsLabel": "Setup steps",
       "step": {
@@ -1996,6 +2249,10 @@
           "title": "AI team",
           "intro": "Choose who works on this project. You can change the team later."
         },
+        "brand": {
+          "title": "Brand kit",
+          "intro": "What this client sees on shared reports, PDFs and approval pages. A change here is for this project only."
+        },
         "review": {
           "title": "Review",
           "intro": "Check what the team will start with."
@@ -2008,8 +2265,16 @@
       "fixFirst": "Fill in the marked fields to continue.",
       "requiredField": "This is needed before the team can start.",
       "invalidField": "Check this value.",
-      "systemsTitle": "CRM and ERP",
-      "systemsBody": "Direct connections to Odoo, HubSpot, Zoho and Salesforce are not available yet. Until then, export your data as CSV or Excel and upload it in the Website and files step.",
+      "fill": {
+        "reading": "Reading the website to fill in what it can. You can start typing.",
+        "ready": "Filled in from the website. Check the answers and change anything that is not right.",
+        "readyEmpty": "We read the website but found no answers on it. Please fill in this step yourself.",
+        "unreadable": "{reason} Please fill in this step yourself, or try again.",
+        "failed": "We could not get answers from the website this time. Please fill in this step yourself, or try again.",
+        "retry": "Try again",
+        "fromWebsite": "From the website",
+        "check": "Suggested, please check"
+      },
       "review": {
         "ready": "Everything the team needs is here.",
         "required": "Still needed before you can finish",
@@ -2023,15 +2288,16 @@
     "team": {
       "title": "AI team",
       "intro": "Only these agents work on the project.",
-      "lead": "Leads the team and is always on it",
+      "lead": "Leads the managers and signs off the final report",
       "groups": {
         "marketing": "Marketing",
-        "sales": "Sales"
+        "sales": "Sales",
+        "bizdev": "Business development"
       },
       "selectAll": "Select all",
       "save": "Save team",
       "saved": "Team saved",
-      "needOne": "Choose at least one agent besides Commercial.",
+      "needOne": "Choose at least one agent. The Commercial Consultant alone is not enough.",
       "canMake": "This team can make",
       "cannotMake": "{type}: add {agents}",
       "about": {
@@ -2044,13 +2310,21 @@
         "analytics": "What the data shows and how to measure",
         "b2b_sales": "Target accounts, outreach and sales steps",
         "crm_automation": "Lead handling, follow-up and automation",
-        "commercial": "Pricing, offers and whether the numbers work"
-      }
+        "commercial": "Pricing, offers and whether the numbers work",
+        "sales_planner": "Sales targets, quotas and forecasts"
+      },
+      "managerAbout": {
+        "marketing": "Turns the direction into marketing work and checks what comes back.",
+        "sales": "Takes the commercial plan and applies it with customers: scripts, objection replies and training.",
+        "bizdev": "Takes the commercial plan and applies it with customers: partners, resellers and referral deals."
+      },
+      "consultant": "always on the team",
+      "manager": "Joins by itself when the work needs this department"
     }
   },
   "privacy": {
     "title": "Privacy policy",
-    "updated": "Last updated: 23 December 2026",
+    "updated": "Last updated: 24 December 2026",
     "intro": "GrowPin AI (ai.growpin.co) is software for marketing agencies and their teams. This page says what data it uses, why, who else handles it, and how to have it deleted.",
     "sections": {
       "collect": {
@@ -2065,9 +2339,13 @@
         "title": "Connected Facebook and Instagram accounts",
         "body": "You can choose to connect a Facebook Page, and the Instagram business or creator account linked to it, by signing in with Facebook. This is optional, and only for accounts you are allowed to manage.\nWhat we read:\n- The names and IDs of the Pages you manage and of the Instagram accounts linked to them, so that you can choose one, and your Facebook user ID, so that we can act on your deletion request.\n- For the connected accounts: the profile name, username, category, and follower, following and post counts.\n- Their posts: date, format and caption, and the number of likes, reactions and comments.\n- Their statistics, such as views, reach, clicks, saves, shares and interactions.\nWe do not read private messages, the text of comments, or who liked, commented on or followed an account. We never publish, edit or delete anything on these accounts.\nWe use this only to understand what works on the account and to prepare the content plans and reports you ask for.\nThe access key Facebook gives us is stored encrypted, and we keep it only while the account is connected. If you manage several Pages, access to all of them is held for a short time, normally no more than 20 minutes, while you choose one. We do not keep a full copy of the account's posts."
       },
+      "systems": {
+        "title": "Connected CRM and ERP systems",
+        "body": "You can choose to connect a client's sales system, such as HubSpot or Odoo, with a key created there. This is optional, and only for systems you are allowed to connect.\nWhat we read from HubSpot:\n- For each deal: its amount, currency, stage, pipeline, and the dates it was created and closed.\n- The names of the stages and pipelines, and the account's currency.\nWhat we read from Odoo:\n- Totals that Odoo works out itself: opportunities by stage and month, and confirmed orders by month, product and category.\n- The names of the stages, products and categories, and the companies' currencies.\nWe do not ask for the names, email addresses or phone numbers of customers, contacts or salespeople. We never create, change or delete anything in the system.\nHubSpot deals are added up while we read them and are not stored. We keep only the totals, such as the value of open deals by stage and the win rate, and use them for the plans and reports you ask for.\nThe key, and for Odoo the sign-in name, is stored encrypted, and only while the system is connected. For Odoo we also keep its address and database name. When you choose \"Disconnect\" in the project's profile, all of this and the totals are deleted from the app immediately. Finished reports keep the figures they used."
+      },
       "providers": {
         "title": "Who else handles the data",
-        "body": "- Hosting: Supabase holds our database, sign-in and files, and a hosting company runs our servers.\n- AI models: to prepare your work, project details and account figures and captions are sent through OpenRouter to AI model providers. We limit our requests to providers that OpenRouter lists as not collecting user data. In data files, columns we recognise as personal data are masked before the AI reads them.\n- Email: Resend sends our emails.\n- Google and Meta: only when you choose to sign in with Google or connect a Facebook or Instagram account.\nThese companies may process data in other countries. We may also disclose data when the law requires it."
+        "body": "- Hosting: Supabase holds our database, sign-in and files, and a hosting company runs our servers.\n- AI models: to prepare your work, project details, account figures and captions, and the totals of a connected sales system with the names of its stages and products are sent through OpenRouter to AI model providers. We limit our requests to providers that OpenRouter lists as not collecting user data. In data files, columns we recognise as personal data are masked before the AI reads them.\n- Email: Resend sends our emails.\n- Google and Meta: only when you choose to sign in with Google or connect a Facebook or Instagram account.\nThese companies may process data in other countries. We may also disclose data when the law requires it."
       },
       "sharing": {
         "title": "Who can see your work",
@@ -2079,11 +2357,11 @@
       },
       "keep": {
         "title": "How long we keep it",
-        "body": "We keep your data while your agency uses GrowPin AI, unless you delete it sooner or ask us to.\n- Findings, figures and short quotes used in a plan or report stay with it until it is deleted.\n- The activity log keeps a note that an account was connected or disconnected, with its name. We also keep a record of deletion requests.\n- Backup copies are replaced over time, so deleted data can remain in them for a while."
+        "body": "We keep your data while your agency uses GrowPin AI, unless you delete it sooner or ask us to.\n- Findings, figures and short quotes used in a plan or report stay with it until it is deleted.\n- The activity log keeps a note that an account was connected or disconnected, or a project was deleted, with its name. We also keep a record of deletion requests.\n- Backup copies are replaced over time, so deleted data can remain in them for a while."
       },
       "delete": {
         "title": "How to delete your data",
-        "body": "- Connected accounts: open the project's profile, find \"Connected accounts\" and choose \"Disconnect\". That account's access key is deleted from the app immediately. Facebook and Instagram are disconnected separately.\n- From Facebook: open Settings, then Business Integrations, and remove GrowPin AI. You can also ask there for your data to be deleted. We then remove the accounts connected through your sign-in and give you a code to check the status.\n- In the app: your team can delete the documents, data files, contacts and unsent posts it added.\n- Everything else, including your account, a project, a report or a whole agency: write to {email} from the email address you use here."
+        "body": "- Connected accounts: open the project's profile, find \"Connected accounts\" and choose \"Disconnect\". That account's access key is deleted from the app immediately. Facebook and Instagram are disconnected separately.\n- From Facebook: open Settings, then Business Integrations, and remove GrowPin AI. You can also ask there for your data to be deleted. We then remove the accounts connected through your sign-in and give you a code to check the status.\n- In the app: your team can delete the documents, data files, contacts and unsent posts it added.\n- A project: an agency owner or admin can delete it from the project's menu, with its reports, posts, files, contacts and connected accounts. Its files are removed from storage shortly after.\n- Everything else, including your account, a single report or a whole agency: write to {email} from the email address you use here."
       },
       "rights": {
         "title": "Your rights",

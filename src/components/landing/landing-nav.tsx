@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+import { GrowPinLogo } from "@/components/brand/growpin-logo";
 import { LocaleSwitch } from "@/components/locale-switch";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
@@ -18,9 +19,8 @@ export async function LandingNav({ signedIn }: { signedIn: boolean }) {
     <header className="sticky top-0 z-30 border-b bg-background/90 backdrop-blur" data-testid="landing-nav">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-3">
         <div className="flex items-center gap-8">
-          <Link href="/" className="flex items-center gap-2 text-xl font-extrabold">
-            <span aria-hidden className="size-3 rounded-sm bg-primary" />
-            {t("common.appName")}
+          <Link href="/" className="flex items-center">
+            <GrowPinLogo nameClassName="hidden sm:block" />
           </Link>
           <nav aria-label={t("landing.nav.label")} className="hidden items-center gap-6 text-sm md:flex">
             {links.map(([href, label]) => (

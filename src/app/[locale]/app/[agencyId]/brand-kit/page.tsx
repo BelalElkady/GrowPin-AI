@@ -5,7 +5,7 @@ import { isManager } from "@/lib/agency/permissions";
 import { getMembership } from "@/lib/agency/queries";
 import { requireUser } from "@/lib/auth/require-user";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
-import { getBrandKit, type BrandKit } from "@/lib/brand/queries";
+import { type BrandKit, defaultBrandKit, getBrandKit } from "@/lib/brand/queries";
 
 export default async function BrandKitPage({
   params,
@@ -20,15 +20,7 @@ export default async function BrandKitPage({
   if (!membership) return null;
   const [t, kit] = await Promise.all([getTranslations("brandKit"), getBrandKit(agencyId)]);
   const manager = isManager(membership.role);
-  const shown: BrandKit = kit ?? {
-    displayName: membership.agency.name,
-    primaryColor: "#1f2937",
-    accentColor: "#f5ef42",
-    contactLine: "",
-    footerText: "",
-    logoLight: null,
-    logoDark: null,
-  };
+  const shown: BrandKit = kit ?? defaultBrandKit(membership.agency.name);
   return (
     <div className="flex flex-col gap-6 px-6 py-8">
       <div className="flex flex-col gap-1">

@@ -1,8 +1,11 @@
 import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { PageHeader } from "@/components/app-shell/page-header";
+import { BrandForm } from "@/components/brand/brand-form";
+import { BrandPreview } from "@/components/brand/brand-preview";
 import { AssignMembersDialog } from "@/components/clients/assign-members-dialog";
 import { ClientEditor } from "@/components/clients/client-editor";
+import { ClientSystems } from "@/components/clients/client-systems";
 import { ConnectedAccounts } from "@/components/clients/connected-accounts";
 import { ContactsPanel } from "@/components/clients/contacts-panel";
 import { ClientSetup } from "@/components/clients/client-setup";
@@ -14,7 +17,9 @@ import { GapsCard } from "@/components/knowledge/gaps-card";
 import { ProfileView } from "@/components/knowledge/profile-form";
 import { WebsitePanel } from "@/components/knowledge/website-panel";
 import { Panel } from "@/components/clients/panel";
+import { ProjectOffice } from "@/components/office/project-office";
 import { ContentSection } from "@/components/posts/content-section";
+import { ProjectActions } from "@/components/projects/project-actions";
 import { TeamPicker } from "@/components/projects/team-picker";
 import { StartRunDialog } from "@/components/runs/start-run-dialog";
 import { SupportPanel } from "@/components/support/support-panel";
@@ -23,6 +28,7 @@ import { canWrite, isManager } from "@/lib/agency/permissions";
 import { getMembership } from "@/lib/agency/queries";
 import { requireUser } from "@/lib/auth/require-user";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
+import { defaultBrandKit, getProjectBrandKit } from "@/lib/brand/queries";
 import { listClientAccounts } from "@/lib/clients/accounts";
 import { getClient } from "@/lib/clients/queries";
 import { parseClientTab } from "@/lib/clients/tabs";
@@ -31,8 +37,9 @@ import { computeGaps } from "@/lib/knowledge/gaps";
 import { getClientKnowledge } from "@/lib/knowledge/queries";
 import { readMetaEnv } from "@/lib/meta/env";
 import { setupHref } from "@/lib/projects/setup";
-import { countClientRuns, listActiveSpecialists, listDeliverableTypes } from "@/lib/runs/queries";
+import { countClientRuns, getOfficeRun, listActiveSpecialists, listDeliverableTypes } from "@/lib/runs/queries";
 import { listSupportGrants } from "@/lib/support/queries";
+import { listClientSystems } from "@/lib/systems/queries";
 
 // A website read can take up to about 30 s; the platform default would cut the action short.
 export const maxDuration = 60;
@@ -55,7 +62,7 @@ export default async function ClientPage({
   );
   const membership = await getMembership(agencyId);
   if (!membership) return null;
-  const [t, tk, ta, tt, client, knowledge, types, runCount, accounts, specialists] = await Promise.all([
+  const [t, tk, ta, tt, client, knowledge, types, runCount, accounts, systems, ts, specialists, tb] = await Promise.all([
     getTranslations("clients"),
     getTranslations("knowledge"),
     getTranslations("accounts"),
@@ -65,7 +72,10 @@ export default async function ClientPage({
     listDeliverableTypes(),
     countClientRuns(clientId),
     listClientAccounts(clientId),
+    listClientSystems(clientId),
+    getTranslations("systems"),
     listActiveSpecialists(),
+    getTranslations("brandKit"),
   ]);
 
   // A client of another agency is treated as not found.
@@ -96,6 +106,8 @@ export default async function ClientPage({
 
   const manager = isManager(membership.role);
   const contacts = tab === "contacts" ? await listContacts(client.id) : [];
+  const brand = tab === "profile" ? await getProjectBrandKit(agencyId, client.id) : null;
+  const officeRun = tab === "overview" ? await getOfficeRun(client.id) : null;
   const gaps = computeGaps(knowledge.facts);
   const hasSource =
     knowledge.website?.status === "ok" ||
@@ -137,10 +149,18 @@ export default async function ClientPage({
         actions={
           <>
             {canWrite(membership.role) && types.length > 0 && (
-              <StartRunDialog agencyId={agencyId} clientId={client.id} types={types} team={client.team} specialists={specialists} />
+              <StartRunDialog agencyId={agencyId} clientId={client.id} types={types} facts={knowledge.facts} team={client.team} specialists={specialists} />
             )}
             {manager && (
               <AssignMembersDialog clientId={client.id} members={team} assigned={client.members.map((m) => m.userId)} />
+            )}
+            {editor && (
+              <ProjectActions
+                agencyId={agencyId}
+                project={{ id: client.id, name: client.name, website: client.website, setupDone: true }}
+                canDelete={manager}
+                place="page"
+              />
             )}
           </>
         }
@@ -153,6 +173,8 @@ export default async function ClientPage({
           {canWrite(membership.role) && (
             <ClientSetup agencyId={agencyId} clientId={client.id} missingFacts={gaps.length} hasSource={hasSource} runCount={runCount} />
           )}
+
+          <ProjectOffice agencyId={agencyId} team={client.team} run={officeRun} />
 
           <section className="flex flex-col gap-3">
             <h2 className="text-lg font-semibold">{t("members")}</h2>
@@ -247,6 +269,31 @@ export default async function ClientPage({
               configured={readMetaEnv(process.env) !== null}
             />
           </section>
+
+          <section id="client-systems" className="flex scroll-mt-6 flex-col gap-3">
+            <h2 className="text-lg font-semibold">{ts("title")}</h2>
+            <ClientSystems clientId={client.id} systems={systems} canEdit={canWrite(membership.role) && !membership.support} />
+          </section>
+
+          {(editor || brand) && (
+            <section id="client-brand" className="flex scroll-mt-6 flex-col gap-3">
+              <div className="flex flex-col gap-1">
+                <h2 className="text-lg font-semibold">{tb("title")}</h2>
+                <p className="text-sm text-muted-foreground" data-testid="project-brand-source">
+                  {tb(brand?.own ? "projectOwn" : brand ? "projectAgency" : "projectUnset")}
+                </p>
+              </div>
+              {editor ? (
+                <BrandForm
+                  agencyId={agencyId}
+                  defaults={brand ?? defaultBrandKit(membership.agency.name)}
+                  project={{ clientId: client.id, hasKit: brand !== null, setup: false }}
+                />
+              ) : (
+                brand && <BrandPreview kit={brand} />
+              )}
+            </section>
+          )}
 
           <section className="flex flex-col gap-3">
             <h2 className="text-lg font-semibold">{tk("documents.title")}</h2>
