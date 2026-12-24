@@ -21,7 +21,7 @@ import { defaultBrandKit, getProjectBrandKit } from "@/lib/brand/queries";
 import { listClientAccounts } from "@/lib/clients/accounts";
 import { getClient } from "@/lib/clients/queries";
 import { getClientKnowledge } from "@/lib/knowledge/queries";
-import { readMetaEnv } from "@/lib/meta/env";
+import { metaAccess, readMetaEnv } from "@/lib/meta/env";
 import { missingRequired, openStep, setupHref } from "@/lib/projects/setup";
 import { listActiveSpecialists, listDeliverableTypes } from "@/lib/runs/queries";
 import { listClientSystems } from "@/lib/systems/queries";
@@ -106,7 +106,7 @@ export default async function ProjectSetupPage({
               clientId={clientId}
               accounts={accounts}
               canEdit
-              configured={readMetaEnv(process.env) !== null}
+              access={metaAccess(readMetaEnv(process.env), agencyId)}
               from="setup"
             />
           </section>

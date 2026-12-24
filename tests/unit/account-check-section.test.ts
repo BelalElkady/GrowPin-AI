@@ -4,8 +4,8 @@ import { type AbstractIntlMessages, NextIntlClientProvider } from "next-intl";
 import { describe, expect, it } from "vitest";
 import ar from "../../messages/ar.json";
 import en from "../../messages/en.json";
-import { AccountCheckSection } from "@/components/reports/account-check-section";
-import type { AccountCheck } from "@/lib/reports/account-check";
+import { AccountCheckSection, NoAccountConnected } from "@/components/reports/account-check-section";
+import { type AccountCheck, reportChecks, sharedChecks } from "@/lib/reports/account-check";
 
 const check: AccountCheck = {
   status: "checked",
@@ -17,18 +17,23 @@ const check: AccountCheck = {
   findings: [{ text: "Reels lead", postIds: ["1"] }],
   postsPerWeek: 4.5,
   formats: [{ format: "REELS", posts: 4, medianEngagement: 120 }],
+  figures: [
+    { key: "followers", value: 12480, period: "now" },
+    { key: "viewers", value: null, period: "days_28" },
+  ],
   missing: [],
   dropped: 0,
   tools: [],
 };
 
-function render(locale: "ar" | "en"): string {
+type Props = Parameters<typeof AccountCheckSection>[0];
+function render(locale: "ar" | "en", props: Partial<Props> = {}): string {
   const messages = locale === "ar" ? ar : en;
   return renderToStaticMarkup(
     createElement(
       NextIntlClientProvider as ComponentType<{ locale: string; messages: AbstractIntlMessages; timeZone: string }>,
       { locale, messages: { reports: messages.reports } as unknown as AbstractIntlMessages, timeZone: "UTC" },
-      createElement(AccountCheckSection, { check, audience: "agency" }),
+      createElement(AccountCheckSection, { check, audience: "agency", ...props }),
     ),
   );
 }
@@ -62,4 +67,60 @@ describe("AccountCheckSection in English", () => {
     expect(html).toContain("4.5 posts a week");
     expect(html).toContain("REELS");
   });
+});
+
+describe("the starting figures", () => {
+  const figure = (html: string, key: string) => new RegExp(`data-figure="${key}">(.*?)</div>`, "s").exec(html)?.[1] ?? "";
+
+  it("show each number, and say who did not give one instead of 0", () => {
+    const html = render("en");
+    expect(figure(html, "followers")).toContain("12,480");
+    expect(figure(html, "viewers")).toContain("Not given by Instagram");
+    expect(figure(html, "viewers")).not.toMatch(/>0</);
+    expect(figure(render("ar"), "viewers")).toContain("لم يوفّره");
+  });
+
+  it("are left out of a check from before there were any", () => {
+    expect(render("en", { check: { ...check, figures: [] } })).not.toContain("report-account-check-figures");
+  });
+});
+
+describe("a check that was skipped", () => {
+  const skipped: AccountCheck = { ...check, platform: "facebook", status: "skipped", reason: "expired", figures: [], findings: [] };
+
+  it("names its account beside others, and never reaches the client", () => {
+    expect(render("en", { check: skipped, named: true })).toContain("Facebook: ");
+    expect(render("en", { check: skipped })).not.toContain("Facebook: ");
+    expect(render("en", { check: skipped, audience: "client" })).toBe("");
+  });
+});
+
+describe("reading saved checks", () => {
+  it("takes the finished ones in the order they are shown", () => {
+    const facebook = { ...check, platform: "facebook" as const };
+    const steps = [
+      { stepKey: "check:facebook", status: "completed", data: facebook },
+      { stepKey: "check:instagram", status: "completed", data: check },
+      { stepKey: "check:account", status: "running", data: null },
+      { stepKey: "qa", status: "completed", data: {} },
+    ];
+    expect(reportChecks(steps).map((c) => c.platform)).toEqual(["instagram", "facebook"]);
+  });
+
+  it("drops a shared one that cannot be read, and takes none from a database without them", () => {
+    expect(sharedChecks([{ status: "checked" }, check]).map((c) => c.platform)).toEqual(["instagram"]);
+    expect(sharedChecks(undefined)).toEqual([]);
+    expect(sharedChecks(null)).toEqual([]);
+  });
+});
+
+it("a plan with nothing connected links to where it is done", () => {
+  const html = renderToStaticMarkup(
+    createElement(
+      NextIntlClientProvider as ComponentType<{ locale: string; messages: AbstractIntlMessages; timeZone: string }>,
+      { locale: "en", messages: { reports: en.reports } as unknown as AbstractIntlMessages, timeZone: "UTC" },
+      createElement(NoAccountConnected, { clientHref: "/en/x#client-accounts" }),
+    ),
+  );
+  expect(html).toContain('href="/en/x#client-accounts"');
 });

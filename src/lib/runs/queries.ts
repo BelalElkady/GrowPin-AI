@@ -1,6 +1,7 @@
 import { isUuid } from "@/lib/agency/queries";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { PAGE_SIZE, type RunFilters } from "./filters";
+import { CHECK_PLATFORMS, CHECK_STEP, planCheckKey } from "./checks";
 import { isManager, MANAGERS, type Manager } from "./departments";
 import { summarizeRun, type LiveSummary } from "./live";
 import type { OfficeRun } from "./office";
@@ -54,7 +55,7 @@ export type RunDetail = {
   requested: string[];
   status: RunStatus;
   errorCode: string | null;
-  plan: { objective?: string; steps?: { agent: string; task: string; depends_on: string[]; by?: string }[]; managers?: string[]; handsOn?: string[] } | null;
+  plan: { objective?: string; steps?: { agent: string; task: string; depends_on: string[]; by?: string }[]; managers?: string[]; handsOn?: string[]; accounts?: string[] | null } | null;
   // 2 when the run has managers, 1 when one Director did it all (older runs and calendars).
   flow: number;
   questions: string[];
@@ -78,8 +79,9 @@ const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is
 
 function stepOrder(key: string, plan: RunDetail["plan"]): number {
   if (key === "plan") return 0;
-  // A calendar's account check comes right after the plan.
-  if (key === "check:account") return 0.5;
+  // The account checks come right after the plan, before any brief.
+  const check = [CHECK_STEP, ...CHECK_PLATFORMS.map(planCheckKey)].indexOf(key);
+  if (check >= 0) return 0.05 + check / 100;
   // The managers brief before the specialists work, and report after them.
   if (key.startsWith("brief:")) return 0.1 + (isManager(key.slice(6)) ? MANAGERS.indexOf(key.slice(6) as Manager) : 9) / 100;
   if (key.startsWith("combine:")) return 1.995 + (isManager(key.slice(8)) ? MANAGERS.indexOf(key.slice(8) as Manager) : 9) / 10_000;

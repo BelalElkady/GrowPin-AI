@@ -12,7 +12,7 @@ const FIXABLE = new Set(["no_account", "expired"]);
  * shaped. It has no "use client" on purpose: like the rest of the report body it renders in the report's
  * language and direction. `clientHref` is the client page, already locale-prefixed, for the skip's link.
  */
-export function AccountCheckSection({ check, audience, clientHref }: { check: AccountCheck; audience: Audience; clientHref?: string }) {
+export function AccountCheckSection({ check, audience, clientHref }: { check: AccountCheck; audience: Audience; clientHref?: string; named?: boolean }) {
   const t = useTranslations("reports.accountCheck");
   const format = useFormatter();
 
@@ -98,4 +98,9 @@ export function AccountCheckSection({ check, audience, clientHref }: { check: Ac
       )}
     </section>
   );
+}
+
+export function NoAccountConnected(props: { clientHref: string }) {
+  void props;
+  return null;
 }

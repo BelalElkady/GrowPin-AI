@@ -125,6 +125,19 @@ describe("officeOf", () => {
     expect(moods(o)).toMatchObject({ marketing_manager: "ready@desk", commercial_director: "break@break", quality_reviewer: "break@break" });
   });
 
+  it("has the content specialist read a plan's accounts, or the Marketing Manager when there is none", () => {
+    const steps = [step("plan"), step("check:instagram", "running"), step("check:facebook")];
+    expect(who(officeOf(run(steps, { plan: null }), null), "content_social")).toMatchObject({ mood: "working", node: "check:instagram" });
+    const small = officeOf(run(steps, { plan: null }), ["commercial", "seo"]);
+    expect(who(small, "marketing_manager")).toMatchObject({ mood: "working", node: "check:instagram" });
+    expect(small.people.map((p) => p.id)).not.toContain("content_social");
+  });
+
+  it("hands what the accounts showed to the Marketing Manager", () => {
+    const o = officeOf(run([step("plan"), step("check:instagram"), step("brief:marketing", "running"), step("brief:sales", "running")], { plan: null }), null);
+    expect(o.handovers).toContainEqual({ key: "check:instagram>brief:marketing", who: "content_social", to: "marketing_manager", fetch: false });
+  });
+
   it("puts the report on the board when the run has finished", () => {
     const steps = [...briefed, ...["strategy", "paid_media", "b2b_sales", "commercial"].map((a) => step(`spec:${a}`)), step("combine:marketing"), step("combine:sales"), step("consolidate"), step("qa")];
     const o = officeOf(run(steps, { status: "completed", hasReport: true }), null);

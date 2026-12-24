@@ -76,6 +76,15 @@ describe("summarizeRun with an account check", () => {
   });
 });
 
+describe("summarizeRun with a plan's account checks", () => {
+  it("counts each account and says they are being checked", () => {
+    const s = (stepKey: string, status: string) => ({ stepKey, status });
+    const team = { managers: ["marketing"], steps: [{ agent: "seo" }] };
+    const r = summarizeRun(team, [s("plan", "completed"), s("check:instagram", "completed"), s("check:facebook", "running")]);
+    expect(r).toEqual({ done: 2, total: 1 + 2 + 1 + 1 + 2, phase: { kind: "checking" } });
+  });
+});
+
 describe("summarizeRun with managers", () => {
   const team = { managers: ["marketing", "sales"], steps: [{ agent: "seo" }, { agent: "b2b_sales" }] };
 

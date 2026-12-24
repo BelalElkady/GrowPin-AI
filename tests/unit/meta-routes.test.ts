@@ -4,11 +4,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const rpc = vi.fn();
 let user: { id: string } | null = { id: "u1" };
+// The agency the client really belongs to, whatever an address says.
+let clientAgency: string | null = null;
 
 vi.mock("@/lib/supabase/server", () => ({
   createSupabaseServerClient: async () => ({
     auth: { getUser: async () => ({ data: { user } }) },
     rpc,
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: clientAgency && { agency_id: clientAgency } }) }) }) }),
   }),
 }));
 
@@ -60,6 +63,8 @@ function expectCookieCleared(res: Response) {
 
 beforeEach(() => {
   user = { id: "u1" };
+  clientAgency = AGENCY;
+  vi.stubEnv("META_TEST_AGENCIES", "");
   rpc.mockReset().mockResolvedValue({ data: true, error: null });
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
@@ -118,6 +123,18 @@ describe("GET /api/meta/connect", () => {
     expect(res.headers.get("set-cookie")).toBeNull();
   });
 
+  it("lets only a test agency's client through while Meta's approval is pending", async () => {
+    vi.stubEnv("META_TEST_AGENCIES", AGENCY);
+    expect((await connectRequest()).headers.get("location")).toContain("https://www.facebook.com/");
+    // The address still names the test agency; the client belongs to another one, or cannot be seen.
+    for (const real of ["99999999-9999-4999-8999-999999999999", null]) {
+      clientAgency = real;
+      const res = await connectRequest();
+      expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=not_allowed#client-accounts`);
+      expect(res.headers.get("set-cookie")).toBeNull();
+    }
+  });
+
   it("refuses when the Meta app is not configured", async () => {
     vi.stubEnv("META_APP_SECRET", "");
     const res = await connectRequest();
@@ -152,6 +169,15 @@ describe("GET /api/meta/callback/facebook", () => {
     fetchMock.mockResolvedValue(json({ error: { code: 100 } }, 400));
     const res = await callbackRequest({ nonce: "n1", cookie: "n1" });
     expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=exchange_failed#client-accounts`);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("exchanges and stores nothing for a client outside the test agencies", async () => {
+    vi.stubEnv("META_TEST_AGENCIES", AGENCY);
+    clientAgency = "99999999-9999-4999-8999-999999999999";
+    const res = await callbackRequest({ nonce: "n1", cookie: "n1" });
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=not_allowed#client-accounts`);
+    expect(fetchMock).not.toHaveBeenCalled();
     expect(rpc).not.toHaveBeenCalled();
   });
 

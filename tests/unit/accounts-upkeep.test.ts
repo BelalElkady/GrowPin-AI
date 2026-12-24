@@ -4,7 +4,7 @@ import type { MetaEnv } from "@/lib/meta/env";
 import { accountsUpkeep } from "@/worker/core/accounts-upkeep";
 import { createFakeStore, type FakeAccount } from "./worker-fake-store";
 
-const ENV: MetaEnv = { appId: "app-1", appSecret: "app-secret-value", loginConfigId: null, fakeBaseUrl: null };
+const ENV: MetaEnv = { appId: "app-1", appSecret: "app-secret-value", loginConfigId: null, fakeBaseUrl: null, testAgencies: null };
 const NOW = new Date("2026-11-23T12:00:00Z");
 
 function sign(payload: object, secret = ENV.appSecret): string {
