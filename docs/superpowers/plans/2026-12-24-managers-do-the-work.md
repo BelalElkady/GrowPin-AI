@@ -48,7 +48,7 @@
 
 ### Task 3: The database
 
-**Files:** create `supabase/migrations/20261229000100_managers_do_the_work.sql`, `supabase/tests/460-managers-do-the-work.test.sql`; modify tests `050`, `060`, `430`; `database.types.ts`; `src/lib/runs/queries.ts`.
+**Files:** create `supabase/migrations/20261227000300_managers_do_the_work.sql`, `supabase/tests/460-managers-do-the-work.test.sql`; modify tests `050`, `060`, `430`; `database.types.ts`; `src/lib/runs/queries.ts`.
 
 **Produces:** `deliverable_types.managers text[] not null default '{}'`, limited to the three departments.
 
