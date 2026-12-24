@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { MetaPlatform } from "@/lib/meta/oauth";
+import { CHECK_PLATFORMS, CHECK_STEP, planCheckKey } from "@/lib/runs/checks";
 
 // What the account check found, saved with the run and shown in the report. Written by the worker, read
 // by the website, so it lives here and not with either. The shared page gets a trimmed copy (the database
@@ -37,12 +38,16 @@ export function parseAccountCheck(data: unknown): AccountCheck | null {
   return r.success ? r.data : null;
 }
 
+// The finished checks of a run, in the order they are shown.
 export function reportChecks(steps: { stepKey: string; status: string; data: unknown }[]): AccountCheck[] {
-  void steps;
-  return [];
+  return [CHECK_STEP, ...CHECK_PLATFORMS.map(planCheckKey)].flatMap((key) => {
+    const step = steps.find((s) => s.stepKey === key && s.status === "completed");
+    const check = step && parseAccountCheck(step.data);
+    return check ? [check] : [];
+  });
 }
 
+// The checks a shared report carries. One that cannot be read is left out: the report still opens.
 export function sharedChecks(list: unknown): AccountCheck[] {
-  void list;
-  return [];
+  return Array.isArray(list) ? list.flatMap((c) => parseAccountCheck(c) ?? []) : [];
 }

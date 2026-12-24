@@ -29,8 +29,8 @@ export type MetaAccess = "off" | "pending" | "open";
 
 /** Whether an agency can connect accounts: not set up, waiting for Meta's approval, or yes. */
 export function metaAccess(env: MetaEnv | null, agencyId: string): MetaAccess {
-  void agencyId;
-  return env ? "open" : "off";
+  if (!env) return "off";
+  return env.testAgencies === null || env.testAgencies.includes(agencyId.toLowerCase()) ? "open" : "pending";
 }
 
 export function metaUrl(env: MetaEnv, host: MetaHost, path: string): string {
