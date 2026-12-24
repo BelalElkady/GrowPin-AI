@@ -76,7 +76,7 @@ test("a window reopened while it is still closing can be used", async ({ page })
   await cdp.send("Animation.enable");
   await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.05 });
   await page.getByTestId("project-delete-cancel").click();
-  await expect(page.locator('[data-slot="dialog-overlay"]')).toHaveCount(0);
+  await expect(page.locator('[data-slot="dialog-overlay"]')).toHaveCount(0, { timeout: 15_000 });
   await page.getByTestId(`project-menu-${id}`).focus();
   await page.keyboard.press("Enter");
   await page.getByTestId("project-delete").dispatchEvent("click");
