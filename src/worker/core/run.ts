@@ -7,6 +7,10 @@ import { fillFromSpecialists } from "@/lib/reports/completeness";
 import { CALENDAR_CONTEXT_CHARS, CALENDAR_PARALLEL } from "./limits";
 import { accountCheck } from "./account-check";
 import { allowedAgents, layers, onTeam, type PlanInput } from "./plan";
+import {
+  briefSpec, COMBINE_AGENT, departmentsOf, fixedRoute, managersIn, mergeBriefs, partTitle, readsBriefFirst,
+  ROUTE_AGENT, routeSpec, SIGNOFF_AGENT, writerRole, type RunNeeds, type TeamPlan,
+} from "./hierarchy";
 import { section } from "./section";
 import { executeStep } from "./step";
 import type { Deps, RunPatch, RunRow, StepResult, StepSpec } from "./types";
@@ -151,7 +155,7 @@ export async function advanceRun(
   // A step the worker settles by itself: kept like any other, with no model call and no cost.
   const record = async (stepKey: string, agentKey: string, narrative: string | null, data: unknown) => {
     const claim = await store.claimStep(runId, stepKey, agentKey, [], null);
-    if (!claim) return false;
+    if (!claim) return null;
     if (claim.claimed)
       await store.finishStep(claim.step.id, {
         status: "completed",
@@ -167,11 +171,49 @@ export async function advanceRun(
         latencyMs: 0,
         outcome: "ok",
       });
-    return true;
+    // What an earlier pass settled stays, even when the answer would be different now.
+    return { data: claim.claimed ? data : claim.step.data };
   };
 
   // 2. Plan.
-  let plan = run!.plan as PlanInput | null;
+  let plan = run!.plan as TeamPlan | null;
+  if (!plan && !answered && run!.flow === 2) {
+    // The Commercial Director's direction, then every needed manager's brief at once, then one plan.
+    const type = await store.getDeliverableType(run!.type_key);
+    const core = type?.coreAgents ?? [];
+    const needs: RunNeeds = {
+      typeKey: run!.type_key,
+      typeName: type?.nameEn ?? null,
+      core,
+      requested: run!.requested_agents,
+      allowed: allowedAgents(core, run!.requested_agents, onTeam(await store.listSpecialists(), run!.team)),
+    };
+    // Every agent this deliverable uses is switched off.
+    if (!needs.allowed.length) return end({ status: "failed", error_code: "not_configured" });
+    let route: PlanInput;
+    if (readsBriefFirst(needs.typeKey, core)) {
+      const r = await executeStep(deps, routeSpec(base, context, needs));
+      if (r.status !== "completed") return settle([r]);
+      route = r.data as PlanInput;
+    } else {
+      const fixed = fixedRoute(departmentsOf(needs.allowed), base.language);
+      const saved = await record("plan", ROUTE_AGENT, fixed.objective, fixed);
+      if (!saved) return DONE;
+      route = saved.data as PlanInput;
+    }
+    if (!(await reread())) return DONE;
+    if (halted()) return LATER;
+    const managers = managersIn(route);
+    const briefs = await deps.runner.runSpecialists(managers.map((m) => briefSpec(base, context, needs, route, m)));
+    if (!(await reread())) return DONE;
+    if (briefs.some((r) => r.status !== "completed")) return settle(briefs);
+    plan = mergeBriefs(
+      route,
+      managers.map((manager, i) => ({ manager, plan: (briefs[i] as Extract<StepResult, { status: "completed" }>).data as PlanInput })),
+      route.steps.find((s) => s.agent === "commercial")?.task ?? null,
+    );
+    await store.updateRun(runId, { plan: plan as unknown as RunPatch["plan"] });
+  }
   if (!plan && answered) {
     const fixed = calendarPlan(answered, run!.requested_agents, onTeam(await store.listSpecialists(), run!.team));
     if (!fixed) return end({ status: "failed", error_code: "not_configured" });
@@ -321,14 +363,46 @@ export async function advanceRun(
       if (r.status === "completed") posts.push(...(r.data as { posts: CalendarPost[] }).posts);
   }
 
+  // Each manager checks its specialists' work and writes its department's part. Alone, its part is the
+  // final report, so there is nothing to combine first.
+  const managers = plan.managers;
+  let author = "director_consolidate";
+  let material = specialistBlock;
+  if (managers?.length === 1) {
+    author = COMBINE_AGENT[managers[0]];
+    material = writerRole(managers[0], true) + specialistBlock;
+  } else if (managers) {
+    author = SIGNOFF_AGENT;
+    if (managers.length) {
+      if (halted()) return LATER;
+      const work = (by: string) =>
+        plan!.steps.filter((s) => s.by === by).map((s) => outputBlock(s.agent, outputs.get(s.agent)!)).join("\n\n");
+      const parts = await deps.runner.runSpecialists(
+        managers.map((m) => ({
+          ...base,
+          stepKey: `combine:${m}`,
+          agentKey: COMBINE_AGENT[m],
+          kind: "consolidator",
+          userMessage: ctx + writerRole(m, false) + section("SPECIALIST OUTPUTS", work(m)),
+        })),
+      );
+      if (!(await reread())) return DONE;
+      if (parts.some((r) => r.status !== "completed")) return settle(parts);
+      const consultant = work("commercial");
+      material =
+        section("DEPARTMENTS' PARTS", managers.map((m, i) => outputBlock(partTitle(m), parts[i] as Extract<StepResult, { status: "completed" }>)).join("\n\n")) +
+        (consultant ? section("THE COMMERCIAL CONSULTANT'S CHECK", consultant) : "");
+    }
+  }
+
   // 5. Consolidate, then 6. QA, with at most one automatic revision.
   const consolidate = async (stepKey: string, extra: string) =>
     executeStep(deps, {
       ...base,
       stepKey,
-      agentKey: "director_consolidate",
+      agentKey: author,
       kind: "consolidator",
-      userMessage: ctx + specialistBlock + extra,
+      userMessage: ctx + material + extra,
     });
   // The report keeps the consolidation's own figures and charts and gains the specialists' where it
   // has too few, so a report is never just text.
@@ -372,7 +446,10 @@ export async function advanceRun(
       result: {
         narrative: o.narrative,
         data: o.data as RunPatch["result"],
-        appendix: plan!.steps.map((s) => ({ agent: s.agent, step_key: `spec:${s.agent}` })),
+        appendix: [
+          ...(managers && managers.length > 1 ? managers.map((m) => ({ agent: COMBINE_AGENT[m], step_key: `combine:${m}` })) : []),
+          ...plan!.steps.map((s) => ({ agent: s.agent, step_key: `spec:${s.agent}` })),
+        ],
       },
     });
   const summarize = !answered || answered.summary;

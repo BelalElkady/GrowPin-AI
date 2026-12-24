@@ -649,7 +649,7 @@
     },
     "deliverables": {
       "title": "Deliverable types",
-      "intro": "Choose the specialists that run for each deliverable. Only these run (plus any a person asks for on a run), so this sets what a deliverable costs. A custom brief has none selected, so the Director chooses.",
+      "intro": "Choose the specialists that run for each deliverable. Only these run (plus any a person asks for on a run), so this sets what a deliverable costs. A custom brief has none selected, so the Commercial Director and the managers choose.",
       "active": "Available to agencies",
       "coreAgents": "Core specialists",
       "inactive": "inactive",
@@ -970,14 +970,18 @@
       "strategy": "Strategy",
       "paid_media": "Paid Media",
       "crm_automation": "CRM & Automation",
-      "commercial": "Commercial",
+      "commercial": "Commercial Consultant",
       "seo": "SEO",
       "content_social": "Content & Social",
       "b2b_sales": "B2B Sales",
       "analytics": "Analytics",
       "cro": "Conversion (CRO)",
       "creative": "Creative",
-      "account_analyst": "Account analyst"
+      "account_analyst": "Account analyst",
+      "commercial_director": "Commercial Director",
+      "marketing_manager": "Marketing Manager",
+      "sales_manager": "Sales Manager",
+      "bizdev_manager": "Business Development Manager"
     },
     "start": {
       "open": "Run a deliverable",
@@ -988,7 +992,7 @@
       "brief": "Brief",
       "briefHint": "Goals, constraints, timing, anything the team should know.",
       "requested": "Specialists to include (optional)",
-      "requestedHint": "The Director always includes the deliverable's core specialists and any you tick here.",
+      "requestedHint": "The team always includes the deliverable's core specialists and any you tick here.",
       "submit": "Start run",
       "starting": "Starting…",
       "typeLegend": "What should the team make?",
@@ -1014,7 +1018,7 @@
       "errors": {
         "no_answer": "Cancelled: the questions were not answered within 7 days.",
         "cost_ceiling": "Stopped: the run reached its cost limit.",
-        "invalid_plan": "Failed: the Director did not produce a valid plan after 3 attempts.",
+        "invalid_plan": "Failed: the team did not produce a valid plan after 3 attempts.",
         "credits": "Failed: the AI provider account is out of credits.",
         "not_configured": "Failed: the AI service is not configured.",
         "upstream": "Failed: the AI provider did not respond in time.",
@@ -1023,16 +1027,16 @@
       },
       "cancel": "Cancel run",
       "brief": "Brief",
-      "questions": "Questions from the Director",
-      "jumpToQuestions": "Answer the Director's questions below",
+      "questions": "Questions from the team",
+      "jumpToQuestions": "Answer the team's questions below",
       "submitAnswers": "Send answers",
       "answersIntroTitle": "A few details before it starts",
-      "answersIntro": "The Director asks only what it cannot responsibly guess. Short answers are fine. The run starts as soon as you send them, and it is cancelled if the questions wait more than 7 days.",
+      "answersIntro": "The managers ask only what they cannot responsibly guess. Short answers are fine. The run starts as soon as you send them, and it is cancelled if the questions wait more than 7 days.",
       "answerProgress": "{done} of {total} answered",
       "answerPlaceholder": "Type your answer",
       "dontKnow": "I don't know",
       "dontKnowText": "I don't know. Please assume a sensible default and say so in the report.",
-      "dontKnowNote": "The Director will assume a default and mark it as an assumption.",
+      "dontKnowNote": "The team will assume a default and mark it as an assumption.",
       "sending": "Sending…",
       "answerAll": "Answer every question to send.",
       "noAnswer": "Not answered",
@@ -1040,14 +1044,17 @@
       "plan": "Plan",
       "steps": {
         "title": "Steps",
-        "plan": "Director: plan",
-        "consolidate": "Director: consolidation",
+        "plan": "plan",
         "qa": "QA review",
-        "consolidate_r1": "Director: revision",
         "qa_r1": "QA review of the revision",
         "calendar": "Writing the posts",
         "calendarBatch": "Writing posts, batch {n}",
-        "accountCheck": "Account check"
+        "accountCheck": "Account check",
+        "direction": "direction",
+        "brief": "brief for the team",
+        "combine": "department report",
+        "final": "final report",
+        "revision": "revision"
       },
       "noSteps": "No steps have run yet.",
       "attempts": "{count, plural, one {# attempt} other {# attempts}}",
@@ -1068,10 +1075,11 @@
         "rerun": "Re-run from this step",
         "rerunConfirm": "Re-run",
         "rerunCancel": "Keep as is",
-        "rerunPlanWarning": "The Director plans again, using the project's latest information, and every step runs again. Earlier results of this run are replaced.",
-        "rerunSpecWarning": "This step, the steps that depend on it, the consolidation and the QA review run again. Earlier steps keep their results. The run's current report is replaced when it finishes.",
+        "rerunPlanWarning": "The work is planned again, using the project's latest information, and every step runs again. Earlier results of this run are replaced.",
+        "rerunSpecWarning": "This step, the steps that depend on it, the final report and the QA review run again. Earlier steps keep their results. The run's current report is replaced when it finishes.",
         "rerunLaterWarning": "This step and the ones after it run again. Earlier steps keep their results. The run's current report is replaced when it finishes.",
-        "rerunBlocked": "Earlier steps must be completed first:"
+        "rerunBlocked": "Earlier steps must be completed first:",
+        "rerunBriefWarning": "This manager briefs the team again, then the specialists and everything after them run again. You may be asked questions again. The other managers keep their briefs, and the run's current report is replaced when it finishes."
       },
       "retry": "Retry from where it stopped",
       "retryHint": "Finished steps are kept. Only the steps that failed run again."
@@ -1124,7 +1132,7 @@
           "hint": "A ready-to-paste image prompt for each post."
         },
         "summary": {
-          "title": "Marketing Director's summary",
+          "title": "Executive summary",
           "hint": "A written strategy summary. Without it, the content plan's own overview is used."
         },
         "review": {
@@ -1190,7 +1198,7 @@
       "waiting_for_input": "Needs your answer"
     },
     "phase": {
-      "planning": "The Director is planning the work",
+      "planning": "The work is being planned",
       "agent": "{agent} is writing",
       "consolidating": "Putting the report together",
       "review": "Quality review in progress",
@@ -1198,7 +1206,9 @@
       "answer": "Open the run and answer the questions",
       "queued": "It will start as soon as a worker is free",
       "writing": "Writing the posts",
-      "checking": "Checking the client's account"
+      "checking": "Checking the client's account",
+      "briefing": "{manager} is briefing the team",
+      "combining": "{manager} is putting the department's part together"
     }
   },
   "plans": {
@@ -1538,7 +1548,7 @@
       },
       "s2": {
         "title": "Start a deliverable",
-        "body": "Pick a 90-day lead generation plan, a go-to-market plan, a paid ads plan or a content calendar. A Director plans the work, specialists write it and an independent reviewer checks it."
+        "body": "Pick a 90-day lead generation plan, a go-to-market plan, a paid ads plan or a content calendar. A Commercial Director leads the work, managers brief their specialists, and an independent reviewer checks it."
       },
       "s3": {
         "title": "Review, edit, share",
@@ -1551,8 +1561,8 @@
         "body": "Profile, files and website, with personal data masked."
       },
       "plan": {
-        "title": "Director plans",
-        "body": "Picks only the specialists the job needs."
+        "title": "Managers plan",
+        "body": "The Commercial Director brings in only the departments the job needs."
       },
       "write": {
         "title": "Specialists write",
@@ -1569,7 +1579,7 @@
     },
     "hubs": {
       "title": "One workspace, six hubs",
-      "intro": "Each hub is a group of AI specialists. When you start a deliverable, the Director brings in only the hubs the work needs.",
+      "intro": "Each hub is a group of AI specialists. When you start a deliverable, the Commercial Director brings in only the hubs the work needs.",
       "cta": "Try it free",
       "strategy": {
         "name": "Strategy Hub",
@@ -1616,13 +1626,13 @@
     },
     "team": {
       "title": "A team of specialists, not one chatbot",
-      "body": "The Director decides who is needed. Strategy, paid media, SEO, content, CRM and automation, sales and a commercial consultant each write their part from your client's data. Then a separate reviewer reads the finished report against the evidence and can stop it.",
+      "body": "The Commercial Director decides which departments are needed, and their managers brief the specialists. Strategy, paid media, SEO, content, CRM and automation, sales and a commercial consultant each write their part from your client's data. Then a separate reviewer reads the finished report against the evidence and can stop it.",
       "points": [
         "It asks you a question when it cannot responsibly assume the answer.",
         "It says so when the data is too thin, instead of inventing numbers.",
         "Every step, model and cost is recorded, so a run can be explained."
       ],
-      "director": "Marketing Director",
+      "director": "Commercial Director",
       "qa": "Independent QA reviewer"
     },
     "evidence": {
@@ -2034,15 +2044,16 @@
     "team": {
       "title": "AI team",
       "intro": "Only these agents work on the project.",
-      "lead": "Leads the team and is always on it",
+      "lead": "Leads the managers and signs off the final report",
       "groups": {
         "marketing": "Marketing",
-        "sales": "Sales"
+        "sales": "Sales",
+        "bizdev": "Business development"
       },
       "selectAll": "Select all",
       "save": "Save team",
       "saved": "Team saved",
-      "needOne": "Choose at least one agent besides Commercial.",
+      "needOne": "Choose at least one agent. The Commercial Consultant alone is not enough.",
       "canMake": "This team can make",
       "cannotMake": "{type}: add {agents}",
       "about": {
@@ -2056,7 +2067,9 @@
         "b2b_sales": "Target accounts, outreach and sales steps",
         "crm_automation": "Lead handling, follow-up and automation",
         "commercial": "Pricing, offers and whether the numbers work"
-      }
+      },
+      "consultant": "always on the team",
+      "manager": "Joins by itself when the work needs this department"
     }
   },
   "privacy": {

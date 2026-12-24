@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2Icon, CrownIcon } from "lucide-react";
+import { CheckCircle2Icon, CrownIcon, UserRoundCogIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -12,13 +12,15 @@ import type { Locale } from "@/i18n/routing";
 import { saveSetupStepAction, saveTeamAction } from "@/lib/projects/actions";
 import { setupHref } from "@/lib/projects/setup";
 import { missingAgents, TEAM_GROUPS, TEAM_LEAD } from "@/lib/projects/team";
+import { DIRECTOR_KEY, MANAGERS, managerKey } from "@/lib/runs/departments";
 import type { SPECIALIST_KEYS } from "@/lib/runs/validate";
 import { cn } from "@/lib/utils";
 
 type Key = (typeof SPECIALIST_KEYS)[number];
 export type TeamType = { key: string; nameEn: string; nameAr: string; coreAgents: string[] };
 
-// Commercial on top, the others under their departments, and what the chosen team can make. In the
+// The Commercial Director on top, a manager over each department (managers join a run by themselves, so
+// they are not chosen), and what the chosen team can make. In the
 // setup, saving it opens the review; on the project page it saves in place.
 export function TeamPicker({
   agencyId,
@@ -49,6 +51,8 @@ export function TeamPicker({
   const choices = active.filter((k) => k !== TEAM_LEAD);
   const saved = (initial ?? (setup ? [] : choices)).filter((k) => choices.includes(k));
   const [team, setTeam] = useState<string[]>(saved);
+  // A department nobody can work in yet is not shown.
+  const departments = MANAGERS.filter((m) => TEAM_GROUPS[m].some((k) => active.includes(k)));
   const full = [TEAM_LEAD, ...team];
   const changed = team.length !== saved.length || team.some((k) => !saved.includes(k));
   const agent = (k: string) => ta(k as Key);
@@ -90,8 +94,12 @@ export function TeamPicker({
           <CrownIcon className="size-5" />
         </span>
         <span className="flex flex-col">
-          <span className="font-semibold">{agent(TEAM_LEAD)}</span>
+          <span className="font-semibold">{ta(DIRECTOR_KEY)}</span>
           <span className="text-xs text-muted-foreground">{t("lead")}</span>
+          <span className="mt-1.5 text-xs" data-testid="team-consultant">
+            <span className="font-semibold">{agent(TEAM_LEAD)}</span>
+            <span className="text-muted-foreground">{` · ${t("consultant")}`}</span>
+          </span>
         </span>
       </div>
 
@@ -102,10 +110,19 @@ export function TeamPicker({
       )}
 
       <div className="grid gap-6 md:grid-cols-2">
-        {(Object.keys(TEAM_GROUPS) as (keyof typeof TEAM_GROUPS)[]).map((g) => (
+        {departments.map((g) => (
           <fieldset key={g} className="flex flex-col gap-2">
             <legend className="mb-2 font-semibold">{t(`groups.${g}`)}</legend>
-            {TEAM_GROUPS[g]
+            <div className="flex items-center gap-3 rounded-2xl border border-dashed p-3" data-testid={`team-manager-${g}`}>
+              <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/12 text-primary">
+                <UserRoundCogIcon className="size-4" />
+              </span>
+              <span className="flex flex-col gap-0.5">
+                <span className="text-sm font-semibold">{ta(managerKey(g))}</span>
+                <span className="text-xs text-muted-foreground">{t("manager")}</span>
+              </span>
+            </div>
+            {(TEAM_GROUPS[g] as readonly Key[])
               .filter((k) => active.includes(k))
               .map((k) => {
                 const on = team.includes(k);

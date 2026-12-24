@@ -33,6 +33,12 @@ export const SPECIALISTS = [
 const KINDS: Record<string, AgentKind> = {
   director_plan: "planner",
   director_consolidate: "consolidator",
+  commercial_route: "planner",
+  commercial_signoff: "consolidator",
+  sales_brief: "planner",
+  sales_combine: "consolidator",
+  bizdev_brief: "planner",
+  bizdev_combine: "consolidator",
   qa_reviewer: "qa",
   digest: "digest",
   calendar_writer: "calendar",
@@ -88,6 +94,7 @@ export function makeRun(over: Partial<RunRow> = {}): RunRow {
     counts_toward_usage: true,
     account_check_visible: false,
     calendar_version: 1,
+    flow: 1,
     ...over,
   };
 }

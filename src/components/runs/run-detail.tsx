@@ -3,6 +3,7 @@ import { textDirection } from "@/lib/i18n/direction";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { buttonVariants } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
+import { isManager, managerKey } from "@/lib/runs/departments";
 import { ACTIVE_RUN_STATUSES, type RunDetail as Detail } from "@/lib/runs/queries";
 import { AutoRefresh } from "./auto-refresh";
 import { CancelRunButton } from "./cancel-run-button";
@@ -94,6 +95,11 @@ export function RunDetail({ run, agencyId, canEdit }: { run: Detail; agencyId: s
             </p>
           )}
           <ul className="flex flex-wrap gap-1.5" data-testid="run-plan-agents">
+            {run.plan.managers?.filter(isManager).map((m) => (
+              <li key={m} className="rounded-full border border-primary bg-primary/8 px-2.5 py-0.5 text-xs font-semibold">
+                {ta(managerKey(m))}
+              </li>
+            ))}
             {run.plan.steps.map((s) => (
               <li key={s.agent} className="rounded-full border bg-muted/50 px-2.5 py-0.5 text-xs font-medium">
                 {ta.has(s.agent) ? ta(s.agent) : s.agent}
@@ -105,11 +111,11 @@ export function RunDetail({ run, agencyId, canEdit }: { run: Detail; agencyId: s
       )}
 
       <Section title={t("flow.title")} testId="run-flow-section">
-        <RunFlow runId={run.id} runStatus={run.status} canEdit={canEdit} plan={run.plan} steps={run.steps} />
+        <RunFlow runId={run.id} runStatus={run.status} canEdit={canEdit} flow={run.flow} plan={run.plan} steps={run.steps} />
         <details className="mt-2 text-sm">
           <summary className="cursor-pointer text-muted-foreground">{t("flow.list")}</summary>
           <div className="mt-3">
-            <StepList steps={run.steps} />
+            <StepList steps={run.steps} flow={run.flow} managers={run.plan?.managers} />
           </div>
         </details>
       </Section>

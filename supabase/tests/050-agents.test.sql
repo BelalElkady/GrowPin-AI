@@ -2,12 +2,13 @@ begin;
 select plan(36);
 
 -- Seeded registry (as postgres, before fixtures add test agents) -----------------
-select results_eq($$ select count(*)::int from agents $$, $$ values (18) $$, 'seeded 18 agents');
+select results_eq($$ select count(*)::int from agents $$, $$ values (24) $$, 'seeded 24 agents');
 select results_eq($$ select kind::text, count(*)::int from agents group by kind order by kind::text $$,
-  $$ values ('analyst', 1), ('calendar', 2), ('consolidator', 1), ('digest', 1), ('planner', 1), ('qa', 1), ('specialist', 10), ('website', 1) $$, 'kinds');
+  $$ values ('analyst', 1), ('calendar', 2), ('consolidator', 4), ('digest', 1), ('planner', 4), ('qa', 1), ('specialist', 10), ('website', 1) $$, 'kinds');
 select set_eq($$ select key from agents $$, $$ values ('director_plan'), ('director_consolidate'), ('qa_reviewer'), ('digest'),
   ('strategy'), ('paid_media'), ('crm_automation'), ('commercial'), ('seo'), ('content_social'), ('b2b_sales'),
-  ('analytics'), ('cro'), ('creative'), ('calendar_writer'), ('article_writer'), ('account_analyst'), ('website_reader') $$, 'exact key set');
+  ('analytics'), ('cro'), ('creative'), ('calendar_writer'), ('article_writer'), ('account_analyst'), ('website_reader'),
+  ('commercial_route'), ('commercial_signoff'), ('sales_brief'), ('sales_combine'), ('bizdev_brief'), ('bizdev_combine') $$, 'exact key set');
 select is_empty($$ select key from agents a where active_version is null or not exists
   (select 1 from prompt_versions p where p.agent_key = a.key and p.version = a.active_version) $$, 'every agent has its active version');
 select is_empty($$ select key from agents where name_ar = name_en or name_ar !~ '[؀-ۿ]' $$, 'Arabic names are Arabic');

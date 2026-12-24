@@ -162,7 +162,7 @@ export interface RunStore {
   pastCalendar(clientId: string, channel: string, excludeRunId: string): Promise<{ date: string; format: string; topic: string }[]>;
 }
 
-export type PlanCheck = { specialists: string[]; core: string[]; requested: string[]; /** When set, steps for any other agent are dropped from the Director's plan. */ allowed?: string[] };
+export type PlanCheck = { specialists: string[]; core: string[]; requested: string[]; /** When set, steps for any other agent are dropped from the Director's plan. */ allowed?: string[]; /** Agents another manager briefs: a step may wait for one, but may not plan it. */ others?: string[] };
 
 export type StepSpec = {
   runId: string;

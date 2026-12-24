@@ -49,10 +49,10 @@ export function onTeam(specialists: string[], team: string[] | null | undefined)
 
 // Removes the steps for agents outside the allowed set, and the dependencies on them, from a plan
 // the Director wrote. Required agents are still checked by validatePlan afterwards.
-export function restrictPlan(plan: PlanInput, allowed: string[] | undefined): PlanInput {
+export function restrictPlan(plan: PlanInput, allowed: string[] | undefined, others: string[] = []): PlanInput {
   if (!allowed) return plan;
   const ok = new Set(allowed);
-  const steps = plan.steps.filter((s) => ok.has(s.agent)).map((s) => ({ ...s, depends_on: s.depends_on.filter((d) => ok.has(d)) }));
+  const steps = plan.steps.filter((s) => ok.has(s.agent)).map((s) => ({ ...s, depends_on: s.depends_on.filter((d) => ok.has(d) || others.includes(d)) }));
   return steps.length === plan.steps.length && steps.every((s, i) => s.depends_on.length === plan.steps[i].depends_on.length) ? plan : { ...plan, steps };
 }
 
@@ -73,15 +73,16 @@ export function validatePlan(plan: PlanInput, o: PlanCheck): PlanValidation {
     if (agents.filter((x) => x === a).length > 1) reasons.push(`agent appears twice: ${a}`);
   }
   const inPlan = new Set(agents);
+  const others = new Set(o.others);
   for (const s of steps)
-    for (const d of s.depends_on) if (!inPlan.has(d)) reasons.push(`${s.agent} depends on ${d}, which is not in the plan`);
+    for (const d of s.depends_on) if (!inPlan.has(d) && !others.has(d)) reasons.push(`${s.agent} depends on ${d}, which is not in the plan`);
 
   const omitted = new Map(plan.omissions.map((x) => [x.agent, x.reason.trim()]));
   for (const a of new Set([...o.core, ...o.requested]))
     if (!inPlan.has(a) && !omitted.get(a)) reasons.push(`required agent ${a} is neither planned nor omitted with a reason`);
 
   if (!reasons.length) {
-    const { stuck } = layerOf(steps);
+    const { stuck } = layerOf(steps.map((s) => ({ ...s, depends_on: s.depends_on.filter((d) => inPlan.has(d)) })));
     if (stuck.length) reasons.push(`dependency cycle among: ${stuck.map((s) => s.agent).join(", ")}`);
   }
   return reasons.length ? { ok: false, reasons } : { ok: true, steps };

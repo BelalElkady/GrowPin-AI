@@ -165,7 +165,7 @@ export function HubsSection() {
   );
 }
 
-// Who does the work: the Director, the specialists and the independent reviewer.
+// Who does the work: the Commercial Director, the specialists and the independent reviewer.
 export function TeamSection() {
   const t = useTranslations("landing.team");
   const ta = useTranslations("runs.agents");

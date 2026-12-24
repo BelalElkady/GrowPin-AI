@@ -1,13 +1,18 @@
-// The run as a flow of boxes and arrows (like a build pipeline): the Director's plan, the
+// The run as a flow of boxes and arrows (like a build pipeline): the Commercial Director's direction,
+// the managers' briefs, the specialists, each department's report, the final report and the QA review.
+// A run from before managers, and a calendar, has one plan instead: the plan, the
 // specialists in the order the plan needs them, the consolidation and the QA review, then a
 // revision when QA asked for one. A calendar for Instagram or Facebook has an account check between the plan
 // and the specialists. Pure layout, so it is tested without a browser.
 
+import { CONSULTANT } from "./departments";
+
 export type FlowStep = { stepKey: string; status: string };
 // `review` is false for a run started with the quality check switched off.
-export type FlowPlan = { steps?: { agent: string; depends_on: string[] }[]; review?: boolean } | null;
+// `managers` and each step's `by` (its department) are there when the run has managers.
+export type FlowPlan = { steps?: { agent: string; depends_on: string[]; by?: string }[]; review?: boolean; managers?: string[] } | null;
 
-export type FlowNodeKind = "plan" | "check" | "spec" | "calendar" | "consolidate" | "qa";
+export type FlowNodeKind = "plan" | "check" | "brief" | "spec" | "combine" | "calendar" | "consolidate" | "qa";
 export type FlowNode = {
   key: string;
   kind: FlowNodeKind;
@@ -63,7 +68,10 @@ export function buildFlow(plan: FlowPlan, steps: FlowStep[], o: { rtl?: boolean 
   const depth = depthOf(specs);
   // Only when the step exists: a calendar for another channel has none.
   const hasCheck = status.has(CHECK_KEY);
-  const shift = hasCheck ? 1 : 0;
+  // Until the briefs are one plan, the managers are the ones already briefing.
+  const managers = plan?.managers ?? steps.flatMap((s) => (s.stepKey.startsWith("brief:") ? [s.stepKey.slice("brief:".length)] : []));
+  const combining = managers.length > 1 && specs.length > 0;
+  const shift = (hasCheck ? 1 : 0) + (managers.length ? 1 : 0);
   const layerCount = specs.length ? Math.max(...specs.map((s) => depth.get(s.agent) ?? 0)) + 1 : 0;
 
   type Draft = Omit<FlowNode, "x" | "y">;
@@ -76,12 +84,20 @@ export function buildFlow(plan: FlowPlan, steps: FlowStep[], o: { rtl?: boolean 
   };
   rows.set(0, 1);
   if (hasCheck) drafts.push({ key: CHECK_KEY, kind: "check", status: st(CHECK_KEY), col: 1, row: 0 });
+  for (const m of managers) drafts.push({ key: `brief:${m}`, kind: "brief", status: st(`brief:${m}`), col: 1, row: nextRow(1) });
   for (const s of specs) {
     const col = 1 + shift + (depth.get(s.agent) ?? 0);
     drafts.push({ key: `spec:${s.agent}`, kind: "spec", agent: s.agent, status: st(`spec:${s.agent}`), col, row: nextRow(col) });
   }
   // After the specialists: consolidation and QA, once the plan exists (before it, only the plan box).
   let col = 1 + shift + layerCount;
+  if (combining) {
+    // The departments' reports stand beside the consultant, who also works after every specialist.
+    const last = Math.max(-1, ...specs.filter((s) => s.agent !== CONSULTANT).map((s) => depth.get(s.agent) ?? 0));
+    const at = 1 + shift + last + 1;
+    for (const m of managers) drafts.push({ key: `combine:${m}`, kind: "combine", status: st(`combine:${m}`), col: at, row: nextRow(at) });
+    col = Math.max(col, at + 1);
+  }
   const chain: [string, FlowNodeKind][] = [["consolidate", "consolidate"]];
   if (plan?.review !== false) chain.push(["qa", "qa"]);
   if (writing) chain.unshift(["calendar", "calendar"]);
@@ -110,14 +126,25 @@ export function buildFlow(plan: FlowPlan, steps: FlowStep[], o: { rtl?: boolean 
   // The specialists with nothing to wait for start from the check when there is one.
   const root = hasCheck ? CHECK_KEY : "plan";
   if (hasCheck) pairs.push(["plan", CHECK_KEY]);
-  const hasDependents = new Set(specs.flatMap((s) => s.depends_on));
+  for (const m of managers) pairs.push([root, `brief:${m}`]);
+  // The consultant waits for everyone; an arrow from those nobody else waits for says the same.
+  const working = specs.filter((s) => s.agent !== CONSULTANT || !managers.length);
+  const waitedFor = (agent: string, by?: string) => working.some((s) => s.depends_on.includes(agent) && (by === undefined || s.by === by));
   for (const s of specs) {
     const key = `spec:${s.agent}`;
-    const deps = s.depends_on.filter((d) => specs.some((x) => x.agent === d));
-    if (deps.length) for (const d of deps) pairs.push([`spec:${d}`, key]);
-    else pairs.push([root, key]);
-    if (!hasDependents.has(s.agent)) pairs.push([key, first]);
+    const consults = managers.length > 0 && s.agent === CONSULTANT;
+    const deps = s.depends_on.filter((d) => specs.some((x) => x.agent === d) && !(consults && waitedFor(d)));
+    for (const d of deps) pairs.push([`spec:${d}`, key]);
+    const briefed = !!s.by && managers.includes(s.by);
+    // Its own manager's brief, unless a colleague's work already leads here from it.
+    if (briefed && !deps.some((d) => specs.some((x) => x.agent === d && x.by === s.by))) pairs.push([`brief:${s.by}`, key]);
+    else if (!deps.length) pairs.push([root, key]);
+    if (consults) pairs.push([key, first]);
+    else if (combining) {
+      if (!waitedFor(s.agent, s.by)) pairs.push([key, s.by && managers.includes(s.by) ? `combine:${s.by}` : first]);
+    } else if (!specs.some((x) => x.depends_on.includes(s.agent))) pairs.push([key, first]);
   }
+  if (combining) for (const m of managers) pairs.push([`combine:${m}`, first]);
   if (!specs.length && at.has(first)) pairs.push([root, first]);
   for (let i = 0; i + 1 < chain.length; i++) if (at.has(chain[i][0]) && at.has(chain[i + 1][0])) pairs.push([chain[i][0], chain[i + 1][0]]);
 

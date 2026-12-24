@@ -25,6 +25,7 @@ import {
 } from "@/lib/runs/flow";
 import type { StepView } from "@/lib/runs/queries";
 import { cn } from "@/lib/utils";
+import { useStepLabel } from "./use-step-label";
 
 const TONE: Record<string, string> = {
   completed: "border-success/50 bg-success/10",
@@ -80,12 +81,14 @@ export function RunFlow({
   runId,
   runStatus,
   canEdit,
+  flow: runFlow,
   plan,
   steps,
 }: {
   runId: string;
   runStatus: string;
   canEdit: boolean;
+  flow: number;
   plan: FlowPlan;
   steps: StepView[];
 }) {
@@ -138,14 +141,8 @@ export function RunFlow({
     if (el && rtl) el.scrollLeft = el.scrollWidth;
   }, [rtl, flow.width]);
 
-  const label = (n: FlowNode) =>
-    n.kind === "spec"
-      ? ta.has(n.agent!)
-        ? ta(n.agent!)
-        : n.agent!
-      : n.kind === "check"
-        ? t("steps.accountCheck")
-        : t(`steps.${n.key}`);
+  const name = useStepLabel({ flow: runFlow, managers: plan?.managers });
+  const label = (n: FlowNode) => name(n.key).full;
   const status = (s: string) =>
     s === "pending" ? tf("pending") : ts.has(s) ? ts(s) : s;
   const dependsOn =
@@ -236,14 +233,16 @@ export function RunFlow({
                 >
                   <span className="flex items-center gap-2 text-sm font-semibold">
                     <StatusIcon status={n.status} />
-                    <span className="truncate">{label(n)}</span>
+                    <span className="truncate" title={label(n)}>{name(n.key).by ?? name(n.key).work}</span>
                   </span>
-                  <span className="truncate text-xs text-muted-foreground">
+                  <span className="truncate text-xs text-muted-foreground first-letter:capitalize">
+                    {name(n.key).by && name(n.key).work ? `${name(n.key).work} · ` : ""}
                     {status(n.status)}
                     {s && s.attempt > 1
                       ? ` · ${t("attempts", { count: s.attempt })}`
                       : ""}
-                    {s && s.costUsd > 0
+                    {/* A manager's box says what it does; its cost is in the details. */}
+                    {s && s.costUsd > 0 && !(name(n.key).by && name(n.key).work)
                       ? ` · ${format.number(s.costUsd, { style: "currency", currency: "USD", maximumFractionDigits: 4 })}`
                       : ""}
                   </span>
@@ -331,6 +330,8 @@ export function RunFlow({
                   <p className="text-sm" data-testid="flow-rerun-warning">
                     {selected.key === "plan"
                       ? tf("rerunPlanWarning")
+                      : selected.kind === "brief"
+                      ? tf("rerunBriefWarning")
                       : selected.kind === "spec"
                         ? tf("rerunSpecWarning")
                         : tf("rerunLaterWarning")}

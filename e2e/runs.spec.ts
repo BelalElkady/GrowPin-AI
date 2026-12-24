@@ -62,15 +62,15 @@ test("a strategist starts a lead_gen_90 run; the local worker completes it; step
   await page.goto(`/en/app/${agencyId}/runs/${runId}`);
   await expect(page.getByTestId("run-status")).toHaveText("Completed");
   await expect(page.getByTestId("run-qa-verdict")).toHaveText("Pass");
-  for (const key of ["plan", "spec:strategy", "spec:paid_media", "spec:crm_automation", "spec:commercial", "consolidate", "qa"])
+  for (const key of ["plan", "brief:marketing", "brief:sales", "spec:strategy", "spec:paid_media", "spec:crm_automation", "spec:commercial", "combine:marketing", "combine:sales", "consolidate", "qa"])
     await expect(page.getByTestId(`step-${key}`)).toContainText("Completed");
   await expect(page.getByTestId("run-cost")).toContainText("$");
   // The finished text lives in the report; the run page does not repeat it.
   await expect(page.getByTestId("run-result")).toHaveCount(0);
   await expect(page.getByTestId("run-open-report")).toBeVisible();
 
-  // The workflow shows only this deliverable's agents (the fake Director also planned seo and others).
-  for (const key of ["plan", "spec:strategy", "spec:paid_media", "spec:crm_automation", "spec:commercial", "consolidate", "qa"])
+  // The workflow shows only this deliverable's agents (the fake managers also planned seo and others).
+  for (const key of ["plan", "brief:marketing", "brief:sales", "spec:strategy", "spec:paid_media", "spec:crm_automation", "spec:commercial", "combine:marketing", "combine:sales", "consolidate", "qa"])
     await expect(page.getByTestId(`flow-node-${key}`)).toHaveAttribute("data-status", "completed");
   await expect(page.getByTestId("flow-node-spec:seo")).toHaveCount(0);
   await expect(page.getByTestId("step-spec:seo")).toHaveCount(0);
@@ -246,6 +246,9 @@ test("a finished run is re-run from a chosen box: that step and what follows run
 
   await expect(page.getByTestId("run-status")).toHaveText("Queued");
   await expect(page.getByTestId("flow-node-spec:paid_media")).toHaveAttribute("data-status", "queued");
+  // Its manager's report and the final one follow; the other department keeps its report.
+  await expect(page.getByTestId("flow-node-combine:marketing")).toHaveAttribute("data-status", "queued");
+  await expect(page.getByTestId("flow-node-combine:sales")).toHaveAttribute("data-status", "completed");
   await expect(page.getByTestId("flow-node-consolidate")).toHaveAttribute("data-status", "queued");
   await expect(page.getByTestId("flow-node-qa")).toHaveAttribute("data-status", "queued");
   await expect(page.getByTestId("flow-node-spec:strategy")).toHaveAttribute("data-status", "completed");
@@ -259,6 +262,51 @@ test("a finished run is re-run from a chosen box: that step and what follows run
   // Nothing to re-run from while the run is going, and not for a box that never started.
   await page.getByTestId("flow-node-plan").click();
   await expect(page.getByTestId("flow-rerun-open")).toBeVisible();
+});
+
+test("the hierarchy is shown by name: who directs, briefs, reports and signs off, in both languages", async ({ page }) => {
+  test.setTimeout(120_000);
+  const { clientUrl } = await owner(page);
+  const runId = await startRun(page, clientUrl, { brief: "Show me the team." });
+  expect(runLocalJob("run", runId)).toBe("done");
+  await page.reload();
+  const node = (key: string) => page.getByTestId(`flow-node-${key}`);
+  await expect(node("plan")).toContainText("Commercial Director");
+  await expect(node("brief:sales")).toContainText("Sales Manager");
+  await expect(node("combine:marketing")).toContainText("Marketing Manager");
+  await expect(node("combine:marketing")).toContainText("department report");
+  await expect(node("consolidate")).toContainText("Commercial Director");
+  await expect(page.getByTestId("run-plan-agents")).toContainText("Sales Manager");
+  // The report opens with the departments' parts, then the specialists' work.
+  await page.getByTestId("run-open-report").click();
+  const parts = page.getByTestId("report-specialists").locator("summary");
+  await expect(parts).toHaveText(["Marketing Manager", "Sales Manager", "Strategy", "Paid Media", "CRM & Automation", "Commercial Consultant"]);
+  await page.goto(page.url().replace("/en/", "/ar/"));
+  await expect(parts.first()).toHaveText("مدير التسويق");
+  await page.goto(page.url().replace("/report", ""));
+  await expect(node("consolidate")).toContainText("المدير التجاري");
+});
+
+test("one department has no sign-off, and re-running its manager's brief starts the work after it again", async ({ page }) => {
+  test.setTimeout(120_000);
+  const { clientUrl } = await owner(page);
+  const runId = await startRun(page, clientUrl, { type: "go_to_market", brief: "Launch." });
+  expect(runLocalJob("run", runId)).toBe("done");
+  await page.reload();
+  await expect(page.getByTestId("run-status")).toHaveText("Completed");
+  await expect(page.getByTestId("flow-node-consolidate")).toContainText("Marketing Manager");
+  await expect(page.locator('[data-testid^="flow-node-combine"]')).toHaveCount(0);
+
+  await page.getByTestId("flow-node-brief:marketing").click();
+  await page.getByTestId("flow-rerun-open").click();
+  await expect(page.getByTestId("flow-rerun-warning")).toContainText("briefs the team again");
+  await page.getByTestId("flow-rerun-confirm").click();
+  await expect(page.getByTestId("run-status")).toHaveText("Queued");
+  await expect(page.getByTestId("flow-node-plan")).toHaveAttribute("data-status", "completed");
+  await expect(page.getByTestId("flow-node-spec:strategy")).toHaveCount(0);
+  expect(runLocalJob("run", runId)).toBe("done");
+  await page.reload();
+  await expect(page.getByTestId("run-status")).toHaveText("Completed");
 });
 
 test("a re-run is only offered when every earlier step completed", async ({ page }) => {

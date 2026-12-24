@@ -157,7 +157,7 @@ export async function executeStep(
   }
   if (agent.kind === "planner" && spec.planCheck) {
     const v = validatePlan(
-      restrictPlan(parsed.data as PlanInput, spec.planCheck.allowed),
+      restrictPlan(parsed.data as PlanInput, spec.planCheck.allowed, spec.planCheck.others),
       spec.planCheck,
     );
     if (!v.ok) return failWith("invalid_plan", billed, { reasons: v.reasons });
@@ -166,7 +166,7 @@ export async function executeStep(
   // What is saved and used is the plan after the allowed-agents rule.
   const out =
     agent.kind === "planner" && spec.planCheck
-      ? restrictPlan(parsed.data as PlanInput, spec.planCheck.allowed)
+      ? restrictPlan(parsed.data as PlanInput, spec.planCheck.allowed, spec.planCheck.others)
       : parsed.data;
   const narrative = narrativeOf(agent.kind, out);
   await finish({

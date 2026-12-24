@@ -21,6 +21,7 @@ import { buildCalendarWorkbook } from "@/lib/xlsx/calendar-workbook";
 import { workbookLabels } from "@/lib/xlsx/labels";
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
+import { reportParts } from "@/lib/runs/departments";
 
 const MESSAGES = { en, ar: ar as typeof en };
 
@@ -138,12 +139,7 @@ export async function downloadReportAction(
     narrative: picked.narrative,
     data,
     appendices: appendices
-      ? run.steps
-          .filter((s) => s.stepKey.startsWith("spec:") && s.status === "completed" && s.narrative)
-          .map((s) => {
-            const agent = s.stepKey.slice("spec:".length);
-            return { title: agents[agent] ?? agent, narrative: s.narrative! };
-          })
+      ? reportParts(run.steps).map((s) => ({ title: agents[s.agent] ?? s.agent, narrative: s.narrative }))
       : [],
     labels: deckLabels(m),
   });

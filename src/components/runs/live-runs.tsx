@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Link, usePathname } from "@/i18n/navigation";
 import { getActiveRunsAction } from "@/lib/runs/actions";
+import { isManager, managerKey } from "@/lib/runs/departments";
 import type { LivePhase } from "@/lib/runs/live";
 import type { LiveRun } from "@/lib/runs/queries";
 import { cn } from "@/lib/utils";
@@ -54,6 +55,7 @@ export function LiveRuns({
     if (r.status === "waiting_for_input") return t("phase.answer");
     const p: LivePhase = r.phase;
     if (p.kind === "agent") return t("phase.agent", { agent: ta.has(p.agent) ? ta(p.agent) : p.agent });
+    if (p.kind === "briefing" || p.kind === "combining") return t(`phase.${p.kind}`, { manager: isManager(p.manager) ? ta(managerKey(p.manager)) : p.manager });
     return t(`phase.${p.kind}`);
   };
 

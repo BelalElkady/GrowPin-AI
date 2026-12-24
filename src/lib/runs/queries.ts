@@ -1,6 +1,7 @@
 import { isUuid } from "@/lib/agency/queries";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { PAGE_SIZE, type RunFilters } from "./filters";
+import { isManager, MANAGERS, type Manager } from "./departments";
 import { summarizeRun, type LiveSummary } from "./live";
 
 // Reads go through RLS: a run, its steps and its type are visible to anyone who can access the
@@ -48,7 +49,9 @@ export type RunDetail = {
   requested: string[];
   status: RunStatus;
   errorCode: string | null;
-  plan: { objective?: string; steps?: { agent: string; task: string; depends_on: string[] }[] } | null;
+  plan: { objective?: string; steps?: { agent: string; task: string; depends_on: string[]; by?: string }[]; managers?: string[] } | null;
+  // 2 when the run has managers, 1 when one Director did it all (older runs and calendars).
+  flow: number;
   questions: string[];
   answers: string[];
   result: { narrative?: string | null; data?: unknown } | null;
@@ -70,6 +73,9 @@ function stepOrder(key: string, plan: RunDetail["plan"]): number {
   if (key === "plan") return 0;
   // A calendar's account check comes right after the plan.
   if (key === "check:account") return 0.5;
+  // The managers brief before the specialists work, and report after them.
+  if (key.startsWith("brief:")) return 0.1 + (isManager(key.slice(6)) ? MANAGERS.indexOf(key.slice(6) as Manager) : 9) / 100;
+  if (key.startsWith("combine:")) return 1.995 + (isManager(key.slice(8)) ? MANAGERS.indexOf(key.slice(8) as Manager) : 9) / 10_000;
   if (key.startsWith("spec:")) {
     const i = plan?.steps?.findIndex((s) => `spec:${s.agent}` === key) ?? -1;
     return 1 + (i < 0 ? 99 : i) / 100;
@@ -100,7 +106,7 @@ export async function getRunDetail(runId: string): Promise<RunDetail | null> {
   const { data: r } = await supabase
     .from("runs")
     .select(
-      "id, agency_id, client_id, type_key, language, brief, requested_agents, status, error_code, plan, questions, answers, result, qa_verdict, revision_count, created_at, started_at, finished_at, account_check_visible",
+      "id, agency_id, client_id, type_key, language, brief, requested_agents, status, error_code, flow, plan, questions, answers, result, qa_verdict, revision_count, created_at, started_at, finished_at, account_check_visible",
     )
     .eq("id", runId)
     .maybeSingle();
@@ -145,6 +151,7 @@ export async function getRunDetail(runId: string): Promise<RunDetail | null> {
     requested: r.requested_agents,
     status: r.status as RunStatus,
     errorCode: r.error_code,
+    flow: r.flow,
     plan,
     questions: strings(r.questions),
     answers: strings(r.answers),

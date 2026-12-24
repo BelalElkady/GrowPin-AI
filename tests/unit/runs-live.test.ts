@@ -75,3 +75,17 @@ describe("summarizeRun with an account check", () => {
     expect(summarizeRun(cal, [s("plan", "completed"), s("check:account", "completed")]).phase).toEqual({ kind: "idle" });
   });
 });
+
+describe("summarizeRun with managers", () => {
+  const team = { managers: ["marketing", "sales"], steps: [{ agent: "seo" }, { agent: "b2b_sales" }] };
+
+  it("counts the briefs and the departments' reports, which one manager alone does not write", () => {
+    expect(summarizeRun(team, []).total).toBe(1 + 2 + 2 + 2 + 2);
+    expect(summarizeRun({ managers: ["marketing"], steps: [{ agent: "seo" }] }, []).total).toBe(1 + 1 + 1 + 2);
+  });
+
+  it("says which manager is briefing or putting its part together", () => {
+    expect(summarizeRun(null, [s("plan", "completed"), s("brief:sales", "running")])).toEqual({ done: 1, total: null, phase: { kind: "briefing", manager: "sales" } });
+    expect(summarizeRun(team, [s("combine:marketing", "running")]).phase).toEqual({ kind: "combining", manager: "marketing" });
+  });
+});
