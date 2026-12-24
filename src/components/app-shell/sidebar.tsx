@@ -19,6 +19,7 @@ import { useTranslations } from "next-intl";
 import { useState, useSyncExternalStore } from "react";
 import { AgencySwitcher } from "@/components/app-shell/agency-switcher";
 import { UserMenu } from "@/components/app-shell/user-menu";
+import { GrowPinLogo } from "@/components/brand/growpin-logo";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -117,9 +118,8 @@ function SidebarContent({
   const lab = collapsible ? SHOW : undefined;
   return (
     <div className="flex h-full flex-col gap-3 p-2">
-      <div className="flex h-9 items-center gap-2.5 px-3">
-        <span aria-hidden className="size-4 shrink-0 rounded-sm bg-primary" />
-        <span className={cn("whitespace-nowrap text-lg font-bold text-primary", lab)}>{t("common.appName")}</span>
+      <div className="flex h-9 items-center px-1.5">
+        <GrowPinLogo className="h-6" nameClassName={lab} />
       </div>
       {notifications && (
         <div className="flex items-center gap-2.5 ps-0.5">
@@ -238,7 +238,7 @@ export function AppShell({
             <SidebarContent {...props} onNavigate={() => setOpen(false)} />
           </SheetContent>
         </Sheet>
-        <span className="font-bold text-primary">{t("common.appName")}</span>
+        <GrowPinLogo className="h-6" />
       </header>
       <main className="flex min-w-0 flex-1 flex-col">
         <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col">{children}</div>

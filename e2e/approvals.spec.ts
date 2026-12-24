@@ -777,6 +777,7 @@ test("the look of it: the tab icon, short values beside their labels, and one cl
   expect(await side(visitor, "Reel")).toEqual({ near: "right", dir: "ltr" });
   await expect(icon(visitor)).toHaveCount(1);
   await expect(icon(visitor)).toHaveAttribute("href", "data:,");
+  await expect(visitor.locator('link[rel="apple-touch-icon"]')).toHaveCount(0);
   await visitor.goto(`/en/a/${en.token}`);
   expect(await side(visitor, "ريل")).toEqual({ near: "left", dir: "rtl" });
   await visitor.goto(`/en/a/${"0".repeat(64)}`);

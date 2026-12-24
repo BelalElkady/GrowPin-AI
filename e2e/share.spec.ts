@@ -74,6 +74,7 @@ test("sharing needs a brand kit; a shared page shows the client view and can be 
   await expect(visitor.getByTestId("brand-header")).toContainText("Nile Studio");
   // No logo in this kit: an empty icon, not another product's.
   await expect(visitor.locator('link[rel="icon"]')).toHaveCount(1);
+  await expect(visitor.locator('link[rel="apple-touch-icon"]')).toHaveCount(0);
   await expect(visitor.locator('link[rel="icon"]')).toHaveAttribute("href", "data:,");
   await expect(visitor.getByTestId("brand-footer")).toContainText("hello@nile.test");
   await expect(page).toContainText("Sahel Dental");
