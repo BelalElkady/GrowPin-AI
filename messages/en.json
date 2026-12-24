@@ -1036,6 +1036,11 @@
         "sales_enablement": "Scripts, objection replies and training for the sales team.",
         "business_development": "Partners and new markets that bring customers."
       },
+      "playbook": {
+        "b2b": "This strategy follows the B2B playbook: decision-makers, target accounts, outreach and the path to a signed deal. It comes from the project's business model.",
+        "b2c": "This strategy follows the B2C playbook: customer groups, the ad funnel, content, and cost and value per customer. It comes from the project's business model.",
+        "hybrid": "This strategy follows the hybrid playbook: one track for companies and one for consumers, with a budget split between them. It comes from the project's business model."
+      },
       "reportLanguage": "Language of the report",
       "requestedCalendarHint": "Content & Social always runs. Add other specialists only if you need them; each adds to the cost.",
       "typeNeeds": "Needs {agents} on the team",
