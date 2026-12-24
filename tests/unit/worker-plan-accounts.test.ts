@@ -11,6 +11,7 @@ import { createFakeStore, makeRun, okJson, scriptedModel, type FakeAccount } fro
 const agentOf = (req: ModelRequest) => /^PROMPT-([a-z0-9_]+)/.exec(req.system)?.[1] ?? "?";
 const step = (agent: string, depends_on: string[] = []) => ({ agent, task: `Do ${agent}`, depends_on, rationale: "r" });
 const planOf = (...agents: string[]) => okJson({ ...(cannedOutput("planner") as object), objective: "OBJ", questions: [], steps: agents.map((a) => step(a)) });
+const offered = (user: string) => (user.split("AVAILABLE AGENTS\n")[1] ?? "").split("\n")[0].split(", ").filter((a) => a && a !== "none");
 const spec = (agent: string) => ({ ...(cannedOutput(/consolidate|combine|signoff/.test(agent) ? "consolidator" : "specialist") as object), narrative: `NARR-${agent}` });
 
 const account = (platform: "instagram" | "facebook", over: Partial<FakeAccount> = {}): FakeAccount => ({
@@ -46,9 +47,8 @@ function harness(o: { run?: Partial<RunRow>; accounts?: FakeAccount[]; finding?:
     const a = agentOf(req);
     if (a === "account_analyst") return findings(o.finding ?? "FINDING");
     if (a === "commercial_route") return planOf(...(o.route ?? ["marketing", "sales", "bizdev", "commercial"]));
-    if (a === "director_plan") return planOf("strategy");
-    if (a === "sales_brief") return planOf(f.runs.get("run-1")!.type_key === "lead_gen_90" ? "crm_automation" : "sales_planner");
-    if (a === "bizdev_brief") return okJson({ ...(cannedOutput("planner") as object), questions: [], steps: [], omissions: [] });
+    // A manager briefs every specialist it is offered.
+    if (a === "director_plan" || a === "sales_brief" || a === "bizdev_brief") return planOf(...offered(String(req.user)));
     if (a === "qa_reviewer") return okJson({ ...(cannedOutput("qa") as object), verdict: "pass", issues: [] });
     return okJson(spec(a));
   });
@@ -98,12 +98,18 @@ describe("a plan that needs Marketing", () => {
     expect(block).not.toContain("secret-token");
   });
 
-  it("goes on with the account that could be read, and says why the other was not", async () => {
+  it("goes on with the account that could be read, and tells the writers no reason for the other", async () => {
     const h = harness({ accounts: [account("instagram"), account("facebook", { status: "expired" })] });
     await h.go();
     expect(h.run().status).toBe("completed");
     expect(h.asked("director_plan")).toContain("FINDING");
-    expect(h.asked("director_plan")).toContain("Facebook: connected, but it could not be read (its access has expired). Do not treat this as no activity.");
+    for (const a of ["strategy", "director_consolidate", "qa_reviewer"].filter((x) => h.asked(x))) {
+      expect(h.asked(a), a).toContain("Facebook: connected, but its recent figures are not available for this plan. Do not treat this as no activity");
+      // What they write reaches the client; the reason is only for the agency, which reads it in the report.
+      expect(h.asked(a), a).not.toContain("expired");
+    }
+    const facebook = [...h.f.steps.values()].find((s) => s.step_key === "check:facebook")!;
+    expect((facebook.data as { reason?: string }).reason).toBe("expired");
   });
 
   it("marks an account whose token is refused, and still finishes", async () => {
@@ -156,7 +162,9 @@ describe("a plan that needs Marketing", () => {
     const h = harness({ run: { cost_ceiling_usd: 0.2 } });
     await h.go();
     expect(h.count("account_analyst")).toBe(1);
-    expect(h.asked("director_plan")).toContain("the run's budget had no room for it");
+    const facebook = [...h.f.steps.values()].find((s) => s.step_key === "check:facebook")!;
+    expect((facebook.data as { reason?: string }).reason).toBe("budget");
+    expect(h.asked("director_plan")).not.toContain("budget had no room");
   });
 });
 

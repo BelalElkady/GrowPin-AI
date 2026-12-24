@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import ar from "../../messages/ar.json";
 import en from "../../messages/en.json";
 import { AccountCheckSection, NoAccountConnected } from "@/components/reports/account-check-section";
-import { type AccountCheck, reportChecks, sharedChecks } from "@/lib/reports/account-check";
+import { type AccountCheck, noneConnected, reportChecks, sharedChecks } from "@/lib/reports/account-check";
 
 const check: AccountCheck = {
   status: "checked",
@@ -112,6 +112,13 @@ describe("reading saved checks", () => {
     expect(sharedChecks(undefined)).toEqual([]);
     expect(sharedChecks(null)).toEqual([]);
   });
+});
+
+it("says nothing is connected only to an agency that can connect", () => {
+  expect(noneConnected([], "open")).toBe(true);
+  expect(noneConnected([], "pending")).toBe(false);
+  expect(noneConnected([], "off")).toBe(false);
+  for (const accounts of [["instagram"], null, undefined]) expect(noneConnected(accounts, "open")).toBe(false);
 });
 
 it("a plan with nothing connected links to where it is done", () => {

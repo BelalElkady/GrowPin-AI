@@ -1,3 +1,4 @@
+import type { MetaAccess } from "@/lib/meta/env";
 import { z } from "zod";
 import type { MetaPlatform } from "@/lib/meta/oauth";
 import { CHECK_PLATFORMS, CHECK_STEP, planCheckKey } from "@/lib/runs/checks";
@@ -45,6 +46,12 @@ export function reportChecks(steps: { stepKey: string; status: string; data: unk
     const check = step && parseAccountCheck(step.data);
     return check ? [check] : [];
   });
+}
+
+/** Whether to tell the agency that a plan found no account. */
+export function noneConnected(accounts: string[] | null | undefined, access: MetaAccess): boolean {
+  void access;
+  return accounts?.length === 0;
 }
 
 // The checks a shared report carries. One that cannot be read is left out: the report still opens.

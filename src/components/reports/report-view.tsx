@@ -8,7 +8,8 @@ import { clientTabHref } from "@/lib/clients/tabs";
 import { getDirection } from "@/lib/i18n/direction";
 import { reportParts } from "@/lib/runs/departments";
 import type { RunDetail } from "@/lib/runs/queries";
-import { reportChecks } from "@/lib/reports/account-check";
+import type { MetaAccess } from "@/lib/meta/env";
+import { noneConnected, reportChecks } from "@/lib/reports/account-check";
 import { parseReportData } from "@/lib/reports/model";
 import type { ReportVersion } from "@/lib/reports/queries";
 import { RunStatusBadge } from "@/components/runs/run-status-badge";
@@ -30,6 +31,7 @@ export function ReportView({
   versions,
   canEdit,
   calendarPosts,
+  metaAccess,
 }: {
   run: RunDetail;
   agencyId: string;
@@ -38,6 +40,7 @@ export function ReportView({
   canEdit: boolean;
   // What was already added to the content calendar, for someone who may add.
   calendarPosts: { version: number; added: number[]; earlierVersion: number } | null;
+  metaAccess: MetaAccess;
 }) {
   const t = useTranslations("reports");
   const tq = useTranslations("runs.verdict");
@@ -59,7 +62,7 @@ export function ReportView({
   const sections: ReportSectionsProps = {
     accountChecks: {
       checks,
-      noneConnected: run.plan?.accounts?.length === 0,
+      noneConnected: noneConnected(run.plan?.accounts, metaAccess),
       clientHref: `/${locale}${clientTabHref(agencyId, run.clientId, "profile", "client-accounts")}`,
     },
     data,

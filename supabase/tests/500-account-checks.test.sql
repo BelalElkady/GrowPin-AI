@@ -36,10 +36,14 @@ insert into run_steps(run_id, agency_id, client_id, step_key, agent_key, status,
 insert into run_steps(run_id, agency_id, client_id, step_key, agent_key, status, narrative, data)
   select r, agency_a, c1, k, 'director_plan', 'completed'::step_status, 'T', '{}'
     from fx, unnest(array[run_brief, run_again]) r, unnest(array['plan', 'check:instagram', 'brief:marketing', 'brief:sales', 'consolidate', 'qa']) k;
+update run_steps set data = pg_temp.checked('instagram', '[]') where run_id = (select run_brief from fx) and step_key = 'check:instagram';
+insert into run_steps(run_id, agency_id, client_id, step_key, agent_key, status, data)
+  select run_brief, agency_a, c1, 'check:facebook', 'account_analyst', 'completed', '{"status":"skipped","reason":"expired","platform":"facebook"}' from fx;
 
 create temp table tok(k text primary key, t text);
 grant all on tok to authenticated, anon;
 create function pg_temp.shared(_k text) returns jsonb language sql as $$ select public.get_shared_report((select t from tok where k = _k)) $$;
+grant execute on all functions in schema pg_temp to authenticated, anon;
 
 select tests.authenticate_as(owner_a) from fx;
 insert into tok select 'plan', create_share_link((select run_plan from fx), 1, false, null, false);
@@ -83,7 +87,7 @@ select throws_ok($$ select rerun_run_from((select run_brief from fx), 'check:ins
 select lives_ok($$ select rerun_run_from((select run_brief from fx), 'brief:sales') $$, 'from a manager''s brief');
 select lives_ok($$ select rerun_run_from((select run_again from fx), 'plan') $$, 'from the direction');
 select tests.clear_authentication();
-select is(pg_temp.kept((select run_brief from fx)), 'brief:marketing check:instagram plan', 'a new brief keeps what the accounts showed, like the other brief');
+select is(pg_temp.kept((select run_brief from fx)), 'brief:marketing check:instagram plan', 'a new brief keeps what the accounts showed, like the other brief, and tries a skipped one again');
 select is((select status::text from run_steps where run_id = (select run_brief from fx) and step_key = 'brief:sales'), 'queued', 'that brief runs again');
 select is((select count(*)::int from run_steps where run_id = (select run_again from fx) and step_key like 'check:%'), 0, 'a new direction checks the accounts again');
 select is((select plan from runs where id = (select run_brief from fx)), null, 'and both make a new plan');
