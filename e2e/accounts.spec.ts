@@ -29,6 +29,16 @@ async function shareLink(page: Page, agencyId: string, runId: string): Promise<s
   return page.getByTestId("share-new-url").inputValue();
 }
 
+// Ticks "show to the client" and waits until it is saved: the box is disabled while it saves. Waiting for a
+// response instead would also match the page's own poll for running workflows, sent to the same address.
+async function showChecks(page: Page): Promise<void> {
+  const visible = page.getByTestId("account-check-visible");
+  await visible.check();
+  await expect(visible).toBeChecked();
+  await expect(visible).toBeEnabled();
+  await expect(page.getByTestId("account-check-visible-error")).toHaveCount(0);
+}
+
 async function startCalendar(page: Page, clientUrl: string): Promise<string> {
   await page.goto(clientUrl);
   await page.getByTestId("run-open").click();
@@ -192,10 +202,7 @@ test("an Instagram calendar checks the connected account first, and the check ca
   await owner.goto(`/en/app/${agencyId}/runs/${runId}/report`);
   const visible = owner.getByTestId("account-check-visible");
   await expect(visible).not.toBeChecked();
-  // The change is saved by a server action; wait for its whole response before reloading.
-  const [resp] = await Promise.all([owner.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/report")), visible.check()]);
-  await resp.finished();
-  await expect(visible).toBeChecked();
+  await showChecks(owner);
   await owner.reload();
   await expect(owner.getByTestId("account-check-visible")).toBeChecked();
   await visitor.reload();
@@ -293,9 +300,7 @@ test("a marketing plan reads both accounts and shows them", async ({ browser }) 
   await expect(visitor.getByTestId("shared-report")).toBeVisible();
   await expect(visitor.getByTestId("report-account-check")).toHaveCount(0);
   await owner.goto(`/en/app/${agencyId}/runs/${runId}/report`);
-  const visible = owner.getByTestId("account-check-visible");
-  const [resp] = await Promise.all([owner.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/report")), visible.check()]);
-  await resp.finished();
+  await showChecks(owner);
   await visitor.reload();
   await shows(visitor);
   await visitor.goto(url.replace("/en/r/", "/ar/r/"));
