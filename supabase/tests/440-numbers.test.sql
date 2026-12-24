@@ -6,8 +6,9 @@ select is_empty($$ select a.key from agents a join prompt_versions p on p.agent_
   where (a.kind in ('specialist', 'consolidator')) <> (p.body like '%REPORT STANDARDS v3%') $$, 'everyone who writes a part of a report knows what an activity is, and nobody else is told');
 select is_empty($$ select a.key from agents a join prompt_versions p on p.agent_key = a.key and p.version = a.active_version
   where a.kind = 'consolidator' and p.body not like '%Write ONE list for the whole plan%' $$, 'the writers make one list');
-select is_empty($$ select a.key from agents a join prompt_versions p on p.agent_key = a.key and p.version = a.active_version - 1
-  where a.kind in ('specialist', 'consolidator') and p.body like '%REPORT STANDARDS v3%' $$, 'the version before is kept as it was');
+select is_empty($$ select a.key from agents a
+  where a.kind in ('specialist', 'consolidator') and not exists (select 1 from prompt_versions p where p.agent_key = a.key and p.body not like '%REPORT STANDARDS v3%'
+    and p.version = (select min(f.version) - 1 from prompt_versions f where f.agent_key = a.key and f.body like '%REPORT STANDARDS v3%')) $$, 'the version before is kept as it was');
 
 -- Fixture ----------------------------------------------------------------------------------------------
 create temp table fx as select
