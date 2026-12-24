@@ -414,7 +414,7 @@ test("the team's side: what stops sending, recorded approvals, moved dates, wait
 
   // No brand kit yet.
   await team.getByTestId("send-open").click();
-  await expect(team.getByTestId("send-needs-brand").getByRole("link")).toHaveAttribute("href", `/en/app/${a.agency}/brand-kit`);
+  await expect(team.getByTestId("send-needs-brand").getByRole("link")).toHaveAttribute("href", `/en/app/${a.agency}/projects/${a.client}?tab=profile#client-brand`);
   ok(await a.api.rpc("save_brand_kit", { _agency: a.agency, _display_name: "Nile Studio", _primary: "#0f766e", _accent: "#445566", _contact: "", _footer: "", _logo_light: null, _logo_dark: null }));
 
   // A post with something to fix is named, and nothing is sent.

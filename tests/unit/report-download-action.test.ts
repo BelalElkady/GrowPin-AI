@@ -23,7 +23,7 @@ vi.mock("@/lib/runs/queries", () => ({ getRunDetail: (id: string) => getRunDetai
 vi.mock("@/lib/reports/queries", () => ({
   listReportVersions: async () => [{ version: 1, narrative: "Original text", data: reportData ?? cannedOutput("consolidator"), createdAt: "2026-12-01T00:00:00Z" }],
 }));
-vi.mock("@/lib/brand/queries", () => ({ getBrandKit: async () => kit }));
+vi.mock("@/lib/brand/queries", () => ({ getProjectBrandKit: async (agency: string, client: string) => (agency === "a1" && client === "c1" ? kit : null) }));
 vi.mock("@/lib/pptx/deck", () => ({ buildDeck: (i: unknown) => buildDeck(i) }));
 vi.mock("@/lib/xlsx/calendar-workbook", () => ({ buildCalendarWorkbook: (i: unknown) => buildCalendarWorkbook(i) }));
 vi.mock("@/lib/docx/blog-document", () => ({ buildBlogDocument: (i: unknown) => buildBlogDocument(i) }));
@@ -48,6 +48,7 @@ beforeEach(() => {
   getRunDetail.mockReset().mockResolvedValue({
     id: RUN,
     agencyId: "a1",
+    clientId: "c1",
     clientName: "Nile/Dental",
     typeKey: "content_calendar",
     typeName: { en: "Content calendar", ar: "تقويم المحتوى" },

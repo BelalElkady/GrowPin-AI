@@ -1404,7 +1404,7 @@
   },
   "brandKit": {
     "title": "Brand kit",
-    "intro": "Your name, colours and logos. Clients see them on shared reports and PDFs, with no GrowPin branding.",
+    "intro": "Your name, colours and logos. Clients see them on shared reports and PDFs, with no GrowPin branding. A project can have its own instead.",
     "unset": "No brand kit saved yet. Reports shared with clients stay unavailable until you save one.",
     "readonly": "Only owners and admins can change the brand kit.",
     "name": "Agency name shown to clients",
@@ -1435,6 +1435,9 @@
     "chosenFile": "Selected: {name}. Save to keep it.",
     "willRemove": "It will be removed when you save.",
     "logoTooBig": "That file is over 512 KB. Choose a smaller one.",
+    "projectOwn": "This project has its own brand kit. Its reports, PDFs and approval pages use it.",
+    "projectAgency": "This project uses the agency's brand kit. Save changes here to give it its own.",
+    "projectUnset": "No brand kit saved yet. Save one before you share a report or send posts for approval.",
     "previewDark": "On a dark background"
   },
   "share": {
@@ -2218,7 +2221,7 @@
     },
     "setup": {
       "title": "Set up <bdi>{name}</bdi>",
-      "newSubtitle": "Seven short steps. The more the team knows, the better its work.",
+      "newSubtitle": "Eight short steps. The more the team knows, the better its work.",
       "progress": "Step {step} of {total}",
       "stepsLabel": "Setup steps",
       "step": {
@@ -2245,6 +2248,10 @@
         "team": {
           "title": "AI team",
           "intro": "Choose who works on this project. You can change the team later."
+        },
+        "brand": {
+          "title": "Brand kit",
+          "intro": "What this client sees on shared reports, PDFs and approval pages. A change here is for this project only."
         },
         "review": {
           "title": "Review",

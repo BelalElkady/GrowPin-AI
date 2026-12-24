@@ -107,11 +107,12 @@ export async function approvalOptionsAction(clientId: string): Promise<{ contact
   if (!supabase) return null;
   const [contacts, client] = await Promise.all([
     listContacts(clientId),
-    supabase.from("clients").select("agencies(brand_kits(agency_id))").eq("id", clientId).maybeSingle(),
+    supabase.from("clients").select("client_brand_kits(client_id), agencies(brand_kits(agency_id))").eq("id", clientId).maybeSingle(),
   ]);
   if (client.error) throw new Error("client not read");
-  const kits = client.data?.agencies?.brand_kits;
-  return { contacts: contacts.map((c) => ({ id: c.id, name: c.name })), brandKit: Array.isArray(kits) ? kits.length > 0 : !!kits };
+  // The project's own kit, or its agency's.
+  const has = (kits: unknown) => (Array.isArray(kits) ? kits.length > 0 : !!kits);
+  return { contacts: contacts.map((c) => ({ id: c.id, name: c.name })), brandKit: has(client.data?.client_brand_kits) || has(client.data?.agencies?.brand_kits) };
 }
 
 // A link as it stands now, for the panel that waits for its designs. Reads only.

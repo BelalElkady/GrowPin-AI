@@ -85,7 +85,7 @@ export async function acceptInvite(page: Page, link: string): Promise<void> {
 // The website is set here and not typed, because the setup would start reading it.
 export function finishSetupForTest(projectId: string, website?: string): void {
   if (!/^[0-9a-f-]{36}$/.test(projectId) || (website && !/^https?:\/\/[a-z0-9.:/-]+$/.test(website))) throw new Error("bad input");
-  const sql = `update public.clients set setup_completed_at = now(), setup_step = 7${website ? `, website = '${website}'` : ""} where id = '${projectId}'`;
+  const sql = `update public.clients set setup_completed_at = now(), setup_step = 8${website ? `, website = '${website}'` : ""} where id = '${projectId}'`;
   execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
 }
 

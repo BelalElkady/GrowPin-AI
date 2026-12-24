@@ -26,7 +26,10 @@ describe("setup steps", () => {
     expect(openStep("business", 3)).toBe("business");
     expect(openStep("team", 3)).toBe("goals");
     expect(openStep(undefined, 3)).toBe("goals");
-    expect(openStep("nonsense", 7)).toBe("review");
+    expect(openStep("nonsense", 8)).toBe("review");
+    // A project that had reached Review when it was the seventh step.
+    expect(openStep(undefined, 7)).toBe("brand");
+    expect(openStep("review", 7)).toBe("brand");
     expect(openStep(["team"], 0)).toBe("basics");
   });
 
@@ -34,6 +37,8 @@ describe("setup steps", () => {
     expect(stepNumber("basics")).toBe(1);
     expect(previousStep("basics")).toBeNull();
     expect(nextStep("basics")).toBe("business");
+    expect(nextStep("team")).toBe("brand");
+    expect(nextStep("brand")).toBe("review");
     expect(nextStep("review")).toBeNull();
     expect(stepOfField("currency")).toBe("goals");
   });

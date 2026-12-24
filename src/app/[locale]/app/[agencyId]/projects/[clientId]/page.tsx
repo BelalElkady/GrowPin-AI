@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { PageHeader } from "@/components/app-shell/page-header";
+import { BrandForm } from "@/components/brand/brand-form";
+import { BrandPreview } from "@/components/brand/brand-preview";
 import { AssignMembersDialog } from "@/components/clients/assign-members-dialog";
 import { ClientEditor } from "@/components/clients/client-editor";
 import { ClientSystems } from "@/components/clients/client-systems";
@@ -26,6 +28,7 @@ import { canWrite, isManager } from "@/lib/agency/permissions";
 import { getMembership } from "@/lib/agency/queries";
 import { requireUser } from "@/lib/auth/require-user";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
+import { defaultBrandKit, getProjectBrandKit } from "@/lib/brand/queries";
 import { listClientAccounts } from "@/lib/clients/accounts";
 import { getClient } from "@/lib/clients/queries";
 import { parseClientTab } from "@/lib/clients/tabs";
@@ -59,7 +62,7 @@ export default async function ClientPage({
   );
   const membership = await getMembership(agencyId);
   if (!membership) return null;
-  const [t, tk, ta, tt, client, knowledge, types, runCount, accounts, systems, ts, specialists] = await Promise.all([
+  const [t, tk, ta, tt, client, knowledge, types, runCount, accounts, systems, ts, specialists, tb] = await Promise.all([
     getTranslations("clients"),
     getTranslations("knowledge"),
     getTranslations("accounts"),
@@ -72,6 +75,7 @@ export default async function ClientPage({
     listClientSystems(clientId),
     getTranslations("systems"),
     listActiveSpecialists(),
+    getTranslations("brandKit"),
   ]);
 
   // A client of another agency is treated as not found.
@@ -102,6 +106,7 @@ export default async function ClientPage({
 
   const manager = isManager(membership.role);
   const contacts = tab === "contacts" ? await listContacts(client.id) : [];
+  const brand = tab === "profile" ? await getProjectBrandKit(agencyId, client.id) : null;
   const officeRun = tab === "overview" ? await getOfficeRun(client.id) : null;
   const gaps = computeGaps(knowledge.facts);
   const hasSource =
@@ -269,6 +274,26 @@ export default async function ClientPage({
             <h2 className="text-lg font-semibold">{ts("title")}</h2>
             <ClientSystems clientId={client.id} systems={systems} canEdit={canWrite(membership.role) && !membership.support} />
           </section>
+
+          {(editor || brand) && (
+            <section id="client-brand" className="flex scroll-mt-6 flex-col gap-3">
+              <div className="flex flex-col gap-1">
+                <h2 className="text-lg font-semibold">{tb("title")}</h2>
+                <p className="text-sm text-muted-foreground" data-testid="project-brand-source">
+                  {tb(brand?.own ? "projectOwn" : brand ? "projectAgency" : "projectUnset")}
+                </p>
+              </div>
+              {editor ? (
+                <BrandForm
+                  agencyId={agencyId}
+                  defaults={brand ?? defaultBrandKit(membership.agency.name)}
+                  project={{ clientId: client.id, hasKit: brand !== null, setup: false }}
+                />
+              ) : (
+                brand && <BrandPreview kit={brand} />
+              )}
+            </section>
+          )}
 
           <section className="flex flex-col gap-3">
             <h2 className="text-lg font-semibold">{tk("documents.title")}</h2>

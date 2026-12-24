@@ -2,6 +2,7 @@ import { CheckCircle2Icon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { SetupFinish } from "@/components/projects/setup/setup-nav";
 import { Link } from "@/i18n/navigation";
+import type { BrandKit } from "@/lib/brand/queries";
 import type { SPECIALIST_KEYS } from "@/lib/runs/validate";
 import { setupHref, stepOfField, type SetupStep } from "@/lib/projects/setup";
 
@@ -15,6 +16,7 @@ export function SetupReview({
   hasWebsite,
   hasFiles,
   team,
+  brand,
 }: {
   agencyId: string;
   clientId: string;
@@ -23,12 +25,14 @@ export function SetupReview({
   hasWebsite: boolean;
   hasFiles: boolean;
   team: string[] | null;
+  // The kit its clients will see: its own or its agency's.
+  brand: BrandKit | null;
 }) {
   const t = useTranslations("projects.setup");
   const tt = useTranslations("projects.team");
   const tk = useTranslations("knowledge.fields");
   const ta = useTranslations("runs.agents");
-  const ready = required.length === 0 && team !== null;
+  const ready = required.length === 0 && team !== null && brand !== null;
   const item = (key: string, label: string, step: SetupStep) => (
     <li key={key} className="flex items-center justify-between gap-3 border-b py-2 last:border-b-0" data-testid={`review-item-${key}`}>
       <span>{label}</span>
@@ -55,6 +59,7 @@ export function SetupReview({
           <ul>
             {required.map((k) => item(k, tk(`${k}.label`), stepOfField(k)))}
             {team === null && item("team", t("step.team.title"), "team")}
+            {brand === null && item("brand", t("step.brand.title"), "brand")}
           </ul>
         </section>
       )}
@@ -68,6 +73,22 @@ export function SetupReview({
               </li>
             ))}
           </ul>
+        </section>
+      )}
+      {brand && (
+        <section className="flex flex-col gap-3 rounded-2xl border p-4" data-testid="review-brand">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="font-semibold">{t("step.brand.title")}</h3>
+            <Link href={setupHref(agencyId, clientId, "brand")} className="text-sm font-medium underline underline-offset-4">
+              {t("review.edit")}
+            </Link>
+          </div>
+          <div className="flex items-center gap-2 text-sm">
+            {[brand.primaryColor, brand.accentColor].map((c, i) => (
+              <span key={i} aria-hidden className="size-5 rounded-full ring-1 ring-border" style={{ background: c }} />
+            ))}
+            <bdi>{brand.displayName}</bdi>
+          </div>
         </section>
       )}
       {notYet.length > 0 && (

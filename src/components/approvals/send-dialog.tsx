@@ -10,6 +10,7 @@ import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { approvalLinkAction, createApprovalLinkAction } from "@/lib/approvals/actions";
 import type { ApprovalLink } from "@/lib/approvals/queries";
+import { clientTabHref } from "@/lib/clients/tabs";
 import type { ErrorCode } from "@/lib/errors";
 import { textDirection } from "@/lib/i18n/direction";
 
@@ -98,7 +99,7 @@ function SendForm({ request, onSent }: { request: SendRequest; onSent: (sent: Se
       <div className="flex flex-col items-start gap-3" data-testid="send-needs-brand">
         <p>{t("send.needsBrand")}</p>
         <Button asChild>
-          <Link href={`/app/${request.agencyId}/brand-kit`}>{t("send.openBrandKit")}</Link>
+          <Link href={clientTabHref(request.agencyId, request.clientId, "profile", "client-brand")}>{t("send.openBrandKit")}</Link>
         </Button>
       </div>
     );

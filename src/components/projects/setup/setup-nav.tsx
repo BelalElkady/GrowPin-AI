@@ -80,5 +80,5 @@ export function SetupFinish({ agencyId, clientId, ready }: { agencyId: string; c
       if (res.ok) router.push(`/app/${agencyId}/projects/${clientId}`);
       else setError(te(res.error));
     });
-  return <SetupNav back={setupHref(agencyId, clientId, "team")} label={t("finish")} pending={pending} disabled={!ready} error={error} onNext={finish} />;
+  return <SetupNav back={setupHref(agencyId, clientId, previousStep("review")!)} label={t("finish")} pending={pending} disabled={!ready} error={error} onNext={finish} />;
 }

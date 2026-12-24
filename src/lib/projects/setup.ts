@@ -5,7 +5,7 @@ import { fieldByKey } from "@/lib/knowledge/fields";
 import { computeGaps, type FactRow } from "@/lib/knowledge/gaps";
 import type { KnowledgeFact } from "@/lib/knowledge/queries";
 
-export const SETUP_STEPS = ["basics", "business", "goals", "sources", "accounts", "team", "review"] as const;
+export const SETUP_STEPS = ["basics", "business", "goals", "sources", "accounts", "team", "brand", "review"] as const;
 export type SetupStep = (typeof SETUP_STEPS)[number];
 
 // The profile fields each step asks for, in the order shown.
@@ -16,6 +16,7 @@ export const STEP_FIELDS: Record<SetupStep, readonly string[]> = {
   sources: [],
   accounts: ["channels", "social_profiles"],
   team: [],
+  brand: [],
   review: [],
 };
 

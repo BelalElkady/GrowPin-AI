@@ -4,7 +4,7 @@ import { Link } from "@/i18n/navigation";
 import { SETUP_STEPS, setupHref, type SetupStep, stepNumber } from "@/lib/projects/setup";
 import { cn } from "@/lib/utils";
 
-// The frame of every setup step: the title, the seven steps, and the step itself. A step that has
+// The frame of every setup step: the title, the steps, and the step itself. A step that has
 // been reached is a link; one ahead is not.
 export function SetupShell({
   agencyId,
