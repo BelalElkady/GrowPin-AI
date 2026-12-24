@@ -17,21 +17,14 @@ const RULES = [
   'Say which finding a choice follows. Never add followers, views or viewers of different platforms together: the same person may be on both. "Not given" means unknown, never zero.',
 ];
 
-const WHY: Record<NonNullable<AccountCheck["reason"]>, string> = {
-  no_account: "it was disconnected",
-  expired: "its access has expired",
-  not_configured: "reading accounts is switched off",
-  budget: "the run's budget had no room for it",
-  failed: "the reading did not finish",
-};
-
-// What the agents are told. Nothing when no account was checked.
+// What the agents are told. Nothing when no account was checked. Why one was not read is left out: what they
+// write reaches the client, and the reason is for the agency, which reads it in the report.
 export function accountsBlock(checks: AccountCheck[]): string {
   if (!checks.length) return "";
   const parts = checks.map((c) =>
     c.status === "checked"
       ? `## ${NAME[c.platform]}\n${checkText(c)}`
-      : `## ${NAME[c.platform]}\n${NAME[c.platform]}: connected, but it could not be read (${WHY[c.reason ?? "failed"]}). Do not treat this as no activity.`,
+      : `## ${NAME[c.platform]}\n${NAME[c.platform]}: connected, but its recent figures are not available for this plan. Do not treat this as no activity, and give no reason for it.`,
   );
   return section("CONNECTED ACCOUNTS", [...RULES, ...parts].join("\n"));
 }

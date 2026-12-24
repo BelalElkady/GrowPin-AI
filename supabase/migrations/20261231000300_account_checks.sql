@@ -173,13 +173,15 @@ begin
     delete from public.run_steps where run_id = _run and step_key <> 'plan';
   elsif _step_key like 'brief:%' then
     -- A new brief changes the plan: the specialists go. The other managers keep a brief that is done.
-    -- What the accounts showed stays too: the briefs that are kept were written from it.
+    -- What the accounts showed stays too: the briefs that are kept were written from it. A skipped check
+    -- showed nothing, and the account may have been connected again since, so it is tried again.
     select array_agg(distinct k) into _redo from (
       select _step_key as k
       union
       select s.step_key from public.run_steps s where s.run_id = _run and s.step_key like 'brief:%' and s.status <> 'completed'
     ) x;
-    delete from public.run_steps where run_id = _run and step_key <> 'plan' and step_key not like 'brief:%' and step_key not like 'check:%';
+    delete from public.run_steps where run_id = _run and step_key <> 'plan' and step_key not like 'brief:%'
+      and not (step_key like 'check:%' and coalesce(data ->> 'status', '') = 'checked');
   elsif _step_key like 'spec:%' then
     _agents := array[_agent];
     loop

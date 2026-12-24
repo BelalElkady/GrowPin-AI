@@ -48,10 +48,9 @@ export function reportChecks(steps: { stepKey: string; status: string; data: unk
   });
 }
 
-/** Whether to tell the agency that a plan found no account. */
+/** Whether to tell the agency that a plan found no account. Not when it could not connect one now. */
 export function noneConnected(accounts: string[] | null | undefined, access: MetaAccess): boolean {
-  void access;
-  return accounts?.length === 0;
+  return access === "open" && accounts?.length === 0;
 }
 
 // The checks a shared report carries. One that cannot be read is left out: the report still opens.
