@@ -38,7 +38,11 @@ const items = (page: Page) => page.getByTestId("approval-item");
 const markPosted = (page: Page) => page.getByTestId("post-markPosted");
 
 async function save(page: Page) {
+  // The button is also disabled while the save is on its way, so wait for the server's answer first. Saves
+  // go out one after another: a reload that took this answer for the next save's would cut that one off.
+  const answered = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/content/"));
   await page.getByTestId("post-save").click();
+  await (await answered).finished();
   await expect(page.getByTestId("post-save")).toBeDisabled();
   await expect(page.getByTestId("post-save-first")).toHaveCount(0);
 }
