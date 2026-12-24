@@ -14,6 +14,7 @@ import { GapsCard } from "@/components/knowledge/gaps-card";
 import { ProfileView } from "@/components/knowledge/profile-form";
 import { WebsitePanel } from "@/components/knowledge/website-panel";
 import { Panel } from "@/components/clients/panel";
+import { ProjectOffice } from "@/components/office/project-office";
 import { ContentSection } from "@/components/posts/content-section";
 import { TeamPicker } from "@/components/projects/team-picker";
 import { StartRunDialog } from "@/components/runs/start-run-dialog";
@@ -31,7 +32,7 @@ import { computeGaps } from "@/lib/knowledge/gaps";
 import { getClientKnowledge } from "@/lib/knowledge/queries";
 import { readMetaEnv } from "@/lib/meta/env";
 import { setupHref } from "@/lib/projects/setup";
-import { countClientRuns, listActiveSpecialists, listDeliverableTypes } from "@/lib/runs/queries";
+import { countClientRuns, getOfficeRun, listActiveSpecialists, listDeliverableTypes } from "@/lib/runs/queries";
 import { listSupportGrants } from "@/lib/support/queries";
 
 // A website read can take up to about 30 s; the platform default would cut the action short.
@@ -96,6 +97,7 @@ export default async function ClientPage({
 
   const manager = isManager(membership.role);
   const contacts = tab === "contacts" ? await listContacts(client.id) : [];
+  const officeRun = tab === "overview" ? await getOfficeRun(client.id) : null;
   const gaps = computeGaps(knowledge.facts);
   const hasSource =
     knowledge.website?.status === "ok" ||
@@ -153,6 +155,8 @@ export default async function ClientPage({
           {canWrite(membership.role) && (
             <ClientSetup agencyId={agencyId} clientId={client.id} missingFacts={gaps.length} hasSource={hasSource} runCount={runCount} />
           )}
+
+          <ProjectOffice agencyId={agencyId} team={client.team} run={officeRun} />
 
           <section className="flex flex-col gap-3">
             <h2 className="text-lg font-semibold">{t("members")}</h2>

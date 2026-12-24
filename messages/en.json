@@ -1219,6 +1219,43 @@
       "willWriteArticles": "{count, plural, one {# article will be written.} other {# articles will be written.}}"
     }
   },
+  "office": {
+    "title": "The office",
+    "intro": "Your AI team at work, or on a break when there is nothing to do.",
+    "open": "Open the office",
+    "showDiagram": "Show the diagram",
+    "close": "Close the office",
+    "hint": "Click a person to see what they did. Drag to turn the office.",
+    "loading": "Opening the office…",
+    "failed": "The office could not be opened on this device.",
+    "slowDiagram": "The office runs slowly on this device. The diagram shows the same work.",
+    "slowProject": "The office runs slowly on this device. You can close it without missing anything.",
+    "reset": "Reset the view",
+    "people": "People in the office",
+    "notInRun": "{name} is not part of this deliverable and is on a break.",
+    "quality": "Quality Reviewer",
+    "openRun": "Open the run",
+    "workingOn": "Working on: {name}",
+    "now": {
+      "working": "{names} {count, plural, one {is} other {are}} working.",
+      "asking": "{name} needs your answers.",
+      "failed": "{names} could not finish.",
+      "waiting": "The team is getting the next step ready.",
+      "done": "The work is finished and the team is on a break.",
+      "stopped": "The run has stopped and the team is on a break.",
+      "break": "The team is on a break. They go back to work when you run a deliverable."
+    },
+    "mood": {
+      "break": "On a break",
+      "ready": "Waiting for their turn",
+      "briefed": "Has the brief",
+      "working": "Working",
+      "done": "Finished",
+      "failed": "Could not finish",
+      "stopped": "Stopped",
+      "asking": "Needs your answers"
+    }
+  },
   "liveRuns": {
     "title": "Running now ({count})",
     "open": "Open",

@@ -1,6 +1,6 @@
 # Part 2: team hierarchy and richer reports
 
-Status: approved on 24 Dec 2026. Release 1 (hierarchy) is live; release 2 (new work) and release 3 (numbers) are built, not live. Still to do before releasing them: measure the $2 ceiling on a real run. Parent spec: `2026-12-23-projects-team-office-design.md`.
+Status: approved on 24 Dec 2026. All three releases (hierarchy, new work, numbers) are live. Still to do: measure the $2 ceiling on a real run. Parent spec: `2026-12-23-projects-team-office-design.md`.
 
 **Why:** the owner wants GrowPin to feel like hiring a commercial department, with reports full of numbers and activities. Today one Marketing Director plans everything, and a go-to-market plan uses only two specialists.
 

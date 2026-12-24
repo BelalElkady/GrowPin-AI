@@ -16,6 +16,10 @@ function service(name: string): string {
 }
 
 describe("deployment configuration", () => {
+  it("ships the files in public/, which the standalone server leaves out", () => {
+    expect(read("Dockerfile")).toMatch(/COPY --from=build .*\/app\/public \.\/public/);
+  });
+
   it("gives the worker longer to stop than one model call takes", () => {
     const m = /stop_grace_period:\s*(\d+)s/.exec(service("worker"));
     expect(m).not.toBeNull();
