@@ -466,7 +466,11 @@ test("the team's side: what stops sending, recorded approvals, moved dates, wait
   expect(ok(await a.api.from("posts").select("status").eq("id", changed).single())!.status).toBe("draft");
   await team.getByTestId("record-read-again").click();
   await expect(team.locator("#field-caption_en")).toHaveValue("Something else.");
-  await team.getByTestId("post-record").click();
+  // The page was loaded again: its text is there before its buttons answer, so a first click can be lost.
+  await expect(async () => {
+    await team.getByTestId("post-record").click();
+    await expect(team.getByTestId("record-submit")).toBeVisible({ timeout: 1_000 });
+  }).toPass();
   await team.getByTestId("record-submit").click();
   await expect(status(team)).toHaveAttribute("data-status", "approved");
 
