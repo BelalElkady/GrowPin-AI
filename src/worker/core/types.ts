@@ -6,8 +6,10 @@ import type { AgentKind } from "@/lib/ai/schemas";
 import type { CalendarSlot } from "@/lib/reports/calendar";
 import type { PostField } from "@/lib/reports/calendar-options";
 import type { Channel } from "@/lib/reports/channels";
+import type { Provider, SystemFigures } from "@/lib/systems/figures";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import type { AccountReader } from "../meta/reader";
+import type { SystemError } from "../systems/http";
 import type { StepError } from "./limits";
 import type { EmailJob } from "./notify-email";
 
@@ -48,6 +50,8 @@ export type ClientKnowledge = {
     digest: DigestFact[] | null;
   }[];
   website: { url: string; fetchedAt: string; text: string } | null;
+  /** The totals of the connected CRM or ERP, with when they were read. */
+  systems: { figures: SystemFigures; readAt: string }[];
 };
 
 export type AgentConfig = {
@@ -160,6 +164,25 @@ export interface RunStore {
   finishMetaDeletion(id: string, metaUserId: string | null): Promise<number>;
   /** Deletes the Page choices nobody finished (their Page tokens go with them) and returns how many. */
   clearExpiredChoices(): Promise<number>;
+  /**
+   * Takes a connected CRM or ERP to read: the given one, or the one that has waited longest. `secret` is
+   * {"key","login"} from Vault. Null when it is taken, gone or none is due.
+   */
+  claimSystem(id: string | null, leaseSeconds: number): Promise<{
+    id: string;
+    clientId: string;
+    provider: Provider;
+    address: string | null;
+    database: string | null;
+    secret: string;
+    token: string;
+  } | null>;
+  /** Records the totals or the reason there are none. False when the claim no longer holds: nothing was kept. */
+  finishSystem(id: string, token: string, figures: SystemFigures | null, error: SystemError | null): Promise<boolean>;
+  /** The client's connections that work and whose figures are over a day old. */
+  staleSystems(clientId: string): Promise<string[]>;
+  /** Reminds people of keys about to expire, and returns how many. */
+  systemReminders(): Promise<number>;
   /** The newest other finished content calendar for this client and channel, at its newest version (60 entries at most). */
   pastCalendar(clientId: string, channel: string, excludeRunId: string): Promise<{ date: string; format: string; topic: string }[]>;
 }
@@ -209,6 +232,8 @@ export type Deps = {
   waitForAnswers(runId: string): Promise<"answered" | "timeout" | "pending">;
   /** True when the host is stopping or lost the run's lease: stop at the next stage. */
   shouldStop?: () => boolean;
+  /** Brings the client's sales figures up to date before the run takes its picture of the client. Never throws, never takes long. */
+  refreshSystems?: (clientId: string) => Promise<void>;
   /** A reader for a connected account, or null (or absent) when Meta is not set up: the account check is skipped. */
   accountReader?: (platform: MetaPlatform, account: { externalId: string; token: string }) => AccountReader | null;
 };

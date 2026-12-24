@@ -56,6 +56,7 @@ const GP_CODES = new Set<string>([
   "file_too_large",
   "unsupported_type",
   "parse_failed",
+  "rate_limited",
   "limit_runs",
   "trial_ended",
   "limit_clients",

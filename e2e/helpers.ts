@@ -165,7 +165,7 @@ export function ageObjectsForTest(bucket: "work-files" | "approval-previews", na
 // and the fake model, and returns the state it printed ("done", "waiting", ...). For "previews" the
 // link's own state is returned once it has settled ("ready", "failed" or "retry"): another process
 // may have claimed it.
-export function runLocalJob(kind: "run" | "digest" | "pdf" | "previews", id: string): string {
+export function runLocalJob(kind: "run" | "digest" | "pdf" | "previews" | "system", id: string): string {
   if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("bad id");
   if (kind !== "previews") return runScript(kind, id);
   const drain = () => {
@@ -202,6 +202,9 @@ function runScript(kind: string, id: string): string {
       META_APP_ID: "test-app",
       META_APP_SECRET: "test-secret",
       META_FAKE_BASE_URL: "http://127.0.0.1:3998",
+      // The pretend HubSpot of e2e/fixtures/systems-server.mjs, which the guard lets through by name.
+      HUBSPOT_FAKE_BASE_URL: "http://127.0.0.1:3997/hubspot",
+      WEBSITE_FETCH_ALLOW_HOSTS: "127.0.0.1:3997",
       // Only the pdf job uses these: the browser Playwright installed, and the e2e web server.
       CHROMIUM_PATH: chromium.executablePath(),
       PDF_BASE_URL: "http://localhost:3000",
@@ -368,4 +371,12 @@ export function factSourcesForTest(projectId: string): Record<string, string> {
   const sql = `select field, source from public.client_facts where client_id = '${projectId}'`;
   const out = execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-tA", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
   return Object.fromEntries(out.trim().split(/\r?\n/).map((l) => l.split("|") as [string, string]));
+}
+
+// Test only: the connected system of a project, as the database owner (the browser is not told ids of
+// other people's rows, and the page does not show them).
+export function systemIdForTest(projectId: string): string {
+  if (!/^[0-9a-f-]{36}$/.test(projectId)) throw new Error("bad id");
+  const sql = `select id from public.client_systems where client_id = '${projectId}'`;
+  return execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-tA", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" }).trim();
 }

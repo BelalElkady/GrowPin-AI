@@ -145,6 +145,9 @@ export async function advanceRun(
   if (run!.status === "queued")
     await store.updateRun(runId, { status: "running", started_at: now() });
   if (!run!.context_snapshot) {
+    await deps.refreshSystems?.(run!.client_id);
+    // A refresh cut short by a stop must not leave its old figures in the run for good.
+    if (halted()) return LATER;
     const k = await store.loadKnowledge(run!.client_id);
     const snapshot = buildSnapshot(
       k,

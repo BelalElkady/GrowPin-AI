@@ -810,6 +810,7 @@
       "unknown": "Unknown, needs data"
     },
     "sourceKinds": {
+      "system": "Sales system",
       "profile": "Project profile",
       "document": "Document",
       "data_file": "Data file",
@@ -1354,11 +1355,14 @@
       "approval_expiring": "{unanswered, plural, =0 {The link sent to {contact} ({client}) no longer waits for an answer.} one {The link sent to {contact} ({client}) expires within 2 days, with # post unanswered.} other {The link sent to {contact} ({client}) expires within 2 days, with # posts unanswered.}}",
       "approval_expiring_failed": "The link sent to {contact} ({client}) expires within 2 days and cannot be answered: its designs could not be prepared.",
       "approval_expiring_preparing": "The link sent to {contact} ({client}) expires within 2 days and cannot be answered yet: its designs are still being prepared.",
+      "system_attention": "A CRM or ERP connection of {client} needs your attention.",
+      "system_key_expiring": "The key of a CRM or ERP connection of {client} is about to expire.",
       "not_reviewing": "You no longer review the posts of {client}.",
       "hidden": "You no longer have access to this project."
     },
     "email": {
       "link": "Open the content calendar",
+      "projectLink": "Open the project",
       "post_review_needed": {
         "open": "Open the content calendar to review.",
         "footer": "You get this email because you review posts for this agency in GrowPin."
@@ -1378,6 +1382,14 @@
       "approval_expiring_preparing": {
         "open": "Open one of its posts to follow it; if it fails, you can try again there.",
         "footer": "You get this email because you sent the approval link in GrowPin."
+      },
+      "system_attention": {
+        "open": "The figures can no longer be read. Open the project to see why and what to do.",
+        "footer": "You get this email because you connected this system in GrowPin."
+      },
+      "system_key_expiring": {
+        "open": "Create a new key in the client's system, then replace the old one in the project.",
+        "footer": "You get this email because you connected this system in GrowPin."
       }
     }
   },
@@ -1806,6 +1818,72 @@
     },
     "privacy": "How we use this data"
   },
+  "systems": {
+    "title": "CRM and ERP",
+    "intro": "Connect the client's sales system, and the team plans with its real figures. GrowPin only reads, and keeps totals only: never a customer's name, email or phone number.",
+    "files": "No key? Export the data as CSV or Excel and upload it with the data files instead.",
+    "privacy": "How we use this data",
+    "provider": {
+      "hubspot": "HubSpot",
+      "odoo": "Odoo"
+    },
+    "none": "No sales system is connected.",
+    "status": {
+      "checking": "Reading",
+      "connected": "Connected",
+      "attention": "Needs attention"
+    },
+    "checking": "Reading the figures. This can take a few minutes for a large account. You can go on meanwhile.",
+    "slow": "This is taking longer than usual. The figures will appear here once they are read, and you can leave this page.",
+    "error": {
+      "key_refused": "The key was refused. It may have been deleted or copied incompletely. Create a new one and replace it.",
+      "key_expired": "The key has expired. Create a new one and replace it.",
+      "access_missing": "The key works but may not read deals. Give it the read access named in the steps, then refresh.",
+      "plan_excluded": "The client's plan does not allow connections from outside. Upload a file instead.",
+      "blocked_address": "This address cannot be used. It must be a public address that starts with https.",
+      "unreachable": "The system does not answer. We keep trying.",
+      "timeout": "The system took too long to answer. We keep trying.",
+      "rate_limited": "The system is busy with too many requests. We keep trying.",
+      "bad_answer": "The system gave an answer we could not read. We keep trying."
+    },
+    "lastTry": "The last refresh failed.",
+    "oldFigures": "The team keeps using the last figures below, with their date.",
+    "readAt": "Read on {date}, for {from} to {to}",
+    "keyExpires": "The key expires on {date}",
+    "open": "Open deals",
+    "won": "Won deals in the period",
+    "wonHint": "Value of won deals, not revenue",
+    "winRate": "Win rate",
+    "average": "Average won deal",
+    "cycle": "From created to won",
+    "days": "{n, plural, one {# day} other {# days}}",
+    "unknown": "Not enough data",
+    "currencyUnknown": "{value} (currency unknown)",
+    "ofClosed": "{n, plural, one {of # closed deal} other {of # closed deals}}",
+    "look": "Do these look right? If they are too low, the key may see only some of the deals.",
+    "empty": "No deals were found. Check that the key can see everyone's sales, then refresh.",
+    "few": "Fewer than 20 deals were closed, so the team will not build a target on these alone.",
+    "incomplete": "These totals are not complete: the account has more deals or stages than GrowPin reads.",
+    "connect": "Connect {provider}",
+    "replace": "Replace key",
+    "refresh": "Refresh now",
+    "refreshSoon": "You can refresh once every 5 minutes. Please try again shortly.",
+    "disconnect": "Disconnect",
+    "disconnectConfirm": "Disconnect {provider}? GrowPin deletes the key and the figures. Finished reports keep the figures they used.",
+    "key": "Service key",
+    "keyHint": "Stored encrypted. Nobody can see it again after you save it.",
+    "keyInvalid": "Paste the whole key, without spaces.",
+    "save": "Save and read the figures",
+    "stepsTitle": "How to create the key",
+    "steps": {
+      "hubspot": {
+        "1": "Sign in to HubSpot as a super admin, or as someone with Developer tools access.",
+        "2": "Open Development, then Keys, then Service keys.",
+        "3": "Create a key named GrowPin. Under scopes, add only crm.objects.deals.read. It lets GrowPin read deals and change nothing.",
+        "4": "Copy the key and paste it here."
+      }
+    }
+  },
   "metaDeletion": {
     "title": "Data deletion request",
     "pending": "We received your request. The connected account data will be deleted shortly.",
@@ -2113,8 +2191,6 @@
         "fromWebsite": "From the website",
         "check": "Suggested, please check"
       },
-      "systemsTitle": "CRM and ERP",
-      "systemsBody": "Direct connections to Odoo, HubSpot, Zoho and Salesforce are not available yet. Until then, export your data as CSV or Excel and upload it in the Website and files step.",
       "review": {
         "ready": "Everything the team needs is here.",
         "required": "Still needed before you can finish",
@@ -2161,7 +2237,7 @@
   },
   "privacy": {
     "title": "Privacy policy",
-    "updated": "Last updated: 23 December 2026",
+    "updated": "Last updated: 24 December 2026",
     "intro": "GrowPin AI (ai.growpin.co) is software for marketing agencies and their teams. This page says what data it uses, why, who else handles it, and how to have it deleted.",
     "sections": {
       "collect": {
@@ -2176,9 +2252,13 @@
         "title": "Connected Facebook and Instagram accounts",
         "body": "You can choose to connect a Facebook Page, and the Instagram business or creator account linked to it, by signing in with Facebook. This is optional, and only for accounts you are allowed to manage.\nWhat we read:\n- The names and IDs of the Pages you manage and of the Instagram accounts linked to them, so that you can choose one, and your Facebook user ID, so that we can act on your deletion request.\n- For the connected accounts: the profile name, username, category, and follower, following and post counts.\n- Their posts: date, format and caption, and the number of likes, reactions and comments.\n- Their statistics, such as views, reach, clicks, saves, shares and interactions.\nWe do not read private messages, the text of comments, or who liked, commented on or followed an account. We never publish, edit or delete anything on these accounts.\nWe use this only to understand what works on the account and to prepare the content plans and reports you ask for.\nThe access key Facebook gives us is stored encrypted, and we keep it only while the account is connected. If you manage several Pages, access to all of them is held for a short time, normally no more than 20 minutes, while you choose one. We do not keep a full copy of the account's posts."
       },
+      "systems": {
+        "title": "Connected CRM and ERP systems",
+        "body": "You can choose to connect a client's sales system, such as HubSpot, with a key created there. This is optional, and only for systems you are allowed to connect.\nWhat we read:\n- For each deal: its amount, currency, stage, pipeline, and the dates it was created and closed.\n- The names of the stages and pipelines, and the account's currency.\nWe do not ask for the names, email addresses or phone numbers of customers, contacts or salespeople. We never create, change or delete anything in the system.\nThe deals are added up while we read them and are not stored. We keep only the totals, such as the value of open deals by stage and the win rate, and use them for the plans and reports you ask for.\nThe key is stored encrypted, and only while the system is connected. When you choose \"Disconnect\" in the project's profile, the key and the totals are deleted from the app immediately. Finished reports keep the figures they used."
+      },
       "providers": {
         "title": "Who else handles the data",
-        "body": "- Hosting: Supabase holds our database, sign-in and files, and a hosting company runs our servers.\n- AI models: to prepare your work, project details and account figures and captions are sent through OpenRouter to AI model providers. We limit our requests to providers that OpenRouter lists as not collecting user data. In data files, columns we recognise as personal data are masked before the AI reads them.\n- Email: Resend sends our emails.\n- Google and Meta: only when you choose to sign in with Google or connect a Facebook or Instagram account.\nThese companies may process data in other countries. We may also disclose data when the law requires it."
+        "body": "- Hosting: Supabase holds our database, sign-in and files, and a hosting company runs our servers.\n- AI models: to prepare your work, project details, account figures and captions, and the totals of a connected sales system with the names of its stages and products are sent through OpenRouter to AI model providers. We limit our requests to providers that OpenRouter lists as not collecting user data. In data files, columns we recognise as personal data are masked before the AI reads them.\n- Email: Resend sends our emails.\n- Google and Meta: only when you choose to sign in with Google or connect a Facebook or Instagram account.\nThese companies may process data in other countries. We may also disclose data when the law requires it."
       },
       "sharing": {
         "title": "Who can see your work",

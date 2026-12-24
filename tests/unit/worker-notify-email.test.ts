@@ -89,6 +89,19 @@ describe("run emails and the ones before posts", () => {
 
 describe("buildEmail for posts and approvals", () => {
   it.each([
+    ["en", "system_attention", "A CRM or ERP connection of Nakhla needs your attention", "Open the project"],
+    ["en", "system_key_expiring", "The key of a CRM or ERP connection of Nakhla is about to expire", "Open the project"],
+    ["ar", "system_attention", "Nakhla", "افتح المشروع"],
+    ["ar", "system_key_expiring", "Nakhla", "افتح المشروع"],
+  ] as const)("in %s about a connected system: %s", (locale, kind, subject, link) => {
+    const m = buildEmail({ ...work({ kind, contactName: "" }), locale }, SITE);
+    expect(m.subject).toContain(subject);
+    expect(m.text).toContain(`\nhttps://ai.growpin.co/${locale}/app/agency-1/projects/client-1?tab=profile#client-systems\n`);
+    expect(m.html).toContain(`>${link}</a>`);
+    for (const part of [m.subject, m.text, m.html]) expect(part).not.toMatch(/notifications\.|[{}]|undefined|null/);
+  });
+
+  it.each([
     ["en", work({ kind: "post_review_needed", contactName: "", waiting: 3 }), "3 posts of Nakhla wait for your review", "review posts"],
     ["en", work({ approved: 10, changes: 2 }), "Mona (Nakhla) answered: 10 approved, 2 need changes", "you sent"],
     ["en", work({ kind: "approval_expiring", unanswered: 4 }), "The link sent to Mona (Nakhla) expires within 2 days, with 4 posts unanswered", "you sent"],

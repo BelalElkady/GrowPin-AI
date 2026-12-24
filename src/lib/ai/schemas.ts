@@ -26,7 +26,7 @@ export const origin = z.enum(AGENT_ORIGINS);
 // An agency editing a figure marks it "edited"; agents can never claim it (spec 7.6).
 export const reportOrigin = z.enum([...AGENT_ORIGINS, "edited"]);
 export const sourceRef = z.object({
-  kind: z.enum(["profile", "document", "data_file", "website", "none"]),
+  kind: z.enum(["profile", "document", "data_file", "website", "system", "none"]),
   ref: z.string().nullable(),
 });
 

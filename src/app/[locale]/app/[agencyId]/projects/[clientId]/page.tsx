@@ -3,6 +3,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { AssignMembersDialog } from "@/components/clients/assign-members-dialog";
 import { ClientEditor } from "@/components/clients/client-editor";
+import { ClientSystems } from "@/components/clients/client-systems";
 import { ConnectedAccounts } from "@/components/clients/connected-accounts";
 import { ContactsPanel } from "@/components/clients/contacts-panel";
 import { ClientSetup } from "@/components/clients/client-setup";
@@ -34,6 +35,7 @@ import { readMetaEnv } from "@/lib/meta/env";
 import { setupHref } from "@/lib/projects/setup";
 import { countClientRuns, getOfficeRun, listActiveSpecialists, listDeliverableTypes } from "@/lib/runs/queries";
 import { listSupportGrants } from "@/lib/support/queries";
+import { listClientSystems } from "@/lib/systems/queries";
 
 // A website read can take up to about 30 s; the platform default would cut the action short.
 export const maxDuration = 60;
@@ -56,7 +58,7 @@ export default async function ClientPage({
   );
   const membership = await getMembership(agencyId);
   if (!membership) return null;
-  const [t, tk, ta, tt, client, knowledge, types, runCount, accounts, specialists] = await Promise.all([
+  const [t, tk, ta, tt, client, knowledge, types, runCount, accounts, systems, ts, specialists] = await Promise.all([
     getTranslations("clients"),
     getTranslations("knowledge"),
     getTranslations("accounts"),
@@ -66,6 +68,8 @@ export default async function ClientPage({
     listDeliverableTypes(),
     countClientRuns(clientId),
     listClientAccounts(clientId),
+    listClientSystems(clientId),
+    getTranslations("systems"),
     listActiveSpecialists(),
   ]);
 
@@ -250,6 +254,11 @@ export default async function ClientPage({
               canEdit={canWrite(membership.role) && !membership.support}
               configured={readMetaEnv(process.env) !== null}
             />
+          </section>
+
+          <section id="client-systems" className="flex scroll-mt-6 flex-col gap-3">
+            <h2 className="text-lg font-semibold">{ts("title")}</h2>
+            <ClientSystems clientId={client.id} systems={systems} canEdit={canWrite(membership.role) && !membership.support} />
           </section>
 
           <section className="flex flex-col gap-3">

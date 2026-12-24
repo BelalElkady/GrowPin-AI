@@ -58,6 +58,13 @@ export default defineConfig({
       timeout: 30_000,
     },
     {
+      // Pretend HubSpot for e2e/systems.spec.ts. Only the worker's local runner calls it, never the website.
+      command: "node e2e/fixtures/systems-server.mjs",
+      url: "http://127.0.0.1:3997/",
+      reuseExistingServer: !process.env.CI,
+      timeout: 30_000,
+    },
+    {
       command: "npm run build && npm run start",
       url: "http://localhost:3000/en",
       reuseExistingServer: !process.env.CI,

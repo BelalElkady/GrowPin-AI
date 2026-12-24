@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { ClientSystems } from "@/components/clients/client-systems";
 import { ConnectedAccounts } from "@/components/clients/connected-accounts";
 import { Panel } from "@/components/clients/panel";
 import { DataFilesPanel } from "@/components/knowledge/data-files-panel";
@@ -21,6 +22,7 @@ import { getClientKnowledge } from "@/lib/knowledge/queries";
 import { readMetaEnv } from "@/lib/meta/env";
 import { missingRequired, openStep, setupHref } from "@/lib/projects/setup";
 import { listActiveSpecialists, listDeliverableTypes } from "@/lib/runs/queries";
+import { listClientSystems } from "@/lib/systems/queries";
 import { getWebsiteFill } from "@/lib/website/fill";
 
 // A website read can take up to about 30 s; the platform default would cut the action short.
@@ -55,10 +57,11 @@ export default async function ProjectSetupPage({
   if (project.setupDone || !canWrite(membership.role) || membership.support) redirect(`/${locale}/app/${agencyId}/projects/${clientId}`);
 
   const step = openStep((await searchParams).step, project.setupStep);
-  const [knowledge, fill, accounts, types, active] = await Promise.all([
+  const [knowledge, fill, accounts, systems, types, active] = await Promise.all([
     getClientKnowledge(clientId),
     step === "business" ? getWebsiteFill(clientId, project.website) : undefined,
     step === "accounts" ? listClientAccounts(clientId) : [],
+    step === "accounts" ? listClientSystems(clientId) : [],
     step === "team" ? listDeliverableTypes() : [],
     step === "team" ? listActiveSpecialists() : [],
   ]);
@@ -104,12 +107,11 @@ export default async function ProjectSetupPage({
               from="setup"
             />
           </section>
-          <SetupFields key={step} agencyId={agencyId} clientId={clientId} step={step} facts={knowledge.facts}>
-            <section className="flex flex-col gap-1 rounded-2xl border border-dashed p-4 text-sm" data-testid="setup-systems">
-              <h3 className="font-semibold">{t("projects.setup.systemsTitle")}</h3>
-              <p className="text-muted-foreground">{t("projects.setup.systemsBody")}</p>
-            </section>
-          </SetupFields>
+          <section id="client-systems" className="flex scroll-mt-6 flex-col gap-3">
+            <h3 className={heading}>{t("systems.title")}</h3>
+            <ClientSystems clientId={clientId} systems={systems} canEdit />
+          </section>
+          <SetupFields key={step} agencyId={agencyId} clientId={clientId} step={step} facts={knowledge.facts} />
         </>
       )}
       {step === "team" && (

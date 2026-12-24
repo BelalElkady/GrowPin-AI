@@ -5,6 +5,7 @@ import { buildEmail, emailKey, type Mailer } from "./notify-email";
 import { advanceRun } from "./run";
 import { executeStep } from "./step";
 import type { Deps } from "./types";
+import { type ReadDeps, readSystem, refreshForRun, type SystemReaders } from "../systems/read";
 
 export type QueueWorkerOptions = {
   runConcurrency: number;
@@ -28,12 +29,15 @@ export type QueueWorkerOptions = {
   };
   /** A send that takes longer counts as failed (default 15 s). */
   emailTimeoutMs?: number;
+  /** Reads connected CRMs and ERPs with these, two at a time; without any, none is claimed. */
+  systems?: SystemReaders;
   /** Housekeeping honours Meta deletion requests when `env` is set. */
   meta?: { env: MetaEnv | null };
   /** One line per event; never receives model output, prompts or secrets. */
   log?: (line: string) => void;
 };
 
+const SYSTEM_READS = 2;
 const errorName = (e: unknown) => (e instanceof Error ? e.name : "error");
 
 // A run this process is working on, with the lease it currently holds.
@@ -58,11 +62,15 @@ export function createQueueWorker(base: Pick<Deps, "store" | "callModel" | "acco
   let exporting = false;
   let copying = false;
   let clearing = false;
+  let reading = 0;
+  const halt = new AbortController();
 
   function track(p: Promise<void>) {
     inFlight.add(p);
     void p.finally(() => inFlight.delete(p));
   }
+
+  const systemDeps: ReadDeps | null = o.systems ? { store, readers: o.systems, stop: halt.signal, track, log } : null;
 
   async function runPass(id: string, pass: Pass) {
     const deps: Deps = {
@@ -71,6 +79,7 @@ export function createQueueWorker(base: Pick<Deps, "store" | "callModel" | "acco
       // Nothing waits in place: a run without answers is released and picked up again once answered.
       waitForAnswers: async (runId) => ((await store.getRun(runId))?.answers ? "answered" : "pending"),
       shouldStop: () => stopping || pass.lost,
+      refreshSystems: systemDeps ? (clientId) => refreshForRun(systemDeps, clientId) : undefined,
     };
     const renew = setInterval(() => {
       store
@@ -190,6 +199,18 @@ export function createQueueWorker(base: Pick<Deps, "store" | "callModel" | "acco
           if (!d) break;
           track(digestPass(d.digestId, d.attempt, d.token));
         }
+        // Connected systems: a free slot asks for the next one due, and a slot that finds none is free again.
+        for (; systemDeps && !stopping && reading < SYSTEM_READS; ) {
+          reading++;
+          track(
+            readSystem(systemDeps, null)
+              .then(() => {})
+              .catch((e) => log(`reading a connection failed: ${errorName(e)}`))
+              .finally(() => {
+                reading--;
+              }),
+          );
+        }
         // One batch at a time: the next claim waits until this one is finished.
         if (o.mailer && !stopping && !emailing) {
           const mailer = o.mailer;
@@ -261,6 +282,12 @@ export function createQueueWorker(base: Pick<Deps, "store" | "callModel" | "acco
       } catch (e) {
         log(`account upkeep failed: ${errorName(e)}`);
       }
+      try {
+        const n = await store.systemReminders();
+        if (n) log(`${n} reminders of expiring keys sent`);
+      } catch (e) {
+        log(`key reminders failed: ${errorName(e)}`);
+      }
       if (o.approvals) {
         try {
           const a = await o.approvals.upkeep();
@@ -285,6 +312,7 @@ export function createQueueWorker(base: Pick<Deps, "store" | "callModel" | "acco
      */
     async stop() {
       stopping = true;
+      halt.abort();
       while (ticking) await new Promise((r) => setTimeout(r, 10));
       await this.idle();
     },

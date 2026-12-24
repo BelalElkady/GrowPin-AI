@@ -79,7 +79,7 @@ for (const locale of ["en", "ar"] as const) {
     await next(page);
 
     await page.waitForURL(/step=accounts$/);
-    await expect(page.getByTestId("setup-systems")).toBeVisible();
+    await expect(page.getByTestId("client-systems-panel")).toBeVisible();
     await field(page, "social_profiles").fill("https://instagram.com/niledental");
     await next(page);
 

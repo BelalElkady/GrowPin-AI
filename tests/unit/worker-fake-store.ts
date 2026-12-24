@@ -63,7 +63,7 @@ export const TYPES: DeliverableType[] = [
 
 const FINISHED = new Set(["needs_revision", "blocked", "failed", "cancelled", "completed"]);
 
-export const EMPTY_KNOWLEDGE: ClientKnowledge = { facts: [], documents: [], dataFiles: [], website: null };
+export const EMPTY_KNOWLEDGE: ClientKnowledge = { facts: [], documents: [], dataFiles: [], website: null, systems: [] };
 
 export function makeRun(over: Partial<RunRow> = {}): RunRow {
   return {
@@ -418,6 +418,19 @@ export function createFakeStore(seed: {
       }
       d.status = "done";
       return n;
+    },
+    // Connected CRMs and ERPs: none, unless a test replaces these.
+    async claimSystem() {
+      return null;
+    },
+    async finishSystem() {
+      return false;
+    },
+    async staleSystems() {
+      return [];
+    },
+    async systemReminders() {
+      return 0;
     },
     async clearExpiredChoices() {
       let n = 0;

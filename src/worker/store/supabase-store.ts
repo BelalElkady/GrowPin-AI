@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { AgentKind } from "@/lib/ai/schemas";
+import { type Provider, readFigures } from "@/lib/systems/figures";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import type { ClientKnowledge, DigestFact, RunStore } from "../core/types";
 import type { WorkerEnv } from "../env";
@@ -28,7 +29,7 @@ export function createSupabaseStore(env: WorkerEnv): RunStore {
     },
 
     async loadKnowledge(clientId): Promise<ClientKnowledge> {
-      const [f, d, df, dg, w] = await Promise.all([
+      const [f, d, df, dg, w, sys] = await Promise.all([
         db.from("client_facts").select("field, value, source").eq("client_id", clientId),
         db
           .from("client_documents")
@@ -50,12 +51,14 @@ export function createSupabaseStore(env: WorkerEnv): RunStore {
           .eq("status", "ok")
           .order("fetched_at", { ascending: false })
           .limit(1),
+        db.from("client_systems").select("provider, figures, figures_at").eq("client_id", clientId).order("provider"),
       ]);
       if (f.error) fail("loadKnowledge.facts", f.error);
       if (d.error) fail("loadKnowledge.documents", d.error);
       if (df.error) fail("loadKnowledge.dataFiles", df.error);
       if (dg.error) fail("loadKnowledge.digests", dg.error);
       if (w.error) fail("loadKnowledge.website", w.error);
+      if (sys.error) fail("loadKnowledge.systems", sys.error);
       const digests = dg.data ?? [];
       const site = w.data?.[0];
       return {
@@ -77,6 +80,10 @@ export function createSupabaseStore(env: WorkerEnv): RunStore {
           digest: factsOf(digests.find((g) => g.data_file_id === r.id)?.facts),
         })),
         website: site?.text_content ? { url: site.url, fetchedAt: site.fetched_at, text: site.text_content } : null,
+        systems: (sys.data ?? []).flatMap((r) => {
+          const figures = readFigures(r.figures);
+          return figures && r.figures_at ? [{ figures, readAt: r.figures_at }] : [];
+        }),
       };
     },
 
@@ -347,6 +354,43 @@ export function createSupabaseStore(env: WorkerEnv): RunStore {
     async clearExpiredChoices() {
       const { data, error } = await db.rpc("worker_clear_expired_choices");
       if (error) fail("clearExpiredChoices", error);
+      return Number(data ?? 0);
+    },
+
+    async claimSystem(id, leaseSeconds) {
+      // The generated types do not know that a function takes null: without an id, the next one due.
+      const { data, error } = await db.rpc("worker_claim_system", { _id: id as string, _lease_seconds: leaseSeconds });
+      if (error) fail("claimSystem", error);
+      const r = data?.[0];
+      if (!r) return null;
+      return { id: r.id, clientId: r.client_id, provider: r.provider as Provider, address: r.address, database: r.database, secret: r.secret, token: r.token };
+    },
+
+    async finishSystem(id, token, figures, error) {
+      const { data, error: e } = await db.rpc("worker_finish_system", {
+        _id: id,
+        _token: token,
+        _figures: figures as unknown as Json,
+        _error: error as string,
+      });
+      if (e) fail("finishSystem", e);
+      return data === true;
+    },
+
+    async staleSystems(clientId) {
+      const { data, error } = await db
+        .from("client_systems")
+        .select("id")
+        .eq("client_id", clientId)
+        .in("status", ["connected", "checking"])
+        .or(`figures_at.is.null,figures_at.lt.${new Date(Date.now() - 86_400_000).toISOString()}`);
+      if (error) fail("staleSystems", error);
+      return (data ?? []).map((r) => r.id);
+    },
+
+    async systemReminders() {
+      const { data, error } = await db.rpc("worker_system_reminders");
+      if (error) fail("systemReminders", error);
       return Number(data ?? 0);
     },
 

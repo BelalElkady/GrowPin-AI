@@ -54,6 +54,29 @@ function harness(o: { run?: Partial<RunRow>; knowledge?: ClientKnowledge; replie
 }
 
 describe("advanceRun", () => {
+  it("brings the sales figures up to date before its picture of the client, once", async () => {
+    const h = harness();
+    const seen: string[] = [];
+    const load = h.f.store.loadKnowledge;
+    h.f.store.loadKnowledge = async (id) => {
+      seen.push(`load ${id}`);
+      return load(id);
+    };
+    h.deps.refreshSystems = async (id) => void seen.push(`refresh ${id}`);
+    await advanceRun(h.deps, "run-1");
+    await advanceRun(h.deps, "run-1");
+    expect(seen).toEqual(["refresh client-1", "load client-1"]);
+  });
+
+  it("takes no picture of the client when the worker stops during the refresh", async () => {
+    const h = harness();
+    let stop = false;
+    h.deps.shouldStop = () => stop;
+    h.deps.refreshSystems = async () => void (stop = true);
+    expect(await advanceRun(h.deps, "run-1")).toEqual({ state: "retry_later" });
+    expect(h.run().context_snapshot).toBeNull();
+  });
+
   it("fills the report's figures and charts from the specialists when the consolidation left them out", async () => {
     const bare = { narrative: "CONSOLIDATED", data: { metrics: [], charts: [], roadmap: [], calendar: [], risks: [], assumptions: [], data_gaps: [] } };
     const h = harness({ run: { type_key: "lead_gen_90" }, replies: { director_consolidate: okJson(bare) } });

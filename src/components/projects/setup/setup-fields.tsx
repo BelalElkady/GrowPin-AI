@@ -25,7 +25,6 @@ export function SetupFields({
   step,
   facts,
   fill,
-  children,
 }: {
   agencyId: string;
   clientId: string;
@@ -33,8 +32,6 @@ export function SetupFields({
   facts: KnowledgeFact[];
   /** On the Business step: the answers read from the project's website. */
   fill?: WebsiteFill;
-  // Shown under the fields.
-  children?: React.ReactNode;
 }) {
   const t = useTranslations("projects.setup");
   const te = useTranslations("errors");
@@ -113,7 +110,6 @@ export function SetupFields({
           );
         })}
       </div>
-      {children}
       <SetupNav back={setupHref(agencyId, clientId, previousStep(step)!)} label={t("next")} pending={pending} error={error} />
     </form>
   );

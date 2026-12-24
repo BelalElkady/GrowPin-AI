@@ -6,6 +6,7 @@ export const PRIVACY_SECTIONS = [
   "collect",
   "use",
   "accounts",
+  "systems",
   "providers",
   "sharing",
   "cookies",

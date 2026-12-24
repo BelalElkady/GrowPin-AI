@@ -485,6 +485,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"client_systems": {
+                  Row: {
+                    "address": string | null,"agency_id": string,"client_id": string,"connected_at": string,"connected_by": string | null,"database": string | null,"error_code": string | null,"failing_since": string | null,"figures": Json | null,"figures_at": string | null,"id": string,"key_expires_on": string | null,"last_reminder": number | null,"lease_token": string | null,"lease_until": string | null,"next_read_at": string | null,"provider": string,"read_requested_at": string | null,"secret_id": string,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "address"?: string | null,"agency_id": string,"client_id": string,"connected_at"?: string,"connected_by"?: string | null,"database"?: string | null,"error_code"?: string | null,"failing_since"?: string | null,"figures"?: Json | null,"figures_at"?: string | null,"id"?: string,"key_expires_on"?: string | null,"last_reminder"?: number | null,"lease_token"?: string | null,"lease_until"?: string | null,"next_read_at"?: string | null,"provider": string,"read_requested_at"?: string | null,"secret_id": string,"status"?: string
+                  }
+                  Update: {
+                    "address"?: string | null,"agency_id"?: string,"client_id"?: string,"connected_at"?: string,"connected_by"?: string | null,"database"?: string | null,"error_code"?: string | null,"failing_since"?: string | null,"figures"?: Json | null,"figures_at"?: string | null,"id"?: string,"key_expires_on"?: string | null,"last_reminder"?: number | null,"lease_token"?: string | null,"lease_until"?: string | null,"next_read_at"?: string | null,"provider"?: string,"read_requested_at"?: string | null,"secret_id"?: string,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "client_systems_agency_id_fkey"
+      columns: ["agency_id"]
+isOneToOne: false
+      referencedRelation: "agencies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "client_systems_client_id_fkey"
+      columns: ["client_id"]
+isOneToOne: false
+      referencedRelation: "clients"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"clients": {
                   Row: {
                     "agency_id": string,"created_at": string,"created_by": string,"id": string,"internal_review": boolean,"name": string,"setup_completed_at": string | null,"setup_step": number,"team": (string)[] | null,"updated_at": string,"website": string | null
@@ -1257,6 +1283,9 @@ isOneToOne: false
 "connect_client_page":
 { Args: { "_client": string,"_meta_user_id": string,"_page": Json }; Returns: string
                            },
+"connect_client_system":
+{ Args: { "_address": string,"_client": string,"_database": string,"_expires_on": string,"_key": string,"_login": string,"_provider": string }; Returns: string
+                           },
 "create_agency":
 { Args: { "_country"?: string,"_name": string }; Returns: string
                            },
@@ -1291,6 +1320,9 @@ isOneToOne: false
 { Args: { "_post": string }; Returns: undefined
                            },
 "disconnect_client_account":
+{ Args: { "_id": string }; Returns: undefined
+                           },
+"disconnect_client_system":
 { Args: { "_id": string }; Returns: undefined
                            },
 "fail_client_data_file":
@@ -1382,6 +1414,9 @@ isOneToOne: false
                            },
 "request_pdf_export":
 { Args: { "_appendices": boolean,"_override": boolean,"_run": string,"_version": number }; Returns: string
+                           },
+"request_system_refresh":
+{ Args: { "_id": string }; Returns: undefined
                            },
 "request_website_answers":
 { Args: { "_language": string,"_snapshot": string }; Returns: string
@@ -1525,6 +1560,11 @@ isOneToOne: false
               "attempt": number,"claimed": boolean,"status": Database["public"]['Enums']["step_status"],"step_id": string
             }[]
                            },
+"worker_claim_system":
+{ Args: { "_id": string,"_lease_seconds": number }; Returns: {
+              "address": string,"client_id": string,"database": string,"id": string,"provider": string,"secret": string,"token": string
+            }[]
+                           },
 "worker_clear_expired_choices":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
@@ -1551,6 +1591,9 @@ isOneToOne: false
                            },
 "worker_finish_step":
 { Args: { "_agent": string,"_cost": number,"_data": Json,"_error": string,"_latency": number,"_model": string,"_narrative": string,"_outcome": string,"_status": Database["public"]['Enums']["step_status"],"_step": string,"_tokens_in": number,"_tokens_out": number,"_version": number }; Returns: undefined
+                           },
+"worker_finish_system":
+{ Args: { "_error": string,"_figures": Json,"_id": string,"_token": string }; Returns: boolean
                            },
 "worker_heartbeat":
 { Args: { "_name": string,"_started_at": string }; Returns: undefined
@@ -1592,6 +1635,9 @@ isOneToOne: false
                            },
 "worker_send_calendar":
 { Args: { "_run": string }; Returns: number
+                           },
+"worker_system_reminders":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "worker_update_account_token":
 { Args: { "_expires_at": string,"_id": string,"_token": string }; Returns: undefined

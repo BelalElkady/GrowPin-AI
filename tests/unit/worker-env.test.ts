@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MissingEnvError } from "@/lib/env";
-import { readWorkerEnv } from "@/worker/env";
+import { readHubspotUrl, readWorkerEnv } from "@/worker/env";
 
 describe("readWorkerEnv", () => {
   it("reads the URL and the service key", () => {
@@ -25,5 +25,13 @@ describe("readWorkerEnv", () => {
     } catch (e) {
       expect(String(e)).not.toContain("sb_secret_abc");
     }
+  });
+});
+
+describe("readHubspotUrl", () => {
+  it("takes a stand-in locally and never on a production host", () => {
+    expect(readHubspotUrl({})).toBeUndefined();
+    expect(readHubspotUrl({ HUBSPOT_FAKE_BASE_URL: "http://127.0.0.1:3997/hubspot/" })).toBe("http://127.0.0.1:3997/hubspot");
+    expect(readHubspotUrl({ HUBSPOT_FAKE_BASE_URL: "http://127.0.0.1:3997", GROWPIN_PRODUCTION: "1" })).toBeUndefined();
   });
 });

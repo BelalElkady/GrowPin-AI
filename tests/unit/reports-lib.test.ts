@@ -47,6 +47,12 @@ describe("parseReportData", () => {
     expect(rest).toHaveLength(6);
   });
 
+  it("takes a connected system as a figure's source", () => {
+    const raw = structuredClone(fake()) as { narrative: string; data: { metrics: { source: unknown }[] } };
+    raw.data.metrics[0].source = { kind: "system", ref: "HubSpot, 2026-12-24" };
+    expect(sourcesUsed(parseReportData(raw)!)).toContainEqual({ kind: "system", ref: "HubSpot, 2026-12-24" });
+  });
+
   it("lists distinct sources and counts origins", () => {
     const d = parseReportData(fake())!;
     expect(sourcesUsed(d)).toEqual([{ kind: "profile", ref: "goals" }]);
