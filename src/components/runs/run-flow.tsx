@@ -15,6 +15,7 @@ import {
   type FlowPlan,
 } from "@/lib/runs/flow";
 import { officeOf } from "@/lib/runs/office";
+import { replayOf } from "@/lib/runs/replay";
 import type { StepView } from "@/lib/runs/queries";
 import { cn } from "@/lib/utils";
 import { StatusIcon } from "./status-icon";
@@ -95,6 +96,10 @@ export function RunFlow({
     () => officeOf({ flow: runFlow, status: runStatus, plan, steps, hasReport: reportHref !== null }, team),
     [runFlow, runStatus, plan, steps, reportHref, team],
   );
+  const replay = useMemo(
+    () => replayOf({ flow: runFlow, status: runStatus, plan, steps, hasReport: reportHref !== null }),
+    [runFlow, runStatus, plan, steps, reportHref],
+  );
   // A person in the office stands for the step they are on now, which moves on with the run.
   const [person, setPerson] = useState<string | null>(null);
   const chosen = open ? office.people.find((p) => p.id === person) : undefined;
@@ -135,7 +140,7 @@ export function RunFlow({
         {able && <OfficeSwitch open={open} onChange={setOpen} close={to("showDiagram")} />}
       </div>
       {open ? (
-        <OfficeView office={office} selected={person} onPick={pickPerson} onFail={() => setOpen(false)} slowHint={to("slowDiagram")} />
+        <OfficeView office={office} replay={replay} team={team} selected={person} onPick={pickPerson} onFail={() => setOpen(false)} slowHint={to("slowDiagram")} />
       ) : (
       <div
         ref={scroller}

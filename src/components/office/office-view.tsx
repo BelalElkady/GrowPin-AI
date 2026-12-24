@@ -5,8 +5,10 @@ import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { StatusIcon } from "@/components/runs/status-icon";
 import { Button } from "@/components/ui/button";
-import { startsFromBreak, walksBetween, type Mood, type Office } from "@/lib/runs/office";
+import { officeOf, startsFromBreak, walksBetween, type Mood, type Office, type OfficeRun } from "@/lib/runs/office";
+import type { Replay } from "@/lib/runs/replay";
 import { cn } from "@/lib/utils";
+import { ReplayBar, useReplay } from "./replay-bar";
 import type { Stage } from "./stage";
 import { useRoleName } from "./use-role-name";
 
@@ -38,13 +40,18 @@ function useNow(office: Office): string {
 // The office and, in ordinary text, the same thing: what is happening now and everyone's state. The
 // picture itself is hidden from screen readers; the list of people does all it does.
 export function OfficeView({
-  office,
+  office: present,
+  replay = null,
+  team = null,
   selected,
   onPick,
   onFail,
   slowHint,
 }: {
   office: Office;
+  /** The finished run, to be watched again. */
+  replay?: Replay | null;
+  team?: string[] | null;
   selected: string | null;
   /** A person, or "board" for the report. */
   onPick: (id: string) => void;
@@ -54,6 +61,9 @@ export function OfficeView({
   const t = useTranslations("office");
   const locale = useLocale();
   const name = useRoleName();
+  const film = useReplay(replay);
+  const past: OfficeRun | null = replay && film.time !== null ? replay.at(film.time) : null;
+  const office = past ? officeOf(past, team) : present;
   const now = useNow(office);
   const canvas = useRef<HTMLCanvasElement>(null);
   const labels = useRef(new Map<string, HTMLElement>());
@@ -61,6 +71,7 @@ export function OfficeView({
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [slow, setSlow] = useState(false);
   const shown = useRef<Office | null>(null);
+  const jumped = useRef(0);
   const pick = useEffectEvent((id: string) => onPick(id));
 
   useEffect(() => {
@@ -96,10 +107,21 @@ export function OfficeView({
   useEffect(() => {
     if (!stage) return;
     const before = shown.current;
+    // A replay starts from the break, and a move along its time bar is no walk.
+    if (jumped.current !== film.jumps) {
+      jumped.current = film.jumps;
+      if (film.time === 0) stage.show(officeOf(null, team), { jump: true });
+      shown.current = office;
+      return stage.show(office, film.time === 0 ? {} : { jump: true });
+    }
     if (before && JSON.stringify(before) === JSON.stringify(office)) return;
     shown.current = office;
     stage.show(office, before ? { walks: walksBetween(before, office) } : { fromBreak: startsFromBreak(office) });
-  }, [stage, office]);
+  }, [stage, office, film.jumps, film.time, team]);
+
+  useEffect(() => {
+    stage?.setSpeed(film.time === null ? 1 : film.playing || film.ended ? film.rate : 0);
+  }, [stage, film.time, film.playing, film.ended, film.rate]);
 
   useEffect(() => stage?.select(selected), [stage, selected]);
 
@@ -160,7 +182,13 @@ export function OfficeView({
             <RotateCcwIcon aria-hidden />
           </Button>
         )}
+        {film.time !== null && (
+          <span className="absolute start-3 top-3 rounded-full bg-primary px-3 py-1 text-xs font-bold text-primary-foreground" data-testid="replay-label">
+            {t("replay.label")}
+          </span>
+        )}
       </div>
+      {replay && state === "ready" && <ReplayBar film={film} length={replay.length} />}
       <ul className="flex flex-wrap gap-1.5" aria-label={t("people")} data-testid="office-people">
         {office.people.map((p) => (
           <li key={p.id}>

@@ -1,6 +1,6 @@
 # Part 3: the virtual office
 
-Status: approved by the owner on 24 Dec 2026, and the team picture accepted the same day. The owner then added breaks: people with nothing to do go to the kitchen or outside until a deliverable is run. Parent spec: `2026-12-23-projects-team-office-design.md`.
+Status: approved by the owner on 24 Dec 2026, and the team picture accepted the same day. The owner then added breaks: people with nothing to do go to the kitchen or outside until a deliverable is run. Built the same day (live office and replay); measured: 0.65 MB of models, 60 frames per second on a desktop with a graphics card. Still to check on an ordinary laptop and a real phone. Parent spec: `2026-12-23-projects-team-office-design.md`.
 
 **Why:** the owner wants an agency to feel it has hired a commercial team. Today a run is a diagram of boxes that change colour. The office shows the same work as people in rooms.
 

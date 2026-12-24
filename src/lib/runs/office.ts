@@ -43,7 +43,7 @@ function ownerOf(node: FlowNode, run: OfficeRun): string {
   return stepName(node.key, { flow: run.flow, managers: run.plan?.managers }).who ?? PLANNER;
 }
 
-function moodOf(nodes: FlowNode[], active: boolean): { mood: Mood; node: string } {
+function moodOf(nodes: FlowNode[], active: boolean, planned: boolean): { mood: Mood; node: string } {
   const find = (...s: string[]) => nodes.find((n) => s.includes(n.status))?.key;
   const running = find("running");
   if (running) return { mood: "working", node: running };
@@ -54,7 +54,8 @@ function moodOf(nodes: FlowNode[], active: boolean): { mood: Mood; node: string 
   const pending = find("pending");
   // A run that has stopped gives nobody more work.
   if (active && queued) return { mood: "briefed", node: queued };
-  if (active && pending) return { mood: "ready", node: done ?? pending };
+  // Until the plan exists nobody knows whose work is finished, so nobody leaves yet.
+  if (active && (pending || (done && !planned))) return { mood: "ready", node: done ?? pending! };
   const stopped = find("skipped", "blocked", "cancelled", "queued", "pending");
   if (stopped) return { mood: "stopped", node: stopped };
   return { mood: "done", node: done ?? nodes[0].key };
@@ -83,7 +84,7 @@ export function officeOf(run: OfficeRun | null, team: readonly string[] | null):
     const nodes = work.get(id);
     if (id === asker) return { id, mood: "asking", place: "front", node: nodes?.[0].key ?? "plan" };
     if (!nodes) return { id, mood: "break", place: "break", node: null };
-    const { mood, node } = moodOf(nodes, active);
+    const { mood, node } = moodOf(nodes, active, !!run.plan?.steps?.length);
     return { id, mood, place: waiting && mood !== "failed" ? "break" : placeOf(mood), node };
   });
 

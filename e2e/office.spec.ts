@@ -2,6 +2,9 @@ import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
 import { answerInputsForTest, createAgency, createClient, runLocalJob, signUp, uniqueEmail } from "./helpers";
 
+// The tests draw 3D without a graphics card: a small window keeps that from slowing the others down.
+test.use({ viewport: { width: 900, height: 640 } });
+
 const password = "Passw0rd!x";
 
 async function owner(page: Page) {
@@ -114,4 +117,36 @@ test("a finished run in the office: details, the diagram, Arabic, and the choice
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(page.getByTestId("flow-canvas")).toBeVisible();
   await expect(page.getByTestId("office-switch")).toHaveCount(0);
+});
+
+test("a finished run is watched again from the start to the end", async ({ page }) => {
+  test.setTimeout(150_000);
+  const { agencyId, clientUrl } = await owner(page);
+  const runId = await startRun(page, clientUrl);
+  await page.getByTestId("office-switch").click();
+  await ready(page);
+  // Only finished work can be replayed.
+  await expect(page.getByTestId("replay-open")).toHaveCount(0);
+  expect(runLocalJob("run", runId)).toBe("done");
+  await expect(page.getByTestId("replay-open")).toBeVisible({ timeout: 20_000 });
+  await page.getByTestId("replay-open").click();
+  await expect(page.getByTestId("replay-label")).toHaveText("Replay");
+  await expect(person(page, "commercial_director")).toHaveAttribute("data-mood", "working");
+  await expect(person(page, "strategy")).toHaveAttribute("data-mood", "break");
+  // Pausing keeps the moment; the bar goes to another one.
+  await page.getByTestId("replay-play").click();
+  await page.getByTestId("replay-time").fill("44");
+  await expect(person(page, "strategy")).toHaveAttribute("data-mood", "done");
+  await expect(page.getByTestId("office-now")).not.toHaveText("The work is finished and the team is on a break.");
+  await page.getByTestId("replay-speed-4").click();
+  await page.getByTestId("replay-play").click();
+  await expect(page.getByTestId("office-now")).toHaveText("The work is finished and the team is on a break.");
+  await expect(page.getByTestId("replay-play")).toHaveAccessibleName("Play again");
+  await page.getByTestId("replay-close").click();
+  await expect(page.getByTestId("replay-label")).toHaveCount(0);
+  // The same in Arabic.
+  await page.goto(`/ar/app/${agencyId}/runs/${runId}`);
+  await ready(page);
+  await page.getByTestId("replay-open").click();
+  await expect(page.getByTestId("replay-label")).toHaveText("إعادة عرض");
 });

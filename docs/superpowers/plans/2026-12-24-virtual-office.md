@@ -54,5 +54,5 @@ Files: `src/components/office/{cast,stage}.ts`, `office-view.tsx`, `office-switc
 ### Task 5: replay
 
 Produces `replayOf(run): Replay | null` with `length` and `at(seconds): OfficeRun`; controls in `office-view.tsx`.
-- [ ] Tests first: about 45 s, gaps cut to 1 s, repeats, missing times, end state equals the live state.
-- [ ] Browser test: replay reaches the end. All suites, commit.
+- [x] Tests first: about 45 s, gaps cut to 1 s, repeats, missing times, end state equals the live state.
+- [x] Browser test: replay reaches the end. All suites, commit.

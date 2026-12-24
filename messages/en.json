@@ -1245,6 +1245,18 @@
       "stopped": "The run has stopped and the team is on a break.",
       "break": "The team is on a break. They go back to work when you run a deliverable."
     },
+    "replay": {
+      "open": "Replay",
+      "label": "Replay",
+      "hint": "This is a replay of finished work, at the last attempt of each step.",
+      "play": "Play",
+      "pause": "Pause",
+      "again": "Play again",
+      "close": "Back to now",
+      "time": "Replay position",
+      "at": "{at} of {total} seconds",
+      "speed": "Speed"
+    },
     "mood": {
       "break": "On a break",
       "ready": "Waiting for their turn",

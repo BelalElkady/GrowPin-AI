@@ -64,6 +64,11 @@ describe("officeOf", () => {
     expect(who(o, "strategy")).toEqual({ id: "strategy", mood: "done", place: "break", node: "spec:strategy" });
   });
 
+  it("keeps the Director and the managers at their desks until the plan exists", () => {
+    const o = officeOf(run([step("plan"), step("brief:marketing"), step("brief:sales", "running")], { plan: null }), null);
+    expect(moods(o)).toMatchObject({ commercial_director: "ready@desk", marketing_manager: "ready@desk", sales_manager: "working@desk", strategy: "break@break" });
+  });
+
   it("keeps a failed person at the desk, and nobody waits for work that will not come", () => {
     const o = officeOf(run([...briefed, step("spec:strategy", "failed"), step("spec:paid_media", "blocked")], { status: "failed" }), null);
     expect(who(o, "strategy")).toMatchObject({ mood: "failed", place: "desk", node: "spec:strategy" });

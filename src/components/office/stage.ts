@@ -273,8 +273,7 @@ function length(from: Point, path: Point[]): number {
 }
 
 export class Stage {
-  /** 1 is real time; a replay runs faster. */
-  speed = 1;
+  private speed = 1;
   private readonly renderer: T.WebGLRenderer;
   private readonly scene = new T.Scene();
   private readonly camera = new T.PerspectiveCamera(26, 1, 1, 120);
@@ -502,6 +501,11 @@ export class Stage {
       }
     this.report.visible = office.report;
     if (!this.running) this.render(0);
+  }
+
+  /** 1 is real time, 0 stands still; a replay can run faster. */
+  setSpeed(speed: number) {
+    this.speed = speed;
   }
 
   select(id: string | null) {
