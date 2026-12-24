@@ -43,6 +43,7 @@ import type { Locale } from "@/i18n/routing";
 import type { ErrorCode } from "@/lib/errors";
 import { startRunAction } from "@/lib/runs/actions";
 import { inputAnswers, inputsToAsk } from "@/lib/runs/inputs";
+import { playbookOf } from "@/lib/runs/playbook";
 import type { DeliverableTypeDetail } from "@/lib/runs/queries";
 import { RUN_LANGUAGES, SPECIALIST_KEYS } from "@/lib/runs/validate";
 
@@ -108,6 +109,8 @@ export function StartRunDialog({
     ...q,
     draft: edits[q.key] ?? toDraft(fieldByKey(q.key)!, q.fact, currency),
   }));
+  // Said before the run starts: it follows from how the project sells, answered here or in the profile.
+  const playbook = playbookOf(typeKey, edits.business_model?.text || facts.find((f) => f.field === "business_model")?.value);
   const list = new Intl.ListFormat(locale, { type: "conjunction" });
   const lacking = types.map((d) => missingAgents(d, team, specialists));
 
@@ -254,6 +257,11 @@ export function StartRunDialog({
                 );
               })}
             </section>
+          )}
+          {playbook && (
+            <p className="text-sm text-muted-foreground" data-testid="run-playbook">
+              {t(`playbook.${playbook}`)}
+            </p>
           )}
           {isCalendar && <CalendarQuestions draft={calendar} onChange={setCalendar} />}
           <div className="flex flex-col gap-1.5">

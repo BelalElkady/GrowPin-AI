@@ -13,6 +13,7 @@ import {
   briefSpec, COMBINE_AGENT, departmentsOf, fixedRoute, managersIn, mergeBriefs, ownWork, partTitle, readsBriefFirst,
   ROUTE_AGENT, routeSpec, SIGNOFF_AGENT, withoutRetired, writerRole, type RunNeeds, type TeamPlan,
 } from "./hierarchy";
+import { playbookAgents, playbookBrief, playbookCheck, playbookPart, playbookReport, playbookRoute } from "./playbooks";
 import type { Manager } from "@/lib/runs/departments";
 import { section } from "./section";
 import { executeStep } from "./step";
@@ -165,6 +166,7 @@ export async function advanceRun(
   const snapshot = run!.context_snapshot as unknown as Snapshot;
   const context = renderContext(snapshot);
   const budget: PlanBudget | null = snapshot.budget ?? null;
+  const playbook = snapshot.playbook ?? null;
   const base = {
     runId,
     language: run!.language as "en" | "ar",
@@ -203,7 +205,8 @@ export async function advanceRun(
     // The Commercial Director's direction, then every needed manager's brief at once, then one plan.
     const type = await store.getDeliverableType(run!.type_key);
     const core = type?.coreAgents ?? [];
-    const optional = type?.optionalAgents ?? [];
+    // The playbook's specialists join like the deliverable's optional ones: when they are on the team.
+    const optional = [...new Set([...(type?.optionalAgents ?? []), ...playbookAgents(playbook)])].filter((a) => !core.includes(a));
     const managed = type?.managers ?? [];
     const named = [...core, ...optional];
     const requested = withoutRetired(run!.requested_agents);
@@ -222,7 +225,7 @@ export async function advanceRun(
     if (!needs.allowed.length && !managed.length) return end({ status: "failed", error_code: "not_configured" });
     let route: PlanInput;
     if (readsBriefFirst(needs.typeKey, core, managed)) {
-      const r = await executeStep(deps, routeSpec(base, context, needs));
+      const r = await executeStep(deps, routeSpec(base, context + playbookRoute(playbook), needs));
       if (r.status !== "completed") return settle([r]);
       route = r.data as PlanInput;
     } else {
@@ -234,7 +237,7 @@ export async function advanceRun(
     if (!(await reread())) return DONE;
     if (halted()) return LATER;
     const managers = managersIn(route);
-    const briefs = await deps.runner.runSpecialists(managers.map((m) => briefSpec(base, context, needs, route, m)));
+    const briefs = await deps.runner.runSpecialists(managers.map((m) => briefSpec(base, context + playbookBrief(playbook, m), needs, route, m)));
     if (!(await reread())) return DONE;
     if (briefs.some((r) => r.status !== "completed")) return settle(briefs);
     plan = mergeBriefs(
@@ -332,6 +335,7 @@ export async function advanceRun(
         // A calendar is dated from today; no model knows the date.
         (isCalendar ? section("TODAY", run!.created_at.slice(0, 10)) : "") +
         (s.agent === "content_social" ? channelBlock(answered) + accountBlock : "") +
+        playbookPart(playbook, s.agent) +
         section("YOUR TASK", s.task) +
         (s.depends_on.length
           ? section(
@@ -407,7 +411,7 @@ export async function advanceRun(
   let material = specialistBlock;
   if (managers?.length === 1) {
     author = COMBINE_AGENT[managers[0]];
-    material = writerRole(managers[0], true, hasTeam(managers[0])) + own(managers[0]) + specialistBlock;
+    material = writerRole(managers[0], true, hasTeam(managers[0])) + own(managers[0]) + playbookPart(playbook, managers[0]) + specialistBlock;
   } else if (managers) {
     author = SIGNOFF_AGENT;
     if (managers.length) {
@@ -427,6 +431,7 @@ export async function advanceRun(
             ctx +
             writerRole(m, false, hasTeam(m)) +
             own(m) +
+            playbookPart(playbook, m) +
             (hasTeam(m) ? section("SPECIALIST OUTPUTS", work(m)) : "") +
             (handsOn(m) && consultant ? section("THE COMMERCIAL CONSULTANT'S WORK", consultant) : ""),
         })),
@@ -450,7 +455,7 @@ export async function advanceRun(
       agentKey: author,
       kind: "consolidator",
       requireVisuals: managers?.length === 1 && handsOn(managers[0]),
-      userMessage: ctx + material + (carry && section("WHAT THE REPORT MUST CARRY", carry)) + extra,
+      userMessage: ctx + material + (carry && section("WHAT THE REPORT MUST CARRY", carry)) + playbookReport(playbook) + extra,
       reportCheck: carry ? (data) => writerGaps(run!.type_key, data, worked, budget) : undefined,
     });
   // The report keeps the consolidation's own figures and charts and gains the specialists' where it
@@ -485,6 +490,7 @@ export async function advanceRun(
       userMessage:
         ctx +
         channelBlock(answered) +
+        playbookCheck(playbook) +
         section("CONSOLIDATED DELIVERABLE", outputBlock("deliverable", o)) +
         costBlock(o),
     });
