@@ -30,6 +30,7 @@ function block({ figures: f, readAt, old }: RunSystem, cut: Cut): string {
   const out = [`## ${name}, read on ${date}, for ${f.from} to ${f.to}`];
   if (old) out.push("Warning: these figures are over 30 days old. Say so when you use them.");
   if (f.incomplete) out.push("Warning: these totals are not complete, some deals are missing. Say so when you use them.");
+  if (f.undated) out.push(`Warning: ${f.undated} won or lost deals have no closing date and are in none of these totals. Say so when you use them.`);
   if (f.fewDeals) out.push(`Warning: few deals, only ${f.closed} closed. Do not build a target on the win rate, average or sales cycle alone.`);
   let left = false;
 
@@ -48,9 +49,10 @@ function block({ figures: f, readAt, old }: RunSystem, cut: Cut): string {
   } else out.push(`Closed deals: ${why("closed")}`);
 
   if (f.revenue) {
-    out.push("Revenue from confirmed orders by month, before tax:");
+    out.push(`Revenue from confirmed orders by month, before tax (${name} itself turned orders in another currency into the company's):`);
     for (const r of f.revenue) out.push(`- ${r.month}: ${r.money.length ? worth(r.money) : "none"}`);
   } else out.push(`Revenue: ${why("revenue")}. The value of won deals is not revenue.`);
+  if (!f.products) out.push(`Products: ${why("products")}`);
 
   const top = (title: string, rows: SystemFigures["products"], keep: boolean) => {
     if (!rows?.length) return;

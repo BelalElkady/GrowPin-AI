@@ -219,6 +219,11 @@ describe("sales figures from a connected system", () => {
     for (const l of lines.filter((x) => x.startsWith("- 20"))) expect(l).toMatch(/; lost 0$/);
   });
 
+  it("says that deals without a closing date are missing", () => {
+    expect(render([system([deal()], { undated: 42 })])).toContain("42 won or lost deals have no closing date");
+    expect(render([system([deal()])])).not.toContain("closing date");
+  });
+
   it("keeps two systems apart", () => {
     const text = render([system([deal()]), system([deal()], { provider: "odoo" })]);
     expect(text).toContain("The same sale may be in both. Never add them together.");

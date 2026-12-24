@@ -28,8 +28,6 @@ test("HubSpot: a refused key, a good one, its totals, a run that uses them, and 
   const { clientUrl, projectId } = await ownerWithProject(page);
   await page.goto(`${clientUrl}?tab=profile`);
   await expect(page.getByTestId("system-item")).toHaveCount(0);
-  // Odoo is not offered before it works.
-  await expect(page.getByTestId("system-connect-odoo")).toHaveCount(0);
 
   // What cannot be a key is refused before anything is stored.
   await page.getByTestId("system-connect-hubspot").click();
@@ -129,4 +127,82 @@ test("a key that sees no deals is explained; a viewer sees the state and no butt
   await expect(page.getByTestId("system-empty")).toHaveText(ar.systems.empty);
   await page.getByTestId("system-replace").click();
   await expect(page.getByTestId("system-form")).toContainText(ar.systems.steps.hubspot[1]);
+});
+
+// Fills the Odoo form, and has the worker read the system once.
+async function connectOdoo(page: Page, projectId: string, open: "system-connect-odoo" | "system-replace", v: { key: string; database: string }, result: string): Promise<void> {
+  const item = page.locator('[data-testid="system-item"][data-provider="odoo"]');
+  await (open === "system-replace" ? item.getByTestId(open) : page.getByTestId(open)).click();
+  // What people paste is the page they are on.
+  await page.getByTestId("system-address").fill("http://127.0.0.1:3997/odoo/crm?view=kanban");
+  await page.getByTestId("system-database").fill(v.database);
+  await page.getByTestId("system-login").fill("growpin@nile.test");
+  await page.getByTestId("system-key").fill(v.key);
+  await page.getByTestId("system-save").click();
+  await expect(page.getByTestId("system-form")).toHaveCount(0);
+  await expect(item).toHaveAttribute("data-status", "checking");
+  expect(runLocalJob("system", systemIdForTest(projectId, "odoo"))).toBe(result);
+}
+
+test("Odoo: its form, a refused key, version 19 and 18, orders it may not read, beside HubSpot, and in Arabic", async ({ page }) => {
+  test.setTimeout(180_000);
+  const { clientUrl, projectId } = await ownerWithProject(page);
+  await page.goto(`${clientUrl}?tab=profile`);
+  const item = page.locator('[data-testid="system-item"][data-provider="odoo"]');
+
+  // The form says what a standard role can do, and refuses an address and a date that cannot be right.
+  await page.getByTestId("system-connect-odoo").click();
+  await expect(page.getByTestId("system-odoo-warning")).toHaveText(en.systems.odooWrites);
+  await page.getByTestId("system-address").fill("http://nile.odoo.com");
+  await page.getByTestId("system-database").fill("nile");
+  await page.getByTestId("system-login").fill("growpin@nile.test");
+  await page.getByTestId("system-key").fill("k");
+  await page.getByTestId("system-save").click();
+  await expect(page.getByTestId("system-form-error")).toHaveText(en.systems.odoo.invalid);
+  await page.getByTestId("system-address").fill("nile.odoo.com");
+  await page.getByTestId("system-expiresOn").fill("2020-01-01");
+  await page.getByTestId("system-save").click();
+  await expect(page.getByTestId("system-form-error")).toHaveText(en.systems.odoo.invalid);
+  await page.getByRole("button", { name: en.common.cancel }).click();
+
+  await connectOdoo(page, projectId, "system-connect-odoo", { key: "wrong", database: "v19" }, "failed");
+  await expect(item.getByTestId("system-reason")).toHaveText(en.systems.odooError.key_refused);
+
+  await connectOdoo(page, projectId, "system-replace", { key: "odoo-good-7731", database: "v19" }, "read");
+  const totals = async () => {
+    await expect(item).toHaveAttribute("data-status", "connected");
+    await expect(item.getByTestId("system-open")).toContainText("210,000 EGP");
+    await expect(item.getByTestId("system-winRate")).toContainText("75%");
+    await expect(item.getByTestId("system-average")).toContainText("20,000 EGP");
+    await expect(item.getByTestId("system-cycle")).toContainText("21 days");
+    await expect(item.getByTestId("system-revenue")).toContainText("120,000 EGP");
+    await expect(item.getByTestId("system-products")).toContainText("Dental chair");
+    await expect(item.getByTestId("system-unavailable")).toHaveCount(0);
+  };
+  await totals();
+  await page.reload();
+  const html = await page.content();
+  for (const secret of ["odoo-good-7731", "growpin@nile.test", "127.0.0.1:3997"]) expect(html).not.toContain(secret);
+
+  await connectOdoo(page, projectId, "system-replace", { key: "odoo-good-7731", database: "v18" }, "read");
+  await totals();
+
+  await connectOdoo(page, projectId, "system-replace", { key: "odoo-good-7731", database: "noorders" }, "read");
+  await expect(item.getByTestId("system-unavailable")).toHaveText("Not available because the key has no access: revenue and products.");
+  await expect(item.getByTestId("system-revenue")).toHaveCount(0);
+
+  // Both at once, each with its own figures.
+  await page.getByTestId("system-connect-hubspot").click();
+  await page.getByTestId("system-key").fill("pat-good-5512");
+  await page.getByTestId("system-save").click();
+  await expect(page.getByTestId("system-item")).toHaveCount(2);
+  expect(runLocalJob("system", systemIdForTest(projectId))).toBe("read");
+  await expect(page.locator('[data-provider="hubspot"]').getByTestId("system-open")).toContainText("60,000 EGP");
+  await expect(item.getByTestId("system-open")).toContainText("210,000 EGP");
+
+  await page.goto(`${clientUrl.replace("/en/", "/ar/")}?tab=profile`);
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await item.getByTestId("system-replace").click();
+  await expect(page.getByTestId("system-form")).toContainText(ar.systems.steps.odoo[1]);
+  await expect(page.getByTestId("system-odoo-warning")).toHaveText(ar.systems.odooWrites);
 });

@@ -1865,6 +1865,8 @@
     "currencyUnknown": "{value} (currency unknown)",
     "ofClosed": "{n, plural, one {of # closed deal} other {of # closed deals}}",
     "look": "Do these look right? If they are too low, the key may see only some of the deals.",
+    "lookOdoo": "Do these look right? Compare them with the pipeline and sales reports in Odoo. If they are too low, the GrowPin user may see only some of the sales.",
+    "undated": "{n, plural, one {# won or lost deal has} other {# won or lost deals have}} no closing date in Odoo and {n, plural, one {is} other {are}} not in these totals. Some may be old.",
     "empty": "No deals were found. Check that the key can see everyone's sales, then refresh.",
     "few": "Fewer than 20 deals were closed, so the team will not build a target on these alone.",
     "incomplete": "These totals are not complete: the account has more deals or stages than GrowPin reads.",
@@ -1878,8 +1880,48 @@
     "keyHint": "Stored encrypted. Nobody can see it again after you save it.",
     "keyInvalid": "Paste the whole key, without spaces.",
     "save": "Save and read the figures",
+    "odoo": {
+      "address": "Odoo address",
+      "addressHint": "What you open in the browser, such as company.odoo.com.",
+      "database": "Database name",
+      "databaseHint": "On odoo.com it is usually the first part of the address.",
+      "login": "Sign-in name",
+      "loginHint": "The GrowPin user's email address in Odoo. Stored encrypted, like the key.",
+      "key": "API key",
+      "expiresOn": "The key expires on",
+      "expiresOnHint": "Leave it empty if Odoo gave no date. We remind you 14 and 3 days before.",
+      "invalid": "Please check the fields. The address must be a public one that starts with https and has no port such as :8069. The database name has only English letters, numbers, dots, dashes and underscores, the key has no spaces, and the date must be after today."
+    },
+    "odooPaid": "Odoo may count the GrowPin user as a paid user.",
+    "odooWrites": "A standard sales role could also change data in Odoo. GrowPin only reads. To be safe, ask your Odoo administrator for a group that can only read.",
+    "odooError": {
+      "key_refused": "Odoo refused the sign-in. Check the database name, the sign-in name and the key, and enter them again with \"Replace key\".",
+      "access_missing": "The key works, but its user may not read opportunities or orders. Give the user that access in Odoo, then refresh.",
+      "unreachable": "Nothing answers at this address. We keep trying. If the address is wrong, enter it again with \"Replace key\".",
+      "bad_answer": "This address did not answer the way Odoo does. Check it, and enter it again with \"Replace key\" if it is wrong."
+    },
+    "revenue": "Revenue in the period",
+    "revenueHint": "Confirmed orders, before tax. Odoo converts orders in other currencies.",
+    "noOrders": "No orders",
+    "products": "Top products by revenue",
+    "part": {
+      "pipeline": "open deals",
+      "closed": "won and lost deals",
+      "revenue": "revenue",
+      "products": "products"
+    },
+    "unavailable": {
+      "access_missing": "Not available because the key has no access: {parts}.",
+      "not_offered": "Not available from {provider}: {parts}."
+    },
     "stepsTitle": "How to create the key",
     "steps": {
+      "odoo": {
+        "1": "Check your plan first: Odoo's own hosting allows connections only on the Custom plan. Then create a separate Odoo user named GrowPin.",
+        "2": "Let that user see the sales of all salespeople (\"All Documents\"), not only its own. Otherwise most sales will be missing from the totals, with no error.",
+        "3": "Sign in as that user, open its preferences, then the security tab, and create an API key with the longest period offered.",
+        "4": "Copy the key and fill in the fields here. It works with Odoo 17, 18 and 19."
+      },
       "hubspot": {
         "1": "Sign in to HubSpot as a super admin, or as someone with Developer tools access.",
         "2": "Open Development, then Keys, then Service keys.",
@@ -2287,7 +2329,7 @@
       },
       "systems": {
         "title": "Connected CRM and ERP systems",
-        "body": "You can choose to connect a client's sales system, such as HubSpot, with a key created there. This is optional, and only for systems you are allowed to connect.\nWhat we read:\n- For each deal: its amount, currency, stage, pipeline, and the dates it was created and closed.\n- The names of the stages and pipelines, and the account's currency.\nWe do not ask for the names, email addresses or phone numbers of customers, contacts or salespeople. We never create, change or delete anything in the system.\nThe deals are added up while we read them and are not stored. We keep only the totals, such as the value of open deals by stage and the win rate, and use them for the plans and reports you ask for.\nThe key is stored encrypted, and only while the system is connected. When you choose \"Disconnect\" in the project's profile, the key and the totals are deleted from the app immediately. Finished reports keep the figures they used."
+        "body": "You can choose to connect a client's sales system, such as HubSpot or Odoo, with a key created there. This is optional, and only for systems you are allowed to connect.\nWhat we read from HubSpot:\n- For each deal: its amount, currency, stage, pipeline, and the dates it was created and closed.\n- The names of the stages and pipelines, and the account's currency.\nWhat we read from Odoo:\n- Totals that Odoo works out itself: opportunities by stage and month, and confirmed orders by month, product and category.\n- The names of the stages, products and categories, and the companies' currencies.\nWe do not ask for the names, email addresses or phone numbers of customers, contacts or salespeople. We never create, change or delete anything in the system.\nHubSpot deals are added up while we read them and are not stored. We keep only the totals, such as the value of open deals by stage and the win rate, and use them for the plans and reports you ask for.\nThe key, and for Odoo the sign-in name, is stored encrypted, and only while the system is connected. For Odoo we also keep its address and database name. When you choose \"Disconnect\" in the project's profile, all of this and the totals are deleted from the app immediately. Finished reports keep the figures they used."
       },
       "providers": {
         "title": "Who else handles the data",

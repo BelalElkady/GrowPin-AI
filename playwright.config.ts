@@ -58,7 +58,8 @@ export default defineConfig({
       timeout: 30_000,
     },
     {
-      // Pretend HubSpot for e2e/systems.spec.ts. Only the worker's local runner calls it, never the website.
+      // Pretend HubSpot and Odoo for e2e/systems.spec.ts. Only the worker's local runner calls them, never
+      // the website, which only has to accept the address.
       command: "node e2e/fixtures/systems-server.mjs",
       url: "http://127.0.0.1:3997/",
       reuseExistingServer: !process.env.CI,
@@ -74,7 +75,7 @@ export default defineConfig({
       // Both are ignored on a production host. The NEXT_PUBLIC_* values point the build at the
       // local stack (see localSupabase above); a reused server must have been built the same way.
       env: {
-        WEBSITE_FETCH_ALLOW_HOSTS: "127.0.0.1:3999",
+        WEBSITE_FETCH_ALLOW_HOSTS: "127.0.0.1:3999,127.0.0.1:3997",
         AI_FAKE_TRANSPORT: "1",
         // A test Meta app whose sign-in and Graph API are the fake server above (ignored on a
         // production host).

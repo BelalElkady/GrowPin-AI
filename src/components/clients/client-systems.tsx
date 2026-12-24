@@ -27,6 +27,7 @@ const ASK_EVERY_MS = 3_000;
 const SLOW_AFTER_MS = 120_000;
 const ASK_SLOWLY_MS = 15_000;
 const STEPS = ["1", "2", "3", "4"] as const;
+const SHOWN_PRODUCTS = 5;
 const ERRORS = [
   "key_refused",
   "key_expired",
@@ -38,7 +39,10 @@ const ERRORS = [
   "rate_limited",
   "bad_answer",
 ] as const;
+const ODOO_FIELDS = ["address", "database", "login"] as const;
 type SystemErrorKey = (typeof ERRORS)[number];
+// Odoo asks for more than a key, so what to check is another list.
+const ODOO_ERRORS = ["key_refused", "access_missing", "unreachable", "bad_answer"] as const;
 
 // The client's CRM and ERP. Editors connect one with a key made there, see the totals it gives, replace the
 // key and disconnect; viewers and support access see how it stands and the totals.
@@ -110,6 +114,7 @@ function SystemCard({ system: s, canEdit, slow, onReplace }: { system: ClientSys
   const [pending, startTransition] = useTransition();
   const provider = t(`provider.${s.provider}`);
   const reason = ERRORS.find((e) => e === s.error) as SystemErrorKey | undefined;
+  const odooReason = s.provider === "odoo" ? ODOO_ERRORS.find((e) => e === reason) : undefined;
   // Plain days, not moments: they are shown as they are, whatever the reader's time zone.
   const day = (v: string) => format.dateTime(new Date(`${v.slice(0, 10)}T00:00:00Z`), { dateStyle: "medium", timeZone: "UTC" });
 
@@ -156,7 +161,7 @@ function SystemCard({ system: s, canEdit, slow, onReplace }: { system: ClientSys
       {s.status !== "checking" && reason && (
         <p className="text-foreground" data-testid="system-reason" data-reason={reason}>
           {s.status === "connected" && `${t("lastTry")} `}
-          {t(`error.${reason}`)} {s.figures && t("oldFigures")}
+          {odooReason ? t(`odooError.${odooReason}`) : t(`error.${reason}`)} {s.figures && t("oldFigures")}
         </p>
       )}
       {s.figures && <Totals figures={s.figures} canEdit={canEdit} />}
@@ -201,12 +206,25 @@ function SystemCard({ system: s, canEdit, slow, onReplace }: { system: ClientSys
 function Totals({ figures: f, canEdit }: { figures: SystemFigures; canEdit: boolean }) {
   const t = useTranslations("systems");
   const format = useFormatter();
+  const missing = (["access_missing", "not_offered"] as const)
+    .map((reason) => ({ reason, parts: f.unavailable.filter((u) => u.reason === reason) }))
+    .filter((m) => m.parts.length > 0)
+    .map((m) => (
+      <p key={m.reason} className="text-muted-foreground" data-testid="system-unavailable">
+        {t(`unavailable.${m.reason}`, { provider: t(`provider.${f.provider}`), parts: format.list(m.parts.map((p) => t(`part.${p.part}`))) })}
+      </p>
+    ));
   if (isEmpty(f))
     return (
-      <p data-testid="system-empty" className="text-foreground">
-        {t("empty")}
-      </p>
+      <>
+        <p data-testid="system-empty" className="text-foreground">
+          {t("empty")}
+        </p>
+        {missing}
+      </>
     );
+  // The largest few of each currency: amounts in two currencies cannot be compared.
+  const products = (f.products ?? []).filter((p, i, all) => all.slice(0, i).filter((x) => x.money[0]?.currency === p.money[0]?.currency).length < SHOWN_PRODUCTS);
   // Each currency on its own line: they are never added together.
   const amount = (m: Money) => {
     const value = format.number(m.value, { maximumFractionDigits: 0 });
@@ -220,6 +238,7 @@ function Totals({ figures: f, canEdit }: { figures: SystemFigures; canEdit: bool
     ));
   const open = sumSlices((f.open ?? []).map((o) => o.slice));
   const won = sumSlices((f.months ?? []).map((m) => m.won));
+  const revenue = f.revenue && sumSlices(f.revenue.map((r) => ({ count: 0, money: r.money })));
   const tiles = [
     f.open && { key: "open", label: t("open"), big: format.number(open.count), more: money(open.money) },
     f.months && { key: "won", label: t("won"), big: format.number(won.count), more: money(won.money), hint: t("wonHint") },
@@ -231,6 +250,13 @@ function Totals({ figures: f, canEdit }: { figures: SystemFigures; canEdit: bool
     },
     f.averageSale.length > 0 && { key: "average", label: t("average"), big: null, more: money(f.averageSale, "text-lg font-semibold") },
     f.cycleDays !== null && { key: "cycle", label: t("cycle"), big: t("days", { n: f.cycleDays }), more: null },
+    revenue && {
+      key: "revenue",
+      label: t("revenue"),
+      big: revenue.money.length ? null : t("noOrders"),
+      more: money(revenue.money, "text-lg font-semibold"),
+      hint: t("revenueHint"),
+    },
   ].filter((x) => !!x);
   return (
     <>
@@ -246,9 +272,24 @@ function Totals({ figures: f, canEdit }: { figures: SystemFigures; canEdit: bool
           </div>
         ))}
       </dl>
+      {products.length > 0 && (
+        <div className="flex flex-col gap-1" data-testid="system-products">
+          <h4 className="text-xs text-muted-foreground">{t("products")}</h4>
+          <ol className="flex flex-col gap-1">
+            {products.map((p, i) => (
+              <li key={i} className="flex flex-wrap justify-between gap-x-4">
+                <bdi className="min-w-0 break-words">{p.name}</bdi>
+                <span className="text-end">{money(p.money)}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+      {missing}
+      {!!f.undated && <p data-testid="system-undated">{t("undated", { n: f.undated })}</p>}
       {f.incomplete && <p>{t("incomplete")}</p>}
       {f.fewDeals && <p className="text-muted-foreground">{t("few")}</p>}
-      {canEdit && <p>{t("look")}</p>}
+      {canEdit && <p>{t(f.provider === "odoo" ? "lookOdoo" : "look")}</p>}
     </>
   );
 }
@@ -263,14 +304,16 @@ function KeyForm({ clientId, provider, onClose }: { clientId: string; provider: 
   const field = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<ErrorCode | null>(null);
   const [pending, startTransition] = useTransition();
-  const steps = provider === "hubspot" ? STEPS : [];
 
   function save(e: React.FormEvent) {
     e.preventDefault();
     const key = field.current?.value ?? "";
+    const form = new FormData(e.currentTarget as HTMLFormElement);
+    const of = (name: string) => String(form.get(name) ?? "");
+    const odoo = provider === "odoo" ? { address: of("address"), database: of("database"), login: of("login"), expiresOn: of("expiresOn") } : undefined;
     setError(null);
     startTransition(async () => {
-      const res = await connectSystemAction(locale, { clientId, provider, key });
+      const res = await connectSystemAction(locale, { clientId, provider, key, odoo });
       if (!res.ok) return setError(res.error);
       onClose();
       router.refresh();
@@ -282,13 +325,29 @@ function KeyForm({ clientId, provider, onClose }: { clientId: string; provider: 
       <div className="flex flex-col gap-2">
         <h4 className="font-semibold">{t("stepsTitle")}</h4>
         <ol className="flex list-decimal flex-col gap-2 ps-5 text-muted-foreground">
-          {steps.map((n) => (
-            <li key={n}>{t(`steps.hubspot.${n}`)}</li>
+          {STEPS.map((n) => (
+            <li key={n}>{t(`steps.${provider}.${n}`)}</li>
           ))}
         </ol>
+        {provider === "odoo" && (
+          <>
+            <p className="text-muted-foreground">{t("odooPaid")}</p>
+            <p data-testid="system-odoo-warning">{t("odooWrites")}</p>
+          </>
+        )}
       </div>
       <form className="flex flex-col gap-3" onSubmit={save}>
-        <Label htmlFor="systemKey">{t("key")}</Label>
+        {provider === "odoo" &&
+          ODOO_FIELDS.map((f) => (
+            <div key={f} className="flex flex-col gap-1.5">
+              <Label htmlFor={`system-${f}`}>{t(`odoo.${f}`)}</Label>
+              <Input id={`system-${f}`} name={f} dir="ltr" autoComplete="off" spellCheck={false} required maxLength={f === "address" ? 2048 : 200} aria-describedby={`system-${f}-hint`} data-testid={`system-${f}`} />
+              <p id={`system-${f}-hint`} className="text-xs text-muted-foreground">
+                {t(`odoo.${f}Hint`)}
+              </p>
+            </div>
+          ))}
+        <Label htmlFor="systemKey">{t(provider === "odoo" ? "odoo.key" : "key")}</Label>
         <Input
           id="systemKey"
           ref={field}
@@ -303,9 +362,18 @@ function KeyForm({ clientId, provider, onClose }: { clientId: string; provider: 
         <p id="systemKeyHint" className="text-xs text-muted-foreground">
           {t("keyHint")}
         </p>
+        {provider === "odoo" && (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="system-expiresOn">{t("odoo.expiresOn")}</Label>
+            <Input id="system-expiresOn" name="expiresOn" type="date" aria-describedby="system-expiresOn-hint" data-testid="system-expiresOn" />
+            <p id="system-expiresOn-hint" className="text-xs text-muted-foreground">
+              {t("odoo.expiresOnHint")}
+            </p>
+          </div>
+        )}
         {error && (
           <p role="alert" className="text-destructive" data-testid="system-form-error">
-            {error === "invalid_input" ? t("keyInvalid") : te(error)}
+            {error === "invalid_input" ? t(provider === "odoo" ? "odoo.invalid" : "keyInvalid") : te(error)}
           </p>
         )}
         <div className="flex flex-wrap gap-2">

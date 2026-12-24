@@ -375,9 +375,9 @@ export function factSourcesForTest(projectId: string): Record<string, string> {
 
 // Test only: the connected system of a project, as the database owner (the browser is not told ids of
 // other people's rows, and the page does not show them).
-export function systemIdForTest(projectId: string): string {
+export function systemIdForTest(projectId: string, provider: "hubspot" | "odoo" = "hubspot"): string {
   if (!/^[0-9a-f-]{36}$/.test(projectId)) throw new Error("bad id");
-  const sql = `select id from public.client_systems where client_id = '${projectId}'`;
+  const sql = `select id from public.client_systems where client_id = '${projectId}' and provider = '${provider}'`;
   return execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-tA", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" }).trim();
 }
 
