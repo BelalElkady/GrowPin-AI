@@ -148,8 +148,7 @@ export function buildFlow(plan: FlowPlan, steps: FlowStep[], o: { rtl?: boolean 
     // Delivered to the managers who use it, or straight to the final report.
     if (consults) {
       if (!combining || !handsOn.length) pairs.push([key, first]);
-    }
-    else if (combining) {
+    } else if (combining) {
       if (!waitedFor(s.agent, s.by)) pairs.push([key, s.by && managers.includes(s.by) ? `combine:${s.by}` : first]);
     } else if (!specs.some((x) => x.depends_on.includes(s.agent))) pairs.push([key, first]);
   }

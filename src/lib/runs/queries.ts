@@ -54,7 +54,7 @@ export type RunDetail = {
   requested: string[];
   status: RunStatus;
   errorCode: string | null;
-  plan: { objective?: string; steps?: { agent: string; task: string; depends_on: string[]; by?: string }[]; managers?: string[] } | null;
+  plan: { objective?: string; steps?: { agent: string; task: string; depends_on: string[]; by?: string }[]; managers?: string[]; handsOn?: string[] } | null;
   // 2 when the run has managers, 1 when one Director did it all (older runs and calendars).
   flow: number;
   questions: string[];
