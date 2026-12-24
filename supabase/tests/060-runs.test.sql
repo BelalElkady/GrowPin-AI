@@ -39,10 +39,14 @@ insert into client_documents(id, agency_id, client_id, file_name, storage_path, 
 insert into client_data_files(id, agency_id, client_id, file_name, storage_path, parse_status, kind, summary)
   select file_parsed, agency_a, client_a1, 'c.csv', 'x/run-test-c', 'parsed', 'crm', '{"rows":3}' from fx;
 
+-- What these deliverables need to know (430-sales-deliverables.test.sql covers the check itself).
+insert into client_facts(agency_id, client_id, field, source, contributed_by)
+  select agency_a, client_a1, f, 'missing', owner_a from fx, unnest(array['plan_period', 'target', 'budget', 'currency']) f;
+
 -- Deliverable types -------------------------------------------------------
 select tests.authenticate_as(strat_a1) from fx;
 select results_eq($$ select key from deliverable_types order by sort_order $$,
-  $$ values ('lead_gen_90'::text), ('go_to_market'), ('paid_ads'), ('content_calendar'), ('custom') $$, 'five seeded deliverable types');
+  $$ values ('lead_gen_90'::text), ('go_to_market'), ('paid_ads'), ('content_calendar'), ('sales_plan'), ('sales_enablement'), ('business_development'), ('custom') $$, 'the seeded deliverable types');
 select results_eq($$ select core_agents from deliverable_types where key = 'lead_gen_90' $$,
   $$ values ('{strategy,paid_media,crm_automation,commercial}'::text[]) $$, 'lead_gen_90 core agents');
 select throws_ok($$ update deliverable_types set active = false $$, '42501', null, 'no direct update of deliverable types');

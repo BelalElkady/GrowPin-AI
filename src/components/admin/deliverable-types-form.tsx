@@ -8,7 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import type { Locale } from "@/i18n/routing";
 import { updateDeliverableTypeAction } from "@/lib/admin/actions";
 
-type TypeRow = { key: string; nameEn: string; nameAr: string; coreAgents: string[]; active: boolean };
+type TypeRow = { key: string; nameEn: string; nameAr: string; coreAgents: string[]; optionalAgents: string[]; active: boolean };
 type Specialist = { key: string; name: string; active: boolean };
 
 function TypeCard({ type, specialists }: { type: TypeRow; specialists: Specialist[] }) {
@@ -16,16 +16,24 @@ function TypeCard({ type, specialists }: { type: TypeRow; specialists: Specialis
   const te = useTranslations("errors");
   const locale = useLocale() as Locale;
   const [core, setCore] = useState<string[]>(type.coreAgents);
+  const [optional, setOptional] = useState<string[]>(type.optionalAgents);
   const [active, setActive] = useState(type.active);
   const [pending, startTransition] = useTransition();
 
-  function toggle(key: string, on: boolean) {
-    setCore((prev) => (on ? [...prev.filter((k) => k !== key), key] : prev.filter((k) => k !== key)));
+  // An agent is on one list at most: choosing it on one takes it off the other.
+  const lists = [
+    { id: "core", label: t("coreAgents"), chosen: core, set: setCore, other: setOptional },
+    { id: "optional", label: t("optionalAgents"), chosen: optional, set: setOptional, other: setCore },
+  ];
+  function toggle(l: (typeof lists)[number], key: string, on: boolean) {
+    const without = (prev: string[]) => prev.filter((k) => k !== key);
+    l.set((prev) => (on ? [...without(prev), key] : without(prev)));
+    if (on) l.other(without);
   }
 
   function save() {
     startTransition(async () => {
-      const res = await updateDeliverableTypeAction(locale, type.key, core, active);
+      const res = await updateDeliverableTypeAction(locale, type.key, core, optional, active);
       if (res.ok) toast.success(t("saved"));
       else toast.error(te(res.error));
     });
@@ -43,22 +51,24 @@ function TypeCard({ type, specialists }: { type: TypeRow; specialists: Specialis
           {t("active")}
         </label>
       </div>
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-sm font-medium">{t("coreAgents")}</legend>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {specialists.map((s) => (
-            <label key={s.key} className="flex items-center gap-2 text-sm">
-              <Checkbox
-                checked={core.includes(s.key)}
-                onCheckedChange={(v) => toggle(s.key, v === true)}
-                data-testid={`core-${type.key}-${s.key}`}
-              />
-              {s.name}
-              {!s.active && <span className="text-xs text-muted-foreground">({t("inactive")})</span>}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      {lists.map((l) => (
+        <fieldset key={l.id} className="flex flex-col gap-2">
+          <legend className="mb-1 text-sm font-medium">{l.label}</legend>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {specialists.map((s) => (
+              <label key={s.key} className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={l.chosen.includes(s.key)}
+                  onCheckedChange={(v) => toggle(l, s.key, v === true)}
+                  data-testid={`${l.id}-${type.key}-${s.key}`}
+                />
+                {s.name}
+                {!s.active && <span className="text-xs text-muted-foreground">({t("inactive")})</span>}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ))}
       <Button type="button" size="sm" className="self-start" disabled={pending} onClick={save} data-testid={`deliverable-save-${type.key}`}>
         {t("save")}
       </Button>

@@ -61,7 +61,9 @@ export function fixedRoute(departments: Department[], language: "en" | "ar"): Pl
   };
 }
 
-export type RunNeeds = { typeKey: string; typeName: string | null; core: string[]; requested: string[]; allowed: string[] };
+// "optional" are the deliverable's specialists who join when they are on the team; "allowed" holds everyone
+// this run may use, so it already leaves out those who are not.
+export type RunNeeds = { typeKey: string; typeName: string | null; core: string[]; optional: string[]; requested: string[]; allowed: string[] };
 
 const deliverable = (n: RunNeeds, core: string[]) =>
   section("DELIVERABLE TYPE", `${n.typeKey}${n.typeName ? ` (${n.typeName})` : ""}. Core agents: ${core.join(", ") || "none"}`);
@@ -94,6 +96,8 @@ export function briefSpec(base: Base, context: string, n: RunNeeds, route: PlanI
   const mine = (agents: string[]) => agents.filter((a) => departmentOf(a) === manager);
   const needed = new Set(route.steps.map((s) => s.agent));
   const own = mine(n.allowed);
+  // Whoever joined is briefed like a core specialist: left out only with a reason.
+  const core = mine([...n.core, ...n.optional]).filter((a) => own.includes(a));
   const others = n.allowed.filter((a) => a !== CONSULTANT && departmentOf(a) !== manager && needed.has(departmentOf(a)));
   const direction = route.steps.find((s) => s.agent === manager)?.task ?? "";
   return {
@@ -117,9 +121,9 @@ export function briefSpec(base: Base, context: string, n: RunNeeds, route: PlanI
       (others.length
         ? section("IN OTHER DEPARTMENTS", `${others.join(", ")}\nA step of yours may depend on one of these when it truly needs that work. Never add a step for them.`)
         : "") +
-      deliverable(n, mine(n.core)) +
+      deliverable(n, core) +
       section("REQUESTED AGENTS", mine(n.requested).join(", ") || "none"),
-    planCheck: { specialists: own, core: mine(n.core).filter((a) => own.includes(a)), requested: mine(n.requested), allowed: own, others },
+    planCheck: { specialists: own, core, requested: mine(n.requested), allowed: own, others },
   };
 }
 

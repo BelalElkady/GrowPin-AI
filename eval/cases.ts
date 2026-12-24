@@ -103,7 +103,7 @@ export const CLIENTS: SampleClient[] = [
   },
 ];
 
-export const TYPES = ["lead_gen_90", "go_to_market", "paid_ads", "content_calendar"] as const;
+export const TYPES = ["lead_gen_90", "go_to_market", "paid_ads", "content_calendar", "sales_plan", "sales_enablement", "business_development"] as const;
 export type TypeKey = (typeof TYPES)[number] | "custom";
 
 export type EvalCase = {
@@ -123,9 +123,12 @@ const BRIEFS: Record<(typeof TYPES)[number], string> = {
   go_to_market: "Plan how to take our main offer to new customers over the next quarter.",
   paid_ads: "Plan a paid advertising campaign for the next 60 days.",
   content_calendar: "Plan a month of social content that supports our main goal.",
+  sales_plan: "Plan the next quarter's sales: targets, who does what, and how we follow it each week.",
+  sales_enablement: "Give our sales team what it needs to sell our main offer.",
+  business_development: "Find partners and new customer groups that can bring us sales this year.",
 };
 
-// The full matrix: 6 clients x 4 deliverable types x 2 languages = 48 runs.
+// The full matrix: 6 clients x 7 deliverable types x 2 languages = 84 runs.
 export function matrix(): EvalCase[] {
   const out: EvalCase[] = [];
   for (const c of CLIENTS)

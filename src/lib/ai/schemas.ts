@@ -306,6 +306,9 @@ const FAKE_SPECIALISTS = [
   "analytics",
   "cro",
   "creative",
+  "sales_planner",
+  "sales_enablement",
+  "partnerships",
 ];
 
 const FAKE_SPECIALIST_METRICS = [

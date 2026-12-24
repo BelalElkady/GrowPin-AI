@@ -4,14 +4,18 @@ import {
   CalendarDaysIcon,
   CheckCircle2Icon,
   FileTextIcon,
+  HandshakeIcon,
   MegaphoneIcon,
+  MessagesSquareIcon,
   PenLineIcon,
   RocketIcon,
   TargetIcon,
+  TrendingUpIcon,
   type LucideIcon,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
+import { ProfileFieldRow } from "@/components/knowledge/profile-form";
 import { CalendarQuestions } from "@/components/runs/calendar-questions";
 import { completeCalendar, EMPTY_CALENDAR } from "@/lib/reports/calendar-draft";
 import { Button } from "@/components/ui/button";
@@ -28,12 +32,18 @@ import {
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Link, useRouter } from "@/i18n/navigation";
+import { saveClientInputsAction } from "@/lib/knowledge/actions";
+import { type Draft, projectCurrency, toDraft } from "@/lib/knowledge/drafts";
+import { fieldByKey } from "@/lib/knowledge/fields";
+import type { KnowledgeFact } from "@/lib/knowledge/queries";
+import { editedDraft, type StepProblem } from "@/lib/projects/setup";
 import { missingAgents } from "@/lib/projects/team";
 import { textDirection } from "@/lib/i18n/direction";
 import type { Locale } from "@/i18n/routing";
 import type { ErrorCode } from "@/lib/errors";
 import { startRunAction } from "@/lib/runs/actions";
-import type { DeliverableTypeOption } from "@/lib/runs/queries";
+import { inputAnswers, inputsToAsk } from "@/lib/runs/inputs";
+import type { DeliverableTypeDetail } from "@/lib/runs/queries";
 import { RUN_LANGUAGES, SPECIALIST_KEYS } from "@/lib/runs/validate";
 
 // Each deliverable gets its own icon and one of the chart colours, so the choice reads at a glance.
@@ -43,6 +53,9 @@ const TYPE_LOOK: Record<string, { icon: LucideIcon; tone: string }> = {
   go_to_market: { icon: RocketIcon, tone: "bg-chart-2/15 text-chart-2" },
   paid_ads: { icon: MegaphoneIcon, tone: "bg-chart-4/15 text-chart-4" },
   content_calendar: { icon: CalendarDaysIcon, tone: "bg-chart-6/15 text-chart-6" },
+  sales_plan: { icon: TrendingUpIcon, tone: "bg-chart-3/15 text-chart-3" },
+  sales_enablement: { icon: MessagesSquareIcon, tone: "bg-chart-1/15 text-chart-1" },
+  business_development: { icon: HandshakeIcon, tone: "bg-chart-2/15 text-chart-2" },
   custom: { icon: PenLineIcon, tone: "bg-chart-5/15 text-chart-5" },
 };
 const FALLBACK_LOOK = { icon: FileTextIcon, tone: "bg-chart-3/15 text-chart-3" };
@@ -50,16 +63,21 @@ const FALLBACK_LOOK = { icon: FileTextIcon, tone: "bg-chart-3/15 text-chart-3" }
 const textareaClass =
   "min-h-28 w-full rounded-xl border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30";
 
+const NO_SOURCES = { documents: [], dataFiles: [], snapshots: [] };
+
 export function StartRunDialog({
   agencyId,
   clientId,
   types,
+  facts,
   team,
   specialists,
 }: {
   agencyId: string;
   clientId: string;
-  types: (DeliverableTypeOption & { coreAgents: string[] })[];
+  types: DeliverableTypeDetail[];
+  // The project's profile: what it lacks for the chosen deliverable is asked here.
+  facts: KnowledgeFact[];
   // The project's team; null is every agent. `specialists` are the agents switched on.
   team: string[] | null;
   specialists: string[];
@@ -82,6 +100,14 @@ export function StartRunDialog({
   const answers = isCalendar ? completeCalendar(calendar) : null;
   // The content specialist always runs for a calendar, so it is not an extra to ask for.
   const extras = SPECIALIST_KEYS.filter((k) => specialists.includes(k) && (!team || team.includes(k)) && !(isCalendar && k === "content_social"));
+  const [edits, setEdits] = useState<Record<string, Draft>>({});
+  const [problems, setProblems] = useState<Record<string, StepProblem>>({});
+  const [refused, setRefused] = useState<Record<string, ErrorCode>>({});
+  const currency = edits.currency?.text || projectCurrency(facts);
+  const questions = inputsToAsk(types.find((d) => d.key === typeKey)?.requiredInputs ?? [], facts).map((q) => ({
+    ...q,
+    draft: edits[q.key] ?? toDraft(fieldByKey(q.key)!, q.fact, currency),
+  }));
   const list = new Intl.ListFormat(locale, { type: "conjunction" });
   const lacking = types.map((d) => missingAgents(d, team, specialists));
 
@@ -94,9 +120,35 @@ export function StartRunDialog({
     });
   }
 
+  function answer(key: string, draft: Draft) {
+    setEdits((e) => {
+      const next = { ...e, [key]: editedDraft(draft) };
+      // An amount already typed follows the currency chosen after it.
+      if (key === "currency" && next.budget && draft.text) next.budget = { ...next.budget, currency: draft.text };
+      return next;
+    });
+    const without = <T,>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).filter(([k]) => k !== key));
+    setProblems(without);
+    setRefused(without);
+  }
+
   function submit() {
     setError(null);
+    setRefused({});
+    const { changes, problems: found } = inputAnswers(questions);
+    setProblems(found);
+    const first = questions.find((q) => found[q.key]);
+    if (first) {
+      document.getElementById(`run-input-${first.key}`)?.focus();
+      return;
+    }
     startTransition(async () => {
+      if (changes.length > 0) {
+        // The answers belong to the project, so they are kept even when the run cannot start.
+        const saved = await saveClientInputsAction(locale, clientId, { details: null, facts: changes });
+        if (!saved.ok) return setError(saved.error);
+        if (Object.keys(saved.data.errors).length > 0) return setRefused(saved.data.errors);
+      }
       const res = await startRunAction(locale, clientId, {
         typeKey,
         language,
@@ -178,6 +230,31 @@ export function StartRunDialog({
               </Link>
             )}
           </fieldset>
+          {questions.length > 0 && (
+            <section className="flex flex-col gap-4 rounded-2xl border bg-muted/40 p-4" data-testid="run-inputs">
+              <div className="flex flex-col gap-1">
+                <h3 className="text-sm font-semibold">{t("inputs.title")}</h3>
+                <p className="text-xs text-muted-foreground">{t("inputs.hint")}</p>
+              </div>
+              {questions.map((q) => {
+                const problem = problems[q.key];
+                return (
+                  <ProfileFieldRow
+                    key={q.key}
+                    guided
+                    idPrefix="run-input"
+                    field={fieldByKey(q.key)!}
+                    fact={q.fact}
+                    draft={q.draft}
+                    sources={NO_SOURCES}
+                    error={problem ? { text: t(`inputs.${problem === "required" && fieldByKey(q.key)!.required ? "choose" : problem}`) } : refused[q.key]}
+                    pending={pending}
+                    onChange={(d) => answer(q.key, d)}
+                  />
+                );
+              })}
+            </section>
+          )}
           {isCalendar && <CalendarQuestions draft={calendar} onChange={setCalendar} />}
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="runLanguage">{isCalendar ? t("reportLanguage") : t("language")}</Label>

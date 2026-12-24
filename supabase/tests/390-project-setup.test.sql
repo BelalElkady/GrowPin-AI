@@ -28,6 +28,8 @@ insert into agency_members(agency_id, user_id, role)
   select agency_b, multi, 'owner' from fx union all
   select agency_c, multi, 'owner' from fx;
 insert into clients(id, agency_id, name, created_by) select old_client, agency_a, 'Old', owner_a from fx;
+insert into client_facts(agency_id, client_id, field, source, contributed_by)
+  select agency_a, old_client, f, 'missing', owner_a from fx, unnest(array['target', 'budget', 'currency']) f;
 
 -- One owned agency ---------------------------------------------------------
 select tests.authenticate_as(owner_a) from fx;

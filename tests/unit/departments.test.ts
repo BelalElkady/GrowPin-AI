@@ -10,7 +10,18 @@ describe("departments", () => {
   it("every specialist has a department, and only the consultant answers to the Director", () => {
     expect(SPECIALIST_KEYS.filter((a) => departmentOf(a) === "commercial")).toEqual(["commercial"]);
     expect(departmentOf("crm_automation")).toBe("sales");
+    expect(departmentOf("sales_planner")).toBe("sales");
+    expect(departmentOf("sales_enablement")).toBe("sales");
+    expect(departmentOf("partnerships")).toBe("bizdev");
     expect(departmentOf("strategy")).toBe("marketing");
+  });
+
+  it("every specialist has a name and a line about it in both languages", () => {
+    for (const m of [en, ar])
+      for (const k of SPECIALIST_KEYS) {
+        expect((m.runs.agents as Record<string, string>)[k], k).toBeTruthy();
+        expect((m.projects.team.about as Record<string, string>)[k], k).toBeTruthy();
+      }
   });
 
   it("every role that writes has a name in both languages", () => {

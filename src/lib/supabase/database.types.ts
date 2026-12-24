@@ -507,14 +507,14 @@ isOneToOne: false
                   ]
                 },"deliverable_types": {
                   Row: {
-                    "active": boolean,"core_agents": (string)[],"expected_parts": (string)[],"key": string,"layout_key": string,"name_ar": string,"name_en": string,"sort_order": number,"updated_at": string
+                    "active": boolean,"core_agents": (string)[],"expected_parts": (string)[],"key": string,"layout_key": string,"name_ar": string,"name_en": string,"optional_agents": (string)[],"required_inputs": (string)[],"sort_order": number,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"core_agents"?: (string)[],"expected_parts"?: (string)[],"key": string,"layout_key": string,"name_ar": string,"name_en": string,"sort_order"?: number,"updated_at"?: string
+                    "active"?: boolean,"core_agents"?: (string)[],"expected_parts"?: (string)[],"key": string,"layout_key": string,"name_ar": string,"name_en": string,"optional_agents"?: (string)[],"required_inputs"?: (string)[],"sort_order"?: number,"updated_at"?: string
                   }
                   Update: {
-                    "active"?: boolean,"core_agents"?: (string)[],"expected_parts"?: (string)[],"key"?: string,"layout_key"?: string,"name_ar"?: string,"name_en"?: string,"sort_order"?: number,"updated_at"?: string
+                    "active"?: boolean,"core_agents"?: (string)[],"expected_parts"?: (string)[],"key"?: string,"layout_key"?: string,"name_ar"?: string,"name_en"?: string,"optional_agents"?: (string)[],"required_inputs"?: (string)[],"sort_order"?: number,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -1186,7 +1186,7 @@ isOneToOne: false
 { Args: { "_active": boolean,"_key": string,"_max_tokens": number,"_model": string,"_temperature": number }; Returns: undefined
                            },
 "admin_update_deliverable_type":
-{ Args: { "_active": boolean,"_core_agents": (string)[],"_key": string }; Returns: undefined
+{ Args: { "_active": boolean,"_core_agents": (string)[],"_key": string,"_optional_agents"?: (string)[] }; Returns: undefined
                            },
 "admin_worker_status":
 { Args: Record<PropertyKey, never>; Returns: Json

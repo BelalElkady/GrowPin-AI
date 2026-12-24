@@ -184,15 +184,14 @@ export async function updateDeliverableTypeAction(
   rawLocale: Locale,
   key: string,
   coreAgents: unknown,
+  optionalAgents: unknown,
   active: unknown,
 ): Promise<ActionResult> {
   const locale = resolveLocale(rawLocale);
   if (
     typeof key !== "string" ||
     !KEY.test(key) ||
-    !Array.isArray(coreAgents) ||
-    coreAgents.length > 10 ||
-    !coreAgents.every((a) => typeof a === "string" && KEY.test(a)) ||
+    ![coreAgents, optionalAgents].every((l) => Array.isArray(l) && l.length <= 20 && l.every((a) => typeof a === "string" && KEY.test(a))) ||
     typeof active !== "boolean"
   )
     return { ok: false, error: "invalid_input" };
@@ -201,6 +200,7 @@ export async function updateDeliverableTypeAction(
   const { error } = await supabase.rpc("admin_update_deliverable_type", {
     _key: key,
     _core_agents: coreAgents as string[],
+    _optional_agents: optionalAgents as string[],
     _active: active,
   });
   if (error) return { ok: false, error: toErrorCode(error) };

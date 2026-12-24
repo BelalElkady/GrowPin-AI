@@ -4,7 +4,7 @@ import type { OutputLanguage } from "./contract";
 import type { AgentKind } from "./schemas";
 
 const AGENT_KEYS =
-  "strategy, paid_media, crm_automation, commercial, seo, content_social, b2b_sales, analytics, cro, creative";
+  "strategy, paid_media, crm_automation, commercial, seo, content_social, b2b_sales, analytics, cro, creative, sales_planner, sales_enablement, partnerships";
 
 const T = {
   en: {

@@ -181,12 +181,14 @@ export async function advanceRun(
     // The Commercial Director's direction, then every needed manager's brief at once, then one plan.
     const type = await store.getDeliverableType(run!.type_key);
     const core = type?.coreAgents ?? [];
+    const optional = type?.optionalAgents ?? [];
     const needs: RunNeeds = {
       typeKey: run!.type_key,
       typeName: type?.nameEn ?? null,
       core,
+      optional,
       requested: run!.requested_agents,
-      allowed: allowedAgents(core, run!.requested_agents, onTeam(await store.listSpecialists(), run!.team)),
+      allowed: allowedAgents([...core, ...optional], run!.requested_agents, onTeam(await store.listSpecialists(), run!.team)),
     };
     // Every agent this deliverable uses is switched off.
     if (!needs.allowed.length) return end({ status: "failed", error_code: "not_configured" });

@@ -99,7 +99,7 @@ describe("team", () => {
   const active = [...SPECIALIST_KEYS];
 
   it("places every specialist once", () => {
-    expect([TEAM_LEAD, ...TEAM_GROUPS.marketing, ...TEAM_GROUPS.sales].sort()).toEqual([...SPECIALIST_KEYS].sort());
+    expect([TEAM_LEAD, ...Object.values(TEAM_GROUPS).flat()].sort()).toEqual([...SPECIALIST_KEYS].sort());
   });
 
   it("names the agents a deliverable still needs", () => {

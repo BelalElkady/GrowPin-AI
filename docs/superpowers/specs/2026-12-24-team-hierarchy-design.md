@@ -1,6 +1,6 @@
 # Part 2: team hierarchy and richer reports
 
-Status: approved on 24 Dec 2026. Release 1 (hierarchy) is built; releases 2 and 3 are not. Parent spec: `2026-12-23-projects-team-office-design.md`.
+Status: approved on 24 Dec 2026. Release 1 (hierarchy) is live; release 2 (new work) is built; release 3 is not. Parent spec: `2026-12-23-projects-team-office-design.md`.
 
 **Why:** the owner wants GrowPin to feel like hiring a commercial department, with reports full of numbers and activities. Today one Marketing Director plans everything, and a go-to-market plan uses only two specialists.
 
@@ -50,7 +50,7 @@ A new column `deliverable_types.optional_agents` holds the last column. Projects
 
 ## Required inputs
 
-A checklist in code for each deliverable (period, target, budget, currency; also sales cycle and sales process for sales work). The start dialog shows only what the profile lacks. An answer is saved to the profile. "I don't know" is allowed and is passed on as unknown. `start_run` checks it too.
+A checklist for each deliverable, kept with it in the database (`deliverable_types.required_inputs`) so the start dialog and `start_run` read the same list: period, target, budget and currency; also sales cycle and sales process for sales work. Lead generation is always 90 days, so it does not ask for the period; the enablement kit asks only for currency, sales cycle and sales process; a calendar has its own questions; a custom brief is asked about by the managers. The start dialog shows only what the profile lacks. An answer is saved to the profile. "I don't know" is allowed and is passed on as unknown. `start_run` checks it too.
 
 ## Report
 

@@ -89,6 +89,18 @@ export function finishSetupForTest(projectId: string, website?: string): void {
   execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
 }
 
+// Test only: answers what every deliverable asks before it starts ("I don't have this" for all but the
+// currency), so specs that are not about those questions start a run in one step.
+export function answerInputsForTest(projectId: string): void {
+  if (!/^[0-9a-f-]{36}$/.test(projectId)) throw new Error("bad input");
+  const sql = `insert into public.client_facts (agency_id, client_id, field, value, source, contributed_by)
+    select c.agency_id, c.id, v.f, v.v::jsonb, v.s::public.fact_source, c.created_by from public.clients c,
+      (values ('currency', '"EGP"', 'client_provided'), ('plan_period', null, 'missing'), ('target', null, 'missing'), ('budget', null, 'missing'),
+              ('sales_cycle', null, 'missing'), ('sales_process', null, 'missing')) v(f, v, s)
+     where c.id = '${projectId}' on conflict (client_id, field) do nothing`;
+  execFileSync("docker", ["exec", "supabase_db_growpin", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c", sql], { encoding: "utf8" });
+}
+
 // Test only: assigns a member to a project on the LOCAL stack. An unfinished project has no screen for it.
 export function assignForTest(projectId: string, email: string): void {
   if (!/^[0-9a-f-]{36}$/.test(projectId) || !/^[a-z0-9._-]+@example\.com$/.test(email)) throw new Error("bad input");

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { calendarOptions } from "@/lib/reports/calendar-options";
 
-// The ten specialist agents. Agency users cannot read the agent registry (prompts are
+// The specialist agents. Agency users cannot read the agent registry (prompts are
 // platform-admin only), so the start dialog names them from messages; the database checks
 // that each requested one is an active specialist.
 export const SPECIALIST_KEYS = [
@@ -15,6 +15,9 @@ export const SPECIALIST_KEYS = [
   "analytics",
   "cro",
   "creative",
+  "sales_planner",
+  "sales_enablement",
+  "partnerships",
 ] as const;
 
 export const RUN_LANGUAGES = ["en", "ar"] as const;
@@ -24,7 +27,7 @@ export const startRunSchema = z
     typeKey: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/),
     language: z.enum(RUN_LANGUAGES),
     brief: z.string().trim().max(8000),
-    requested: z.array(z.enum(SPECIALIST_KEYS)).max(10),
+    requested: z.array(z.enum(SPECIALIST_KEYS)).max(20),
     // A content calendar's required answers.
     calendar: calendarOptions.optional(),
   })

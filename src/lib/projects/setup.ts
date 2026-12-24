@@ -56,7 +56,7 @@ export const stepOfField = (key: string): SetupStep => SETUP_STEPS.find((s) => S
 
 export type StepProblem = "required" | "invalid";
 
-const isBlank = (d: Draft) => d.text.trim() === "" && d.amount.trim() === "";
+export const isBlank = (d: Draft) => d.text.trim() === "" && d.amount.trim() === "";
 
 // A draft the person has changed is their own answer, whatever it started from.
 export const editedDraft = (d: Draft): Draft => (d.source === "missing" ? d : { ...d, source: "client_provided", ref: "" });

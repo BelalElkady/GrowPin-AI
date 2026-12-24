@@ -15,7 +15,8 @@ describe("startRunSchema", () => {
   it("accepts only known specialists as requested agents", () => {
     expect(startRunSchema.safeParse({ ...base, requested: ["seo", "cro"] }).success).toBe(true);
     expect(startRunSchema.safeParse({ ...base, requested: ["qa_reviewer"] }).success).toBe(false);
-    expect(SPECIALIST_KEYS).toHaveLength(10);
+    expect(SPECIALIST_KEYS).toHaveLength(13);
+    expect(startRunSchema.safeParse({ ...base, requested: [...SPECIALIST_KEYS] }).success).toBe(true);
   });
 });
 

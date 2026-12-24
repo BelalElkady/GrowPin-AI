@@ -2,11 +2,11 @@ begin;
 select plan(32);
 
 -- Agents ----------------------------------------------------------------------------------------------
-select results_eq($$ select key, kind::text from agents where key ~ '^(commercial_|sales_|bizdev_)' order by key $$,
+select results_eq($$ select key, kind::text from agents where key ~ '^(commercial|sales|bizdev)_(route|signoff|brief|combine)$' order by key $$,
   $$ values ('bizdev_brief', 'planner'), ('bizdev_combine', 'consolidator'), ('commercial_route', 'planner'),
             ('commercial_signoff', 'consolidator'), ('sales_brief', 'planner'), ('sales_combine', 'consolidator') $$, 'the managers plan and write');
 select is((select count(*)::int from agents a join agents d on d.key = case a.kind when 'planner' then 'director_plan' else 'director_consolidate' end
-            where a.key ~ '^(commercial_|sales_|bizdev_)' and (a.model, a.max_tokens, a.temperature) = (d.model, d.max_tokens, d.temperature)), 6, 'with the marketing manager''s model and limits');
+            where a.key ~ '^(commercial|sales|bizdev)_(route|signoff|brief|combine)$' and (a.model, a.max_tokens, a.temperature) = (d.model, d.max_tokens, d.temperature)), 6, 'with the marketing manager''s model and limits');
 select is((select count(*)::int from agents a join prompt_versions p on p.agent_key = a.key and p.version = a.active_version
             where a.key in ('commercial_signoff', 'sales_combine', 'bizdev_combine') and p.body like '%REPORT STANDARDS v1%REPORT STANDARDS v2%'), 3, 'those who write carry the report standards');
 select matches((select name_en from agents where key = 'director_plan'), '^Marketing Manager', 'the Marketing Director is the Marketing Manager on screen');
@@ -25,6 +25,8 @@ insert into agency_members(agency_id, user_id, role) select agency_a, owner_a, '
 insert into clients(id, agency_id, name, created_by) select client_a, agency_a, 'A', owner_a from fx;
 insert into client_members(client_id, user_id, agency_id) select client_a, viewer_a, agency_a from fx;
 insert into agency_plan_grants(agency_id, plan_key, reason) select agency_a, 'pilot', 'test' from fx;
+insert into client_facts(agency_id, client_id, field, source, contributed_by)
+  select agency_a, client_a, f, 'missing', owner_a from fx, unnest(array['target', 'budget', 'currency']) f;
 
 -- The flow a run starts with ---------------------------------------------------------------------------
 select tests.authenticate_as(owner_a) from fx;

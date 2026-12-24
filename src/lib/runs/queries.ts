@@ -21,6 +21,8 @@ export type RunStatus =
 export const ACTIVE_RUN_STATUSES: readonly RunStatus[] = ["queued", "running", "waiting_for_input"];
 
 export type DeliverableTypeOption = { key: string; nameEn: string; nameAr: string };
+// Who works on it, who joins when on the team, and the profile fields it needs answered to start.
+export type DeliverableTypeDetail = DeliverableTypeOption & { coreAgents: string[]; optionalAgents: string[]; requiredInputs: string[]; active: boolean };
 
 export type StepView = {
   id: string;
@@ -85,12 +87,20 @@ function stepOrder(key: string, plan: RunDetail["plan"]): number {
   return ["consolidate", "qa", "consolidate_r1", "qa_r1"].indexOf(key) + 2;
 }
 
-export async function listDeliverableTypes(activeOnly = true): Promise<(DeliverableTypeOption & { coreAgents: string[]; active: boolean })[]> {
+export async function listDeliverableTypes(activeOnly = true): Promise<DeliverableTypeDetail[]> {
   const supabase = await createSupabaseServerClient();
-  let q = supabase.from("deliverable_types").select("key, name_en, name_ar, core_agents, active").order("sort_order");
+  let q = supabase.from("deliverable_types").select("key, name_en, name_ar, core_agents, optional_agents, required_inputs, active").order("sort_order");
   if (activeOnly) q = q.eq("active", true);
   const { data } = await q;
-  return (data ?? []).map((t) => ({ key: t.key, nameEn: t.name_en, nameAr: t.name_ar, coreAgents: t.core_agents, active: t.active }));
+  return (data ?? []).map((t) => ({
+    key: t.key,
+    nameEn: t.name_en,
+    nameAr: t.name_ar,
+    coreAgents: t.core_agents,
+    optionalAgents: t.optional_agents,
+    requiredInputs: t.required_inputs,
+    active: t.active,
+  }));
 }
 
 // The agents a project's team can be chosen from: names only, the registry itself is admin-only.

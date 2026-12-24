@@ -118,7 +118,7 @@ export function createSupabaseStore(env: WorkerEnv): RunStore {
     async getDeliverableType(key) {
       const { data, error } = await db.from("deliverable_types").select("*").eq("key", key).maybeSingle();
       if (error) fail("getDeliverableType", error);
-      return data ? { key: data.key, nameEn: data.name_en, coreAgents: data.core_agents, active: data.active } : null;
+      return data ? { key: data.key, nameEn: data.name_en, coreAgents: data.core_agents, optionalAgents: data.optional_agents, active: data.active } : null;
     },
 
     async claimStep(runId, stepKey, agentKey, dependsOn, task) {

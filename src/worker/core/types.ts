@@ -61,7 +61,7 @@ export type AgentConfig = {
   version: number;
 };
 
-export type DeliverableType = { key: string; nameEn: string; coreAgents: string[]; active: boolean };
+export type DeliverableType = { key: string; nameEn: string; coreAgents: string[]; optionalAgents: string[]; active: boolean };
 
 export type StepOutcome = {
   status: "completed" | "failed" | "incomplete";

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   acceptInvite,
+  answerInputsForTest,
   failRunAtQaForTest,
   failStepForTest,
   createAgency,
@@ -20,6 +21,7 @@ async function owner(page: Page) {
   await page.waitForURL(/\/en\/app\/new-agency$/);
   const agencyId = await createAgency(page, { name: "Run Agency" });
   const clientUrl = await createClient(page, agencyId, "Sahel Dental");
+  answerInputsForTest(clientUrl.split("/").pop()!);
   return { email, agencyId, clientUrl };
 }
 
@@ -290,7 +292,7 @@ test("the hierarchy is shown by name: who directs, briefs, reports and signs off
 test("one department has no sign-off, and re-running its manager's brief starts the work after it again", async ({ page }) => {
   test.setTimeout(120_000);
   const { clientUrl } = await owner(page);
-  const runId = await startRun(page, clientUrl, { type: "go_to_market", brief: "Launch." });
+  const runId = await startRun(page, clientUrl, { type: "paid_ads", brief: "Launch." });
   expect(runLocalJob("run", runId)).toBe("done");
   await page.reload();
   await expect(page.getByTestId("run-status")).toHaveText("Completed");
@@ -303,7 +305,7 @@ test("one department has no sign-off, and re-running its manager's brief starts 
   await page.getByTestId("flow-rerun-confirm").click();
   await expect(page.getByTestId("run-status")).toHaveText("Queued");
   await expect(page.getByTestId("flow-node-plan")).toHaveAttribute("data-status", "completed");
-  await expect(page.getByTestId("flow-node-spec:strategy")).toHaveCount(0);
+  await expect(page.getByTestId("flow-node-spec:paid_media")).toHaveCount(0);
   expect(runLocalJob("run", runId)).toBe("done");
   await page.reload();
   await expect(page.getByTestId("run-status")).toHaveText("Completed");

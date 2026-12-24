@@ -1,6 +1,6 @@
 // The agent evaluation set (spec section 10), run against the LOCAL stack.
 //
-//   npm run eval                    the quick set (about 8 runs)
+//   npm run eval                    the quick set (about 11 runs)
 //   npm run eval -- --full          every case (6 clients x 4 deliverables x 2 languages, plus 2)
 //   npm run eval -- --only saas_rich.lead_gen_90.ar,impossible.lead_gen_90.en
 //
@@ -90,6 +90,11 @@ async function main() {
     for (const f of c.facts) {
       const { error: fe } = await supabase.rpc("set_client_fact", { _client: id, _field: f.field, _value: f.value as Json, _source: "client_provided" });
       if (fe) throw new Error(`set_client_fact ${f.field} failed: ${fe.message}`);
+    }
+    // What the sample does not say is answered with "I don't have this", as the start dialog would ask.
+    for (const field of ["plan_period", "target", "budget", "currency", "sales_cycle", "sales_process"].filter((k) => !c.facts.some((f) => f.field === k))) {
+      const { error: me } = await supabase.rpc("set_client_fact", { _client: id, _field: field, _value: null, _source: "missing" });
+      if (me) throw new Error(`set_client_fact ${field} failed: ${me.message}`);
     }
   }
 

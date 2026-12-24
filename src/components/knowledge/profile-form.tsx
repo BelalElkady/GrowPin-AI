@@ -70,6 +70,7 @@ export function ProfileFieldRow({
   saved = false,
   pending,
   guided = false,
+  idPrefix = "profile",
   mark,
   onChange,
   onClear,
@@ -84,6 +85,8 @@ export function ProfileFieldRow({
   pending: boolean;
   /** In the guided setup: no source to choose, and an optional field can be marked as not known yet. */
   guided?: boolean;
+  /** Another start for the element ids, where the profile may be on the page as well. */
+  idPrefix?: string;
   /** Where a suggested answer came from, shown beside the label. */
   mark?: string;
   onChange: (draft: Draft) => void;
@@ -113,7 +116,7 @@ export function ProfileFieldRow({
     edit({ source, ref: source === draft.source ? draft.ref : (first ?? "") });
   }
 
-  const id = `profile-${key}`;
+  const id = `${idPrefix}-${key}`;
   let control: React.ReactNode;
   if (field.type === "longtext" || field.type === "list" || field.type === "links" || field.type === "products")
     control = (

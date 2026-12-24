@@ -137,7 +137,7 @@ export default async function ClientPage({
         actions={
           <>
             {canWrite(membership.role) && types.length > 0 && (
-              <StartRunDialog agencyId={agencyId} clientId={client.id} types={types} team={client.team} specialists={specialists} />
+              <StartRunDialog agencyId={agencyId} clientId={client.id} types={types} facts={knowledge.facts} team={client.team} specialists={specialists} />
             )}
             {manager && (
               <AssignMembersDialog clientId={client.id} members={team} assigned={client.members.map((m) => m.userId)} />

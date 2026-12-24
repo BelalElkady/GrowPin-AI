@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import JSZip from "jszip";
 import { extractPdfText } from "../src/lib/files/parse-pdf";
-import { createAgency, createClient, runLocalJob, signUp, uniqueEmail } from "./helpers";
+import { answerInputsForTest, createAgency, createClient, runLocalJob, signUp, uniqueEmail } from "./helpers";
 
 const password = "Passw0rd!x";
 
@@ -19,6 +19,7 @@ async function setup(page: Page, language: "en" | "ar" = "en") {
   await page.waitForURL(/\/en\/app\/new-agency$/);
   const agencyId = await createAgency(page, { name: "Share Agency" });
   const clientUrl = await createClient(page, agencyId, "Sahel Dental");
+  answerInputsForTest(clientUrl.split("/").pop()!);
   await page.goto(clientUrl);
   await page.getByTestId("run-open").click();
   await page.getByTestId("run-type-option-lead_gen_90").click();

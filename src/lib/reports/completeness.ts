@@ -13,6 +13,9 @@ export const NEEDS: Record<string, Need> = {
   lead_gen_90: { metrics: 3, charts: 2, roadmap: 3 },
   go_to_market: { metrics: 3, charts: 2, roadmap: 3 },
   paid_ads: { metrics: 3, charts: 2, roadmap: 2 },
+  sales_plan: { metrics: 3, charts: 2, roadmap: 3 },
+  sales_enablement: { metrics: 2, charts: 1, roadmap: 2 },
+  business_development: { metrics: 3, charts: 2, roadmap: 3 },
   content_calendar: { metrics: 2, charts: 1, calendar: 8 },
 };
 

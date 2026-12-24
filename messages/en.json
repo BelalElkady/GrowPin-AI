@@ -270,7 +270,8 @@
     "post_not_ready": "This post has missing text or breaks a limit of its channel. Fix it before sending it to the client.",
     "agency_limit": "Each person can own one agency, and this person already owns one.",
     "setup_incomplete": "Finish the project setup first. Some required information is still missing.",
-    "agent_not_on_team": "This work needs an agent who is not on the project's team. Add them to the team first."
+    "agent_not_on_team": "This work needs an agent who is not on the project's team. Add them to the team first.",
+    "inputs_missing": "Answer the questions about this project first, then start the run."
   },
   "soon": {
     "title": "Coming soon",
@@ -649,12 +650,13 @@
     },
     "deliverables": {
       "title": "Deliverable types",
-      "intro": "Choose the specialists that run for each deliverable. Only these run (plus any a person asks for on a run), so this sets what a deliverable costs. A custom brief has none selected, so the Commercial Director and the managers choose.",
+      "intro": "Choose the specialists for each deliverable. The core ones must be on the project's team. The others join when they are on it. Only these run, plus any a person asks for on a run, so this sets what a deliverable costs. A custom brief has none selected, so the Commercial Director and the managers choose.",
       "active": "Available to agencies",
       "coreAgents": "Core specialists",
       "inactive": "inactive",
       "save": "Save",
-      "saved": "Deliverable type saved."
+      "saved": "Deliverable type saved.",
+      "optionalAgents": "Also joins when on the project's team"
     },
     "plans": {
       "title": "Plans",
@@ -981,7 +983,10 @@
       "commercial_director": "Commercial Director",
       "marketing_manager": "Marketing Manager",
       "sales_manager": "Sales Manager",
-      "bizdev_manager": "Business Development Manager"
+      "bizdev_manager": "Business Development Manager",
+      "sales_planner": "Sales Planner",
+      "sales_enablement": "Sales Enablement",
+      "partnerships": "Partnerships"
     },
     "start": {
       "open": "Run a deliverable",
@@ -1001,12 +1006,22 @@
         "go_to_market": "How to launch and position an offer.",
         "paid_ads": "Channels, budget split and campaigns.",
         "content_calendar": "Posts and themes, week by week.",
-        "custom": "Describe what you need in the brief."
+        "custom": "Describe what you need in the brief.",
+        "sales_plan": "Targets, quotas and the steps to reach them.",
+        "sales_enablement": "Scripts, objection replies and training for the sales team.",
+        "business_development": "Partners and new markets that bring customers."
       },
       "reportLanguage": "Language of the report",
       "requestedCalendarHint": "Content & Social always runs. Add other specialists only if you need them; each adds to the cost.",
       "typeNeeds": "Needs {agents} on the team",
-      "typeNeedsLink": "Change the team"
+      "typeNeedsLink": "Change the team",
+      "inputs": {
+        "title": "A few answers before the team starts",
+        "hint": "Your answers are saved to the project. If you do not have one, say so and the team will plan around it.",
+        "required": "Answer this, or tick \"I don't have this yet\".",
+        "choose": "Choose one to continue.",
+        "invalid": "Check this value."
+      }
     },
     "detail": {
       "notFoundTitle": "Run not found",
@@ -2066,7 +2081,10 @@
         "analytics": "What the data shows and how to measure",
         "b2b_sales": "Target accounts, outreach and sales steps",
         "crm_automation": "Lead handling, follow-up and automation",
-        "commercial": "Pricing, offers and whether the numbers work"
+        "commercial": "Pricing, offers and whether the numbers work",
+        "sales_planner": "Sales targets, quotas and forecasts",
+        "sales_enablement": "Scripts, objection replies and sales training",
+        "partnerships": "Partners, resellers and referral deals"
       },
       "consultant": "always on the team",
       "manager": "Joins by itself when the work needs this department"

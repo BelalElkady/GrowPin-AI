@@ -2,8 +2,8 @@
 // managers; the Commercial Consultant answers to the Director and has no manager.
 export const DEPARTMENTS = {
   marketing: ["strategy", "paid_media", "seo", "content_social", "creative", "cro", "analytics"],
-  sales: ["b2b_sales", "crm_automation"],
-  bizdev: [],
+  sales: ["b2b_sales", "crm_automation", "sales_planner", "sales_enablement"],
+  bizdev: ["partnerships"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type Manager = keyof typeof DEPARTMENTS;
