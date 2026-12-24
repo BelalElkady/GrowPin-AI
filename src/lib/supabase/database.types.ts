@@ -1290,6 +1290,9 @@ isOneToOne: false
 "delete_post":
 { Args: { "_post": string }; Returns: undefined
                            },
+"delete_project":
+{ Args: { "_client": string,"_name": string }; Returns: undefined
+                           },
 "disconnect_client_account":
 { Args: { "_id": string }; Returns: undefined
                            },
@@ -1345,6 +1348,11 @@ isOneToOne: false
 "page_choice":
 { Args: { "_id": string }; Returns: {
               "client_id": string,"pages": Json
+            }[]
+                           },
+"project_contents":
+{ Args: { "_client": string }; Returns: {
+              "accounts": number,"approvals": number,"busy": boolean,"contacts": number,"files": number,"posts": number,"reports": number
             }[]
                            },
 "record_approval":

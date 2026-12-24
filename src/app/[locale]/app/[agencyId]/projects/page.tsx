@@ -5,7 +5,7 @@ import { ClientTable } from "@/components/clients/client-table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Link } from "@/i18n/navigation";
-import { canWrite } from "@/lib/agency/permissions";
+import { canWrite, isManager } from "@/lib/agency/permissions";
 import { getMembership } from "@/lib/agency/queries";
 import { requireUser } from "@/lib/auth/require-user";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
@@ -152,7 +152,13 @@ export default async function ClientsPage({
               </Link>
             </div>
           ) : (
-            <ClientTable agencyId={agencyId} clients={shown} />
+            <ClientTable
+              agencyId={agencyId}
+              clients={shown}
+              // Support access is read-only (rule 7).
+              canEdit={writer && !membership.support}
+              canDelete={isManager(membership.role) && !membership.support}
+            />
           )}
         </>
       )}

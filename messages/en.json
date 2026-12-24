@@ -148,7 +148,8 @@
       "name": "Name",
       "website": "Website",
       "team": "Team",
-      "gaps": "Gaps"
+      "gaps": "Gaps",
+      "actions": "Actions"
     },
     "summary": {
       "label": "Projects at a glance",
@@ -271,7 +272,9 @@
     "agency_limit": "Each person can own one agency, and this person already owns one.",
     "setup_incomplete": "Finish the project setup first. Some required information is still missing.",
     "agent_not_on_team": "This work needs an agent who is not on the project's team. Add them to the team first.",
-    "inputs_missing": "Answer the questions about this project first, then start the run."
+    "inputs_missing": "Answer the questions about this project first, then start the run.",
+    "project_busy": "The AI team is working on this project, or waiting for an answer from you. Wait for the run to finish, or cancel it, then delete the project.",
+    "name_mismatch": "The name does not match this project's name. If it was just changed, reload the page and try again."
   },
   "soon": {
     "title": "Coming soon",
@@ -2061,6 +2064,32 @@
     }
   },
   "projects": {
+    "actions": {
+      "menu": "Actions for {name}",
+      "edit": "Edit project",
+      "delete": "Delete project",
+      "editMore": "Everything else about the project is in its profile.",
+      "openProfile": "Open the profile",
+      "openSetup": "Continue the setup",
+      "deleteTitle": "Delete <bdi>{name}</bdi>?",
+      "deleteBody": "This is permanent. No one can bring the project back, not even GrowPin support.",
+      "lost": "You will lose:",
+      "lostProfile": "The project's profile, team and settings",
+      "count": {
+        "reports": "{count, plural, one {# report} other {# reports}}",
+        "posts": "{count, plural, one {# post} other {# posts}}",
+        "approvals": "{count, plural, one {# recorded client answer} other {# recorded client answers}}",
+        "files": "{count, plural, one {# file} other {# files}}",
+        "contacts": "{count, plural, one {# contact} other {# contacts}}",
+        "accounts": "{count, plural, one {# connected account} other {# connected accounts}}"
+      },
+      "linksStop": "Links you shared with the client stop working at once. Runs already used still count toward your plan.",
+      "understood": "I understand that everything in this project will be deleted and cannot be recovered.",
+      "typeName": "To confirm, type the project's name: <bdi>{name}</bdi>",
+      "deleteForever": "Delete forever",
+      "deleting": "Deleting...",
+      "deleted": "Project deleted"
+    },
     "setup": {
       "title": "Set up <bdi>{name}</bdi>",
       "newSubtitle": "Seven short steps. The more the team knows, the better its work.",
@@ -2190,11 +2219,11 @@
       },
       "keep": {
         "title": "How long we keep it",
-        "body": "We keep your data while your agency uses GrowPin AI, unless you delete it sooner or ask us to.\n- Findings, figures and short quotes used in a plan or report stay with it until it is deleted.\n- The activity log keeps a note that an account was connected or disconnected, with its name. We also keep a record of deletion requests.\n- Backup copies are replaced over time, so deleted data can remain in them for a while."
+        "body": "We keep your data while your agency uses GrowPin AI, unless you delete it sooner or ask us to.\n- Findings, figures and short quotes used in a plan or report stay with it until it is deleted.\n- The activity log keeps a note that an account was connected or disconnected, or a project was deleted, with its name. We also keep a record of deletion requests.\n- Backup copies are replaced over time, so deleted data can remain in them for a while."
       },
       "delete": {
         "title": "How to delete your data",
-        "body": "- Connected accounts: open the project's profile, find \"Connected accounts\" and choose \"Disconnect\". That account's access key is deleted from the app immediately. Facebook and Instagram are disconnected separately.\n- From Facebook: open Settings, then Business Integrations, and remove GrowPin AI. You can also ask there for your data to be deleted. We then remove the accounts connected through your sign-in and give you a code to check the status.\n- In the app: your team can delete the documents, data files, contacts and unsent posts it added.\n- Everything else, including your account, a project, a report or a whole agency: write to {email} from the email address you use here."
+        "body": "- Connected accounts: open the project's profile, find \"Connected accounts\" and choose \"Disconnect\". That account's access key is deleted from the app immediately. Facebook and Instagram are disconnected separately.\n- From Facebook: open Settings, then Business Integrations, and remove GrowPin AI. You can also ask there for your data to be deleted. We then remove the accounts connected through your sign-in and give you a code to check the status.\n- In the app: your team can delete the documents, data files, contacts and unsent posts it added.\n- A project: an agency owner or admin can delete it from the project's menu, with its reports, posts, files, contacts and connected accounts. Its files are removed from storage shortly after.\n- Everything else, including your account, a single report or a whole agency: write to {email} from the email address you use here."
       },
       "rights": {
         "title": "Your rights",

@@ -83,13 +83,13 @@ select tests.clear_authentication();
 -- Write rights ------------------------------------------------------------
 select tests.authenticate_as(viewer_a) from fx;
 select results_eq($$ with u as (update clients set name = 'x' where id = (select client_a1 from fx) returning 1) select count(*)::int from u $$, $$ values (0) $$, 'viewer cannot update client');
-select results_eq($$ with d as (delete from clients where id = (select client_a1 from fx) returning 1) select count(*)::int from d $$, $$ values (0) $$, 'viewer cannot delete client');
+select throws_ok($$ delete from clients where id = (select client_a1 from fx) $$, '42501', null, 'viewer cannot delete client');
 select tests.clear_authentication();
 
 select tests.authenticate_as(strat_a1) from fx;
 select results_eq($$ with u as (update clients set name = 'x' where id = (select client_a1 from fx) returning 1) select count(*)::int from u $$, $$ values (1) $$, 'assigned strategist can update client');
 select results_eq($$ with u as (update clients set name = 'x' where id = (select client_a2 from fx) returning 1) select count(*)::int from u $$, $$ values (0) $$, 'strategist cannot update unassigned client');
-select results_eq($$ with d as (delete from clients where id = (select client_a1 from fx) returning 1) select count(*)::int from d $$, $$ values (0) $$, 'strategist cannot delete client');
+select throws_ok($$ delete from clients where id = (select client_a1 from fx) $$, '42501', null, 'strategist cannot delete client');
 select throws_ok($$ insert into agency_members(agency_id,user_id,role) select agency_a, support, 'viewer' from fx $$, '42501', null, 'strategist cannot insert agency_members');
 select tests.clear_authentication();
 

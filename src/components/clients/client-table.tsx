@@ -1,6 +1,7 @@
 import { useTranslations } from "next-intl";
 import { MemberAvatars } from "@/components/clients/member-avatars";
 import { WebsiteLink } from "@/components/clients/website-link";
+import { ProjectActions } from "@/components/projects/project-actions";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -17,9 +18,13 @@ import type { ClientSummary } from "@/lib/clients/queries";
 export function ClientTable({
   agencyId,
   clients,
+  canEdit,
+  canDelete,
 }: {
   agencyId: string;
   clients: ClientSummary[];
+  canEdit: boolean;
+  canDelete: boolean;
 }) {
   const t = useTranslations("clients.table");
   const tc = useTranslations("clients");
@@ -32,6 +37,11 @@ export function ClientTable({
           <TableHead>{t("website")}</TableHead>
           <TableHead>{t("team")}</TableHead>
           <TableHead>{t("gaps")}</TableHead>
+          {canEdit && (
+            <TableHead className="w-12">
+              <span className="sr-only">{t("actions")}</span>
+            </TableHead>
+          )}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -94,6 +104,16 @@ export function ClientTable({
                 </span>
               </div>
             </TableCell>
+            {canEdit && (
+              <TableCell className="text-end">
+                <ProjectActions
+                  agencyId={agencyId}
+                  project={{ id: c.id, name: c.name, website: c.website, setupDone: c.setupDone }}
+                  canDelete={canDelete}
+                  place="list"
+                />
+              </TableCell>
+            )}
           </TableRow>
         ))}
       </TableBody>
