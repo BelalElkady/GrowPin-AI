@@ -64,6 +64,28 @@ test("a project is edited from the list, and deleted only when the box is ticked
   await expect(page.getByTestId("client-not-found")).toBeVisible();
 });
 
+test("a window reopened while it is still closing can be used", async ({ page }) => {
+  const agencyId = await owner(page, "Reopen Agency");
+  const id = idOf(await createClient(page, agencyId, "Nile Dental"));
+  await page.goto(`/en/app/${agencyId}/projects`);
+  await openMenu(page, id, "project-delete");
+  await expect(page.getByTestId("project-delete-contents")).toBeVisible();
+
+  // Every animation runs 20 times slower, so the moment between the backdrop and the window going lasts seconds.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Animation.enable");
+  await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.05 });
+  await page.getByTestId("project-delete-cancel").click();
+  await expect(page.locator('[data-slot="dialog-overlay"]')).toHaveCount(0);
+  await page.getByTestId(`project-menu-${id}`).focus();
+  await page.keyboard.press("Enter");
+  await page.getByTestId("project-delete").dispatchEvent("click");
+  await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
+
+  await page.getByTestId("project-delete-understood").click({ timeout: 10_000 });
+  await expect(page.getByTestId("project-delete-understood")).toBeChecked();
+});
+
 test("a project whose team is working is kept; in Arabic it is deleted from its own page once the run is cancelled", async ({ page }) => {
   test.setTimeout(90_000);
   const agencyId = await owner(page, "Busy Agency");
