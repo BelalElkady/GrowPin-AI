@@ -62,6 +62,25 @@ for (const [locale, m] of [["en", en], ["ar", ar]] as const)
     await expect(page.getByTestId("flow-node-spec:partnerships")).toHaveCount(0);
     await expect(page.getByTestId("flow-node-consolidate")).toContainText(m.runs.agents.commercial_director);
 
+    // A go-to-market strategy asks how the project sells, and says which playbook that means.
+    await open("go_to_market");
+    await expect(questions).toHaveCount(2);
+    await expect(page.getByTestId("run-playbook")).toHaveCount(0);
+    await page.getByTestId("profile-field-business_model").selectOption("marketplace");
+    await expect(page.getByTestId("run-playbook")).toHaveText(m.runs.start.playbook.hybrid);
+    await page.getByTestId("profile-field-business_model").selectOption("d2c");
+    await expect(page.getByTestId("run-playbook")).toHaveText(m.runs.start.playbook.b2c);
+    await page.getByTestId("run-type-option-sales_plan").click();
+    await expect(page.getByTestId("run-playbook")).toHaveCount(0);
+    await page.getByTestId("run-type-option-go_to_market").click();
+    await page.getByTestId("run-start-submit").click();
+    await page.waitForURL(/\/runs\/[0-9a-f-]{36}$/);
+    expect(runLocalJob("run", page.url().split("/").pop()!)).toBe("done");
+    await page.reload();
+    for (const key of ["spec:paid_media", "spec:content_social", "spec:seo", "spec:cro"])
+      await expect(page.getByTestId(`flow-node-${key}`)).toHaveAttribute("data-status", "completed");
+    await expect(page.getByTestId("flow-node-spec:b2b_sales")).toHaveCount(0);
+
     // The answers are in the profile.
     await page.goto(`${project}?tab=profile`);
     await expect(page.getByTestId("profile-field-sales_cycle")).toHaveValue("6 weeks");

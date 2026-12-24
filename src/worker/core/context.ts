@@ -1,5 +1,6 @@
 import { FIELDS } from "@/lib/knowledge/fields";
 import { planBudget, type PlanBudget } from "@/lib/reports/budget";
+import { playbookOf, type PlaybookKey } from "@/lib/runs/playbook";
 import { computeGaps, type FactRow } from "@/lib/knowledge/gaps";
 import en from "../../../messages/en.json";
 import { CONTEXT_CHAR_BUDGET } from "./limits";
@@ -20,6 +21,8 @@ export type Snapshot = {
   currency?: string | null;
   /** What the whole plan may spend. Absent in snapshots stored before plans were checked against it. */
   budget?: PlanBudget | null;
+  /** The go-to-market playbook this run follows. Absent for other deliverables, and in snapshots stored before there were any. */
+  playbook?: PlaybookKey;
   /** Totals of the connected CRM or ERP. Absent when there is none, and in snapshots stored before there were any. */
   systems?: RunSystem[];
   documents: { fileName: string; digest: string[] | null; text: string | null }[];
@@ -79,6 +82,8 @@ export function buildSnapshot(k: ClientKnowledge, brief: string, typeKey: string
   const missing = [...gaps.map((g) => g.key), ...said.map((f) => f.field)].map(label);
   const currency = k.facts.find((f) => f.field === "currency")?.value;
 
+  const playbook = playbookOf(typeKey, k.facts.find((f) => f.field === "business_model")?.value);
+
   const snap: Snapshot = {
     version: 1,
     typeKey,
@@ -88,6 +93,7 @@ export function buildSnapshot(k: ClientKnowledge, brief: string, typeKey: string
     missing,
     currency: typeof currency === "string" ? currency : null,
     budget: planBudget(typeKey, k.facts),
+    ...(playbook ? { playbook } : {}),
     ...(k.systems.length
       ? { systems: k.systems.map((s) => ({ ...s, old: now.getTime() - Date.parse(s.readAt) > OLD_FIGURES_MS })) }
       : {}),

@@ -18,7 +18,7 @@ select results_eq($$ select key, core_agents, optional_agents from deliverable_t
 select is_empty($$ select 1 from deliverable_types t, unnest(t.core_agents || t.optional_agents) a where not exists (select 1 from agents g where g.key = a and g.kind = 'specialist') $$, 'every one of them is a specialist');
 select results_eq($$ select key, required_inputs from deliverable_types order by sort_order $$,
   $$ values ('lead_gen_90', '{target,budget,currency}'::text[]),
-            ('go_to_market', '{plan_period,target,budget,currency,sales_cycle,sales_process}'),
+            ('go_to_market', '{business_model,plan_period,target,budget,currency,sales_cycle,sales_process}'),
             ('paid_ads', '{plan_period,target,budget,currency}'),
             ('content_calendar', '{}'),
             ('sales_plan', '{plan_period,target,budget,currency,sales_cycle,sales_process}'),
@@ -61,6 +61,7 @@ select set_client_fact((select client_a from fx), 'sales_process', null, 'missin
 select lives_ok($$ select start_run((select client_a from fx), 'sales_plan', 'en', '', '{}') $$, 'then it starts');
 select throws_ok($$ select start_run((select client_b from fx), 'sales_plan', 'en', '', '{}') $$, 'P0001', 'GP:inputs_missing', 'another project''s answers do not count');
 
+select set_client_fact((select client_a from fx), 'business_model', '"b2b"'::jsonb, 'client_provided');
 -- Optional specialists -----------------------------------------------------------------------------------
 select set_project_team((select client_a from fx), '{strategy,sales_planner}');
 select lives_ok($$ select start_run((select client_a from fx), 'go_to_market', 'en', '', '{}') $$, 'a team without the optional agents can still make it');

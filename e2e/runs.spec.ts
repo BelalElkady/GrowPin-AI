@@ -34,6 +34,7 @@ async function startRun(page: Page, clientUrl: string, o: { type?: string; langu
     await page.getByTestId("run-language").click();
     await page.getByTestId("run-language-option-ar").click();
   }
+  if (o.type === "go_to_market") await page.getByTestId("profile-field-business_model").selectOption("b2b");
   await page.locator("#runBrief").fill(o.brief);
   await page.getByTestId("run-start-submit").click();
   await page.waitForURL(/\/runs\/[0-9a-f-]{36}$/);
