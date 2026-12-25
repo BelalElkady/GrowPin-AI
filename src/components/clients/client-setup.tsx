@@ -41,15 +41,15 @@ export function ClientSetup({
 
   return (
     <section
-      className="flex flex-col gap-5 rounded-3xl border bg-card p-5 shadow-card sm:p-6"
+      className="panel flex flex-col gap-5"
       data-testid="client-setup"
       aria-labelledby="client-setup-title"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="client-setup-title" className="text-lg font-bold">
+      <div className="panel-title flex flex-wrap items-center justify-between gap-3">
+        <h2 id="client-setup-title">
           {t("title")}
         </h2>
-        <span className="text-sm tabular-nums text-muted-foreground" data-testid="client-setup-progress">
+        <span className="num text-xs font-normal text-muted-foreground" data-testid="client-setup-progress">
           {t("progress", { done, total: steps.length })}
         </span>
       </div>
@@ -60,7 +60,7 @@ export function ClientSetup({
               <span
                 aria-hidden
                 className={cn(
-                  "grid size-8 shrink-0 place-items-center rounded-full text-sm font-bold tabular-nums",
+                  "grid size-8 shrink-0 place-items-center rounded-full text-sm font-bold num",
                   s.done
                     ? "bg-primary text-primary-foreground"
                     : i === current

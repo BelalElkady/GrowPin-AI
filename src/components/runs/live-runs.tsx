@@ -63,7 +63,7 @@ export function LiveRuns({
     <aside
       data-testid="live-runs"
       aria-live="polite"
-      className="fixed bottom-4 end-4 z-30 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border bg-card shadow-lift motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-4 motion-safe:duration-500"
+      className="fixed bottom-4 end-4 z-30 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border bg-card shadow-lift motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-4 motion-safe:duration-500"
     >
       <button
         type="button"
@@ -126,7 +126,7 @@ export function LiveRuns({
                             style={r.total == null ? undefined : { width: `${pct}%` }}
                           />
                         </div>
-                        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                        <span className="shrink-0 text-xs num text-muted-foreground">
                           {r.total == null ? t("stepsUnknown") : t("steps", { done: r.done, total: r.total })}
                         </span>
                       </div>

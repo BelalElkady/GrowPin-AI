@@ -31,7 +31,7 @@ export function PostComments({ postId, comments, zone, canEdit }: { postId: stri
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border p-4" data-testid="post-comments">
+    <section className="flex flex-col gap-3 rounded-xl border p-4" data-testid="post-comments">
       <h2 className="font-semibold">{t("title")}</h2>
       <p className="text-xs text-muted-foreground">{t("hint")}</p>
       {comments.length === 0 ? (

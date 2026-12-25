@@ -190,7 +190,7 @@ export function StartRunDialog({
                   <label
                     key={d.key}
                     data-testid={`run-type-option-${d.key}`}
-                    className="group/type relative flex cursor-pointer items-start gap-3 rounded-2xl border bg-card p-3 transition-[border-color,box-shadow,background-color] duration-200 ease-out-expo hover:border-foreground/25 has-checked:border-primary has-checked:bg-primary/8 has-checked:shadow-glow has-focus-visible:ring-3 has-focus-visible:ring-ring/50 has-disabled:cursor-not-allowed has-disabled:opacity-60 has-disabled:hover:border-border"
+                    className="group/type relative flex cursor-pointer items-start gap-3 rounded-xl border bg-card p-3 transition-[border-color,box-shadow,background-color] duration-200 ease-out-expo hover:border-foreground/25 has-checked:border-primary has-checked:bg-primary/8 has-checked:shadow-glow has-focus-visible:ring-3 has-focus-visible:ring-ring/50 has-disabled:cursor-not-allowed has-disabled:opacity-60 has-disabled:hover:border-border"
                   >
                     <input
                       type="radio"
@@ -233,7 +233,7 @@ export function StartRunDialog({
             )}
           </fieldset>
           {questions.length > 0 && (
-            <section className="flex flex-col gap-4 rounded-2xl border bg-muted/40 p-4" data-testid="run-inputs">
+            <section className="flex flex-col gap-4 rounded-xl border bg-muted/40 p-4" data-testid="run-inputs">
               <div className="flex flex-col gap-1">
                 <h3 className="text-sm font-semibold">{t("inputs.title")}</h3>
                 <p className="text-xs text-muted-foreground">{t("inputs.hint")}</p>

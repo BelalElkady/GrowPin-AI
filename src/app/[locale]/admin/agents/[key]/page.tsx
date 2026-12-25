@@ -32,7 +32,7 @@ export default async function AgentPage({
         >
           {t("agents.back")}
         </Link>
-        <h1 data-testid="agent-title" className="mt-2 text-2xl font-bold">
+        <h1 data-testid="agent-title" className="mt-2 text-3xl leading-tight font-bold">
           {locale === "ar" ? agent.name_ar : agent.name_en}
         </h1>
         <p className="text-sm text-muted-foreground">

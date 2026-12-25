@@ -26,7 +26,7 @@ export function SetupShell({
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-6 py-8" data-testid="project-setup" data-step={step}>
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-extrabold ltr:tracking-tight sm:text-3xl">
+        <h1 className="text-3xl leading-tight font-bold md:text-4xl">
           {project ? t.rich("title", { name: project.name, bdi: (c) => <bdi>{c}</bdi> }) : tc("newTitle")}
         </h1>
         <p className="text-sm text-muted-foreground">{t("newSubtitle")}</p>

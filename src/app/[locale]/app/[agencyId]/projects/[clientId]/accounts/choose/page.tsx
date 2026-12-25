@@ -39,9 +39,11 @@ export default async function ChoosePagePage({
   );
 
   const t = await getTranslations("accounts");
+
+  const teb = await getTranslations("eyebrow");
   return (
     <div className="flex flex-col gap-6 px-6 py-8">
-      <PageHeader title={t("choosePage.title")} />
+      <PageHeader eyebrow={teb("project")} title={t("choosePage.title")} />
       <ChoosePage agencyId={agencyId} choiceId={choiceId} pages={pages} from={from} />
     </div>
   );

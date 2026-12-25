@@ -136,9 +136,11 @@ export default async function ClientPage({
     </section>
   );
 
+  const teb = await getTranslations("eyebrow");
   return (
     <div className="flex flex-col gap-8 px-6 py-8">
       <PageHeader
+          eyebrow={teb("project")}
         titleTestId="client-name"
         title={client.name}
         description={
@@ -176,8 +178,8 @@ export default async function ClientPage({
 
           <ProjectOffice agencyId={agencyId} team={client.team} run={officeRun} />
 
-          <section className="flex flex-col gap-3">
-            <h2 className="text-lg font-semibold">{t("members")}</h2>
+          <section className="panel flex flex-col gap-4">
+            <h2 className="panel-title">{t("members")}</h2>
             {client.members.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("noMembers")}</p>
             ) : (
@@ -248,8 +250,8 @@ export default async function ClientPage({
             </>
           )}
 
-          <section id="client-website" className="flex scroll-mt-6 flex-col gap-3">
-            <h2 className="text-lg font-semibold">{tk("website.title")}</h2>
+          <section id="client-website" className="panel flex scroll-mt-6 flex-col gap-4">
+            <h2 className="panel-title">{tk("website.title")}</h2>
             <WebsitePanel
               clientId={client.id}
               initialUrl={client.website}
@@ -258,8 +260,8 @@ export default async function ClientPage({
             />
           </section>
 
-          <section id="client-accounts" className="flex scroll-mt-6 flex-col gap-3">
-            <h2 className="text-lg font-semibold">{ta("title")}</h2>
+          <section id="client-accounts" className="panel flex scroll-mt-6 flex-col gap-4">
+            <h2 className="panel-title">{ta("title")}</h2>
             <ConnectedAccounts
               agencyId={agencyId}
               clientId={client.id}
@@ -270,8 +272,8 @@ export default async function ClientPage({
             />
           </section>
 
-          <section id="client-systems" className="flex scroll-mt-6 flex-col gap-3">
-            <h2 className="text-lg font-semibold">{ts("title")}</h2>
+          <section id="client-systems" className="panel flex scroll-mt-6 flex-col gap-4">
+            <h2 className="panel-title">{ts("title")}</h2>
             <ClientSystems clientId={client.id} systems={systems} canEdit={canWrite(membership.role) && !membership.support} />
           </section>
 
@@ -295,8 +297,8 @@ export default async function ClientPage({
             </section>
           )}
 
-          <section className="flex flex-col gap-3">
-            <h2 className="text-lg font-semibold">{tk("documents.title")}</h2>
+          <section className="panel flex flex-col gap-4">
+            <h2 className="panel-title">{tk("documents.title")}</h2>
             <DocumentsPanel
               agencyId={agencyId}
               clientId={client.id}
@@ -305,8 +307,8 @@ export default async function ClientPage({
             />
           </section>
 
-          <section className="flex flex-col gap-3">
-            <h2 className="text-lg font-semibold">{tk("dataFiles.title")}</h2>
+          <section className="panel flex flex-col gap-4">
+            <h2 className="panel-title">{tk("dataFiles.title")}</h2>
             <DataFilesPanel
               agencyId={agencyId}
               clientId={client.id}

@@ -53,7 +53,7 @@ function Tile({
   used?: number;
 }) {
   const body = (
-    <div className="flex h-full flex-col gap-3 rounded-2xl border bg-card p-5 shadow-card transition-[border-color,box-shadow] duration-300 ease-out-expo hover:border-primary/50 hover:shadow-lift">
+    <div className="flex h-full flex-col gap-3 rounded-xl border bg-card p-5 shadow-card transition-[border-color,box-shadow] duration-300 ease-out-expo hover:border-primary/50 hover:shadow-lift">
       <div className="flex items-center justify-between gap-3">
         <span className="text-sm font-medium text-muted-foreground">
           {label}
@@ -63,7 +63,7 @@ function Tile({
         </span>
       </div>
       <span
-        className="text-4xl font-extrabold leading-none tabular-nums"
+        className="font-heading text-4xl leading-none font-bold"
         data-testid={testId}
         dir="ltr"
       >
@@ -107,7 +107,7 @@ function Quick({
   return (
     <Link
       href={href}
-      className="group flex items-start gap-3 rounded-2xl border bg-card p-4 shadow-card transition-[border-color,box-shadow] duration-300 ease-out-expo hover:border-primary/50 hover:shadow-lift"
+      className="group flex items-start gap-3 rounded-xl border bg-card p-4 shadow-card transition-[border-color,box-shadow] duration-300 ease-out-expo hover:border-primary/50 hover:shadow-lift"
     >
       <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-foreground transition-colors duration-300 group-hover:bg-primary group-hover:text-primary-foreground">
         <Icon className="size-5" aria-hidden />
@@ -148,7 +148,7 @@ function Empty({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed bg-card/40 px-5 py-8 text-center">
+    <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-card/40 px-5 py-8 text-center">
       <span className="grid size-11 place-items-center rounded-full bg-muted text-muted-foreground">
         <Icon className="size-5" aria-hidden />
       </span>
@@ -199,14 +199,16 @@ export default async function AgencyHomePage({
   const doneCount = steps.filter((s) => s.done).length;
   const recent = reports.rows.slice(0, 5);
 
+  const teb = await getTranslations("eyebrow");
   return (
     <div className="flex flex-col gap-8 px-6 py-8">
-      <section className="rise relative isolate overflow-hidden rounded-3xl border bg-card p-6 shadow-card sm:p-8">
+      <section className="rise relative isolate overflow-hidden rounded-2xl border bg-card p-6 shadow-card sm:p-8">
         <span
           aria-hidden
           className="pointer-events-none absolute -top-56 -end-40 -z-10 size-[32rem] rounded-full bg-[radial-gradient(closest-side,color-mix(in_oklab,var(--primary)_16%,transparent),transparent)]"
         />
         <PageHeader
+          eyebrow={teb("home")}
           title={<span data-testid="agency-name">{membership.agency.name}</span>}
           description={t("subtitle")}
           actions={
@@ -308,7 +310,7 @@ export default async function AgencyHomePage({
                   <li key={r.id}>
                     <Link
                       href={`${base}/runs/${r.id}`}
-                      className="flex items-center gap-3 rounded-2xl border bg-card p-3 text-sm shadow-card transition-[border-color,box-shadow] duration-300 ease-out-expo hover:border-warning/50 hover:shadow-lift"
+                      className="flex items-center gap-3 rounded-xl border bg-card p-3 text-sm shadow-card transition-[border-color,box-shadow] duration-300 ease-out-expo hover:border-warning/50 hover:shadow-lift"
                     >
                       <Initial name={r.clientName} tone="warning" />
                       <span className="flex min-w-0 flex-1 flex-col">
@@ -357,7 +359,7 @@ export default async function AgencyHomePage({
                   <li key={r.id}>
                     <Link
                       href={`${base}/runs/${r.id}/report`}
-                      className="flex items-center gap-3 rounded-2xl border bg-card p-3 text-sm shadow-card transition-[border-color,box-shadow] duration-300 ease-out-expo hover:border-primary/50 hover:shadow-lift"
+                      className="flex items-center gap-3 rounded-xl border bg-card p-3 text-sm shadow-card transition-[border-color,box-shadow] duration-300 ease-out-expo hover:border-primary/50 hover:shadow-lift"
                     >
                       <Initial name={r.clientName} />
                       <span className="flex min-w-0 flex-1 flex-col">
@@ -379,9 +381,9 @@ export default async function AgencyHomePage({
           </section>
         </div>
 
-        <section className="flex flex-col gap-4 self-start rounded-2xl border bg-card p-5 shadow-card">
-          <div className="flex flex-col gap-2">
-            <h2 className="text-lg font-bold">{t("gettingStarted")}</h2>
+        <section className="flex flex-col panel gap-4 self-start">
+          <h2 className="panel-title">{t("gettingStarted")}</h2>
+          <div>
             <div className="flex items-center gap-3">
               <div
                 className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"
@@ -396,7 +398,7 @@ export default async function AgencyHomePage({
                   style={{ width: `${(doneCount / steps.length) * 100}%` }}
                 />
               </div>
-              <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+              <span className="shrink-0 text-xs num text-muted-foreground">
                 {t("progress", { done: doneCount, total: steps.length })}
               </span>
             </div>
@@ -411,7 +413,7 @@ export default async function AgencyHomePage({
                 <span
                   aria-hidden
                   className={
-                    "grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold tabular-nums " +
+                    "grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold num " +
                     (s.done
                       ? "bg-primary text-primary-foreground"
                       : "border-2 border-dashed border-border text-muted-foreground")

@@ -125,11 +125,11 @@ export function AgenciesTable({ agencies, plans }: { agencies: AgencyAdminRow[];
       <table className="w-full text-sm" data-testid="agencies-table">
         <thead className="bg-muted/50 text-xs text-muted-foreground">
           <tr>
-            <th className="px-3 py-2 text-start font-medium">{t("agency")}</th>
-            <th className="px-3 py-2 text-start font-medium">{t("plan")}</th>
-            <th className="px-3 py-2 text-start font-medium">{t("runs")}</th>
-            <th className="px-3 py-2 text-start font-medium">{t("clients")}</th>
-            <th className="px-3 py-2 text-start font-medium">{t("seats")}</th>
+            <th className="px-3 py-2 text-start font-mono rtl:font-sans text-[11px] font-medium uppercase ltr:tracking-wider">{t("agency")}</th>
+            <th className="px-3 py-2 text-start font-mono rtl:font-sans text-[11px] font-medium uppercase ltr:tracking-wider">{t("plan")}</th>
+            <th className="px-3 py-2 text-start font-mono rtl:font-sans text-[11px] font-medium uppercase ltr:tracking-wider">{t("runs")}</th>
+            <th className="px-3 py-2 text-start font-mono rtl:font-sans text-[11px] font-medium uppercase ltr:tracking-wider">{t("clients")}</th>
+            <th className="px-3 py-2 text-start font-mono rtl:font-sans text-[11px] font-medium uppercase ltr:tracking-wider">{t("seats")}</th>
             <th className="px-3 py-2" />
           </tr>
         </thead>

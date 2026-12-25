@@ -1,4 +1,5 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { PageHeader } from "@/components/app-shell/page-header";
 import { Panel } from "@/components/clients/panel";
 import { ReportEditor } from "@/components/reports/report-editor";
 import { Link } from "@/i18n/navigation";
@@ -52,6 +53,7 @@ export default async function EditReportPage({
   const versions = await listReportVersions(run);
   const latest = versions[versions.length - 1];
   const data = parseReportData({ data: latest.data });
+  const teb = await getTranslations("eyebrow");
   return (
     <div className="flex flex-col gap-6 px-6 py-8">
       <div className="flex flex-col gap-1">
@@ -61,7 +63,7 @@ export default async function EditReportPage({
         >
           {t("backToReport")}
         </Link>
-        <h1 className="text-2xl font-extrabold ltr:tracking-tight sm:text-3xl">{t("edit.title")}</h1>
+        <PageHeader eyebrow={teb("edit")} title={t("edit.title")} />
       </div>
       <ReportEditor
         runId={run.id}

@@ -35,17 +35,17 @@ export function RunsTable({
     );
   return (
     <div className="flex flex-col gap-3">
-      <div className="overflow-x-auto rounded-2xl border bg-card shadow-card">
+      <div className="overflow-x-auto rounded-xl border bg-card shadow-card">
         <table className="w-full text-sm" data-testid="runs-table">
           <thead className="bg-muted/40 text-start text-xs text-muted-foreground">
             <tr>
-              <th className="px-4 py-3 text-start font-medium">{t("deliverable")}</th>
-              <th className="px-4 py-3 text-start font-medium">{t("client")}</th>
-              <th className="px-4 py-3 text-start font-medium">{t("status")}</th>
-              <th className="px-4 py-3 text-start font-medium">{t("progress")}</th>
-              <th className="px-4 py-3 text-start font-medium">{t("language")}</th>
-              <th className="px-4 py-3 text-start font-medium">{t("cost")}</th>
-              <th className="px-4 py-3 text-start font-medium">{t("started")}</th>
+              <th className="px-4 py-3 text-start font-mono rtl:font-sans text-[11px] font-medium uppercase ltr:tracking-wider">{t("deliverable")}</th>
+              <th className="px-4 py-3 text-start font-mono rtl:font-sans text-[11px] font-medium uppercase ltr:tracking-wider">{t("client")}</th>
+              <th className="px-4 py-3 text-start font-mono rtl:font-sans text-[11px] font-medium uppercase ltr:tracking-wider">{t("status")}</th>
+              <th className="px-4 py-3 text-start font-mono rtl:font-sans text-[11px] font-medium uppercase ltr:tracking-wider">{t("progress")}</th>
+              <th className="px-4 py-3 text-start font-mono rtl:font-sans text-[11px] font-medium uppercase ltr:tracking-wider">{t("language")}</th>
+              <th className="px-4 py-3 text-start font-mono rtl:font-sans text-[11px] font-medium uppercase ltr:tracking-wider">{t("cost")}</th>
+              <th className="px-4 py-3 text-start font-mono rtl:font-sans text-[11px] font-medium uppercase ltr:tracking-wider">{t("started")}</th>
             </tr>
           </thead>
           <tbody>
@@ -84,7 +84,7 @@ export function RunsTable({
                           style={r.progress.total == null ? undefined : { width: `${Math.round((r.progress.done / r.progress.total) * 100)}%` }}
                         />
                       </div>
-                      <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
+                      <span className="whitespace-nowrap text-xs num text-muted-foreground">
                         {r.progress.total == null
                           ? tp("stepsUnknown")
                           : tp("steps", { done: r.progress.done, total: r.progress.total })}

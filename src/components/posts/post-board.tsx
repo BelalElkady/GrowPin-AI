@@ -36,7 +36,7 @@ export function PostBoard({ view, ...board }: BoardProps & { view: "month" | "li
       {board.canEdit && board.posts.some((p) => sendable(p.status, p.internalReview)) && <p className="text-sm text-muted-foreground">{t("selectHint")}</p>}
       <View {...board} selection={board.canEdit ? { ids: new Set(chosen.map((p) => p.id)), toggle } : null} />
       {chosen.length > 0 && (
-        <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-3 rounded-2xl border bg-popover px-4 py-3 text-sm shadow-lift" data-testid="send-bar">
+        <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-3 rounded-xl border bg-popover px-4 py-3 text-sm shadow-lift" data-testid="send-bar">
           <p role="status" className="font-medium">
             {t("selected", { count: chosen.length })}
           </p>

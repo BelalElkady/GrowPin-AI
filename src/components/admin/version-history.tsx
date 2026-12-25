@@ -36,9 +36,9 @@ export function VersionHistory({
   return (
     <section
       data-testid="version-history"
-      className="flex flex-col gap-3 rounded-xl border p-4"
+      className="panel flex flex-col gap-3"
     >
-      <h2 className="text-lg font-semibold">{t("history.title")}</h2>
+      <h2 className="panel-title">{t("history.title")}</h2>
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}

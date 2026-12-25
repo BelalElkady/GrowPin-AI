@@ -151,7 +151,7 @@ export function PostFiles({
   if (!editable && files.length === 0) return null;
 
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border p-4" data-testid="post-files">
+    <section className="flex flex-col gap-3 rounded-xl border p-4" data-testid="post-files">
       <h2 className="font-semibold">{t("files.title")}</h2>
       {files.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("files.empty")}</p>

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans_Arabic, Manrope } from "next/font/google";
+import { Bricolage_Grotesque, IBM_Plex_Sans_Arabic, Instrument_Sans, JetBrains_Mono } from "next/font/google";
 import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { setRequestLocale } from "next-intl/server";
@@ -11,9 +11,21 @@ import { routing } from "@/i18n/routing";
 import { getDirection } from "@/lib/i18n/direction";
 import "../globals.css";
 
-const manrope = Manrope({
+const instrument = Instrument_Sans({
   subsets: ["latin"],
   variable: "--font-latin",
+  display: "swap",
+});
+
+const bricolage = Bricolage_Grotesque({
+  subsets: ["latin"],
+  variable: "--font-latin-display",
+  display: "swap",
+});
+
+const jetbrains = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-latin-mono",
   display: "swap",
 });
 
@@ -49,7 +61,7 @@ export default async function LocaleLayout({
     <html
       lang={locale}
       dir={dir}
-      className={`${manrope.variable} ${plexArabic.variable} h-full antialiased`}
+      className={`${instrument.variable} ${bricolage.variable} ${jetbrains.variable} ${plexArabic.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">

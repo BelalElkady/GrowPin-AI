@@ -57,9 +57,11 @@ export default async function ClientsPage({
   const label: Record<View, string> = { all: t("summary.total"), ready: t("summary.ready"), gaps: t("summary.gaps") };
   const dot: Record<View, string | null> = { all: null, ready: "bg-success", gaps: "bg-warning" };
 
+  const teb = await getTranslations("eyebrow");
   return (
     <div className="flex flex-col gap-6 px-6 py-8">
       <PageHeader
+          eyebrow={teb("clients")}
         title={t("title")}
         description={t("subtitle")}
         actions={
@@ -73,7 +75,7 @@ export default async function ClientsPage({
       {clients.length === 0 ? (
         <div
           data-testid="clients-empty"
-          className="flex flex-col items-center gap-3 rounded-2xl border border-dashed bg-card/40 p-10 text-center"
+          className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-card/40 p-10 text-center"
         >
           <span className="grid size-12 place-items-center rounded-full bg-primary/15 text-chart-1">
             <UserRoundPlusIcon className="size-6" aria-hidden />
@@ -110,7 +112,7 @@ export default async function ClientsPage({
                       >
                         {!active && dot[v] && <span aria-hidden className={cn("size-2 rounded-full", dot[v])} />}
                         {label[v]}
-                        <span className="tabular-nums opacity-70" data-testid={`clients-count-${v}`}>
+                        <span className="num opacity-70" data-testid={`clients-count-${v}`}>
                           {counts[v]}
                         </span>
                       </Link>
@@ -144,7 +146,7 @@ export default async function ClientsPage({
           {shown.length === 0 ? (
             <div
               data-testid="clients-no-match"
-              className="flex flex-col items-center gap-2 rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground"
+              className="flex flex-col items-center gap-2 rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground"
             >
               <p>{q ? t("search.none", { q }) : t("search.noneView")}</p>
               <Link href={base} className="font-medium text-foreground underline underline-offset-4">

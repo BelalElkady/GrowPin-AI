@@ -59,7 +59,7 @@ export function StepDetails({
 
   return (
     <section
-      className="flex flex-col gap-3 rounded-2xl border bg-card p-5 shadow-card"
+      className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-card"
       data-testid="flow-details"
       data-step={selected.key}
     >

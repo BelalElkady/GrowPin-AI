@@ -38,7 +38,7 @@ export function PostSchedule({ post, zone, canEdit }: { post: PostDetail; zone: 
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border p-4" data-testid="post-schedule">
+    <section className="flex flex-col gap-3 rounded-xl border p-4" data-testid="post-schedule">
       <h2 className="font-semibold">{t("schedule")}</h2>
       {editable ? (
         <form onSubmit={onSubmit} className="flex flex-col gap-3">

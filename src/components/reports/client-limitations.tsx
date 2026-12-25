@@ -27,8 +27,8 @@ export function ClientLimitations({ data }: { data: ReportData }) {
   const kinds = [...new Set(sourcesUsed(data).map((s) => s.kind))];
   if (!kinds.length && !data.data_gaps.length && !data.assumptions.length && !data.risks.length) return null;
   return (
-    <section className="flex flex-col gap-3 rounded-lg border bg-card p-4" data-testid="shared-limitations">
-      <h2 className="text-sm font-semibold">{tc("title")}</h2>
+    <section className="panel flex flex-col gap-3" data-testid="shared-limitations">
+      <h2 className="panel-title">{tc("title")}</h2>
       {kinds.length > 0 && (
         <p className="text-sm text-muted-foreground">
           {tc("basedOn")} {kinds.map((k) => (ts.has(k) ? ts(k) : k)).join(", ")}

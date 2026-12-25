@@ -68,7 +68,7 @@ function Columns({ series }: { series: Series[] }) {
           <span
             key={t}
             dir="ltr"
-            className="absolute end-0 translate-y-1/2 text-[11px] tabular-nums text-muted-foreground"
+            className="absolute end-0 translate-y-1/2 text-[11px] num text-muted-foreground"
             style={{ bottom: `${pctOf(t, top)}%` }}
           >
             {short(t)}
@@ -98,7 +98,7 @@ function Columns({ series }: { series: Series[] }) {
                     {showValues && (
                       <span
                         dir="ltr"
-                        className="absolute inset-x-0 -top-4 text-center text-[11px] font-medium tabular-nums"
+                        className="absolute inset-x-0 -top-4 text-center text-[11px] font-medium num"
                       >
                         {short(v)}
                       </span>
@@ -141,7 +141,7 @@ function RowBars({ series }: { series: Series[] }) {
                       style={{ width: `${pctOf(v, max)}%`, background: color(si), minWidth: v ? 3 : 0 }}
                     />
                   </div>
-                  <span dir="ltr" className="w-16 shrink-0 text-end font-medium tabular-nums">
+                  <span dir="ltr" className="w-16 shrink-0 text-end font-medium num">
                     {n(v)}
                   </span>
                 </div>
@@ -188,7 +188,7 @@ function Stacked({ series, rtl }: { series: Series[]; rtl: boolean }) {
                 })}
               </div>
             </div>
-            <span dir="ltr" className="w-14 shrink-0 text-end font-medium tabular-nums" title={t("chartTotal", { value: n(totals[i]) })}>
+            <span dir="ltr" className="w-14 shrink-0 text-end font-medium num" title={t("chartTotal", { value: n(totals[i]) })}>
               {short(totals[i])}
             </span>
           </div>
@@ -201,7 +201,7 @@ function Stacked({ series, rtl }: { series: Series[]; rtl: boolean }) {
             <span
               key={tk}
               dir="ltr"
-              className={`absolute pt-0.5 tabular-nums ${rtl ? "translate-x-1/2" : "-translate-x-1/2"}`}
+              className={`absolute pt-0.5 num ${rtl ? "translate-x-1/2" : "-translate-x-1/2"}`}
               style={{ insetInlineStart: `${pctOf(tk, top)}%` }}
             >
               {short(tk)}
@@ -234,7 +234,7 @@ function Funnel({ series }: { series: Series[] }) {
             />
           </div>
           <div className="flex flex-col items-start leading-tight">
-            <span dir="ltr" className="text-sm font-semibold tabular-nums">{n(p.value)}</span>
+            <span dir="ltr" className="text-sm font-semibold num">{n(p.value)}</span>
             {rates[i] != null && (
               <span className="text-[11px] text-muted-foreground">
                 <Figures text={t("funnelRate", { pct: format.number(rates[i]!, { maximumFractionDigits: 1 }) })} />
@@ -305,7 +305,7 @@ function Donut({ series }: { series: Series[] }) {
           <li key={i} className="flex items-center gap-2">
             <span className="inline-block size-2.5 shrink-0 rounded-sm" style={{ background: color(i) }} />
             <Bidi className="flex-1 break-words leading-tight" text={p.label} />
-            <span dir="ltr" className="tabular-nums text-muted-foreground">
+            <span dir="ltr" className="num text-muted-foreground">
               {n(p.value)} · {shares[i]}%
             </span>
           </li>
@@ -332,7 +332,7 @@ function Line({ series, rtl }: { series: Series[]; rtl: boolean }) {
           <span
             key={t}
             dir="ltr"
-            className="absolute end-0 translate-y-1/2 text-[11px] tabular-nums text-muted-foreground"
+            className="absolute end-0 translate-y-1/2 text-[11px] num text-muted-foreground"
             style={{ bottom: `${pctOf(t, top)}%` }}
           >
             {short(t)}
@@ -402,7 +402,7 @@ function Line({ series, rtl }: { series: Series[]; rtl: boolean }) {
                 title={`${s.name} · ${s.points[pi]?.label}: ${s.points[pi]?.value ?? "—"}`}
               >
                 {si === 0 && n <= 8 && (
-                  <span dir="ltr" className="absolute -top-4 start-1/2 -translate-x-1/2 text-[11px] font-medium tabular-nums">
+                  <span dir="ltr" className="absolute -top-4 start-1/2 -translate-x-1/2 text-[11px] font-medium num">
                     {short(s.points[pi]?.value ?? null)}
                   </span>
                 )}
@@ -451,7 +451,7 @@ function DataTable({ series }: { series: Series[] }) {
                 <Bidi text={l} />
               </td>
               {series.map((s, si) => (
-                <td key={si} className="p-1.5 tabular-nums">
+                <td key={si} className="p-1.5 num">
                   <bdi dir="ltr">{n(s.points[i]?.value ?? null)}</bdi>
                 </td>
               ))}

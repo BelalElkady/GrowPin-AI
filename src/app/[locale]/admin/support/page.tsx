@@ -11,7 +11,7 @@ export default async function AdminSupport({ params }: { params: Promise<{ local
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-2xl font-bold">{t("title")}</h1>
+        <h1 className="text-3xl leading-tight font-bold">{t("title")}</h1>
         <p className="text-sm text-muted-foreground">{t("intro")}</p>
       </div>
       {grants.length === 0 ? (

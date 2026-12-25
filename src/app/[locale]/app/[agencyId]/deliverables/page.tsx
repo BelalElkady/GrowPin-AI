@@ -30,9 +30,10 @@ export default async function DeliverablesPage({
     listDeliverableTypes(false),
   ]);
   const typeNames = Object.fromEntries(types.map((d) => [d.key, { en: d.nameEn, ar: d.nameAr }]));
+  const teb = await getTranslations("eyebrow");
   return (
     <div className="flex flex-col gap-6 px-6 py-8">
-      <PageHeader title={t("title")} description={t("intro")} />
+      <PageHeader eyebrow={teb("deliverables")} title={t("title")} description={t("intro")} />
       <ReportsTable agencyId={agencyId} rows={rows} page={page} pages={Math.max(1, Math.ceil(total / PAGE_SIZE))} typeNames={typeNames} />
     </div>
   );

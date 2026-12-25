@@ -127,7 +127,7 @@ export function OfficeView({
 
   if (state === "failed")
     return (
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-5 text-sm shadow-card" role="alert" data-testid="office-failed">
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-5 text-sm shadow-card" role="alert" data-testid="office-failed">
         {t("failed")}
         <Button type="button" variant="outline" size="sm" onClick={onFail}>
           {t("close")}
@@ -147,7 +147,7 @@ export function OfficeView({
       )}
       <div className="relative">
         {/* The room is the same in Arabic; only its names follow the reading direction. */}
-        <div aria-hidden dir="ltr" className="relative aspect-[4/3] overflow-hidden rounded-2xl sm:aspect-auto sm:h-[min(62svh,40rem)] sm:min-h-80 border bg-muted/60 shadow-card" data-testid="office-canvas">
+        <div aria-hidden dir="ltr" className="relative aspect-[4/3] overflow-hidden rounded-xl sm:aspect-auto sm:h-[min(62svh,40rem)] sm:min-h-80 border bg-muted/60 shadow-card" data-testid="office-canvas">
           <canvas ref={canvas} className="block size-full cursor-grab active:cursor-grabbing" />
           <div className="pointer-events-none absolute inset-0">
             {office.people.map((p) => (

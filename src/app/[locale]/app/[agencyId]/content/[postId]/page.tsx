@@ -46,6 +46,7 @@ export default async function PostPage({ params }: { params: Promise<{ locale: s
   const zone = agencyZone(membership.agency);
   const title = post.content.topic || t("untitled");
 
+  const teb = await getTranslations("eyebrow");
   return (
     <div className="flex flex-col gap-6 px-6 py-8">
       <div className="flex flex-col gap-3">
@@ -53,6 +54,7 @@ export default async function PostPage({ params }: { params: Promise<{ locale: s
           {t("back")}
         </Link>
         <PageHeader
+          eyebrow={teb("post")}
           titleTestId="post-title"
           title={<span dir={textDirection(title)}>{title}</span>}
           description={
@@ -70,7 +72,7 @@ export default async function PostPage({ params }: { params: Promise<{ locale: s
           <PostSchedule key={`${post.scheduledOn} ${post.scheduledTime}`} post={post} zone={zone} canEdit={canEdit} />
           <DateChangedNote post={post} version={history[0]} />
           {link && (
-            <section className="flex flex-col gap-3 rounded-2xl border p-4" data-testid="post-link">
+            <section className="flex flex-col gap-3 rounded-xl border p-4" data-testid="post-link">
               <h2 className="font-semibold">{ta("title")}</h2>
               <LinkPanel key={link.id} linkId={link.id} initial={link} zone={zone} canEdit={canEdit} />
             </section>

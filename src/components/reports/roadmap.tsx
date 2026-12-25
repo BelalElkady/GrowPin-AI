@@ -159,10 +159,10 @@ export function Roadmap({ items }: { items: ReportData["roadmap"] }) {
   const sorted = sortRoadmap(items);
   return (
     <section
-      className="flex flex-col gap-5 rounded-lg border bg-card p-4"
+      className="panel flex flex-col gap-5"
       data-testid="report-roadmap"
     >
-      <h2 className="text-sm font-semibold">{t("roadmap")}</h2>
+      <h2 className="panel-title">{t("roadmap")}</h2>
       <Journey items={sorted} rtl={rtl} />
       <Timeline items={sorted} />
     </section>
@@ -188,10 +188,10 @@ export function CalendarView({ items }: { items: ReportData["calendar"] }) {
     }).format(new Date(Date.UTC(2026, 0, 4 + i)));
   return (
     <section
-      className="flex flex-col gap-4 rounded-lg border bg-card p-4"
+      className="panel flex flex-col gap-4"
       data-testid="report-calendar"
     >
-      <h2 className="text-sm font-semibold">{t("calendar")}</h2>
+      <h2 className="panel-title">{t("calendar")}</h2>
       {months.map((ym) => {
         const [y, m] = ym.split("-").map(Number);
         const inMonth = items.filter((i) => i.date.startsWith(ym));

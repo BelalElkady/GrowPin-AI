@@ -31,9 +31,10 @@ export default async function RunsPage({
     countRunsByStatus(agencyId),
   ]);
   const typeNames = Object.fromEntries(types.map((d) => [d.key, { en: d.nameEn, ar: d.nameAr }]));
+  const teb = await getTranslations("eyebrow");
   return (
     <div className="flex flex-col gap-6 px-6 py-8">
-      <PageHeader title={t("title")} description={t("intro")} />
+      <PageHeader eyebrow={teb("runs")} title={t("title")} description={t("intro")} />
       <RunsSummary agencyId={agencyId} counts={counts} filters={filters} />
       <RunsFilters
         agencyId={agencyId}

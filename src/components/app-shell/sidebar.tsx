@@ -142,9 +142,9 @@ function SidebarContent({
               aria-current={active ? "page" : undefined}
               onClick={onNavigate}
               className={cn(
-                "group/nav relative flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors duration-200",
+                "group/nav relative flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors duration-200",
                 active
-                  ? "bg-primary/12 font-semibold text-foreground [&>svg]:text-chart-1"
+                  ? "bg-muted font-semibold text-foreground before:absolute before:inset-y-1.5 before:start-0 before:w-[3px] before:rounded-full before:bg-primary"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
@@ -161,7 +161,7 @@ function SidebarContent({
           onClick={onTogglePin}
           data-testid="sidebar-pin"
           aria-pressed={pinned}
-          className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
           {pinned ? (
             <PanelLeftCloseIcon className="size-4 shrink-0 rtl:-scale-x-100" aria-hidden />

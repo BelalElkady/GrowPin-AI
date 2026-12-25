@@ -33,7 +33,7 @@ export function Activities({ data, audience = "agency" }: { data: ReportData; au
   const { budget } = data;
   const costs = activityCosts(data.activities, budget?.currency ?? null);
   const money = (value: number, currency: string | null) => (
-    <span dir="ltr" className="font-semibold tabular-nums text-foreground">
+    <span dir="ltr" className="font-semibold num text-foreground">
       {format.number(value, { maximumFractionDigits: 2 })}
       {currency ? ` ${currency}` : ""}
     </span>
@@ -44,8 +44,8 @@ export function Activities({ data, audience = "agency" }: { data: ReportData; au
     <span className="text-xs text-muted-foreground sm:hidden">{ta(of)}</span>
   );
   return (
-    <section className="flex flex-col gap-3 rounded-lg border bg-card p-4" data-testid="report-activities">
-      <h2 className="text-sm font-semibold">{ta("title")}</h2>
+    <section className="panel flex flex-col gap-3" data-testid="report-activities">
+      <h2 className="panel-title">{ta("title")}</h2>
       <table className="w-full border-collapse text-xs max-sm:block">
         <thead className="max-sm:hidden">
           <tr className="border-b">

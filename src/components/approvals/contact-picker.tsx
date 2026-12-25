@@ -82,7 +82,7 @@ export function ContactPicker({ options: o, label, disabled }: { options: Approv
             </option>
           ))}
         </NativeSelect>
-        <Button type="button" variant="outline" className="h-10" disabled={disabled} onClick={() => o.setAdding(true)} data-testid="approval-add-contact">
+        <Button type="button" variant="outline" disabled={disabled} onClick={() => o.setAdding(true)} data-testid="approval-add-contact">
           {t("addContact")}
         </Button>
       </div>

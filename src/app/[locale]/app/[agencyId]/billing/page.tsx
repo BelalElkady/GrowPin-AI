@@ -1,4 +1,5 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { PageHeader } from "@/components/app-shell/page-header";
 import { PlanContact, PlanOffers, SubscriptionCard } from "@/components/billing/plan-offers";
 import { UsageCard } from "@/components/plans/usage-card";
 import { getMembership } from "@/lib/agency/queries";
@@ -21,9 +22,10 @@ export default async function PlanPage({ params }: { params: Promise<{ locale: s
     listPlanOffers(),
     getSubscription(agencyId),
   ]);
+  const teb = await getTranslations("eyebrow");
   return (
     <div className="flex flex-col gap-6 px-6 py-8">
-      <h1 className="text-2xl font-extrabold ltr:tracking-tight sm:text-3xl">{t("title")}</h1>
+      <PageHeader eyebrow={teb("billing")} title={t("title")} />
       {e ? <UsageCard e={e} storage={storage} /> : <p className="text-sm text-muted-foreground">{t("unavailable")}</p>}
       {sub && <SubscriptionCard sub={sub} />}
       <PlanOffers offers={offers} currentKey={e?.source === "grant" ? e.planKey : null} />

@@ -50,8 +50,8 @@ export function PendingInvitations({
   }
 
   return (
-    <section className="flex flex-col gap-3" data-testid="pending-invitations">
-      <h2 className="text-lg font-semibold">{t("pending.title")}</h2>
+    <section className="panel flex flex-col gap-4" data-testid="pending-invitations">
+      <h2 className="panel-title">{t("pending.title")}</h2>
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {te(error)}

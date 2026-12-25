@@ -68,7 +68,7 @@ export function WebsiteFillNote({ clientId, fill }: { clientId: string; fill: We
     <div
       data-testid="website-fill"
       data-state={waiting ? "reading" : fill.state}
-      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-muted/40 p-4 text-sm"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/40 p-4 text-sm"
     >
       <p role="status" className={waiting ? "min-w-0 flex-1 motion-safe:animate-pulse" : "min-w-0 flex-1"}>
         {text()}

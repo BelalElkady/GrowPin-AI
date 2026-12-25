@@ -41,7 +41,7 @@ export function RunDetail({ run, agencyId, canEdit }: { run: Detail; agencyId: s
           <Link href={`/app/${agencyId}/projects/${run.clientId}`} className="text-sm text-muted-foreground underline underline-offset-4">
             <bdi>{run.clientName}</bdi>
           </Link>
-          <h1 className="text-2xl font-extrabold ltr:tracking-tight sm:text-3xl">{locale === "ar" ? run.typeName.ar : run.typeName.en}</h1>
+          <h1 className="text-3xl leading-tight font-bold md:text-4xl">{locale === "ar" ? run.typeName.ar : run.typeName.en}</h1>
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <RunStatusBadge status={run.status} testId="run-status" />
             <span>{tl(run.language === "ar" ? "ar" : "en")}</span>

@@ -187,7 +187,7 @@ export function ClientEditor({
       </section>
 
       {/* Stays in reach while the inputs scroll past. */}
-      <div className="sticky bottom-4 z-20 flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-3 shadow-lift">
+      <div className="sticky bottom-4 z-20 flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3 shadow-lift">
         <span className="text-sm text-muted-foreground" data-testid="client-save-status" aria-live="polite">
           {failed ? t("fixFirst") : changes === 0 ? t("noChanges") : t("unsaved", { count: changes })}
         </span>

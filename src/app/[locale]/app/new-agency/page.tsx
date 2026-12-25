@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { PageHeader } from "@/components/app-shell/page-header";
 import { UserMenu } from "@/components/app-shell/user-menu";
 import { NewAgencyForm } from "@/components/agency/new-agency-form";
 import { getMyAgencies } from "@/lib/agency/queries";
@@ -25,6 +26,7 @@ export default async function NewAgencyPage({
     .eq("id", user.id)
     .maybeSingle();
   const t = await getTranslations("onboarding");
+  const teb = await getTranslations("eyebrow");
   const names = new Intl.DisplayNames([locale], { type: "region" });
   const countries = COUNTRIES.map((code) => ({
     code,
@@ -37,10 +39,7 @@ export default async function NewAgencyPage({
       </div>
       <div className="flex flex-1 items-center justify-center">
         <div className="flex w-full max-w-md flex-col gap-6">
-          <div className="flex flex-col gap-1">
-            <h1 className="text-2xl font-extrabold ltr:tracking-tight sm:text-3xl">{t("title")}</h1>
-            <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
-          </div>
+          <PageHeader eyebrow={teb("newAgency")} title={t("title")} description={t("subtitle")} />
           <NewAgencyForm countries={countries} />
         </div>
       </div>

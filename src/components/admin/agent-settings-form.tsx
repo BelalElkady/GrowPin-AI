@@ -50,9 +50,9 @@ export function AgentSettingsForm({
     <form
       data-testid="agent-settings"
       onSubmit={submit}
-      className="flex flex-col gap-4 rounded-xl border p-4"
+      className="panel flex flex-col gap-4"
     >
-      <h2 className="text-lg font-semibold">{t("settings.title")}</h2>
+      <h2 className="panel-title">{t("settings.title")}</h2>
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="flex flex-col gap-1.5 sm:col-span-3">
           <Label htmlFor="agentModel">{t("settings.model")}</Label>
