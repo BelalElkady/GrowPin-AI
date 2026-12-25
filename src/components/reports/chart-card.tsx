@@ -225,7 +225,7 @@ function Funnel({ series }: { series: Series[] }) {
   return (
     <div className="flex flex-col gap-1.5" data-testid="chart-funnel">
       {pts.map((p, i) => (
-        <div key={i} className="grid grid-cols-[minmax(4.5rem,8rem)_1fr_6.5rem] items-center gap-3 text-xs">
+        <div key={i} className="grid grid-cols-[4.5rem_1fr_6rem] items-center gap-2 text-xs sm:grid-cols-[8rem_1fr_6.5rem] sm:gap-3">
           <Bidi className="break-words leading-tight" text={p.label} />
           <div className="flex h-8 justify-center rounded-sm bg-muted/50">
             <div

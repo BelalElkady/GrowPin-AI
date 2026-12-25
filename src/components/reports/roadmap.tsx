@@ -112,8 +112,8 @@ function Timeline({ items }: { items: Item[] }) {
       <h3 className="text-xs font-semibold text-muted-foreground">{t("timeline")}</h3>
       <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t("timeline")}>
         <div
-          className="grid min-w-[40rem] items-center gap-y-2 text-xs"
-          style={{ gridTemplateColumns: `minmax(11rem, 15rem) repeat(${weeks}, minmax(1.5rem, 1fr))` }}
+          className="grid items-center gap-y-2 text-xs [--label:7.5rem] [--week:1.5rem] sm:[--label:13rem] print:[--week:0px]"
+          style={{ gridTemplateColumns: `var(--label) repeat(${weeks}, minmax(var(--week), 1fr))` }}
         >
           <span />
           {Array.from({ length: weeks }, (_, i) => (

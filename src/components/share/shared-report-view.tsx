@@ -12,6 +12,10 @@ import { parseReportData, splitMetrics } from "@/lib/reports/model";
 import type { SharedReport } from "@/lib/share/queries";
 import { SharedThemeShell } from "./shared-theme-shell";
 
+// On paper the last block holds room for the agency's contact line below it, so the line never sits
+// alone on a last page (Chromium does not honour `break-before: avoid` there).
+const KEEP_FOOTER = "print:-mb-24 print:break-inside-avoid print:pb-24";
+
 // What an agency's client sees: always a light page, the agency's own brand, no GrowPin
 // branding, and none of the agency's internals (QA, edit marks, cost, other reports).
 export function SharedReportView({ shared }: { shared: SharedReport }) {
@@ -53,17 +57,23 @@ export function SharedReportView({ shared }: { shared: SharedReport }) {
             <Narrative text={shared.narrative} testId="shared-narrative" />
           </section>
         )}
-        {data && <ClientLimitations data={data} />}
+        {data && (
+          <div className={shared.appendices.length ? undefined : KEEP_FOOTER}>
+            <ClientLimitations data={data} />
+          </div>
+        )}
         {shared.appendices.length > 0 && (
           <section className="flex flex-col gap-2" data-testid="shared-appendices">
             <h2 className="text-lg font-semibold">{ts("appendices")}</h2>
-            {shared.appendices.map((a) => (
-              <details key={a.agent} className="rounded-lg border bg-card p-3">
-                <summary className="cursor-pointer text-sm font-medium">{ta.has(a.agent) ? ta(a.agent) : a.agent}</summary>
-                <div className="mt-2">
-                  <Narrative text={a.narrative} />
-                </div>
-              </details>
+            {shared.appendices.map((a, i) => (
+              <div key={a.agent} className={i === shared.appendices.length - 1 ? KEEP_FOOTER : undefined}>
+                <details className="rounded-lg border bg-card p-3">
+                  <summary className="cursor-pointer text-sm font-medium">{ta.has(a.agent) ? ta(a.agent) : a.agent}</summary>
+                  <div className="mt-2">
+                    <Narrative text={a.narrative} />
+                  </div>
+                </details>
+              </div>
             ))}
           </section>
         )}

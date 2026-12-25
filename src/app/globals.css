@@ -280,6 +280,13 @@ html {
 }
 
 @media print {
+  /* The app is dark by default, and the page behind the report also colours the paper's margins.
+     The theme writes color-scheme on <html> itself, so only !important gets past it. */
+  html:has([data-testid="shared-report"]),
+  html:has([data-testid="shared-report"]) body {
+    color-scheme: light !important;
+    background: #fff;
+  }
   figure,
   details,
   [data-testid="report-tile"],
