@@ -14,7 +14,7 @@ export function MonthView(board: ViewProps) {
   const days = monthGrid(board.month, 0);
   return (
     <div className="flex flex-col gap-6" data-testid="month-view">
-      <div className="hidden overflow-hidden rounded-2xl border md:block">
+      <div className="hidden overflow-hidden rounded-xl border md:block">
         <div className="grid grid-cols-7 border-b bg-muted/50">
           {days.slice(0, 7).map((day) => (
             <p key={day} className="px-2 py-1.5 text-xs font-semibold text-muted-foreground">
@@ -42,7 +42,7 @@ export function MonthView(board: ViewProps) {
               <time
                 dateTime={day}
                 className={cn(
-                  "self-start rounded-full px-1.5 text-xs tabular-nums",
+                  "self-start rounded-full px-1.5 text-xs num",
                   day === board.today ? "bg-primary font-bold text-primary-foreground" : "text-muted-foreground",
                 )}
               >

@@ -6,10 +6,10 @@ export function GapsCard({ gaps }: { gaps: Gap[] }) {
   return (
     <div
       data-testid="gaps-card"
-      className="flex flex-col gap-3 rounded-xl border p-4"
+      className="panel flex flex-col gap-4"
     >
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="font-semibold">{t("gaps.title")}</h3>
+      <div className="panel-title flex items-center justify-between gap-2">
+        <h3>{t("gaps.title")}</h3>
         <span
           data-testid="gaps-count"
           className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium"

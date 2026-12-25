@@ -12,12 +12,12 @@ export function MetricValue({ m }: { m: Pick<ReportMetric, "value" | "unit"> }) 
   // A symbol or currency code stays beside its figure.
   if (m.unit && textDirection(m.unit) === "rtl")
     return (
-      <span className="tabular-nums">
+      <span className="num">
         <bdi dir="ltr">{value}</bdi> <bdi dir="rtl">{m.unit}</bdi>
       </span>
     );
   return (
-    <span dir="ltr" className="tabular-nums">
+    <span dir="ltr" className="num">
       {value}
       {m.unit ? ` ${m.unit}` : ""}
     </span>

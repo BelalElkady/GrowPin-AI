@@ -63,7 +63,7 @@ export function EvidencePanel({ data }: { data: ReportData }) {
             {ORIGINS.filter((o) => counts[o] > 0).map((o) => (
               <li key={o} className="flex items-center gap-1.5">
                 <OriginTag origin={o} />
-                <span className="tabular-nums">{counts[o]}</span>
+                <span className="num">{counts[o]}</span>
               </li>
             ))}
             {data.metrics.length === 0 && (

@@ -28,7 +28,7 @@ export function SetupNav({
 }) {
   const t = useTranslations("projects.setup");
   return (
-    <div className="sticky bottom-4 z-20 flex flex-col gap-2 rounded-2xl border bg-card p-3 shadow-lift">
+    <div className="sticky bottom-4 z-20 flex flex-col gap-2 rounded-xl border bg-card p-3 shadow-lift">
       {error && (
         <p role="alert" data-testid="setup-error" className="px-1 text-sm text-destructive">
           {error}

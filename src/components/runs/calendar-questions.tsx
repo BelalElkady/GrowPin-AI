@@ -64,7 +64,7 @@ export function CalendarQuestions({ draft, onChange, account }: { draft: Calenda
   const picture = blog ? "featured_image" : channel && VIDEO.includes(channel) ? "cover_prompts" : "image_prompts";
 
   return (
-    <div className="flex flex-col gap-4 rounded-2xl border p-3" data-testid="calendar-questions">
+    <div className="flex flex-col gap-4 rounded-xl border p-3" data-testid="calendar-questions">
       <p className="text-xs text-muted-foreground">{t("intro")}</p>
       <Choice name="channel" legend={t("channelLabel")} values={CHANNELS} value={channel} label={(c) => t(`channel.${c}`)} onChange={(c) => onChange(withChannel(draft, c))} />
       {channel && (

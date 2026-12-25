@@ -11,7 +11,7 @@ test("the logo is on the public pages, in English and Arabic", async ({ page }) 
       await expect(page.getByRole("img", { name: "GrowPin", exact: true }).first()).toBeVisible();
     }
   await page.goto("/en/sign-in");
-  await page.getByTestId("growpin-logo").click();
+  await page.getByTestId("growpin-logo").first().click();
   await expect(page).toHaveURL(/\/en$/);
   await expect(page.getByTestId("landing-footer").getByTestId("growpin-logo")).toBeVisible();
 });

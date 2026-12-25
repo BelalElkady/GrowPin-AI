@@ -33,11 +33,11 @@ export function ReportsTable({
         <table className="w-full text-sm" data-testid="deliverables-table">
           <thead className="bg-muted/40 text-xs text-muted-foreground">
             <tr>
-              <th className="px-4 py-3 text-start font-medium">{t("deliverable")}</th>
-              <th className="px-4 py-3 text-start font-medium">{t("client")}</th>
-              <th className="px-4 py-3 text-start font-medium">{t("quality")}</th>
-              <th className="px-4 py-3 text-start font-medium">{t("language")}</th>
-              <th className="px-4 py-3 text-start font-medium">{t("finished")}</th>
+              <th className="px-4 py-3 text-start font-mono rtl:font-sans text-[11px] font-medium uppercase ltr:tracking-wider">{t("deliverable")}</th>
+              <th className="px-4 py-3 text-start font-mono rtl:font-sans text-[11px] font-medium uppercase ltr:tracking-wider">{t("client")}</th>
+              <th className="px-4 py-3 text-start font-mono rtl:font-sans text-[11px] font-medium uppercase ltr:tracking-wider">{t("quality")}</th>
+              <th className="px-4 py-3 text-start font-mono rtl:font-sans text-[11px] font-medium uppercase ltr:tracking-wider">{t("language")}</th>
+              <th className="px-4 py-3 text-start font-mono rtl:font-sans text-[11px] font-medium uppercase ltr:tracking-wider">{t("finished")}</th>
               <th className="px-4 py-3" />
             </tr>
           </thead>

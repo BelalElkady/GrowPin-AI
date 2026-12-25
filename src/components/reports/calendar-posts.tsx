@@ -207,8 +207,8 @@ export function CalendarPosts({
   const months = monthlyMix(sorted);
   const articles = sorted.every((i) => i.channel_key === "blog");
   return (
-    <section className="flex flex-col gap-4 rounded-lg border bg-card p-4" data-testid="report-posts">
-      <h2 className="text-sm font-semibold">
+    <section className="panel flex flex-col gap-4" data-testid="report-posts">
+      <h2 className="panel-title">
         {t("title")} <span className="font-normal text-muted-foreground">· {t(articles ? "countArticles" : "count", { count: items.length })}</span>
       </h2>
       {actions}
@@ -228,9 +228,9 @@ export function CalendarPosts({
             {months.map((m) => (
               <tr key={m.month} className="border-t">
                 <td className="p-1.5">{monthName(m.month, language)}</td>
-                <td className="p-1.5 tabular-nums">{m.engagement}</td>
-                <td className="p-1.5 tabular-nums">{m.leadGeneration}</td>
-                <td className="p-1.5 font-semibold tabular-nums">{m.total}</td>
+                <td className="p-1.5 num">{m.engagement}</td>
+                <td className="p-1.5 num">{m.leadGeneration}</td>
+                <td className="p-1.5 font-semibold num">{m.total}</td>
               </tr>
             ))}
           </tbody>

@@ -20,7 +20,7 @@ export function OriginTag({ origin, audience = "agency", testId }: { origin: Ori
     const c = clientOrigin(origin);
     return (
       <span
-        className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${c === "client_data" ? "bg-muted text-muted-foreground" : STYLE[c === "estimate" ? "assumption" : c]}`}
+        className={`inline-block rounded-md px-1.5 py-0.5 text-xs font-semibold ${c === "client_data" ? "bg-muted text-muted-foreground" : STYLE[c === "estimate" ? "assumption" : c]}`}
         data-testid={testId}
         data-origin={c}
       >
@@ -29,7 +29,7 @@ export function OriginTag({ origin, audience = "agency", testId }: { origin: Ori
     );
   }
   return (
-    <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${STYLE[origin]}`} data-testid={testId} data-origin={origin}>
+    <span className={`inline-block rounded-md px-1.5 py-0.5 text-xs font-semibold ${STYLE[origin]}`} data-testid={testId} data-origin={origin}>
       {t(origin)}
     </span>
   );

@@ -1,4 +1,5 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { PageHeader } from "@/components/app-shell/page-header";
 import { AgencySettingsForm } from "@/components/settings/agency-settings-form";
 import { PersonalSettingsForm } from "@/components/settings/personal-settings-form";
 import { isManager } from "@/lib/agency/permissions";
@@ -47,11 +48,12 @@ export default async function SettingsPage({
   const zone = membership.agency.timeZone;
   if (zone && !zones.includes(zone)) zones.push(zone);
 
+  const teb = await getTranslations("eyebrow");
   return (
-    <div className="flex flex-col gap-8 px-6 py-8">
-      <h1 className="text-2xl font-extrabold ltr:tracking-tight sm:text-3xl">{t("title")}</h1>
-      <section className="flex flex-col gap-4">
-        <h2 className="text-lg font-semibold">{t("agencySection")}</h2>
+    <div className="flex flex-col gap-6 px-6 py-8">
+      <PageHeader eyebrow={teb("settings")} title={t("title")} />
+      <section className="panel flex flex-col gap-4">
+        <h2 className="panel-title">{t("agencySection")}</h2>
         <AgencySettingsForm
           // Keyed by id, not by the saved values: a save revalidates this page,
           // and remounting on the new name would drop the "Saved" status.
@@ -65,8 +67,8 @@ export default async function SettingsPage({
           canEdit={isManager(membership.role)}
         />
       </section>
-      <section className="flex flex-col gap-4">
-        <h2 className="text-lg font-semibold">{t("personalSection")}</h2>
+      <section className="panel flex flex-col gap-4">
+        <h2 className="panel-title">{t("personalSection")}</h2>
         <PersonalSettingsForm initialFullName={profile.data?.full_name ?? ""} />
       </section>
     </div>

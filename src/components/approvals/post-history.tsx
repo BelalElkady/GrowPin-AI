@@ -40,7 +40,7 @@ export function PostHistory({ versions, zone }: { versions: PostVersion[]; zone:
   const planned = usePlanned();
   if (versions.length === 0) return null;
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border p-4" data-testid="post-history">
+    <section className="flex flex-col gap-3 rounded-xl border p-4" data-testid="post-history">
       <h2 className="font-semibold">{t("title")}</h2>
       <ol className="flex flex-col gap-3">
         {versions.map((v) => (

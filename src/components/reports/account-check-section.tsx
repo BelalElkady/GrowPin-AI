@@ -38,11 +38,11 @@ export function AccountCheckSection({ check, audience, clientHref, named = false
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-lg border bg-card p-4" data-testid="report-account-check" data-platform={check.platform} data-status="checked">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-lg font-semibold">{t("title")}</h2>
+    <section className="panel flex flex-col gap-3" data-testid="report-account-check" data-platform={check.platform} data-status="checked">
+      <div className="panel-title flex flex-wrap items-center gap-2">
+        <h2>{t("title")}</h2>
         <span
-          className="inline-block rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300"
+          className="inline-block rounded-md bg-emerald-500/15 px-1.5 py-0.5 font-sans text-xs font-semibold text-emerald-800 dark:text-emerald-300"
           data-testid="report-account-check-origin"
         >
           {t("origin")}

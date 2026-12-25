@@ -41,7 +41,7 @@ export function RunsSummary({
         <li>
           <Link href={href(null)} className={chip(!filters.status)} aria-current={!filters.status ? "true" : undefined} data-testid="runs-chip-all">
             {t("all")}
-            <span className="tabular-nums opacity-70">{counts.all}</span>
+            <span className="num opacity-70">{counts.all}</span>
           </Link>
         </li>
         {STATUS_CHIPS.map((s) => {
@@ -51,7 +51,7 @@ export function RunsSummary({
               <Link href={href(s)} className={chip(active)} aria-current={active ? "true" : undefined} data-testid={`runs-chip-${s}`}>
                 {!active && <span aria-hidden className={cn("size-2 rounded-full", DOT[s])} />}
                 {ts(s)}
-                <span className="tabular-nums opacity-70" data-testid={`runs-count-${s}`}>
+                <span className="num opacity-70" data-testid={`runs-count-${s}`}>
                   {counts[s]}
                 </span>
               </Link>

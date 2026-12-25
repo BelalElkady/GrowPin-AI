@@ -145,13 +145,13 @@ export function ApprovalPageView({ token, page }: { token: string; page: Approva
           )}
         </div>
         {page.team && (
-          <p className="rounded-2xl border bg-muted p-4 text-sm" data-testid="approval-team-note">
+          <p className="rounded-xl border bg-muted p-4 text-sm" data-testid="approval-team-note">
             {t("team")}
           </p>
         )}
         {page.preparing ? (
           <>
-            <p role="status" className="rounded-2xl border bg-muted p-6 text-center" data-testid="approval-preparing">
+            <p role="status" className="rounded-xl border bg-muted p-6 text-center" data-testid="approval-preparing">
               {t("preparing")}
             </p>
             {closed === "stale" && reload}

@@ -22,9 +22,10 @@ export default async function AccountsDonePage({
   if (!isUuid(agencyId) || !isUuid(clientId)) notFound();
   await requireUser(locale, accountsDoneHref(agencyId, clientId, error ?? undefined));
   const t = await getTranslations("accounts.done");
+  const teb = await getTranslations("eyebrow");
   return (
     <div className="flex flex-col gap-6 px-6 py-8">
-      <PageHeader title={t(error ? "failed" : "title")} />
+      <PageHeader eyebrow={teb("project")} title={t(error ? "failed" : "title")} />
       <AccountSignInDone agencyId={agencyId} clientId={clientId} error={error} />
     </div>
   );

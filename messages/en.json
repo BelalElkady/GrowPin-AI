@@ -55,6 +55,29 @@
       "body": "Saving it signs you out on your other devices.",
       "password": "New password",
       "submit": "Save new password"
+    },
+    "showPassword": "Show what you typed",
+    "hidePassword": "Hide what you typed",
+    "panel": {
+      "signIn": {
+        "label": "Your workspace",
+        "line1": "Your projects,",
+        "line2": "reports and posts,",
+        "line3": "just as you left them."
+      },
+      "signUp": {
+        "label": "Free trial · No card needed",
+        "line1": "Add the facts.",
+        "line2": "Get the plan.",
+        "line3": "Send it under your brand."
+      },
+      "tiles": {
+        "strategy": "Strategy",
+        "ads": "Ads",
+        "content": "Content",
+        "reports": "Reports"
+      },
+      "foot": "Every figure says where it came from."
     }
   },
   "nav": {
@@ -2441,5 +2464,24 @@
         "body": "When this policy changes, we update this page and the date at the top. For any question about privacy, write to {email}."
       }
     }
+  },
+  "eyebrow": {
+    "home": "Your agency",
+    "clients": "Client work",
+    "content": "Plan and approve",
+    "deliverables": "Finished work",
+    "runs": "AI team at work",
+    "brandKit": "White label",
+    "team": "People and access",
+    "billing": "Subscription",
+    "settings": "Agency and account",
+    "setup": "Project setup",
+    "post": "Post",
+    "project": "Project",
+    "report": "Report",
+    "share": "Send to your client",
+    "edit": "Edit",
+    "newAgency": "Get started",
+    "admin": "GrowPin admin"
   }
 }

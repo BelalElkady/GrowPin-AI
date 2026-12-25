@@ -43,6 +43,7 @@ export function ReportView({
   metaAccess: MetaAccess;
 }) {
   const t = useTranslations("reports");
+  const teb = useTranslations("eyebrow");
   const tq = useTranslations("runs.verdict");
   const tl = useTranslations("runs.languages");
   const format = useFormatter();
@@ -101,6 +102,7 @@ export function ReportView({
           {t("backToRun")}
         </Link>
         <PageHeader
+          eyebrow={teb("report")}
           title={
             <>
               <bdi>{run.clientName}</bdi> ·{" "}

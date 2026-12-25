@@ -145,7 +145,7 @@ export function RunFlow({
       <div
         ref={scroller}
         dir="ltr"
-        className="overflow-x-auto rounded-2xl border bg-card bg-[radial-gradient(color-mix(in_oklab,var(--foreground)_9%,transparent)_1px,transparent_1px)] bg-size-[18px_18px] p-1 shadow-card"
+        className="overflow-x-auto rounded-xl border bg-card bg-[radial-gradient(color-mix(in_oklab,var(--foreground)_9%,transparent)_1px,transparent_1px)] bg-size-[18px_18px] p-1 shadow-card"
         data-testid="flow-canvas"
       >
         <div
@@ -241,7 +241,7 @@ export function RunFlow({
       )}
 
       {chosen && !chosen.node && (
-        <p className="rounded-2xl border bg-card p-5 text-sm shadow-card" data-testid="office-not-in-run">
+        <p className="rounded-xl border bg-card p-5 text-sm shadow-card" data-testid="office-not-in-run">
           {to("notInRun", { name: roleName(chosen.id) })}
         </p>
       )}

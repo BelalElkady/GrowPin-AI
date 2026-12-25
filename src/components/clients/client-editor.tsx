@@ -131,8 +131,8 @@ export function ClientEditor({
 
   return (
     <form onSubmit={save} className="flex flex-col gap-8" data-testid="client-editor" noValidate>
-      <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">{t("editTitle")}</h2>
+      <section className="panel flex flex-col gap-4">
+        <h2 className="panel-title">{t("editTitle")}</h2>
         <div className="flex max-w-lg flex-col gap-4" data-testid="client-form">
           <div className="flex flex-col gap-2">
             <Label htmlFor="clientName">{t("name")}</Label>
@@ -166,8 +166,8 @@ export function ClientEditor({
 
       {children}
 
-      <section id="client-profile" className="flex scroll-mt-6 flex-col gap-3">
-        <h2 className="text-lg font-semibold">{tk("title")}</h2>
+      <section id="client-profile" className="panel flex scroll-mt-6 flex-col gap-4">
+        <h2 className="panel-title">{tk("title")}</h2>
         <div className="flex max-w-2xl flex-col gap-6" data-testid="profile-form">
           {rows.map((r) => (
             <ProfileFieldRow
@@ -187,7 +187,7 @@ export function ClientEditor({
       </section>
 
       {/* Stays in reach while the inputs scroll past. */}
-      <div className="sticky bottom-4 z-20 flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-3 shadow-lift">
+      <div className="sticky bottom-4 z-20 flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3 shadow-lift">
         <span className="text-sm text-muted-foreground" data-testid="client-save-status" aria-live="polite">
           {failed ? t("fixFirst") : changes === 0 ? t("noChanges") : t("unsaved", { count: changes })}
         </span>

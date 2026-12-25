@@ -95,7 +95,7 @@ export function ClientTable({
                 <span
                   data-testid={`client-gaps-badge-${c.id}`}
                   className={
-                    "rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums " +
+                    "rounded-full px-2 py-0.5 text-xs font-semibold num " +
                     (c.gapCount > 0
                       ? "bg-warning/12 text-warning ring-1 ring-warning/35 ring-inset"
                       : "bg-success/12 text-success ring-1 ring-success/30 ring-inset")

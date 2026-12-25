@@ -89,7 +89,7 @@ export function TeamPicker({
 
   return (
     <div className="flex flex-col gap-6" data-testid="team-picker">
-      <div className="mx-auto flex w-full max-w-sm items-center gap-3 rounded-2xl border border-primary bg-primary/8 p-4" data-testid="team-lead">
+      <div className="mx-auto flex w-full max-w-sm items-center gap-3 rounded-xl border border-primary bg-primary/8 p-4" data-testid="team-lead">
         <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground">
           <CrownIcon className="size-5" />
         </span>
@@ -113,7 +113,7 @@ export function TeamPicker({
         {departments.map((g) => (
           <fieldset key={g} className="flex flex-col gap-2">
             <legend className="mb-2 font-semibold">{t(`groups.${g}`)}</legend>
-            <div className="flex items-center gap-3 rounded-2xl border border-dashed p-3" data-testid={`team-manager-${g}`}>
+            <div className="flex items-center gap-3 rounded-xl border border-dashed p-3" data-testid={`team-manager-${g}`}>
               <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/12 text-foreground dark:text-primary">
                 <UserRoundCogIcon className="size-4" />
               </span>
@@ -131,7 +131,7 @@ export function TeamPicker({
                   <label
                     key={k}
                     className={cn(
-                      "flex items-start gap-3 rounded-2xl border bg-card p-3 transition-colors",
+                      "flex items-start gap-3 rounded-xl border bg-card p-3 transition-colors",
                       on && "border-primary bg-primary/8",
                       canEdit ? "cursor-pointer hover:border-foreground/25" : !on && "opacity-50",
                     )}
@@ -155,7 +155,7 @@ export function TeamPicker({
       </div>
 
       {team.length > 0 && (
-        <section className="flex flex-col gap-2 rounded-2xl border p-4 text-sm" data-testid="team-can-make" aria-live="polite">
+        <section className="flex flex-col gap-2 rounded-xl border p-4 text-sm" data-testid="team-can-make" aria-live="polite">
           <h3 className="font-semibold">{t("canMake")}</h3>
           <ul className="flex flex-col gap-1.5">
             {able.map((d) => (

@@ -49,8 +49,8 @@ export function TestPanel({
 
   const head = result ? headline(result.parsed) : null;
   return (
-    <section data-testid="test-panel" className="flex flex-col gap-3 rounded-xl border p-4">
-      <h2 className="text-lg font-semibold">{t("title")}</h2>
+    <section data-testid="test-panel" className="panel flex flex-col gap-3">
+      <h2 className="panel-title">{t("title")}</h2>
       <p className="text-sm text-muted-foreground">{t("hint")}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">

@@ -215,7 +215,7 @@ export function PostEditor({
           <Input {...props} />
         )}
         {canEdit && count && (
-          <p className={cn("self-end text-xs tabular-nums", over ? "font-semibold text-warning" : "text-muted-foreground")} data-testid={`count-${f}`}>
+          <p className={cn("self-end text-xs num", over ? "font-semibold text-warning" : "text-muted-foreground")} data-testid={`count-${f}`}>
             <bdi dir="ltr">
               {count.got} / {count.min ? `${count.min}–${count.max}` : count.max}
             </bdi>{" "}

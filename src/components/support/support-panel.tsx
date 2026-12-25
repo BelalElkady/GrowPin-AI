@@ -35,8 +35,8 @@ export function SupportPanel({ clientId, grants }: { clientId: string; grants: S
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-lg border p-4" data-testid="support-panel">
-      <h2 className="text-lg font-semibold">{t("title")}</h2>
+    <section className="panel flex flex-col gap-4" data-testid="support-panel">
+      <h2 className="panel-title">{t("title")}</h2>
       <p className="text-sm text-muted-foreground">{t("intro")}</p>
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-sm">

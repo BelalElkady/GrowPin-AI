@@ -2,8 +2,9 @@
 
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
+import { AuthCard } from "@/components/auth/auth-card";
+import { PasswordInput } from "@/components/auth/password-input";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { resetPassword } from "@/lib/auth/actions";
 import type { ErrorCode } from "@/lib/errors";
@@ -26,18 +27,13 @@ export function ResetPasswordForm({ next }: { next?: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold">{t("reset.title")}</h1>
-        <p className="text-sm text-muted-foreground">{t("reset.body")}</p>
-      </div>
-      <form onSubmit={onSubmit} className="flex flex-col gap-4">
+    <AuthCard title={t("reset.title")} subtitle={t("reset.body")}>
+      <form onSubmit={onSubmit} className="flex flex-col gap-5">
         <div className="flex flex-col gap-2">
           <Label htmlFor="password">{t("reset.password")}</Label>
-          <Input
+          <PasswordInput
             id="password"
             name="password"
-            type="password"
             autoComplete="new-password"
             aria-describedby="password-hint"
             minLength={8}
@@ -56,6 +52,6 @@ export function ResetPasswordForm({ next }: { next?: string }) {
           {t("reset.submit")}
         </Button>
       </form>
-    </div>
+    </AuthCard>
   );
 }

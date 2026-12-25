@@ -42,8 +42,8 @@ export function PromptEditor({
   }
 
   return (
-    <section data-testid="prompt-editor" className="flex flex-col gap-3 rounded-xl border p-4">
-      <h2 className="text-lg font-semibold">{t("prompt.title")}</h2>
+    <section data-testid="prompt-editor" className="panel flex flex-col gap-3">
+      <h2 className="panel-title">{t("prompt.title")}</h2>
       <p className="text-sm text-muted-foreground">{t("prompt.hint")}</p>
       <Textarea
         id="promptBody"

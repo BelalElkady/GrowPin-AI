@@ -64,7 +64,7 @@ export function ReplayBar({ film, length }: { film: ReturnType<typeof useReplay>
   const label = film.ended ? t("again") : film.playing ? t("pause") : t("play");
   const at = t("at", { at: Math.round(film.time), total: length });
   return (
-    <div className="flex flex-col gap-2 rounded-2xl border bg-card p-3 shadow-card" data-testid="replay-bar">
+    <div className="flex flex-col gap-2 rounded-xl border bg-card p-3 shadow-card" data-testid="replay-bar">
       <div className="flex flex-wrap items-center gap-3">
         <Button type="button" variant="outline" size="icon" aria-label={label} title={label} onClick={film.ended ? film.start : film.toggle} data-testid="replay-play">
           {film.ended ? <RotateCcwIcon aria-hidden /> : film.playing ? <PauseIcon aria-hidden /> : <PlayIcon aria-hidden />}
@@ -81,7 +81,7 @@ export function ReplayBar({ film, length }: { film: ReturnType<typeof useReplay>
           className="min-w-32 flex-1 accent-primary"
           data-testid="replay-time"
         />
-        <span className="text-xs text-muted-foreground tabular-nums">{at}</span>
+        <span className="text-xs text-muted-foreground num">{at}</span>
         <div role="group" aria-label={t("speed")} className="flex gap-1">
           {RATES.map((r) => (
             <Button key={r} type="button" size="sm" variant={r === film.rate ? "default" : "outline"} aria-pressed={r === film.rate} onClick={() => film.setRate(r)} data-testid={`replay-speed-${r}`}>

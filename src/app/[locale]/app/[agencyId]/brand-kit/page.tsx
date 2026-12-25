@@ -1,4 +1,5 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { PageHeader } from "@/components/app-shell/page-header";
 import { BrandForm } from "@/components/brand/brand-form";
 import { BrandPreview } from "@/components/brand/brand-preview";
 import { isManager } from "@/lib/agency/permissions";
@@ -21,13 +22,19 @@ export default async function BrandKitPage({
   const [t, kit] = await Promise.all([getTranslations("brandKit"), getBrandKit(agencyId)]);
   const manager = isManager(membership.role);
   const shown: BrandKit = kit ?? defaultBrandKit(membership.agency.name);
+  const teb = await getTranslations("eyebrow");
   return (
     <div className="flex flex-col gap-6 px-6 py-8">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-extrabold ltr:tracking-tight sm:text-3xl">{t("title")}</h1>
-        <p className="text-sm text-muted-foreground">{t("intro")}</p>
-        {!kit && <p className="text-sm text-muted-foreground" data-testid="brand-unset">{t("unset")}</p>}
-      </div>
+      <PageHeader
+        eyebrow={teb("brandKit")}
+        title={t("title")}
+        description={
+          <>
+            <p>{t("intro")}</p>
+            {!kit && <p data-testid="brand-unset">{t("unset")}</p>}
+          </>
+        }
+      />
       {manager ? (
         <BrandForm agencyId={agencyId} defaults={shown} />
       ) : (

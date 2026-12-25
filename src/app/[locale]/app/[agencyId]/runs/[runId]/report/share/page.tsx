@@ -1,4 +1,5 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { PageHeader } from "@/components/app-shell/page-header";
 import { Panel } from "@/components/clients/panel";
 import { DownloadPanel } from "@/components/share/download-panel";
 import { PdfPanel } from "@/components/share/pdf-panel";
@@ -81,14 +82,14 @@ export default async function SharePage({
         {calendarVersions.length > 0 && <div className="px-6 pb-8">{download(false)}</div>}
       </div>
     );
+  const teb = await getTranslations("eyebrow");
   return (
     <div className="flex flex-col gap-6 px-6 py-8">
       <div className="flex flex-col gap-1">
         <Link href={back} className="text-sm text-muted-foreground underline underline-offset-4">
           {tr("backToReport")}
         </Link>
-        <h1 className="text-2xl font-extrabold ltr:tracking-tight sm:text-3xl">{t("title")}</h1>
-        <p className="text-sm text-muted-foreground">{t("intro")}</p>
+        <PageHeader eyebrow={teb("share")} title={t("title")} description={t("intro")} />
       </div>
       <ShareManager
         runId={run.id}

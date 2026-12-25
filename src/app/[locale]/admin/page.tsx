@@ -15,7 +15,7 @@ export default async function AdminHome({
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-2xl font-bold">{t("agents.title")}</h1>
+        <h1 className="text-3xl leading-tight font-bold">{t("agents.title")}</h1>
         <p className="text-sm text-muted-foreground">{t("agents.intro")}</p>
       </div>
       <AgentsTable agents={agents} locale={locale} />

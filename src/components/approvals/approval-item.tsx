@@ -146,7 +146,7 @@ export function ApprovalItem({
   const noteId = `note-${post.id}`;
 
   return (
-    <li className="flex min-w-0 flex-col gap-4 rounded-2xl border bg-card p-4 wrap-anywhere" data-testid="approval-item" data-decision={answer?.decision ?? "none"}>
+    <li className="flex min-w-0 flex-col gap-4 rounded-xl border bg-card p-4 wrap-anywhere" data-testid="approval-item" data-decision={answer?.decision ?? "none"}>
       <div className="flex flex-col gap-1">
         <p className="text-sm text-muted-foreground">
           {tch.has(post.channel) ? tch(post.channel) : post.channel}

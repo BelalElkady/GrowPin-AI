@@ -34,10 +34,10 @@ const MAX_LOGO_BYTES = 512 * 1024;
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-4 rounded-xl border bg-card p-5">
-      <div className="flex flex-col gap-0.5">
-        <h2 className="text-base font-semibold">{title}</h2>
-        {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
+    <section className="panel flex flex-col gap-4">
+      <div className="panel-title">
+        <h2>{title}</h2>
+        {hint && <p className="font-sans text-sm font-normal text-muted-foreground">{hint}</p>}
       </div>
       {children}
     </section>
@@ -57,7 +57,7 @@ function ColorField({ id, label, value, onChange, testKey }: { id: string; label
           aria-label={label}
           value={valid ?? "#000000"}
           onChange={(e) => onChange(e.target.value)}
-          className="size-10 shrink-0 cursor-pointer overflow-hidden rounded-lg border bg-transparent p-0 [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:border-0"
+          className="size-9 shrink-0 cursor-pointer overflow-hidden rounded-lg border bg-transparent p-0 [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:border-0"
         />
         <Input
           id={id}

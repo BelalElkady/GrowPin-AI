@@ -44,7 +44,7 @@ export function RunAccounts({
   const offer = canConnect && access === "open";
 
   return (
-    <section className="flex flex-col gap-2 rounded-2xl border bg-muted/40 p-4 text-sm" data-testid="run-accounts" data-state={state}>
+    <section className="flex flex-col gap-2 rounded-xl border bg-muted/40 p-4 text-sm" data-testid="run-accounts" data-state={state}>
       <h3 className="font-semibold">{platforms.length === 1 ? t("titleOne", { platform: ta(`platform.${platforms[0]}`) }) : t("title")}</h3>
       {used.length > 0 && (
         <ul className="flex flex-col gap-1.5">

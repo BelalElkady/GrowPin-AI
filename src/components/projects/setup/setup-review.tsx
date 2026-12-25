@@ -49,12 +49,12 @@ export function SetupReview({
   return (
     <div className="flex flex-col gap-6">
       {ready ? (
-        <p className="flex items-center gap-2 rounded-2xl border border-success/40 bg-success/10 p-4 font-medium" data-testid="review-ready">
+        <p className="flex items-center gap-2 rounded-xl border border-success/40 bg-success/10 p-4 font-medium" data-testid="review-ready">
           <CheckCircle2Icon aria-hidden className="size-5 shrink-0 text-success" />
           {t("review.ready")}
         </p>
       ) : (
-        <section className="rounded-2xl border border-warning/50 bg-warning/10 p-4 text-sm" data-testid="review-required">
+        <section className="rounded-xl border border-warning/50 bg-warning/10 p-4 text-sm" data-testid="review-required">
           <h3 className="font-semibold">{t("review.required")}</h3>
           <ul>
             {required.map((k) => item(k, tk(`${k}.label`), stepOfField(k)))}
@@ -64,7 +64,7 @@ export function SetupReview({
         </section>
       )}
       {team && (
-        <section className="flex flex-col gap-3 rounded-2xl border p-4" data-testid="review-team">
+        <section className="flex flex-col gap-3 rounded-xl border p-4" data-testid="review-team">
           <h3 className="font-semibold">{tt("title")}</h3>
           <ul className="flex flex-wrap gap-2 text-sm">
             {team.map((k) => (
@@ -76,7 +76,7 @@ export function SetupReview({
         </section>
       )}
       {brand && (
-        <section className="flex flex-col gap-3 rounded-2xl border p-4" data-testid="review-brand">
+        <section className="flex flex-col gap-3 rounded-xl border p-4" data-testid="review-brand">
           <div className="flex items-center justify-between gap-3">
             <h3 className="font-semibold">{t("step.brand.title")}</h3>
             <Link href={setupHref(agencyId, clientId, "brand")} className="text-sm font-medium underline underline-offset-4">
@@ -92,7 +92,7 @@ export function SetupReview({
         </section>
       )}
       {notYet.length > 0 && (
-        <section className="flex flex-col gap-1 rounded-2xl border p-4 text-sm" data-testid="review-later">
+        <section className="flex flex-col gap-1 rounded-xl border p-4 text-sm" data-testid="review-later">
           <h3 className="font-semibold">{t("review.later")}</h3>
           <p className="text-muted-foreground">{t("review.laterHint")}</p>
           <ul>{notYet}</ul>

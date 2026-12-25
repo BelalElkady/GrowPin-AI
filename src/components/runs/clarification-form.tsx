@@ -47,7 +47,7 @@ export function ClarificationForm({ runId, questions }: { runId: string; questio
         submit();
       }}
     >
-      <div className="flex gap-3 rounded-2xl border border-warning/35 bg-warning/10 p-4">
+      <div className="flex gap-3 rounded-xl border border-warning/35 bg-warning/10 p-4">
         <MessageCircleQuestionIcon className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden />
         <div className="flex flex-col gap-1">
           <p className="text-sm font-semibold">{t("answersIntroTitle")}</p>
@@ -65,14 +65,14 @@ export function ClarificationForm({ runId, questions }: { runId: string; questio
         >
           <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${(done / total) * 100}%` }} />
         </div>
-        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{t("answerProgress", { done, total })}</span>
+        <span className="shrink-0 text-xs num text-muted-foreground">{t("answerProgress", { done, total })}</span>
       </div>
 
       <ol className="flex flex-col gap-4">
         {questions.map((q, i) => {
           const isUnknown = answers[i] === unknownText;
           return (
-            <li key={i} className="flex gap-3 rounded-2xl border bg-card p-5 shadow-card">
+            <li key={i} className="flex gap-3 rounded-xl border bg-card p-5 shadow-card">
               <span
                 aria-hidden
                 className={cn(
