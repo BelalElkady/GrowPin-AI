@@ -41,7 +41,9 @@ export function SharedReportView({ shared }: { shared: SharedReport }) {
         {data && <ChartGrid charts={data.charts} audience="client" />}
         {data && <Roadmap items={data.roadmap} />}
         {data && <Activities data={data} audience="client" />}
-        {shared.account_check && <AccountCheckSection check={shared.account_check} audience="client" />}
+        {shared.account_checks.map((c) => (
+          <AccountCheckSection key={c.platform} check={c} audience="client" />
+        ))}
         {data && <CalendarView items={data.calendar} />}
         {data && <CalendarPosts items={data.calendar} audience="client" />}
         {data && <MetricList metrics={rest} audience="client" />}

@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { z } from "zod";
 import { isUuid } from "@/lib/agency/queries";
-import { parseAccountCheck, type AccountCheck } from "@/lib/reports/account-check";
+import { sharedChecks, type AccountCheck } from "@/lib/reports/account-check";
 import { loaded } from "@/lib/supabase/loaded";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { TOKEN_PATTERN } from "./status";
@@ -58,10 +58,11 @@ const sharedReport = z.object({
   narrative: z.string().nullable(),
   data: z.unknown(),
   appendices: z.array(z.object({ agent: z.string(), narrative: z.string() })),
-  account_check: z.unknown().nullable(),
+  // Absent when the database is from before a report could have several.
+  account_checks: z.unknown().optional(),
 });
 
-export type SharedReport = Omit<z.infer<typeof sharedReport>, "account_check"> & { account_check: AccountCheck | null };
+export type SharedReport = Omit<z.infer<typeof sharedReport>, "account_checks"> & { account_checks: AccountCheck[] };
 
 // The public read: works without a session. Unknown, revoked and expired links all give null.
 // Cached per request: the page and its metadata both ask, and every successful read counts as an
@@ -74,5 +75,5 @@ export const getSharedReport = cache(async function getSharedReport(token: strin
   const parsed = sharedReport.safeParse(data);
   if (!parsed.success) return null;
   // The database sends a check only when it was checked and the agency chose to show it.
-  return { ...parsed.data, account_check: parseAccountCheck(parsed.data.account_check) };
+  return { ...parsed.data, account_checks: sharedChecks(parsed.data.account_checks) };
 });

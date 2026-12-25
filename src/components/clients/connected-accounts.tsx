@@ -18,6 +18,7 @@ import { Link, useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { choosePageAction, type ConnectedAccount, disconnectAccountAction } from "@/lib/clients/accounts";
 import type { ErrorCode } from "@/lib/errors";
+import type { MetaAccess } from "@/lib/meta/env";
 import { type AccountOrigin, connectAccountsHref, connectErrorOf } from "@/lib/meta/origin";
 import { accountsHref } from "@/lib/projects/setup";
 
@@ -28,14 +29,15 @@ export function ConnectedAccounts({
   clientId,
   accounts,
   canEdit,
-  configured,
+  access,
   from = "profile",
 }: {
   agencyId: string;
   clientId: string;
   accounts: ConnectedAccount[];
   canEdit: boolean;
-  configured: boolean;
+  /** Off: Meta is not set up. Pending: only test agencies may connect until Meta approves the app. */
+  access: MetaAccess;
   /** Where Meta's sign-in brings the person back to. */
   from?: AccountOrigin;
 }) {
@@ -54,7 +56,7 @@ export function ConnectedAccounts({
 
   const connectHref = connectAccountsHref({ agencyId, clientId, locale, from });
   const has = (platform: string) => accounts.some((a) => a.platform === platform);
-  const canConnect = canEdit && configured;
+  const canConnect = canEdit && access === "open";
 
   function disconnect() {
     if (!confirming) return;
@@ -81,9 +83,9 @@ export function ConnectedAccounts({
           {error}
         </p>
       )}
-      {!configured && (
-        <p className="text-sm text-muted-foreground" data-testid="accounts-not-configured">
-          {t("notConfigured")}
+      {access !== "open" && (
+        <p className="text-sm text-muted-foreground" data-testid="accounts-not-configured" data-access={access}>
+          {t(access === "off" ? "notConfigured" : "notAvailableYet")}
         </p>
       )}
       {accounts.length > 0 && (
@@ -104,7 +106,7 @@ export function ConnectedAccounts({
               <Badge variant={a.status === "connected" ? "success" : "warning"}>{t(a.status)}</Badge>
               {canEdit && (
                 <span className="ms-auto flex items-center gap-2">
-                  {a.status === "expired" && configured && (
+                  {a.status === "expired" && access === "open" && (
                     <a href={connectHref} className={buttonVariants({ size: "sm" })} data-testid="account-reconnect">
                       {t("reconnect")}
                     </a>

@@ -61,7 +61,7 @@ describe("parseAccountCheck", () => {
   const checked = {
     status: "checked", reason: null, platform: "instagram", handle: "sahel_smile", readAt: "2026-12-15T10:00:00.000Z",
     summary: "A steady account", findings: [{ text: "Reels lead", postIds: ["1"] }], postsPerWeek: 3,
-    formats: [{ format: "reel", posts: 4, medianEngagement: 120 }], missing: [], dropped: 0, tools: [{ name: "list_recent_posts", ok: true, chars: 900 }],
+    formats: [{ format: "reel", posts: 4, medianEngagement: 120 }], figures: [{ key: "followers", value: 4200, period: "now" }], missing: [], dropped: 0, tools: [{ name: "list_recent_posts", ok: true, chars: 900 }],
   };
 
   it("reads a saved check", () => {
@@ -92,6 +92,7 @@ describe("parseAccountCheck", () => {
       ...shared,
       reason: null,
       findings: [{ text: "Reels lead", postIds: [] }],
+      figures: [],
       missing: [],
       dropped: 0,
       tools: [],

@@ -1,7 +1,7 @@
 // What a running workflow is doing right now, worked out from its plan and its steps. Used by the
 // "running now" card, so a person sees progress without opening the run.
 
-const CHECK = "check:account";
+import { isCheckStep } from "./checks";
 
 export type LiveStep = { stepKey: string; status: string };
 export type LivePlan = { steps?: { agent: string }[]; review?: boolean; managers?: string[] } | null;
@@ -18,7 +18,8 @@ export type LivePhase =
 
 export type LiveSummary = { done: number; total: number | null; phase: LivePhase };
 
-// The job is the plan, the account check (a calendar for Instagram or Facebook has one), each specialist, the
+// The job is the plan, the account checks (a calendar for Instagram or Facebook has one, a plan one
+// for each connected account), each specialist, the
 // consolidation and the review; with managers also each brief and, from two managers on, each department's
 // report. Until it is planned the total is not known. A revision round
 // adds steps, but progress never passes the total.
@@ -28,7 +29,7 @@ export function summarizeRun(plan: LivePlan, steps: LiveStep[]): LiveSummary {
   const rest = steps.filter((s) => !s.stepKey.startsWith("cal:"));
   // The consolidation, and the quality check unless it was switched off.
   const closing = plan?.review === false ? 1 : 2;
-  const checked = rest.some((s) => s.stepKey === CHECK) ? 1 : 0;
+  const checked = rest.filter((s) => isCheckStep(s.stepKey)).length;
   const count = plan?.managers?.length ?? 0;
   const managing = count + (count > 1 ? count : 0);
   const total = plan?.steps ? 1 + managing + checked + plan.steps.length + (batches.length ? 1 : 0) + closing : null;
@@ -38,7 +39,7 @@ export function summarizeRun(plan: LivePlan, steps: LiveStep[]): LiveSummary {
   const running = steps.find((s) => s.status === "running");
   let phase: LivePhase;
   if (running) {
-    if (running.stepKey === CHECK) phase = { kind: "checking" };
+    if (isCheckStep(running.stepKey)) phase = { kind: "checking" };
     else if (running.stepKey.startsWith("spec:")) phase = { kind: "agent", agent: running.stepKey.slice("spec:".length) };
     else if (running.stepKey.startsWith("brief:")) phase = { kind: "briefing", manager: running.stepKey.slice("brief:".length) };
     else if (running.stepKey.startsWith("combine:")) phase = { kind: "combining", manager: running.stepKey.slice("combine:".length) };

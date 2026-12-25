@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { accountsHref } from "@/lib/projects/setup";
 import { toErrorCode } from "@/lib/errors";
 import { publicEnv } from "@/lib/env";
+import { mayConnectMeta } from "@/lib/meta/access";
 import { readMetaEnv } from "@/lib/meta/env";
 import { exchangeFacebookCode, MetaError, type MetaPage, readState, type Fetch, type StateData } from "@/lib/meta/oauth";
 import { choosePageHref } from "@/lib/meta/origin";
@@ -53,6 +54,7 @@ async function connect(state: StateData, code: string, redirectUri: string): Pro
   // Read at call time, so the global fetch stays replaceable.
   const f: Fetch = (url, init) => fetch(url, init);
   try {
+    if (!(await mayConnectMeta(await createSupabaseServerClient(), env, state.clientId))) return { error: "not_allowed" };
     return await connectPages(state, await exchangeFacebookCode(env, code, redirectUri, f));
   } catch (e) {
     // A MetaError or anything unexpected: the error is not logged, as it may hold Meta's answer.

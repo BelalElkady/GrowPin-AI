@@ -1,13 +1,16 @@
 // The managers' part of a run (runs.flow = 2): who is needed, what each is asked, and how their briefs
 // become one plan. Pure: the steps themselves are run by advanceRun.
 import { CONSULTANT, departmentOf, DEPARTMENTS, HANDS_ON, isHandsOn, MANAGERS, RETIRED, type Department, type Manager } from "@/lib/runs/departments";
+import type { MetaPlatform } from "@/lib/meta/oauth";
 import { MAX_PLAN_QUESTIONS, type PlanInput, type PlanStep } from "./plan";
 import { section } from "./section";
 import type { StepSpec } from "./types";
 
 // "by" is the department a step belongs to. "handsOn" are the managers who do work of their own when they
-// write their part; a plan made before that has none, and is finished without it. A plan without managers is one Director's.
-export type TeamPlan = Omit<PlanInput, "steps"> & { steps: (PlanStep & { by?: Department })[]; managers?: Manager[]; handsOn?: Manager[] };
+// write their part; a plan made before that has none, and is finished without it. "accounts" are the connected
+// accounts the plan was made from: empty when none is connected, null when that is not known or connecting is
+// switched off, absent in a plan without Marketing or from before. A plan without managers is one Director's.
+export type TeamPlan = Omit<PlanInput, "steps"> & { steps: (PlanStep & { by?: Department })[]; managers?: Manager[]; handsOn?: Manager[]; accounts?: MetaPlatform[] | null };
 
 export const BRIEF_AGENT: Record<Manager, string> = { marketing: "director_plan", sales: "sales_brief", bizdev: "bizdev_brief" };
 export const COMBINE_AGENT: Record<Manager, string> = { marketing: "director_consolidate", sales: "sales_combine", bizdev: "bizdev_combine" };

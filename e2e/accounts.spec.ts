@@ -3,13 +3,13 @@ import { expect, test, type Page } from "@playwright/test";
 import en from "../messages/en.json" with { type: "json" };
 import {
   acceptInvite,
+  answerInputsForTest,
   createAgency,
   createClient,
   inviteMember,
   runLocalJob,
   signUp,
   uniqueEmail,
-  untilSaved,
 } from "./helpers";
 
 const password = "Passw0rd!x";
@@ -27,6 +27,16 @@ async function shareLink(page: Page, agencyId: string, runId: string): Promise<s
   await page.goto(`/en/app/${agencyId}/runs/${runId}/report/share`);
   await page.getByTestId("share-create").click();
   return page.getByTestId("share-new-url").inputValue();
+}
+
+// Ticks "show to the client" and waits until it is saved: the box is disabled while it saves. Waiting for a
+// response instead would also match the page's own poll for running workflows, sent to the same address.
+async function showChecks(page: Page): Promise<void> {
+  const visible = page.getByTestId("account-check-visible");
+  await visible.check();
+  await expect(visible).toBeChecked();
+  await expect(visible).toBeEnabled();
+  await expect(page.getByTestId("account-check-visible-error")).toHaveCount(0);
 }
 
 async function startCalendar(page: Page, clientUrl: string): Promise<string> {
@@ -196,9 +206,7 @@ test("an Instagram calendar checks the connected account first, and the check ca
   await owner.goto(`/en/app/${agencyId}/runs/${runId}/report`);
   const visible = owner.getByTestId("account-check-visible");
   await expect(visible).not.toBeChecked();
-  // The change is saved by a server action; wait for its whole response before reloading.
-  await untilSaved(owner, () => visible.check());
-  await expect(visible).toBeChecked();
+  await showChecks(owner);
   await owner.reload();
   await expect(owner.getByTestId("account-check-visible")).toBeChecked();
   await visitor.reload();
@@ -267,4 +275,97 @@ test("a calendar for a client with no account shows the skip to the agency only"
   await expect(visitor.getByTestId("shared-report")).toBeVisible();
   await expect(visitor.getByTestId("report-account-check")).toHaveCount(0);
   await expect(visitor.getByTestId("report-account-check-skipped")).toHaveCount(0);
+});
+
+// Starts a paid ads plan, which only Marketing works on, and runs it.
+async function runAdsPlan(page: Page, clientUrl: string): Promise<string> {
+  answerInputsForTest(clientUrl.split("/").pop()!);
+  await page.goto(clientUrl);
+  await page.getByTestId("run-open").click();
+  await page.getByTestId("run-type-option-paid_ads").click();
+  await page.locator("#runBrief").fill("Launch.");
+  await page.getByTestId("run-start-submit").click();
+  await page.waitForURL(/\/runs\/[0-9a-f-]{36}$/);
+  const runId = page.url().split("/").pop()!;
+  expect(runLocalJob("run", runId)).toBe("done");
+  return runId;
+}
+
+test("a marketing plan reads both accounts and shows them", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const owner = await (await browser.newContext()).newPage();
+  await signUp(owner, { name: "Sara Owner", email: uniqueEmail("adsplan"), password });
+  await owner.waitForURL(/\/en\/app\/new-agency$/);
+  const agencyId = await createAgency(owner, { name: "Nile Digital" });
+  const clientUrl = await createClient(owner, agencyId, "Nile Dental");
+  const profileUrl = `${clientUrl}?tab=profile`;
+  await owner.goto(profileUrl);
+  await connectPage(owner, 1, profileUrl);
+  const runId = await runAdsPlan(owner, clientUrl);
+
+  // Each account is a step of its own, before Marketing's brief, and cannot be re-run alone.
+  await owner.reload();
+  await expect(owner.getByTestId("flow-node-brief:marketing")).toHaveAttribute("data-status", "completed");
+  for (const platform of ["instagram", "facebook"] as const) {
+    const node = owner.getByTestId(`flow-node-check:${platform}`);
+    await expect(node).toHaveAttribute("data-status", "completed");
+    await expect(node).toContainText(en.reports.accountCheck.platform[platform]);
+    await node.click();
+    await expect(owner.getByTestId("flow-details")).toHaveAttribute("data-step", `check:${platform}`);
+    await expect(owner.getByTestId("flow-rerun-open")).toHaveCount(0);
+  }
+
+  // The report shows both, Instagram first, with the figures the accounts gave.
+  const shows = async (page: Page) => {
+    const checks = page.getByTestId("report-account-check");
+    await expect(checks).toHaveCount(2);
+    await expect(checks.nth(0)).toHaveAttribute("data-platform", "instagram");
+    await expect(checks.nth(0).locator('[data-figure="views"]')).toContainText("52,300");
+    await expect(checks.nth(0).locator('[data-figure="followers"]')).toContainText("4,200");
+    await expect(checks.nth(1)).toHaveAttribute("data-platform", "facebook");
+    await expect(checks.nth(1).locator('[data-figure="views"]')).toContainText("40,100");
+  };
+  await saveBrandKit(owner, agencyId);
+  await owner.goto(`/en/app/${agencyId}/runs/${runId}/report`);
+  await shows(owner);
+  await expect(owner.getByTestId("report-no-account")).toHaveCount(0);
+  // The stand-in does not know Facebook's unique viewers, which is said, not shown as 0.
+  await expect(owner.locator('[data-platform="facebook"] [data-figure="viewers"]')).toContainText("Not given by Facebook");
+  await owner.goto(`/ar/app/${agencyId}/runs/${runId}/report`);
+  await shows(owner);
+
+  // The client sees neither until the agency ticks the box, then both.
+  const url = await shareLink(owner, agencyId, runId);
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto(url);
+  await expect(visitor.getByTestId("shared-report")).toBeVisible();
+  await expect(visitor.getByTestId("report-account-check")).toHaveCount(0);
+  await owner.goto(`/en/app/${agencyId}/runs/${runId}/report`);
+  await showChecks(owner);
+  await visitor.reload();
+  await shows(visitor);
+  await visitor.goto(url.replace("/en/r/", "/ar/r/"));
+  await shows(visitor);
+});
+
+test("a marketing plan with nothing connected says so to the agency only", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const owner = await (await browser.newContext()).newPage();
+  await signUp(owner, { name: "Sara Owner", email: uniqueEmail("adsnone"), password });
+  await owner.waitForURL(/\/en\/app\/new-agency$/);
+  const agencyId = await createAgency(owner, { name: "Nile Digital" });
+  const clientUrl = await createClient(owner, agencyId, "Nile Dental");
+  const runId = await runAdsPlan(owner, clientUrl);
+  await saveBrandKit(owner, agencyId);
+  await owner.goto(`/en/app/${agencyId}/runs/${runId}/report`);
+  const none = owner.getByTestId("report-no-account");
+  await expect(none).toContainText(en.reports.accountCheck.noneConnected);
+  await expect(none.getByRole("link")).toHaveAttribute("href", /\/projects\/[0-9a-f-]{36}\?tab=profile#client-accounts$/);
+  await expect(owner.getByTestId("report-account-check")).toHaveCount(0);
+  await expect(owner.getByTestId("account-check-visible")).toHaveCount(0);
+
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto(await shareLink(owner, agencyId, runId));
+  await expect(visitor.getByTestId("shared-report")).toBeVisible();
+  await expect(visitor.getByTestId("report-no-account")).toHaveCount(0);
 });

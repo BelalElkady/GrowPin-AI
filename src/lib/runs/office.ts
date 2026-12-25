@@ -36,9 +36,11 @@ export function fullTeam(team: readonly string[] | null): string[] {
   ];
 }
 
-// Who does the work of a box.
-function ownerOf(node: FlowNode, run: OfficeRun): string {
+// Who does the work of a box. A plan's accounts are read by the content specialist, or by the Marketing
+// Manager when the project has none.
+function ownerOf(node: FlowNode, run: OfficeRun, everyone: string[]): string {
   if (node.kind === "qa") return QUALITY_KEY;
+  if (node.kind === "check" && run.flow === 2 && !everyone.includes(PLANNER)) return managerKey("marketing");
   if (node.kind === "check" || node.kind === "calendar") return PLANNER;
   const who = stepName(node.key, { flow: run.flow, managers: run.plan?.managers }).who ?? PLANNER;
   // An older run's agent whose work is now its manager's.
@@ -71,7 +73,7 @@ export function officeOf(run: OfficeRun | null, team: readonly string[] | null):
 
   const flow = buildFlow(run.plan, run.steps);
   const active = ACTIVE.includes(run.status);
-  const owner = new Map(flow.nodes.map((n) => [n.key, ownerOf(n, run)]));
+  const owner = new Map(flow.nodes.map((n) => [n.key, ownerOf(n, run, everyone)]));
   const work = new Map<string, FlowNode[]>();
   for (const n of flow.nodes) work.set(owner.get(n.key)!, [...(work.get(owner.get(n.key)!) ?? []), n]);
 

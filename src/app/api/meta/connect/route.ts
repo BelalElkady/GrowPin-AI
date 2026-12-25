@@ -3,6 +3,7 @@ import { isUuid } from "@/lib/agency/queries";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
 import { accountsHref } from "@/lib/projects/setup";
 import { publicEnv } from "@/lib/env";
+import { mayConnectMeta } from "@/lib/meta/access";
 import { readMetaEnv } from "@/lib/meta/env";
 import { authorizeUrl, encodeState } from "@/lib/meta/oauth";
 import { accountOrigin } from "@/lib/meta/origin";
@@ -27,7 +28,7 @@ export async function GET(request: NextRequest) {
 
   const env = readMetaEnv(process.env);
   const { data: canEdit } = env ? await supabase.rpc("can_edit_client", { _client: clientId }) : { data: false };
-  if (!env || canEdit !== true)
+  if (!env || canEdit !== true || !(await mayConnectMeta(supabase, env, clientId)))
     return NextResponse.redirect(
       `${site}/${locale}${accountsHref(agencyId, clientId, from, "not_allowed")}`,
     );
