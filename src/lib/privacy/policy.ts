@@ -2,6 +2,9 @@
 // true: when what GrowPin reads, stores or shares changes, change it there, in both languages, with its date.
 export const PRIVACY_EMAIL = "Hassan@growpin.co";
 
+// Where people write about their plan. The same inbox for now.
+export const CONTACT_EMAIL = PRIVACY_EMAIL;
+
 export const PRIVACY_SECTIONS = [
   "collect",
   "use",

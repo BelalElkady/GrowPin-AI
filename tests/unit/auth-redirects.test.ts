@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  authFailurePath,
   buildConfirmRedirect,
+  isResetPasswordPath,
   localeFromPath,
   parseAuthError,
   postAuthTarget,
+  resetPasswordPath,
   resolveAuthNext,
   signInErrorPath,
 } from "@/lib/auth/redirects";
@@ -106,5 +109,32 @@ describe("auth error codes", () => {
       `/ar/sign-in?error=confirm_failed&next=${encodeURIComponent(INVITE)}`,
     );
     expect(signInErrorPath("en", "auth_failed")).toBe("/en/sign-in?error=auth_failed");
+  });
+});
+
+describe("password reset", () => {
+  it("carries the page they were going to through the email link", () => {
+    const path = resetPasswordPath("ar", INVITE);
+    expect(path).toBe(`/ar/reset-password?next=${encodeURIComponent(INVITE)}`);
+    expect(postAuthTarget(buildConfirmRedirect(SITE, "ar", path), ORIGINS).path).toBe(path);
+  });
+  it("drops an unsafe next", () => {
+    expect(resetPasswordPath("en", "https://evil.com")).toBe("/en/reset-password");
+    expect(resetPasswordPath("en")).toBe("/en/reset-password");
+  });
+  it("knows its own path only", () => {
+    expect(isResetPasswordPath("/en/reset-password")).toBe(true);
+    expect(isResetPasswordPath("/ar/reset-password?next=%2Far%2Fapp")).toBe(true);
+    for (const other of [null, "/en/app", "/en/reset-password-now", "/fr/reset-password"]) expect(isResetPasswordPath(other)).toBe(false);
+  });
+  it("sends a failed reset link to the form that sends a new one", () => {
+    expect(authFailurePath({ next: resetPasswordPath("ar", INVITE), locale: "ar" }, "confirm_failed")).toBe(
+      `/ar/forgot-password?error=link_expired&next=${encodeURIComponent(INVITE)}`,
+    );
+    // The address was not allowed, so Supabase sent no page along.
+    expect(authFailurePath({ next: null, locale: "en" }, "confirm_failed", true)).toBe("/en/forgot-password?error=link_expired");
+  });
+  it("leaves other failed links on sign-in", () => {
+    expect(authFailurePath({ next: INVITE, locale: "ar" }, "confirm_failed")).toBe(signInErrorPath("ar", "confirm_failed", INVITE));
   });
 });

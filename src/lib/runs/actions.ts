@@ -97,5 +97,9 @@ export async function getActiveRunsAction(agencyId: string): Promise<ActionResul
   if (!isUuid(agencyId)) return { ok: false, error: "invalid_input" };
   const supabase = await session();
   if (!supabase) return { ok: false, error: "not_authenticated" };
-  return { ok: true, data: { runs: await listActiveRuns(agencyId) } };
+  try {
+    return { ok: true, data: { runs: await listActiveRuns(agencyId) } };
+  } catch {
+    return { ok: false, error: "unknown" };
+  }
 }

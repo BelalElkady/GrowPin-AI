@@ -39,6 +39,22 @@
     "callbackErrors": {
       "confirm_failed": "We could not confirm your email. The link may have expired or already been used. Sign in, or sign up again to get a new link.",
       "auth_failed": "Sign-in could not be completed. Please try again."
+    },
+    "forgot": {
+      "link": "Forgot your password?",
+      "title": "Reset your password",
+      "body": "Enter your email and we will send you a link to choose a new password.",
+      "submit": "Send reset link",
+      "sentTitle": "Check your email",
+      "sentBody": "If <bdi>{email}</bdi> has an account, a link to choose a new password is on its way.",
+      "back": "Back to sign in",
+      "linkExpired": "This reset link has expired or was already used. Enter your email to get a new one."
+    },
+    "reset": {
+      "title": "Choose a new password",
+      "body": "Saving it signs you out on your other devices.",
+      "password": "New password",
+      "submit": "Save new password"
     }
   },
   "nav": {
@@ -250,6 +266,7 @@
     "invalid_credentials": "The email or password is incorrect.",
     "email_taken": "An account with this email already exists.",
     "weak_password": "Please choose a password with at least 8 characters.",
+    "same_password": "Your new password must be different from the old one.",
     "rate_limited": "Please wait a moment and try again.",
     "limit_runs": "Your plan has no runs left in this period. Contact us to change your plan.",
     "trial_ended": "Your free trial has ended, so new runs are paused. Contact us to continue with a plan.",
@@ -302,6 +319,16 @@
     "title": "You don't have access to this agency",
     "body": "This agency does not exist, or you are not a member of it.",
     "back": "Go to my workspace"
+  },
+  "errorPage": {
+    "title": "This page could not be loaded",
+    "body": "Something went wrong on our side. Your saved work is safe. Try again in a moment.",
+    "home": "Go to the home page"
+  },
+  "notFoundPage": {
+    "title": "Page not found",
+    "body": "The address may be mistyped, or the page may have moved.",
+    "home": "Go to the home page"
   },
   "agencyHome": {
     "clients": "Projects",
@@ -1322,7 +1349,8 @@
     "storageFull": "Storage is full, so no more designs can be added. Designs that were never sent to a client can be removed to free space; sent ones are kept as a record.",
     "storageUnavailable": "We could not load your storage right now.",
     "concurrent": "Up to {count, plural, one {# run} other {# runs}} can work at the same time.",
-    "contact": "To change your plan, contact us. Online payment is coming later.",
+    "contact": "To change your plan, write to <link>{email}</link>. Online payment is coming later.",
+    "contactSubject": "Change of plan: {agency}",
     "subscription": {
       "title": "Subscription",
       "status": {
@@ -1343,8 +1371,7 @@
       "perMonth": "/ month",
       "runs": "{count, plural, one {# deliverable run per month} other {# deliverable runs per month}}",
       "clients": "{count, plural, one {# active project} other {# active projects}}",
-      "seats": "{count, plural, one {# team seat} other {# team seats}}",
-      "contact": "To change your plan, contact us. Paying online is coming soon."
+      "seats": "{count, plural, one {# team seat} other {# team seats}}"
     }
   },
   "notifications": {

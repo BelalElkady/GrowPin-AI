@@ -7,7 +7,7 @@ import { routing } from "@/i18n/routing";
 import { type ActionResult, toErrorCode } from "@/lib/errors";
 import { publicEnv } from "@/lib/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { buildConfirmRedirect } from "./redirects";
+import { buildConfirmRedirect, resetPasswordPath } from "./redirects";
 import { resolveLocale } from "./resolve-locale";
 import { safeNextPath } from "./safe-next";
 
@@ -75,6 +75,35 @@ export async function signIn(
     password: formData.password,
   });
   if (error) return { ok: false, error: toErrorCode(error) };
+  redirect(await landingPath(formData.next));
+}
+
+// Emails a link to choose a new password. The answer is the same whether or not the address has an account.
+export async function requestPasswordReset(
+  rawLocale: Locale,
+  formData: { email: string; next?: string },
+): Promise<ActionResult<{ email: string }>> {
+  const locale = resolveLocale(rawLocale);
+  const email = formData.email.trim();
+  if (!email) return { ok: false, error: "invalid_input" };
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: buildConfirmRedirect(publicEnv().siteUrl, locale, resetPasswordPath(locale, formData.next)),
+  });
+  if (error) return { ok: false, error: toErrorCode(error) };
+  return { ok: true, data: { email } };
+}
+
+// Saves the new password of the person the reset link signed in.
+export async function resetPassword(formData: { password: string; next?: string }): Promise<ActionResult> {
+  if (formData.password.length < 8) return { ok: false, error: "weak_password" };
+  const supabase = await createSupabaseServerClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return { ok: false, error: "not_authenticated" };
+  const { error } = await supabase.auth.updateUser({ password: formData.password });
+  if (error) return { ok: false, error: toErrorCode(error) };
+  // Whoever knew the old password is signed out.
+  await supabase.auth.signOut({ scope: "others" });
   redirect(await landingPath(formData.next));
 }
 

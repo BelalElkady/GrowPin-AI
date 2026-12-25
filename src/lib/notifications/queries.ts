@@ -1,6 +1,7 @@
 import { getMyAgencies } from "@/lib/agency/queries";
 import { isManager } from "@/lib/agency/permissions";
 import { linkCounts, linkMonth } from "@/lib/notifications/format";
+import { loaded } from "@/lib/supabase/loaded";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type NotificationItem = {
@@ -28,7 +29,7 @@ export type NotificationItem = {
 // Names and counts are read now, with the user's own access: someone who lost the client gets none.
 export async function listMyNotifications(): Promise<{ unread: number; items: NotificationItem[] }> {
   const supabase = await createSupabaseServerClient();
-  const [{ count }, { data }, agencies] = await Promise.all([
+  const [unread, latest, agencies] = await Promise.all([
     supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),
     supabase
       .from("notifications")
@@ -47,6 +48,8 @@ export async function listMyNotifications(): Promise<{ unread: number; items: No
       .limit(10),
     getMyAgencies(),
   ]);
+  const { count } = loaded(unread);
+  const { data } = loaded(latest);
   const now = new Date();
   const managed = new Set(agencies.filter((a) => isManager(a.role)).map((a) => a.id));
   return {

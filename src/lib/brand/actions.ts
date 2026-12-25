@@ -112,7 +112,13 @@ export async function saveBrandKitAction(rawLocale: Locale, agencyId: string, fo
   const supabase = await createSupabaseServerClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return { ok: false, error: "not_authenticated" };
-  return saveKit(locale, supabase, agencyId, await getBrandKit(agencyId), form, (kit) => supabase.rpc("save_brand_kit", { _agency: agencyId, ...rpcFields(kit) }));
+  let current: BrandKit | null;
+  try {
+    current = await getBrandKit(agencyId);
+  } catch {
+    return { ok: false, error: "unknown" };
+  }
+  return saveKit(locale, supabase, agencyId, current, form, (kit) => supabase.rpc("save_brand_kit", { _agency: agencyId, ...rpcFields(kit) }));
 }
 
 // A project's own kit, for whoever may edit the project. The first one starts from the agency's.

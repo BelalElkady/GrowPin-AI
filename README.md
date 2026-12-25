@@ -80,7 +80,7 @@ Database tests (pgTAP) run with `npx supabase test db`. Full verification:
 npx supabase db reset && npx supabase test db && npm run db:types && npm run check && npm run build && npm run e2e
 ```
 
-Run `npm run e2e:confirm` too when you change sign-up, `/auth/confirm`, `/auth/callback` or the email template.
+Run `npm run e2e:confirm` too when you change sign-up, `/auth/confirm`, `/auth/callback` or the confirmation email template.
 
 `db reset` wipes local data. Run all of pgTAP, unit and e2e before committing.
 
@@ -91,7 +91,7 @@ messages/                 en.json and ar.json (identical key sets)
 supabase/
   config.toml             local stack config
   migrations/             schema, access helpers, RLS policies, RPCs
-  templates/              auth email templates (sign-up confirmation)
+  templates/              auth email templates (sign-up confirmation, password reset)
   tests/                  pgTAP tests
 scripts/                  e2e-confirm.mjs (confirmations-on e2e runner), run-local-job.ts (local worker)
 Dockerfile                one production image: website (node server.js) and worker (node worker.mjs)
@@ -103,7 +103,7 @@ src/
   app/[locale]/           pages: landing, auth, invite, app (agency shell,
                           projects, team, settings, coming-soon sections)
   app/auth/callback/      OAuth (PKCE code exchange) callback
-  app/auth/confirm/       email confirmation (token_hash, works cross-device)
+  app/auth/confirm/       email confirmation and password reset (token_hash, works cross-device)
   components/             ui (shadcn), app-shell, auth, agency, team,
                           clients, settings, theme and locale controls
   lib/                    supabase clients, auth, agency, team, clients,
@@ -205,6 +205,7 @@ docs/superpowers/         design spec and implementation plans
    ```
    How it fits together: sign-up sends `emailRedirectTo = <site>/auth/callback?next=<path>`, where `<path>` is the page the user signed up from (for example `/ar/invite/<token>`) or `/<locale>/app`. Supabase puts that URL in `{{ .RedirectTo }}` and URL-encodes it into the link. `/auth/confirm` verifies `token_hash` with `verifyOtp`, which needs no cookie from the sign-up browser, so the link works on any device. It then unwraps `next` and redirects there. On failure it sends the user to `/<locale>/sign-in?error=confirm_failed`.
    If the default template is left in place, confirmation only works in the browser that signed up (PKCE). Opened elsewhere, it ends on the sign-in page with an error.
+   **Password reset template** (Templates → Reset password): paste the body of `supabase/templates/recovery.html` (subject: `Choose a new GrowPin password`). It uses the same route with `type=recovery` and ends on `/<locale>/reset-password`. With the default template a reset link works only in the browser that asked for it.
    Previews: `{{ .SiteURL }}` is the production URL, so a sign-up on a preview deployment confirms on production and lands on the production app home.
 6. **Google sign-in (optional).** Configure the Google provider in Supabase Auth, then set the GitHub secret `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true` (it is built into the image).
 7. **Invitation email (optional).** Create a Resend domain, then set `RESEND_API_KEY` and `EMAIL_FROM` in `web.env` on the VPS. Without them invitations still work through the copyable link.

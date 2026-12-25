@@ -260,6 +260,11 @@ otp_expiry = 3600
 subject = "Confirm your GrowPin account"
 content_path = "./supabase/templates/confirmation.html"
 
+# Password reset links use the same route, so they also work on another device.
+[auth.email.template.recovery]
+subject = "Choose a new GrowPin password"
+content_path = "./supabase/templates/recovery.html"
+
 # Uncomment to customize email template
 # [auth.email.template.invite]
 # subject = "You have been invited"

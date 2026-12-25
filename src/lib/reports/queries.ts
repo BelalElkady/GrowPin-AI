@@ -1,3 +1,4 @@
+import { loaded } from "@/lib/supabase/loaded";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { RunDetail } from "@/lib/runs/queries";
 
@@ -16,11 +17,11 @@ export async function listReportVersions(
   run: RunDetail,
 ): Promise<ReportVersion[]> {
   const supabase = await createSupabaseServerClient();
-  const { data } = await supabase
+  const { data } = loaded(await supabase
     .from("report_versions")
     .select("version, narrative, data, created_at")
     .eq("run_id", run.id)
-    .order("version", { ascending: true });
+    .order("version", { ascending: true }));
   const original: ReportVersion = {
     version: 1,
     narrative: run.result?.narrative ?? "",

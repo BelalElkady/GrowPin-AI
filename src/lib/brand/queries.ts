@@ -1,4 +1,5 @@
 import { isUuid } from "@/lib/agency/queries";
+import { loaded } from "@/lib/supabase/loaded";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type BrandKit = {
@@ -44,11 +45,12 @@ export const defaultBrandKit = (name: string): BrandKit => ({
   logoDark: null,
 });
 
-// The agency's kit: the default of its projects.
+// The agency's kit: the default of its projects. Throws when it cannot be read: saving a form that
+// started empty would overwrite it.
 export async function getBrandKit(agencyId: string): Promise<BrandKit | null> {
   if (!isUuid(agencyId)) return null;
   const supabase = await createSupabaseServerClient();
-  const { data } = await supabase.from("brand_kits").select(COLUMNS).eq("agency_id", agencyId).maybeSingle();
+  const { data } = loaded(await supabase.from("brand_kits").select(COLUMNS).eq("agency_id", agencyId).maybeSingle());
   return data ? toKit(data) : null;
 }
 

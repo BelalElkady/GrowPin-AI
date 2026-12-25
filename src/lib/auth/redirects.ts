@@ -107,3 +107,30 @@ export function postAuthTarget(
   const locale = next ? localeFromPath(next) : fallbackLocale;
   return { next, locale, path: next ?? appHome(locale) };
 }
+
+// Password reset: the email's link signs the person in and opens this page, where they choose a new
+// password. `next` is where they were going (an invite, say).
+export function resetPasswordPath(locale: Locale, next?: string | null): string {
+  const safe = safeNextPath(next, "");
+  return `/${locale}/reset-password${safe ? `?next=${encodeURIComponent(safe)}` : ""}`;
+}
+
+export function isResetPasswordPath(path: string | null | undefined): path is string {
+  return !!path && routing.locales.some((l) => path === `/${l}/reset-password` || path.startsWith(`/${l}/reset-password?`));
+}
+
+// Where a link that did not work sends the user: a reset link to the form that sends a new one, any
+// other to sign-in with `code`.
+export function authFailurePath(
+  target: { next: string | null; locale: Locale },
+  code: AuthErrorCode,
+  reset = isResetPasswordPath(target.next),
+): string {
+  if (!reset) return signInErrorPath(target.locale, code, target.next);
+  const q = new URLSearchParams({ error: "link_expired" });
+  const inner = isResetPasswordPath(target.next)
+    ? safeNextPath(new URL(target.next, "http://x").searchParams.get("next"), "")
+    : "";
+  if (inner) q.set("next", inner);
+  return `/${target.locale}/forgot-password?${q.toString()}`;
+}

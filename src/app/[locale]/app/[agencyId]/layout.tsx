@@ -11,6 +11,12 @@ import { LiveRuns } from "@/components/runs/live-runs";
 import { requireUser } from "@/lib/auth/require-user";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
 
+// The bell and the running-work card are extras: when one cannot be read, the page itself still opens.
+const extra = <T,>(fallback: T) => (error: unknown): T => {
+  console.error(error);
+  return fallback;
+};
+
 export default async function AgencyLayout({
   children,
   params,
@@ -68,9 +74,9 @@ export default async function AgencyLayout({
       .eq("user_id", user.id)
       .maybeSingle(),
     isPlatformAdmin(),
-    listMyNotifications(),
-    listDeliverableTypes(false),
-    listActiveRuns(membership.agency.id),
+    listMyNotifications().catch(extra({ unread: 0, items: [] })),
+    listDeliverableTypes(false).catch(extra([])),
+    listActiveRuns(membership.agency.id).catch(extra([])),
   ]);
   const theme = prefs.data?.theme === "light" ? "light" : "dark";
 

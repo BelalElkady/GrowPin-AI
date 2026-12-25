@@ -32,6 +32,23 @@ export async function signIn(
   await page.getByTestId("auth-submit").click();
 }
 
+// The link to this site's /auth/confirm in the newest email the LOCAL stack sent to `email` (Mailpit).
+export async function emailedLink(email: string): Promise<string> {
+  const mailpit = process.env.MAILPIT_URL ?? "http://127.0.0.1:55324";
+  const deadline = Date.now() + 30_000;
+  while (Date.now() < deadline) {
+    const search = await fetch(`${mailpit}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`).then((r) => r.json());
+    const id = search.messages?.[0]?.ID;
+    if (id) {
+      const msg = await fetch(`${mailpit}/api/v1/message/${id}`).then((r) => r.json());
+      const href = /href="([^"]*\/auth\/confirm[^"]*)"/.exec(msg.HTML)?.[1];
+      if (href) return href.replace(/&amp;/g, "&");
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error(`No email for ${email}`);
+}
+
 export async function createAgency(
   page: Page,
   o: { name: string; country?: string; locale?: string },

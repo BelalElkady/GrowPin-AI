@@ -1,5 +1,6 @@
 import { isUuid } from "@/lib/agency/queries";
 import type { DataSummary } from "@/lib/files/mask";
+import { loaded } from "@/lib/supabase/loaded";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { digestCanRetry } from "./digest-stale";
 import { countGapsChunked } from "./gap-counts";
@@ -147,18 +148,18 @@ export async function getClientKnowledge(clientId: string): Promise<{
   };
   if (!isUuid(clientId)) return empty;
   const supabase = await createSupabaseServerClient();
-  const { data } = await supabase
+  const { data } = loaded(await supabase
     .from("client_facts")
     .select("field, value, source, source_ref, updated_at, contributed_by")
-    .eq("client_id", clientId);
+    .eq("client_id", clientId));
   const rows = data ?? [];
   const ids = [...new Set(rows.map((r) => r.contributed_by))];
   const names = new Map<string, string>();
   if (ids.length > 0) {
-    const { data: profiles } = await supabase
+    const { data: profiles } = loaded(await supabase
       .from("profiles")
       .select("id, full_name")
-      .in("id", ids);
+      .in("id", ids));
     for (const p of profiles ?? []) names.set(p.id, p.full_name ?? "");
   }
   const citedIds = rows
@@ -203,9 +204,10 @@ export async function getClientKnowledge(clientId: string): Promise<{
           .select("id, url, fetched_at")
           .eq("client_id", clientId)
           .in("id", citedIds)
-      : Promise.resolve({ data: [] as { id: string; url: string; fetched_at: string }[] }),
+      : Promise.resolve({ data: [] as { id: string; url: string; fetched_at: string }[], error: null }),
     supabase.from("digests").select("document_id, data_file_id, status, updated_at").eq("client_id", clientId),
   ]);
+  [docs, files, latestSnap, okSnaps, citedSnaps, digestRows].forEach(loaded);
   const digestRow = (key: "document_id" | "data_file_id", id: string) =>
     (digestRows.data ?? []).find((g) => g[key] === id);
   const digestOf = (key: "document_id" | "data_file_id", id: string): DigestStatus => {
@@ -281,10 +283,10 @@ export async function gapCountsFor(
   if (clientIds.length === 0) return new Map();
   const supabase = await createSupabaseServerClient();
   return countGapsChunked(clientIds, async (ids) => {
-    const { data } = await supabase
+    const { data } = loaded(await supabase
       .from("client_facts")
       .select("client_id, field, value, source")
-      .in("client_id", ids);
+      .in("client_id", ids));
     return (data ?? []).map((r) => ({
       client_id: r.client_id,
       field: r.field,

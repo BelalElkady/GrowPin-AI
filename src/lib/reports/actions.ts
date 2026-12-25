@@ -9,7 +9,7 @@ import { getRunDetail } from "@/lib/runs/queries";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { applyEdits, reportEditsSchema } from "./edit";
 import { emptyReport, parseReportData } from "./model";
-import { listReportVersions } from "./queries";
+import { listReportVersions, type ReportVersion } from "./queries";
 
 // Saves an edited report as a new version. The browser sends only the editable fields; the
 // origin tags are worked out here from the version being edited, so a tampered request cannot
@@ -34,9 +34,15 @@ export async function saveReportEditsAction(
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return { ok: false, error: "not_authenticated" };
 
-  const run = await getRunDetail(runId);
-  if (!run) return { ok: false, error: "not_found" };
-  const versions = await listReportVersions(run);
+  let versions: ReportVersion[];
+  try {
+    const run = await getRunDetail(runId);
+    if (!run) return { ok: false, error: "not_found" };
+    versions = await listReportVersions(run);
+  } catch {
+    // The editor keeps what was typed, so it can be saved again.
+    return { ok: false, error: "unknown" };
+  }
   const latest = versions[versions.length - 1];
   if (latest.version !== baseVersion)
     return { ok: false, error: "report_conflict" };

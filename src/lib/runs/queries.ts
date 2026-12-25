@@ -1,4 +1,5 @@
 import { isUuid } from "@/lib/agency/queries";
+import { loaded, loadedPage } from "@/lib/supabase/loaded";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { PAGE_SIZE, type RunFilters } from "./filters";
 import { isManager, MANAGERS, type Manager } from "./departments";
@@ -96,7 +97,7 @@ export async function listDeliverableTypes(activeOnly = true): Promise<Deliverab
   const supabase = await createSupabaseServerClient();
   let q = supabase.from("deliverable_types").select("key, name_en, name_ar, core_agents, optional_agents, managers, required_inputs, active").order("sort_order");
   if (activeOnly) q = q.eq("active", true);
-  const { data } = await q;
+  const { data } = loaded(await q);
   return (data ?? []).map((t) => ({
     key: t.key,
     nameEn: t.name_en,
@@ -112,20 +113,20 @@ export async function listDeliverableTypes(activeOnly = true): Promise<Deliverab
 // The agents a project's team can be chosen from: names only, the registry itself is admin-only.
 export async function listActiveSpecialists(): Promise<string[]> {
   const supabase = await createSupabaseServerClient();
-  const { data } = await supabase.rpc("active_specialists");
+  const { data } = loaded(await supabase.rpc("active_specialists"));
   return data ?? [];
 }
 
 export async function getRunDetail(runId: string): Promise<RunDetail | null> {
   if (!isUuid(runId)) return null;
   const supabase = await createSupabaseServerClient();
-  const { data: r } = await supabase
+  const { data: r } = loaded(await supabase
     .from("runs")
     .select(
       "id, agency_id, client_id, type_key, language, brief, requested_agents, status, error_code, flow, plan, questions, answers, result, qa_verdict, revision_count, created_at, started_at, finished_at, account_check_visible, team",
     )
     .eq("id", runId)
-    .maybeSingle();
+    .maybeSingle());
   if (!r) return null;
   const [steps, type, client] = await Promise.all([
     supabase
@@ -135,6 +136,7 @@ export async function getRunDetail(runId: string): Promise<RunDetail | null> {
     supabase.from("deliverable_types").select("name_en, name_ar").eq("key", r.type_key).maybeSingle(),
     supabase.from("clients").select("name").eq("id", r.client_id).maybeSingle(),
   ]);
+  [steps, type, client].forEach(loaded);
   const plan = (r.plan && typeof r.plan === "object" ? r.plan : null) as RunDetail["plan"];
   const views: StepView[] = (steps.data ?? [])
     .map((s) => ({
@@ -213,15 +215,15 @@ export async function listRuns(agencyId: string, f: RunFilters): Promise<{ rows:
   if (f.clientId) q = q.eq("client_id", f.clientId);
   if (f.typeKey) q = q.eq("type_key", f.typeKey);
   const from = (f.page - 1) * PAGE_SIZE;
-  const { data, count } = await q.order("created_at", { ascending: false }).range(from, from + PAGE_SIZE - 1);
+  const { data, count } = loadedPage(await q.order("created_at", { ascending: false }).range(from, from + PAGE_SIZE - 1));
   const runs = data ?? [];
   const costs = new Map<string, number>();
   const stepsOf = new Map<string, { stepKey: string; status: string }[]>();
   if (runs.length) {
-    const { data: steps } = await supabase
+    const { data: steps } = loaded(await supabase
       .from("run_steps")
       .select("run_id, cost_usd, step_key, status")
-      .in("run_id", runs.map((r) => r.id));
+      .in("run_id", runs.map((r) => r.id)));
     for (const s of steps ?? []) {
       costs.set(s.run_id, (costs.get(s.run_id) ?? 0) + Number(s.cost_usd));
       stepsOf.set(s.run_id, [...(stepsOf.get(s.run_id) ?? []), { stepKey: s.step_key, status: s.status }]);
@@ -261,7 +263,7 @@ export async function countRunsByStatus(agencyId: string): Promise<RunCounts> {
   const count = async (status?: RunStatus) => {
     let q = supabase.from("runs").select("id", { count: "exact", head: true }).eq("agency_id", agencyId);
     if (status) q = q.eq("status", status);
-    const { count: n } = await q;
+    const { count: n } = loaded(await q);
     return n ?? 0;
   };
   const [all, ...rest] = await Promise.all([count(), ...STATUS_CHIPS.map((s) => count(s))]);
@@ -271,7 +273,7 @@ export async function countRunsByStatus(agencyId: string): Promise<RunCounts> {
 export async function listAgencyClients(agencyId: string): Promise<{ id: string; name: string }[]> {
   if (!isUuid(agencyId)) return [];
   const supabase = await createSupabaseServerClient();
-  const { data } = await supabase.from("clients").select("id, name").eq("agency_id", agencyId).order("name");
+  const { data } = loaded(await supabase.from("clients").select("id, name").eq("agency_id", agencyId).order("name"));
   return data ?? [];
 }
 
@@ -292,14 +294,14 @@ export async function listReports(agencyId: string, page: number): Promise<{ row
   if (!isUuid(agencyId)) return { rows: [], total: 0 };
   const supabase = await createSupabaseServerClient();
   const from = (Math.max(1, page) - 1) * PAGE_SIZE;
-  const { data, count } = await supabase
+  const { data, count } = loadedPage(await supabase
     .from("runs")
     .select("id, client_id, type_key, language, status, qa_verdict, finished_at, created_at, clients(name)", { count: "exact" })
     .eq("agency_id", agencyId)
     .in("status", ["completed", "needs_revision"])
     .not("result", "is", null)
     .order("finished_at", { ascending: false, nullsFirst: false })
-    .range(from, from + PAGE_SIZE - 1);
+    .range(from, from + PAGE_SIZE - 1));
   return {
     total: count ?? 0,
     rows: (data ?? []).map((r) => ({
@@ -322,16 +324,16 @@ export type LiveRun = { id: string; clientName: string; typeKey: string; status:
 export async function listActiveRuns(agencyId: string, limit = 5): Promise<LiveRun[]> {
   if (!isUuid(agencyId)) return [];
   const supabase = await createSupabaseServerClient();
-  const { data } = await supabase
+  const { data } = loaded(await supabase
     .from("runs")
     .select("id, type_key, status, plan, created_at, clients(name)")
     .eq("agency_id", agencyId)
     .in("status", [...ACTIVE_RUN_STATUSES])
     .order("created_at", { ascending: false })
-    .limit(limit);
+    .limit(limit));
   const runs = data ?? [];
   if (!runs.length) return [];
-  const { data: steps } = await supabase.from("run_steps").select("run_id, step_key, status").in("run_id", runs.map((r) => r.id));
+  const { data: steps } = loaded(await supabase.from("run_steps").select("run_id, step_key, status").in("run_id", runs.map((r) => r.id)));
   return runs.map((r) => ({
     id: r.id,
     clientName: r.clients?.name ?? "",
@@ -351,19 +353,20 @@ export type OfficeRunView = OfficeRun & { id: string; typeName: { en: string; ar
 export async function getOfficeRun(clientId: string): Promise<OfficeRunView | null> {
   if (!isUuid(clientId)) return null;
   const supabase = await createSupabaseServerClient();
-  const { data: r } = await supabase
+  const { data: r } = loaded(await supabase
     .from("runs")
     .select("id, type_key, status, flow, plan")
     .eq("client_id", clientId)
     .in("status", [...ACTIVE_RUN_STATUSES])
     .order("created_at", { ascending: false })
     .limit(1)
-    .maybeSingle();
+    .maybeSingle());
   if (!r) return null;
   const [steps, type] = await Promise.all([
     supabase.from("run_steps").select("step_key, status").eq("run_id", r.id),
     supabase.from("deliverable_types").select("name_en, name_ar").eq("key", r.type_key).maybeSingle(),
   ]);
+  [steps, type].forEach(loaded);
   return {
     id: r.id,
     typeName: { en: type.data?.name_en ?? r.type_key, ar: type.data?.name_ar ?? r.type_key },
@@ -379,6 +382,6 @@ export async function getOfficeRun(clientId: string): Promise<OfficeRunView | nu
 export async function countClientRuns(clientId: string): Promise<number> {
   if (!isUuid(clientId)) return 0;
   const supabase = await createSupabaseServerClient();
-  const { count } = await supabase.from("runs").select("id", { count: "exact", head: true }).eq("client_id", clientId);
+  const { count } = loaded(await supabase.from("runs").select("id", { count: "exact", head: true }).eq("client_id", clientId));
   return count ?? 0;
 }
