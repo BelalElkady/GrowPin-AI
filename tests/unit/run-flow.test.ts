@@ -285,4 +285,18 @@ describe("buildFlow with managers", () => {
     expect(unfinishedBefore("combine:sales", f)).toEqual(["spec:b2b_sales"]);
     expect(unfinishedBefore("consolidate", f)).toContain("spec:b2b_sales");
   });
+
+  it("reads the connected accounts before Marketing's brief, and holds no other manager back", () => {
+    const f = buildFlow({ managers: ["marketing", "sales"], steps: [team.steps[0], team.steps[2]] }, done("plan", "check:facebook", "check:instagram"));
+    expect(["check:instagram", "check:facebook", "brief:marketing", "brief:sales", "spec:strategy"].map((k) => col(f, k))).toEqual([1, 1, 2, 2, 3]);
+    expect(f.nodes.filter((n) => n.kind === "check").map((n) => n.key)).toEqual(["check:instagram", "check:facebook"]);
+    const into = arrows(f).filter((a) => a.startsWith("plan>") || a.startsWith("check:"));
+    expect(into).toEqual(["check:facebook>brief:marketing", "check:instagram>brief:marketing", "plan>brief:sales", "plan>check:facebook", "plan>check:instagram"]);
+    expect(canRerunFrom("check:facebook")).toBe(false);
+  });
+
+  it("an account that could not be read never holds a re-run back", () => {
+    const f = buildFlow(team, [...done("plan"), { stepKey: "check:instagram", status: "failed" }]);
+    expect(unfinishedBefore("brief:marketing", f)).toEqual([]);
+  });
 });

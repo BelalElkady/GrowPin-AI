@@ -8,11 +8,11 @@ import type { Audience } from "./origin-tag";
 const FIXABLE = new Set(["no_account", "expired"]);
 
 /**
- * What the account check read from the client's Instagram account or Facebook Page, above the posts it
- * shaped. It has no "use client" on purpose: like the rest of the report body it renders in the report's
+ * What an account check read from the client's Instagram account or Facebook Page, above the posts it
+ * shaped, or in a plan. `named` puts the platform before a skip, for a report with several accounts. It has no "use client" on purpose: like the rest of the report body it renders in the report's
  * language and direction. `clientHref` is the client page, already locale-prefixed, for the skip's link.
  */
-export function AccountCheckSection({ check, audience, clientHref }: { check: AccountCheck; audience: Audience; clientHref?: string }) {
+export function AccountCheckSection({ check, audience, clientHref, named = false }: { check: AccountCheck; audience: Audience; clientHref?: string; named?: boolean }) {
   const t = useTranslations("reports.accountCheck");
   const format = useFormatter();
 
@@ -20,8 +20,9 @@ export function AccountCheckSection({ check, audience, clientHref }: { check: Ac
     // The client never sees that a check was skipped.
     if (audience === "client" || !check.reason) return null;
     return (
-      <section className="flex flex-col gap-1 rounded-lg border border-dashed p-3 text-sm text-muted-foreground" data-testid="report-account-check" data-status="skipped">
+      <section className="flex flex-col gap-1 rounded-lg border border-dashed p-3 text-sm text-muted-foreground" data-testid="report-account-check" data-platform={check.platform} data-status="skipped">
         <p data-testid="report-account-check-skipped" data-reason={check.reason}>
+          {named && `${t(`platform.${check.platform}`)}: `}
           {t(`skipped.${check.reason}`)}
           {clientHref && FIXABLE.has(check.reason) && (
             <>
@@ -37,11 +38,11 @@ export function AccountCheckSection({ check, audience, clientHref }: { check: Ac
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-lg border bg-card p-4" data-testid="report-account-check" data-status="checked">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-lg font-semibold">{t("title")}</h2>
+    <section className="panel flex flex-col gap-3" data-testid="report-account-check" data-platform={check.platform} data-status="checked">
+      <div className="panel-title flex flex-wrap items-center gap-2">
+        <h2>{t("title")}</h2>
         <span
-          className="inline-block rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300"
+          className="inline-block rounded-md bg-emerald-500/15 px-1.5 py-0.5 font-sans text-xs font-semibold text-emerald-800 dark:text-emerald-300"
           data-testid="report-account-check-origin"
         >
           {t("origin")}
@@ -54,6 +55,23 @@ export function AccountCheckSection({ check, audience, clientHref }: { check: Ac
           date: format.dateTime(new Date(check.readAt), { dateStyle: "medium", timeZone: "UTC" }),
         })}
       </p>
+      {check.figures.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <h3 className="text-sm font-semibold">{t("figures.title")}</h3>
+          <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm" data-testid="report-account-check-figures">
+            {check.figures.map((f) => (
+              <div key={f.key} data-figure={f.key}>
+                <dt className="text-xs text-muted-foreground">
+                  <Figures text={t(`figures.${f.key}`)} />
+                </dt>
+                <dd className={f.value === null ? "text-muted-foreground" : "font-semibold"}>
+                  {f.value === null ? t("notGiven", { platform: t(`platform.${check.platform}`) }) : <bdi dir="ltr">{format.number(f.value)}</bdi>}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
       {check.summary && (
         <p className="text-sm leading-relaxed">
           <Bidi text={check.summary} />
@@ -97,5 +115,18 @@ export function AccountCheckSection({ check, audience, clientHref }: { check: Ac
         </div>
       )}
     </section>
+  );
+}
+
+/** A plan with nothing connected, for the agency only: its social targets rest on no real figures. */
+export function NoAccountConnected({ clientHref }: { clientHref: string }) {
+  const t = useTranslations("reports.accountCheck");
+  return (
+    <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground" data-testid="report-no-account">
+      {t("noneConnected")}{" "}
+      <Link href={clientHref} className="underline underline-offset-4">
+        {t("connectLink")}
+      </Link>
+    </p>
   );
 }

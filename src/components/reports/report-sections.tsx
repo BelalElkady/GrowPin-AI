@@ -4,7 +4,7 @@
 import { useTranslations } from "next-intl";
 import type { AccountCheck } from "@/lib/reports/account-check";
 import { parseReportData, splitMetrics, type ReportData } from "@/lib/reports/model";
-import { AccountCheckSection } from "./account-check-section";
+import { AccountCheckSection, NoAccountConnected } from "./account-check-section";
 import { Activities } from "./activities";
 import { CalendarPosts } from "./calendar-posts";
 import { ChartGrid } from "./chart-card";
@@ -22,8 +22,9 @@ export type ReportSectionsProps = {
   qaIssues: { severity: string; location: string; problem: string }[];
   // The calendar's downloads, for someone who may take them.
   calendarActions?: React.ReactNode;
-  // What the account check read, with the client page to send a skip to.
-  accountCheck?: { check: AccountCheck; clientHref: string } | null;
+  // What the account checks read, with the client page to send a skip to. `noneConnected` is a plan that
+  // looked for accounts and found none.
+  accountChecks?: { checks: AccountCheck[]; noneConnected: boolean; clientHref: string };
 };
 
 // The figures and charts a specialist produced, shown inside its own section.
@@ -40,7 +41,7 @@ function SpecialistVisuals({ data }: { data: unknown }) {
 
 // Headline figures, charts and the roadmap first, then the narrative, the specialists' sections and
 // the QA findings (spec 7.6).
-export function ReportSections({ data, unreadable, narrative, specialists, qaIssues, calendarActions, accountCheck }: ReportSectionsProps) {
+export function ReportSections({ data, unreadable, narrative, specialists, qaIssues, calendarActions, accountChecks }: ReportSectionsProps) {
   const t = useTranslations("reports");
   const ta = useTranslations("runs.agents");
   const { tiles, rest } = splitMetrics(data?.metrics ?? []);
@@ -50,7 +51,10 @@ export function ReportSections({ data, unreadable, narrative, specialists, qaIss
       {data && <ChartGrid charts={data.charts} testId="report-charts" />}
       {data && <Roadmap items={data.roadmap} />}
       {data && <Activities data={data} />}
-      {accountCheck && <AccountCheckSection check={accountCheck.check} audience="agency" clientHref={accountCheck.clientHref} />}
+      {accountChecks?.checks.map((c) => (
+        <AccountCheckSection key={c.platform} check={c} audience="agency" clientHref={accountChecks.clientHref} named={accountChecks.checks.length > 1} />
+      ))}
+      {accountChecks?.noneConnected && <NoAccountConnected clientHref={accountChecks.clientHref} />}
       {data && <CalendarView items={data.calendar} />}
       {data && <CalendarPosts items={data.calendar} actions={calendarActions} />}
       {data && <MetricList metrics={rest} />}

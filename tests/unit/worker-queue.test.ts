@@ -277,7 +277,7 @@ describe("queue worker", () => {
 });
 
 describe("queue worker housekeeping: Meta upkeep", () => {
-  const meta = { appId: "app-1", appSecret: "app-secret-value", loginConfigId: null, fakeBaseUrl: null };
+  const meta = { appId: "app-1", appSecret: "app-secret-value", loginConfigId: null, fakeBaseUrl: null, testAgencies: null };
   const stale = (id: string) => ({
     id,
     clientId: `client-${id}`,
@@ -402,7 +402,7 @@ describe("queue worker: approval previews", () => {
     f.store.claimMetaDeletions = async () => {
       throw new TypeError("x");
     };
-    const env = { appId: "a", appSecret: "s", loginConfigId: null, fakeBaseUrl: null };
+    const env = { appId: "a", appSecret: "s", loginConfigId: null, fakeBaseUrl: null, testAgencies: null };
     const { w, lines } = make({ upkeep: async () => (ran++, upkeep()) }, f, { meta: { env } });
     await w.housekeeping();
     expect(lines.join("\n")).toContain("account upkeep failed: TypeError");

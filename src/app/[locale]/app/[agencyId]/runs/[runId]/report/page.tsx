@@ -5,6 +5,7 @@ import { getMembership } from "@/lib/agency/queries";
 import { requireUser } from "@/lib/auth/require-user";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
 import { canWrite } from "@/lib/agency/permissions";
+import { metaAccess, readMetaEnv } from "@/lib/meta/env";
 import { calendarPostState } from "@/lib/posts/queries";
 import { listReportVersions, pickVersion } from "@/lib/reports/queries";
 import { getRunDetail } from "@/lib/runs/queries";
@@ -58,6 +59,7 @@ export default async function ReportPage({
       versions={versions}
       canEdit={canEdit}
       calendarPosts={calendarPosts}
+      metaAccess={metaAccess(readMetaEnv(process.env), agencyId)}
     />
   );
 }

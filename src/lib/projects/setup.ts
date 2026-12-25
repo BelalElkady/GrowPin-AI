@@ -1,5 +1,4 @@
 // The guided setup of a new project: its steps, what each one asks, and where a person may go.
-import { clientTabHref } from "@/lib/clients/tabs";
 import { type Draft, type FactChange, isChanged, toChange } from "@/lib/knowledge/drafts";
 import { fieldByKey } from "@/lib/knowledge/fields";
 import { computeGaps, type FactRow } from "@/lib/knowledge/gaps";
@@ -37,12 +36,6 @@ export const previousStep = (step: SetupStep): SetupStep | null => SETUP_STEPS[s
 // Without the locale, which next-intl's Link and router add.
 export function setupHref(agencyId: string, clientId: string, step?: SetupStep): string {
   return `/app/${agencyId}/projects/${clientId}/setup${step ? `?step=${step}` : ""}`;
-}
-
-// Where a person goes back to after signing in to a social account.
-export function accountsHref(agencyId: string, clientId: string, from: "setup" | "profile" | undefined, error?: string): string {
-  const base = from === "setup" ? setupHref(agencyId, clientId, "accounts") : clientTabHref(agencyId, clientId, "profile");
-  return `${base}${error ? `&account_error=${error}` : ""}#client-accounts`;
 }
 
 // The required fields of a step (or of every step) that have no usable answer.

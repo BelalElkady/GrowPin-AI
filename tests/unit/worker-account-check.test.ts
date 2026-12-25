@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ModelRequest, ModelResult, ToolCall } from "@/lib/ai/openrouter";
 import { MetaError } from "@/lib/meta/oauth";
 import { parseAccountCheck } from "@/lib/reports/account-check";
-import { accountCheck } from "@/worker/core/account-check";
+import { accountCheck, checkText } from "@/worker/core/account-check";
 import {
   CHECK_COST_CAP_USD,
   CHECK_READ_TIMEOUT_MS,
@@ -270,7 +270,8 @@ describe("accountCheck", () => {
   });
 
   it("fits the longest check (every turn, and every tool making two reads) inside the stale-step window", () => {
-    const worst = MAX_MODEL_TURNS * CHECK_TURN_TIMEOUT_MS + MAX_TOOL_CALLS * 2 * CHECK_READ_TIMEOUT_MS;
+    // The starting figures are two answers read at once, each with at most two reads.
+    const worst = MAX_MODEL_TURNS * CHECK_TURN_TIMEOUT_MS + MAX_TOOL_CALLS * 2 * CHECK_READ_TIMEOUT_MS + 2 * CHECK_READ_TIMEOUT_MS;
     expect(worst).toBeLessThan(STALE_STEP_MINUTES * 60_000);
   });
 
@@ -369,6 +370,9 @@ describe("accountCheck: text from the account stays data (rule 27)", () => {
 });
 
 describe("accountCheck: the posting rate", () => {
+  // The posts are dated from the run's day, so the clock stands still there.
+  beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-15T10:00:00Z") }));
+  afterEach(() => void vi.useRealTimers());
   const dated = (id: string, daysAgo: number) => post(id, { date: new Date(Date.parse("2026-12-15T09:00:00Z") - daysAgo * 86_400_000).toISOString() });
 
   it("is not known when the posts read stop inside the 30 days and the listing went on", async () => {
@@ -497,5 +501,91 @@ describe("pastEntries", () => {
   it("is empty for a report that does not parse", () => {
     expect(pastEntries(null)).toEqual([]);
     expect(pastEntries({ narrative: "N", data: { calendar: "nope" } })).toEqual([]);
+  });
+});
+
+describe("starting figures", () => {
+  const SUBMIT = submit([{ text: "Reels get the most likes.", post_ids: [] }]);
+  const down = async () => {
+    throw new MetaError("unavailable", "Could not reach Meta");
+  };
+  const refused = async () => {
+    throw new MetaError("token", "Meta rejected the access token");
+  };
+
+  it("are copied by code, even when the agent never asks for them", async () => {
+    const h = harness({ replies: [SUBMIT], reader: fakeReader({ accountInsights: async () => ({ views: 52300, viewers: null, total_interactions: 3920 }) }) });
+    const r = await h.check();
+    const { data } = await h.stepData();
+    expect(data!.figures).toEqual([
+      { key: "followers", value: 4200, period: "now" },
+      { key: "posts", value: 180, period: "now" },
+      { key: "views", value: 52300, period: "days_28" },
+      { key: "viewers", value: null, period: "days_28" },
+      { key: "interactions", value: 3920, period: "days_28" },
+    ]);
+    expect((r as { block: string }).block).toContain(
+      "Starting figures: followers 4200, posts 180; over the last 28 days: views 52300, unique viewers not given, interactions 3920.",
+    );
+  });
+
+  it("are null where the platform could not be read, and the check still counts", async () => {
+    const h = harness({ replies: [SUBMIT], reader: fakeReader({ accountInsights: down }) });
+    await h.check();
+    const { data } = await h.stepData();
+    expect(data!.status).toBe("checked");
+    expect(data!.figures.map((f) => [f.key, f.value])).toEqual([["followers", 4200], ["posts", 180], ["views", null], ["viewers", null], ["interactions", null]]);
+  });
+
+  it("find a refused token before any model is called", async () => {
+    const h = harness({ replies: [], reader: fakeReader({ profile: refused }) });
+    expect(await h.check()).toEqual({ state: "done", block: "" });
+    expect(h.model.requests).toHaveLength(0);
+    expect(h.f.expired).toEqual(["acc-1"]);
+    expect((await h.stepData()).data).toMatchObject({ status: "skipped", reason: "expired" });
+  });
+
+  it("are the same answers the agent is given", async () => {
+    let profiles = 0;
+    const periods: string[] = [];
+    const h = harness({
+      replies: [toolTurn([["get_profile", {}], ["get_account_insights", { period: "days_28" }], ["get_account_insights", { period: "week" }]]), SUBMIT],
+      reader: fakeReader({
+        profile: async () => ({ handle: "niledental", followers: 4200 + profiles++, posts: 180 }),
+        accountInsights: async (p) => {
+          periods.push(p);
+          return { views: 100 };
+        },
+      }),
+    });
+    await h.check();
+    expect(profiles).toBe(1);
+    expect(periods).toEqual(["days_28", "week"]);
+  });
+
+  it("are missing from checks saved before there were any, which still open", async () => {
+    const h = harness();
+    await h.check();
+    const parsed = parseAccountCheck({ ...(await h.stepData()).data!, figures: undefined })!;
+    expect(parsed.figures).toEqual([]);
+    expect(checkText(parsed)).not.toContain("Starting figures");
+  });
+});
+
+describe("a check that is one of several", () => {
+  it("is saved under the step it is given", async () => {
+    const h = harness({ accounts: [{ ...ACCOUNT, platform: "facebook" }] });
+    await accountCheck(h.deps, h.f.runs.get("run-1")!, "facebook", { stepKey: "check:facebook" });
+    expect((await h.f.store.listSteps("run-1")).map((s) => s.step_key)).toEqual(["check:facebook"]);
+  });
+
+  it("leaves room for the ones beside it", async () => {
+    const reason = async (reservedUsd: number) => {
+      const h = harness({ ceiling: 0.4 });
+      await accountCheck(h.deps, h.f.runs.get("run-1")!, "instagram", { reservedUsd });
+      return (await h.stepData()).data!.reason;
+    };
+    expect(await reason(0.3)).toBe("budget");
+    expect(await reason(0.15)).toBeNull();
   });
 });

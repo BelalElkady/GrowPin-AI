@@ -1,12 +1,12 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { accountsHref } from "@/lib/projects/setup";
 import { toErrorCode } from "@/lib/errors";
 import { publicEnv } from "@/lib/env";
+import { mayConnectMeta } from "@/lib/meta/access";
 import { readMetaEnv } from "@/lib/meta/env";
 import { exchangeFacebookCode, MetaError, type MetaPage, readState, type Fetch, type StateData } from "@/lib/meta/oauth";
+import { accountsDoneHref, choosePageHref, type ConnectError } from "@/lib/meta/links";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-type ConnectError = "denied" | "state" | "not_allowed" | "no_page" | "exchange_failed";
 type Outcome = { error: ConnectError } | { choice: string } | { ok: true };
 
 const COOKIE = "gp_meta_state";
@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
   let target: string;
   if (!state) {
     // The state did not match: it still names where the person came from, which is only used to
-    // send them back to their client page (an id-checked path on this site) with the error.
+    // send them to their client's last sign-in page (an id-checked path on this site) with the error.
     const back = readState(raw, nonceOf(raw));
     target = back ? withOutcome(site, back, { error: "state" }) : `${site}/en/app`;
   } else if (q.get("error") || !q.get("code")) {
@@ -52,6 +52,7 @@ async function connect(state: StateData, code: string, redirectUri: string): Pro
   // Read at call time, so the global fetch stays replaceable.
   const f: Fetch = (url, init) => fetch(url, init);
   try {
+    if (!(await mayConnectMeta(await createSupabaseServerClient(), env, state.clientId))) return { error: "not_allowed" };
     return await connectPages(state, await exchangeFacebookCode(env, code, redirectUri, f));
   } catch (e) {
     // A MetaError or anything unexpected: the error is not logged, as it may hold Meta's answer.
@@ -83,9 +84,8 @@ function rpcError(error: unknown): Outcome {
 }
 
 function withOutcome(site: string, s: StateData, outcome: Outcome): string {
-  const clientPage = `${site}/${s.locale}/app/${s.agencyId}/projects/${s.clientId}`;
-  if ("choice" in outcome) return `${clientPage}/accounts/choose?choice=${encodeURIComponent(outcome.choice)}${s.from === "setup" ? "&from=setup" : ""}`;
-  return `${site}/${s.locale}${accountsHref(s.agencyId, s.clientId, s.from, "error" in outcome ? outcome.error : undefined)}`;
+  if ("choice" in outcome) return `${site}/${s.locale}${choosePageHref(s.agencyId, s.clientId, outcome.choice)}`;
+  return `${site}/${s.locale}${accountsDoneHref(s.agencyId, s.clientId, "error" in outcome ? outcome.error : undefined)}`;
 }
 
 // The nonce the state itself carries; only used to read a mismatched state's return address.

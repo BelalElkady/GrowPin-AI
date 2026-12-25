@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildSystemPrompt, CALENDAR_LANGUAGE_RULE, LANGUAGE_RULE, OUTPUT_CONTRACT } from "@/lib/ai/contract";
 import { sampleInput } from "@/lib/ai/sample-input";
-import { AGENT_KINDS } from "@/lib/ai/schemas";
+import { AGENT_KINDS, sourceRef } from "@/lib/ai/schemas";
 
 describe("system prompt", () => {
   it.each(AGENT_KINDS)("appends the %s contract even when the body is one word", (kind) => {
@@ -9,6 +9,11 @@ describe("system prompt", () => {
     expect(p.startsWith("Hi")).toBe(true);
     expect(p).toContain(OUTPUT_CONTRACT[kind]);
     expect(p).toContain(kind === "calendar" ? CALENDAR_LANGUAGE_RULE.en : LANGUAGE_RULE.en);
+  });
+
+  it("lets a figure name a connected account as its source", () => {
+    expect(buildSystemPrompt({ body: "Hi", kind: "consolidator", language: "en" })).toContain('"account"');
+    expect(sourceRef.safeParse({ kind: "account", ref: "Instagram, 2026-12-24" }).success).toBe(true);
   });
 
   it("asks the calendar writer for both languages in an English or an Arabic run", () => {

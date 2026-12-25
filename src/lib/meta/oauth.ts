@@ -36,8 +36,6 @@ export type StateData = {
   agencyId: string;
   clientId: string;
   locale: "en" | "ar";
-  /** Where the person started, and goes back to. Absent means the project's profile. */
-  from?: "setup" | "profile";
 };
 
 const stateSchema = z.object({
@@ -45,7 +43,6 @@ const stateSchema = z.object({
   agencyId: z.uuid(),
   clientId: z.uuid(),
   locale: z.enum(["en", "ar"]),
-  from: z.enum(["setup", "profile"]).optional(),
 });
 
 export function encodeState(s: StateData): string {
