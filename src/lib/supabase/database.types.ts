@@ -1676,6 +1676,9 @@ isOneToOne: false
 "worker_send_calendar":
 { Args: { "_run": string }; Returns: number
                            },
+"worker_set_meta_secret":
+{ Args: { "_secret": string }; Returns: undefined
+                           },
 "worker_system_reminders":
 { Args: Record<PropertyKey, never>; Returns: number
                            },

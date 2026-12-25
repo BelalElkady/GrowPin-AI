@@ -34,7 +34,7 @@ insert into support_grants(agency_id, client_id, grantee_id, granted_by, expires
 insert into runs(agency_id, client_id, type_key, language, cost_ceiling_usd, status, created_by)
   select agency_a, doomed, 'custom', 'en', 1, 'running', owner_a from fx;
 insert into client_documents(agency_id, client_id, file_name, mime, size_bytes, storage_path, uploaded_by)
-  select agency_a, doomed, 'a.pdf', 'application/pdf', 10, agency_a || '/' || doomed || '/00000000-0000-0000-0000-000000000001.pdf', owner_a from fx;
+  select agency_a, c, 'a.pdf', 'application/pdf', 10, agency_a || '/' || c || '/00000000-0000-0000-0000-000000000001.pdf', owner_a from fx, unnest(array[doomed, kept]) c;
 
 -- Old files of both projects, and names that belong to nobody.
 insert into storage.objects(bucket_id, name)

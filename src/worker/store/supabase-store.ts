@@ -337,6 +337,11 @@ export function createSupabaseStore(env: WorkerEnv): RunStore {
       if (error) fail("markAccountExpired", error);
     },
 
+    async setMetaSecret(secret) {
+      const { error } = await db.rpc("worker_set_meta_secret", { _secret: secret });
+      if (error) fail("setMetaSecret", error);
+    },
+
     async claimMetaDeletions(limit) {
       const { data, error } = await db.rpc("worker_claim_meta_deletions", { _limit: limit });
       if (error) fail("claimMetaDeletions", error);

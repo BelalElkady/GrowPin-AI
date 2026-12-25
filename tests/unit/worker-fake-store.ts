@@ -162,6 +162,7 @@ export function createFakeStore(seed: {
   let tokens = 0;
   const accounts = new Map<string, FakeAccount>((seed.accounts ?? []).map((a) => [a.id, { ...a }]));
   const expired: string[] = [];
+  let metaSecret: string | null = null;
   const deletions = new Map<string, { signedRequest: string; status: "pending" | "done" | "invalid" }>(
     (seed.deletions ?? []).map((d) => [d.id, { signedRequest: d.signedRequest, status: "pending" as const }]),
   );
@@ -399,6 +400,9 @@ export function createFakeStore(seed: {
       const a = accounts.get(id);
       if (a) a.status = "expired";
     },
+    async setMetaSecret(secret) {
+      metaSecret = secret;
+    },
     async claimMetaDeletions(limit) {
       return [...deletions.entries()]
         .filter(([, d]) => d.status === "pending")
@@ -473,7 +477,7 @@ export function createFakeStore(seed: {
     nowMs += ms;
   }
 
-  return { store, runs, steps, calls, sent, digests, finishes, cancel, answer, advance, queue, renewals, releases, emailState, accounts, expired, deletions, choices, tokenReads, get emailClaims() { return emailClaims; } };
+  return { store, runs, steps, calls, sent, digests, finishes, cancel, answer, advance, queue, renewals, releases, emailState, accounts, expired, deletions, choices, tokenReads, get metaSecret() { return metaSecret; }, get emailClaims() { return emailClaims; } };
 }
 
 export type ModelReply = ModelResult | ((req: ModelRequest) => ModelResult);

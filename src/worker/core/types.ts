@@ -159,6 +159,8 @@ export interface RunStore {
   ): Promise<{ id: string; externalId: string; handle: string; status: "connected" | "expired"; token: string } | null>;
   /** Meta rejected the token: the account needs connecting again. */
   markAccountExpired(id: string): Promise<void>;
+  /** Gives the database the app secret (kept in Vault), so that it files only deletion requests Meta signed. */
+  setMetaSecret(secret: string): Promise<void>;
   /** Pending Meta data-deletion requests, oldest first. */
   claimMetaDeletions(limit: number): Promise<{ id: string; signedRequest: string }[]>;
   /** A null user marks the request invalid (returns 0); otherwise that Meta user's accounts are deleted and counted. A request no longer pending returns 0. */

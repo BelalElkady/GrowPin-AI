@@ -125,11 +125,15 @@ select tests.clear_authentication();
 select is((select setup_step::int from clients where id = (select c1 from fx)), 8, 'a finished project is at the eighth step');
 
 -- Deleting ------------------------------------------------------------------------------
+select tests.authenticate_as(owner_a) from fx;
+select save_brand_kit(agency_a, 'Agency', '#112233', '#ffaa00', '', '', agency_a || file, null) from fx;
+select pg_temp.save(c, 'Kit', '#112233', c || file) from fx, unnest(array[c1, c2]) c;
+select tests.clear_authentication();
 insert into storage.objects (bucket_id, name) select 'brand-logos', x || file from fx, unnest(array[c1, c2, agency_a]::text[]) x;
 insert into storage.objects (bucket_id, name) values ('brand-logos', 'junk.png');
 update storage.objects set created_at = now() - interval '2 hours' where bucket_id = 'brand-logos';
 delete from clients where id = (select c1 from fx);
-select is((select count(*)::int from client_brand_kits), 0, 'a deleted project takes its kit along');
+select is((select count(*)::int from client_brand_kits where client_id = (select c1 from fx)), 0, 'a deleted project takes its kit along');
 select tests.authenticate_service();
 select set_eq($$ select path from worker_orphan_objects(1000) where bucket = 'brand-logos' and (path = 'junk.png' or path like '%48f001.png') $$,
   $$ select c1 || file from fx $$, 'and its logos are swept, never those of a project or an agency that exists');

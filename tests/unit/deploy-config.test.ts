@@ -68,4 +68,18 @@ describe("deployment configuration", () => {
     // The tag file is written after the pull loop, so a failed or mistyped pull leaves the old tag in place.
     expect(deploySh.indexOf("docker compose pull")).toBeLessThan(deploySh.indexOf("mv .env.next .env"));
   });
+
+  it("keeps the database secrets away from the packages the migrate job installs", () => {
+    const from = workflow.indexOf("\n  migrate:\n");
+    const job = workflow.slice(from, workflow.indexOf("\n  deploy:\n", from));
+    const [head, ...steps] = job.split(/\n {6}- /);
+    expect(head).not.toContain("secrets.");
+    // Only the check that they exist and the push itself; never the step that installs packages.
+    expect(steps.filter((s) => s.includes("secrets.")).map((s) => /name: (.*)/.exec(s)?.[1])).toEqual([
+      "Check the Supabase secrets",
+      "Push migrations to the hosted project",
+    ]);
+    // An install script could otherwise change what the push runs with the secrets.
+    expect(steps.find((s) => s.includes("npm ci"))).toContain("npm ci --ignore-scripts");
+  });
 });

@@ -295,6 +295,8 @@
     "trial_ended": "Your free trial has ended, so new runs are paused. Contact us to continue with a plan.",
     "limit_clients": "Your plan has reached its project limit. Contact us to change your plan.",
     "limit_seats": "Your plan has reached its team seat limit (members and pending invitations). Contact us to change your plan.",
+    "limit_summaries": "Your agency has asked for the most AI summaries and website readings a day allows (100). Try again tomorrow.",
+    "limit_invitations": "Too many invitations in 24 hours: up to 5 to one address and 50 for the whole agency. Try again tomorrow.",
     "report_conflict": "This report was changed by someone else while you were editing. Reload it and apply your changes again.",
     "share_blocked": "A blocked report cannot be shared.",
     "share_needs_override": "This report did not pass the quality check. Confirm the warning to share it anyway.",

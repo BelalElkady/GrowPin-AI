@@ -20,6 +20,8 @@ export type ErrorCode =
   | "trial_ended"
   | "limit_clients"
   | "limit_seats"
+  | "limit_summaries"
+  | "limit_invitations"
   | "report_conflict"
   | "share_blocked"
   | "share_needs_override"
@@ -64,6 +66,8 @@ const GP_CODES = new Set<string>([
   "trial_ended",
   "limit_clients",
   "limit_seats",
+  "limit_summaries",
+  "limit_invitations",
   "report_conflict",
   "share_blocked",
   "share_needs_override",

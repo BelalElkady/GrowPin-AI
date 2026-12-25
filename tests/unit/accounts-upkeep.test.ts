@@ -93,6 +93,37 @@ describe("accountsUpkeep: deletion requests", () => {
   });
 });
 
+describe("accountsUpkeep: the app secret the database checks requests with", () => {
+  it("is given every run, before the requests are read", async () => {
+    const f = createFakeStore({});
+    const claim = f.store.claimMetaDeletions;
+    let known: string | null = null;
+    f.store.claimMetaDeletions = async (limit) => {
+      known = f.metaSecret;
+      return claim(limit);
+    };
+    await run(f);
+    expect(known).toBe(ENV.appSecret);
+  });
+
+  it("does not stop the deletions when it cannot be stored", async () => {
+    const f = createFakeStore({
+      accounts: [account("a1")],
+      deletions: [{ id: "d1", signedRequest: sign({ algorithm: "HMAC-SHA256", user_id: "meta-a1" }) }],
+    });
+    f.store.setMetaSecret = async () => {
+      throw new Error("database down");
+    };
+    expect((await run(f)).deletions).toBe(1);
+  });
+
+  it("is not given without a Meta env", async () => {
+    const f = createFakeStore({});
+    await run(f, null);
+    expect(f.metaSecret).toBeNull();
+  });
+});
+
 describe("accountsUpkeep: Page choices nobody finished", () => {
   const choices = [
     { id: "old", expiresAt: new Date(NOW.getTime() - 60_000).toISOString() },

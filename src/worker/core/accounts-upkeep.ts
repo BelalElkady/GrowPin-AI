@@ -11,8 +11,8 @@ export type UpkeepResult = { deletions: number; invalid: number; choices: number
 // Housekeeping for connected accounts: clears Page choices nobody finished and honours Meta's data-deletion
 // requests. Page tokens have no expiry date, so there is nothing to renew. One item failing never stops the
 // others, and nothing here logs or throws a token or an app secret.
-// `invalid` counts the requests whose signature could not be verified (the route files only verified ones, so
-// any here is a sign of a wrong secret or of something filed around the route).
+// `invalid` counts the requests whose signature could not be verified (the route and the
+// database file only verified ones, so any here is a sign of a wrong secret, or was filed before the database had it).
 export async function accountsUpkeep(deps: UpkeepDeps): Promise<UpkeepResult> {
   const { store, env } = deps;
 
@@ -24,6 +24,12 @@ export async function accountsUpkeep(deps: UpkeepDeps): Promise<UpkeepResult> {
     // The next run tries again.
   }
   if (!env) return { deletions: 0, invalid: 0, choices };
+
+  try {
+    await store.setMetaSecret(env.appSecret);
+  } catch {
+    // The next run tries again. Until then the database files what it is given, and the check below decides.
+  }
 
   let deletions = 0;
   let invalid = 0;
