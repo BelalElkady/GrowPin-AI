@@ -18,7 +18,8 @@ import { useState, useTransition } from "react";
 import { ProfileFieldRow } from "@/components/knowledge/profile-form";
 import { useAccountSignIn } from "@/components/clients/account-sign-in";
 import { CalendarQuestions } from "@/components/runs/calendar-questions";
-import { RunAccounts, type RunAccountsProps } from "@/components/runs/run-accounts";
+import { RunAccounts, type RunAccountsProps, type SocialMode } from "@/components/runs/run-accounts";
+import { SOCIAL_LINKS_ID, SocialLinks } from "@/components/runs/social-links";
 import { completeCalendar, EMPTY_CALENDAR } from "@/lib/reports/calendar-draft";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -46,7 +47,7 @@ import type { Locale } from "@/i18n/routing";
 import type { ErrorCode } from "@/lib/errors";
 import { startRunAction } from "@/lib/runs/actions";
 import { CHECK_PLATFORMS } from "@/lib/runs/checks";
-import { inputAnswers, inputsToAsk } from "@/lib/runs/inputs";
+import { inputAnswers, inputsToAsk, linkAnswers } from "@/lib/runs/inputs";
 import { playbookOf } from "@/lib/runs/playbook";
 import type { DeliverableTypeDetail } from "@/lib/runs/queries";
 import { calendarPlatforms, readsAccounts } from "@/lib/runs/reads-accounts";
@@ -120,6 +121,20 @@ export function StartRunDialog({
   const chosen = types.find((d) => d.key === typeKey);
   const reads = chosen && !isCalendar ? readsAccounts(chosen, [...requested], team, specialists) : "no";
   const platforms = isCalendar ? calendarPlatforms(calendar.channel) : reads === "no" ? [] : CHECK_PLATFORMS;
+  // Links to the client's social pages, given instead of connecting: the only way for a channel GrowPin cannot read.
+  const [socialMode, setSocialMode] = useState<SocialMode>("connect");
+  const linksFact = facts.find((f) => f.field === "social_profiles");
+  const linksDraft = edits.social_profiles ?? toDraft(fieldByKey("social_profiles")!, linksFact);
+  const unreadable = isCalendar && platforms.length === 0 && !!calendar.channel && calendar.channel !== "blog";
+  const connected = accounts.filter((a) => (platforms as readonly string[]).includes(a.platform));
+  const allRead = connected.length > 0 && connected.every((a) => a.status === "connected");
+  const byLinks = unreadable || (platforms.length > 0 && !allRead && (socialMode === "links" || !canConnect || access !== "open"));
+  const links = {
+    draft: linksDraft,
+    error: problems.social_profiles ? { text: t("inputs.invalid") } : refused.social_profiles,
+    pending,
+    onChange: (d: Draft) => answer("social_profiles", d),
+  };
   const accountsQuestion = platforms.length > 0 && (
     <RunAccounts
       agencyId={agencyId}
@@ -130,6 +145,9 @@ export function StartRunDialog({
       platforms={[...platforms]}
       maybe={reads === "maybe"}
       error={signInError}
+      links={links}
+      mode={socialMode}
+      onMode={setSocialMode}
     />
   );
   const list = new Intl.ListFormat(locale, { type: "conjunction" });
@@ -159,11 +177,18 @@ export function StartRunDialog({
   function submit() {
     setError(null);
     setRefused({});
-    const { changes, problems: found } = inputAnswers(questions);
+    const asked = inputAnswers(questions);
+    const given = byLinks ? linkAnswers(linksFact, linksDraft) : { changes: [], problems: {} };
+    const changes = [...asked.changes, ...given.changes];
+    const found = { ...asked.problems, ...given.problems };
     setProblems(found);
     const first = questions.find((q) => found[q.key]);
     if (first) {
       document.getElementById(`run-input-${first.key}`)?.focus();
+      return;
+    }
+    if (Object.keys(given.problems).length > 0) {
+      document.getElementById(SOCIAL_LINKS_ID)?.focus();
       return;
     }
     startTransition(async () => {
@@ -292,10 +317,13 @@ export function StartRunDialog({
               account={
                 platforms.length > 0 ? (
                   accountsQuestion
-                ) : calendar.channel && calendar.channel !== "blog" ? (
-                  <p className="text-xs text-muted-foreground" data-testid="run-accounts-unsupported">
-                    {t("accountsUnsupported")}
-                  </p>
+                ) : unreadable ? (
+                  <section className="flex flex-col gap-2 rounded-xl border bg-muted/40 p-4 text-sm">
+                    <p className="text-xs text-muted-foreground" data-testid="run-accounts-unsupported">
+                      {t("accountsUnsupported")}
+                    </p>
+                    <SocialLinks {...links} />
+                  </section>
                 ) : null
               }
             />

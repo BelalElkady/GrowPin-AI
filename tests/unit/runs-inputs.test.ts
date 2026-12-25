@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { toDraft } from "@/lib/knowledge/drafts";
 import { fieldByKey } from "@/lib/knowledge/fields";
 import type { KnowledgeFact } from "@/lib/knowledge/queries";
-import { inputAnswers, inputsToAsk } from "@/lib/runs/inputs";
+import { inputAnswers, inputsToAsk, linkAnswers } from "@/lib/runs/inputs";
 
 const fact = (field: string, value: unknown, source: KnowledgeFact["source"] = value === null ? "missing" : "client_provided") =>
   ({ field, value, source, sourceRef: null }) as KnowledgeFact;
@@ -49,5 +49,22 @@ describe("the questions before a run", () => {
     const r = inputsToAsk(["currency"], [fact("currency", null)]);
     expect(r).toEqual([{ key: "currency", fact: undefined }]);
     expect(inputAnswers(r.map((x) => ({ ...x, draft: toDraft(fieldByKey("currency")!, x.fact) }))).problems).toEqual({ currency: "required" });
+  });
+});
+
+describe("linkAnswers", () => {
+  const field = fieldByKey("social_profiles")!;
+  const saved = { field: "social_profiles", value: ["https://instagram.com/nile"], source: "client_provided", sourceRef: null } as unknown as KnowledgeFact;
+  const typed = (text: string, fact?: KnowledgeFact) => linkAnswers(fact, { ...toDraft(field, fact), source: "client_provided", text });
+
+  it("saves what was typed, and nothing when it was left alone", () => {
+    expect(typed("instagram.com/nile").changes[0].value).toEqual(["https://instagram.com/nile"]);
+    expect(typed("")).toEqual({ changes: [], problems: {} });
+    expect(typed("https://instagram.com/nile", saved)).toEqual({ changes: [], problems: {} });
+  });
+
+  it("refuses an address that is not one, and marks emptied links as missing", () => {
+    expect(typed("http://").problems).toEqual({ social_profiles: "invalid" });
+    expect(typed("", saved).changes).toEqual([{ field: "social_profiles", value: null, source: "missing", sourceRef: null }]);
   });
 });

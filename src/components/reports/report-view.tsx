@@ -9,8 +9,9 @@ import { getDirection } from "@/lib/i18n/direction";
 import { reportParts } from "@/lib/runs/departments";
 import type { RunDetail } from "@/lib/runs/queries";
 import type { MetaAccess } from "@/lib/meta/env";
-import { noneConnected, reportChecks } from "@/lib/reports/account-check";
+import { linksOnly, noneConnected, reportChecks } from "@/lib/reports/account-check";
 import { parseReportData } from "@/lib/reports/model";
+import { calendarPlatforms } from "@/lib/runs/reads-accounts";
 import type { ReportVersion } from "@/lib/reports/queries";
 import { RunStatusBadge } from "@/components/runs/run-status-badge";
 import { DownloadPanel } from "@/components/share/download-panel";
@@ -60,9 +61,15 @@ export function ReportView({
   const entries = parseReportData(run.result)?.calendar ?? [];
   // A calendar from before channels mixes platforms, which a post cannot.
   const canBecomePosts = entries.length > 0 && entries.every((e) => e.channel_key);
+  const isCalendar = run.typeKey === "content_calendar";
+  const channels = entries.map((e) => e.channel_key);
+  const onlyLinks = linksOnly({ socialLinks: run.socialLinks, isCalendar, channels, managers: run.plan?.managers }, checks);
+  // Connecting helps only where GrowPin can read the channel.
+  const canConnect = metaAccess === "open" && (!isCalendar || channels.some((c) => calendarPlatforms(c ?? null).length > 0));
   const sections: ReportSectionsProps = {
     accountChecks: {
       checks,
+      linksOnly: onlyLinks ? { canConnect } : null,
       noneConnected: noneConnected(run.plan?.accounts, metaAccess),
       clientHref: `/${locale}${clientTabHref(agencyId, run.clientId, "profile", "client-accounts")}`,
     },

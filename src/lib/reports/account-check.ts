@@ -53,6 +53,18 @@ export function noneConnected(accounts: string[] | null | undefined, access: Met
   return access === "open" && accounts?.length === 0;
 }
 
+/**
+ * Whether the work rests on links to the client's social pages alone, which nobody opens: links were given,
+ * no account was read, and the work has social content (a calendar that is not a blog, or a plan with Marketing).
+ */
+export function linksOnly(
+  run: { socialLinks: boolean; isCalendar: boolean; channels: (string | undefined)[]; managers: string[] | undefined },
+  checks: AccountCheck[],
+): boolean {
+  if (!run.socialLinks || checks.some((c) => c.status === "checked")) return false;
+  return run.isCalendar ? run.channels.some((c) => c !== "blog") : !!run.managers?.includes("marketing");
+}
+
 // The checks a shared report carries. One that cannot be read is left out: the report still opens.
 export function sharedChecks(list: unknown): AccountCheck[] {
   return Array.isArray(list) ? list.flatMap((c) => parseAccountCheck(c) ?? []) : [];

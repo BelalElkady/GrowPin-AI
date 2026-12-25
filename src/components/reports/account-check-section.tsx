@@ -130,3 +130,21 @@ export function NoAccountConnected({ clientHref }: { clientHref: string }) {
     </p>
   );
 }
+
+/** Work made from links to the client's social pages alone, for the agency only. No `clientHref`: connecting would not help. */
+export function LinksOnlyNote({ clientHref }: { clientHref: string | null }) {
+  const t = useTranslations("reports.accountCheck");
+  return (
+    <p className="rounded-xl bg-warning/12 p-3 text-sm text-warning ring-1 ring-warning/35 ring-inset" data-testid="report-links-only">
+      {t("linksOnly")}
+      {clientHref && (
+        <>
+          {" "}
+          <Link href={clientHref} className="underline underline-offset-4">
+            {t("connectLink")}
+          </Link>
+        </>
+      )}
+    </p>
+  );
+}

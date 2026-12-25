@@ -450,7 +450,7 @@
       },
       "social_profiles": {
         "label": "Social profiles",
-        "hint": "Links to the company's social pages, one per line."
+        "hint": "Links to the company's social pages, one per line. GrowPin does not open these pages: connect Instagram or Facebook for a more accurate analysis."
       }
     },
     "options": {
@@ -863,7 +863,8 @@
         "interactions": "Interactions, last 28 days"
       },
       "notGiven": "Not given by {platform}",
-      "noneConnected": "No Facebook or Instagram account is connected, so this plan does not use the client's own figures."
+      "noneConnected": "No Facebook or Instagram account is connected, so this plan does not use the client's own figures.",
+      "linksOnly": "Less accurate: made from links only. GrowPin did not open the client's social pages, so nothing here rests on the accounts' real results."
     },
     "origin": {
       "edited": "Edited by agency",
@@ -1222,7 +1223,19 @@
       "change": "Use a different Page",
       "newTab": "The sign-in opens in a new tab. What you typed here stays.",
       "optional": "This is optional. Without it, the work is planned from the project's profile only.",
-      "maybe": "The accounts are read only if your brief needs marketing work."
+      "maybe": "The accounts are read only if your brief needs marketing work.",
+      "modeLegend": "How to give the client's social accounts",
+      "mode": {
+        "connect": "Connect the account",
+        "links": "Use links only"
+      },
+      "accuracy": {
+        "connect": "Most accurate",
+        "links": "Less accurate"
+      },
+      "linksLabel": "Links to the client's social pages",
+      "linksHint": "One per line. Optional, and saved to the project's profile.",
+      "linksWarning": "Less accurate: GrowPin does not open these links. The work is planned without the account's real followers, views or best posts."
     },
     "calendar": {
       "intro": "Answer these first. Only what you choose here is produced, so a smaller calendar costs less.",

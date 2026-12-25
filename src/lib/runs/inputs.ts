@@ -18,6 +18,13 @@ export function inputsToAsk(required: string[], facts: KnowledgeFact[]): InputRo
   });
 }
 
+// What to write for the social profile links typed before a run. They are never required, so an empty box
+// with nothing saved writes nothing; emptying saved links marks them as missing.
+export function linkAnswers(fact: KnowledgeFact | undefined, draft: Draft): { changes: FactChange[]; problems: Record<string, StepProblem> } {
+  if (!fact && isBlank(draft)) return { changes: [], problems: {} };
+  return stepChanges([{ key: "social_profiles", fact, draft }]);
+}
+
 // What to write to the profile. Unlike a setup step, a question left empty is not taken as unknown:
 // the person says so.
 export function inputAnswers(rows: (InputRow & { draft: Draft })[]): { changes: FactChange[]; problems: Record<string, StepProblem> } {

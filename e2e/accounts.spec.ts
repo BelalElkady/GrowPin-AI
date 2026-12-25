@@ -237,6 +237,9 @@ test("the start window asks for the accounts any work reads, never requires them
   await expect(ask).toHaveCount(0);
   await owner.getByTestId("cal-channel-tiktok").click();
   await expect(owner.getByTestId("run-accounts-unsupported")).toBeVisible();
+  await expect(owner.getByTestId("run-social-warning")).toBeVisible();
+  await owner.getByTestId("cal-channel-blog").click();
+  await expect(owner.getByTestId("run-social-links")).toHaveCount(0);
   await owner.getByTestId("cal-channel-instagram").click();
   await owner.getByTestId("cal-length-2w").click();
   await owner.locator("#runBrief").fill("Plan the next two weeks.");
@@ -275,6 +278,52 @@ test("a calendar for a client with no account shows the skip to the agency only"
   await expect(visitor.getByTestId("shared-report")).toBeVisible();
   await expect(visitor.getByTestId("report-account-check")).toHaveCount(0);
   await expect(visitor.getByTestId("report-account-check-skipped")).toHaveCount(0);
+});
+
+test("links instead of a connected account are saved, called less accurate, and said so to the agency only", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const owner = await (await browser.newContext()).newPage();
+  await signUp(owner, { name: "Sara Owner", email: uniqueEmail("links"), password });
+  await owner.waitForURL(/\/en\/app\/new-agency$/);
+  const agencyId = await createAgency(owner, { name: "Nile Digital" });
+  const clientUrl = await createClient(owner, agencyId, "Nile Dental");
+  await saveBrandKit(owner, agencyId);
+  answerInputsForTest(clientUrl.split("/").pop()!);
+  await owner.goto(clientUrl);
+  await owner.getByTestId("run-open").click();
+  await owner.getByTestId("run-type-option-paid_ads").click();
+  await expect(owner.getByTestId("run-social-warning")).toHaveCount(0);
+  await owner.getByTestId("run-social-mode-links").click();
+  await expect(owner.getByTestId("run-social-warning")).toBeVisible();
+  await expect(owner.getByTestId("run-accounts-connect")).toHaveCount(0);
+
+  // An address that is not one holds the start back.
+  await owner.getByTestId("run-social-links").fill("http://");
+  await owner.getByTestId("run-start-submit").click();
+  await expect(owner.getByTestId("run-social-links-error")).toBeVisible();
+  await owner.getByTestId("run-social-links").fill("instagram.com/niledental");
+  await owner.getByTestId("run-start-submit").click();
+  await owner.waitForURL(/\/runs\/[0-9a-f-]{36}$/);
+  const runId = owner.url().split("/").pop()!;
+  expect(runLocalJob("run", runId)).toBe("done");
+
+  await owner.goto(`/en/app/${agencyId}/runs/${runId}/report`);
+  const note = owner.getByTestId("report-links-only");
+  await expect(note).toContainText(en.reports.accountCheck.linksOnly);
+  await expect(note.getByRole("link")).toHaveAttribute("href", /#client-accounts$/);
+  await expect(owner.getByTestId("report-no-account")).toHaveCount(0);
+
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto(await shareLink(owner, agencyId, runId));
+  await expect(visitor.getByTestId("shared-report")).toBeVisible();
+  await expect(visitor.getByTestId("report-links-only")).toHaveCount(0);
+
+  // Kept in the profile, so they are filled in next time.
+  await owner.goto(clientUrl);
+  await owner.getByTestId("run-open").click();
+  await owner.getByTestId("run-type-option-paid_ads").click();
+  await owner.getByTestId("run-social-mode-links").click();
+  await expect(owner.getByTestId("run-social-links")).toHaveValue("https://instagram.com/niledental");
 });
 
 // Starts a paid ads plan, which only Marketing works on, and runs it.

@@ -74,6 +74,8 @@ export type RunDetail = {
   team: string[] | null;
   // Whether the client's shared page shows the account check.
   accountCheckVisible: boolean;
+  // Whether the profile held links to social pages when the run started.
+  socialLinks: boolean;
 };
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
@@ -125,7 +127,7 @@ export async function getRunDetail(runId: string): Promise<RunDetail | null> {
   const { data: r } = loaded(await supabase
     .from("runs")
     .select(
-      "id, agency_id, client_id, type_key, language, brief, requested_agents, status, error_code, flow, plan, questions, answers, result, qa_verdict, revision_count, created_at, started_at, finished_at, account_check_visible, team",
+      "id, agency_id, client_id, type_key, language, brief, requested_agents, status, error_code, flow, plan, questions, answers, result, qa_verdict, revision_count, created_at, started_at, finished_at, account_check_visible, team, social_links:context_snapshot->socialLinks",
     )
     .eq("id", runId)
     .maybeSingle());
@@ -188,6 +190,7 @@ export async function getRunDetail(runId: string): Promise<RunDetail | null> {
     steps: views,
     team: r.team,
     accountCheckVisible: r.account_check_visible,
+    socialLinks: r.social_links === true,
   };
 }
 

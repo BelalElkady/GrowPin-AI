@@ -42,6 +42,16 @@ describe("context snapshot", () => {
     expect(renderContext({ ...snap, currency: undefined })).not.toContain("MONEY");
   });
 
+  it("says nobody opened the client's social profile links, only when there are some", () => {
+    const links = buildSnapshot(k({ facts: [{ field: "social_profiles", value: ["https://instagram.com/nile"], source: "client_provided" }] }), "", "custom", []);
+    expect(links.socialLinks).toBe(true);
+    expect(renderContext(links)).toContain("https://instagram.com/nile");
+    expect(renderContext(links)).toContain("Nobody opened these pages");
+    const none = buildSnapshot(k({ facts: [{ field: "social_profiles", value: null, source: "missing" }] }), "", "custom", []);
+    expect(none.socialLinks).toBeUndefined();
+    expect(renderContext(none)).not.toContain("Nobody opened these pages");
+  });
+
   it("prefers an ok digest over raw document text", () => {
     const text = renderContext(
       buildSnapshot(

@@ -23,6 +23,8 @@ export type Snapshot = {
   budget?: PlanBudget | null;
   /** The go-to-market playbook this run follows. Absent for other deliverables, and in snapshots stored before there were any. */
   playbook?: PlaybookKey;
+  /** The profile holds links to social pages, which nobody opens. Absent without links, and in snapshots stored before this. */
+  socialLinks?: true;
   /** Totals of the connected CRM or ERP. Absent when there is none, and in snapshots stored before there were any. */
   systems?: RunSystem[];
   documents: { fileName: string; digest: string[] | null; text: string | null }[];
@@ -94,6 +96,7 @@ export function buildSnapshot(k: ClientKnowledge, brief: string, typeKey: string
     currency: typeof currency === "string" ? currency : null,
     budget: planBudget(typeKey, k.facts),
     ...(playbook ? { playbook } : {}),
+    ...(k.facts.some((f) => f.field === "social_profiles" && f.source !== "missing" && formatValue(f.value) !== "") ? { socialLinks: true as const } : {}),
     ...(k.systems.length
       ? { systems: k.systems.map((s) => ({ ...s, old: now.getTime() - Date.parse(s.readAt) > OLD_FIGURES_MS })) }
       : {}),
@@ -154,6 +157,13 @@ export function renderContext(s: Snapshot, budget = CONTEXT_CHAR_BUDGET): string
   for (const f of s.facts) out.push(`- ${f.label}: ${f.value} [${f.source}]`);
   for (const m of s.missing) out.push(`- ${m}: [missing]`);
   if (!s.facts.length && !s.missing.length) out.push("No profile facts were provided.");
+
+  if (s.socialLinks)
+    out.push(
+      "",
+      "SOCIAL PROFILE LINKS",
+      `The profile lists links under "${label("social_profiles")}". Nobody opened these pages: the links only say where the client is present. Never write that these pages were read, reviewed or analysed, and never state their followers, views, posting habits or what works there, unless another part of what you are given says so (a connected account, a document, a data file, the website or the brief).`,
+    );
 
   if (s.currency)
     out.push(

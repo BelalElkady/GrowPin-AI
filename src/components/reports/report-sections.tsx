@@ -4,7 +4,7 @@
 import { useTranslations } from "next-intl";
 import type { AccountCheck } from "@/lib/reports/account-check";
 import { parseReportData, splitMetrics, type ReportData } from "@/lib/reports/model";
-import { AccountCheckSection, NoAccountConnected } from "./account-check-section";
+import { AccountCheckSection, LinksOnlyNote, NoAccountConnected } from "./account-check-section";
 import { Activities } from "./activities";
 import { CalendarPosts } from "./calendar-posts";
 import { ChartGrid } from "./chart-card";
@@ -23,9 +23,13 @@ export type ReportSectionsProps = {
   // The calendar's downloads, for someone who may take them.
   calendarActions?: React.ReactNode;
   // What the account checks read, with the client page to send a skip to. `noneConnected` is a plan that
-  // looked for accounts and found none.
-  accountChecks?: { checks: AccountCheck[]; noneConnected: boolean; clientHref: string };
+  // looked for accounts and found none. `linksOnly` is work made from links to the social pages alone; its
+  // note says what "nothing connected" would.
+  accountChecks?: { checks: AccountCheck[]; noneConnected: boolean; linksOnly: { canConnect: boolean } | null; clientHref: string };
 };
+
+// The skips that say no more than the note on links does.
+const NOT_CONNECTED = new Set<AccountCheck["reason"]>(["no_account", "not_configured"]);
 
 // The figures and charts a specialist produced, shown inside its own section.
 function SpecialistVisuals({ data }: { data: unknown }) {
@@ -51,10 +55,11 @@ export function ReportSections({ data, unreadable, narrative, specialists, qaIss
       {data && <ChartGrid charts={data.charts} testId="report-charts" />}
       {data && <Roadmap items={data.roadmap} />}
       {data && <Activities data={data} />}
-      {accountChecks?.checks.map((c) => (
+      {accountChecks?.linksOnly && <LinksOnlyNote clientHref={accountChecks.linksOnly.canConnect ? accountChecks.clientHref : null} />}
+      {accountChecks?.checks.filter((c) => !(accountChecks.linksOnly && NOT_CONNECTED.has(c.reason))).map((c) => (
         <AccountCheckSection key={c.platform} check={c} audience="agency" clientHref={accountChecks.clientHref} named={accountChecks.checks.length > 1} />
       ))}
-      {accountChecks?.noneConnected && <NoAccountConnected clientHref={accountChecks.clientHref} />}
+      {accountChecks?.noneConnected && !accountChecks.linksOnly && <NoAccountConnected clientHref={accountChecks.clientHref} />}
       {data && <CalendarView items={data.calendar} />}
       {data && <CalendarPosts items={data.calendar} actions={calendarActions} />}
       {data && <MetricList metrics={rest} />}

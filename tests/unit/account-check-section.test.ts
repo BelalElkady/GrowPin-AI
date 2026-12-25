@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import ar from "../../messages/ar.json";
 import en from "../../messages/en.json";
 import { AccountCheckSection, NoAccountConnected } from "@/components/reports/account-check-section";
-import { type AccountCheck, noneConnected, reportChecks, sharedChecks } from "@/lib/reports/account-check";
+import { type AccountCheck, linksOnly, noneConnected, reportChecks, sharedChecks } from "@/lib/reports/account-check";
 
 const check: AccountCheck = {
   status: "checked",
@@ -130,4 +130,22 @@ it("a plan with nothing connected links to where it is done", () => {
     ),
   );
   expect(html).toContain('href="/en/x#client-accounts"');
+});
+
+describe("linksOnly", () => {
+  const calendar = { socialLinks: true, isCalendar: true, channels: ["instagram"], managers: undefined };
+  const skipped = { ...check, status: "skipped" as const, reason: "no_account" as const };
+
+  it("is a calendar or marketing plan given links, with no account read", () => {
+    expect(linksOnly(calendar, [skipped])).toBe(true);
+    expect(linksOnly({ ...calendar, channels: ["tiktok"] }, [])).toBe(true);
+    expect(linksOnly({ ...calendar, isCalendar: false, managers: ["marketing"] }, [])).toBe(true);
+  });
+
+  it("is not one without links, one that read an account, a blog, or a plan without marketing", () => {
+    expect(linksOnly({ ...calendar, socialLinks: false }, [])).toBe(false);
+    expect(linksOnly(calendar, [skipped, check])).toBe(false);
+    expect(linksOnly({ ...calendar, channels: ["blog"] }, [])).toBe(false);
+    expect(linksOnly({ ...calendar, isCalendar: false, managers: ["sales"] }, [])).toBe(false);
+  });
 });
