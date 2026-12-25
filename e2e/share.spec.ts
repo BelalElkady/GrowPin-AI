@@ -106,6 +106,7 @@ test("sharing needs a brand kit; a shared page shows the client view and can be 
   await visitor.setViewportSize({ width: 718, height: 1000 });
   await visitor.emulateMedia({ media: "print" });
   expect(await visitor.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(255, 255, 255)");
+  expect(await visitor.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe("light");
   expect(await visitor.getByTestId("roadmap-timeline").getByRole("group").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   await visitor.emulateMedia({ media: null });
   // On a phone the funnel is wide enough to read.

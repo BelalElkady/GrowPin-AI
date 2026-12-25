@@ -280,16 +280,12 @@ html {
 }
 
 @media print {
-  /* The app is dark by default, and the page's own colour also fills the paper's margins. */
+  /* The app is dark by default, and the page behind the report also colours the paper's margins.
+     The theme writes color-scheme on <html> itself, so only !important gets past it. */
   html:has([data-testid="shared-report"]),
   html:has([data-testid="shared-report"]) body {
-    color-scheme: light;
+    color-scheme: light !important;
     background: #fff;
-  }
-  /* The agency's contact line never sits alone on a last page. */
-  [data-testid="shared-report"] [data-testid="brand-footer"] {
-    break-before: avoid;
-    break-inside: avoid;
   }
   figure,
   details,
