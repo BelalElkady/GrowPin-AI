@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import type { ErrorCode } from "@/lib/errors";
@@ -72,10 +73,9 @@ export function DownloadPanel({
       <p className="text-sm text-muted-foreground">{t("intro")}</p>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="download-version">{ts("version")}</Label>
-        <select
+        <NativeSelect
           id="download-version"
           data-testid="download-version"
-          className="h-9 rounded-xl border border-input bg-transparent px-2 text-sm"
           value={version}
           onChange={(e) => setVersion(Number(e.target.value))}
         >
@@ -84,7 +84,7 @@ export function DownloadPanel({
               {v === 1 ? ts("versionOriginal") : ts("versionN", { n: v })}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </div>
       {deck && (
         <label className="flex items-center gap-2 text-sm">
@@ -93,7 +93,7 @@ export function DownloadPanel({
         </label>
       )}
       {qaVerdict === "not_checked" && (
-        <p className="text-sm text-amber-700 dark:text-amber-300">{ts("notCheckedWarning")}</p>
+        <p className="text-sm text-amber-800 dark:text-amber-300">{ts("notCheckedWarning")}</p>
       )}
       {needsOverride && (
         <label className="flex items-center gap-2 text-sm">

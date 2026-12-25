@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { Link, useRouter } from "@/i18n/navigation";
 import { saveClientInputsAction } from "@/lib/knowledge/actions";
 import { type Draft, projectCurrency, toDraft } from "@/lib/knowledge/drafts";
@@ -61,8 +62,6 @@ const TYPE_LOOK: Record<string, { icon: LucideIcon; tone: string }> = {
 };
 const FALLBACK_LOOK = { icon: FileTextIcon, tone: "bg-chart-3/15 text-chart-3" };
 
-const textareaClass =
-  "min-h-28 w-full rounded-xl border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30";
 
 const NO_SOURCES = { documents: [], dataFiles: [], snapshots: [] };
 
@@ -206,7 +205,7 @@ export function StartRunDialog({
                       <Icon className="size-5" />
                     </span>
                     <span className="flex min-w-0 flex-col gap-0.5">
-                      <span className="text-sm font-semibold leading-snug">{locale === "ar" ? d.nameAr : d.nameEn}</span>
+                      <span className="pe-4 text-sm font-semibold leading-snug">{locale === "ar" ? d.nameAr : d.nameEn}</span>
                       {needs.length > 0 ? (
                         <span className="text-xs leading-snug text-muted-foreground" data-testid={`run-type-needs-${d.key}`}>
                           {t("typeNeeds", { agents: list.format(needs.map((k) => ta(k as (typeof SPECIALIST_KEYS)[number]))) })}
@@ -281,9 +280,9 @@ export function StartRunDialog({
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="runBrief">{t("brief")}</Label>
-            <textarea
+            <Textarea
               id="runBrief"
-              className={textareaClass}
+              className="min-h-28"
               maxLength={8000}
               dir={textDirection(brief)}
               value={brief}

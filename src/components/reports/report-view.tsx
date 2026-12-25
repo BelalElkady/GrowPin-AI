@@ -184,7 +184,7 @@ export function ReportView({
         )}
         {run.qaVerdict && run.qaVerdict !== "pass" && (
           <p
-            className="text-sm text-amber-700 dark:text-amber-300"
+            className="text-sm text-amber-800 dark:text-amber-300"
             data-testid="report-not-passed"
           >
             {t(run.qaVerdict === "not_checked" ? "notChecked" : "notPassed")}

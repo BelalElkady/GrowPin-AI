@@ -158,6 +158,7 @@ test("a strategist edits a report: the number is tagged edited, a new version is
   await expect(page.getByTestId("report-edited-note")).toHaveCount(0);
 
   await page.getByTestId("report-edit").click();
+  await expect(page.getByText("Value", { exact: true }).first()).toBeVisible();
   await page.getByTestId("edit-metric-value-0").fill("200");
   await page.getByTestId("edit-narrative").fill("Rewritten by the agency.");
   await page.getByTestId("edit-roadmap-item-0").fill("Fix tracking first");

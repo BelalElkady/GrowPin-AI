@@ -28,7 +28,7 @@ test("a trial agency sees its plan and usage, and the fourth run shows the trial
   await expect(page.getByTestId("meter-runs-numbers")).toHaveText("0 / 3");
   await expect(page.getByTestId("meter-clients-numbers")).toHaveText("1 / 5");
   await expect(page.getByTestId("meter-seats-numbers")).toHaveText("1 / 5");
-  await expect(page.getByTestId("plan-contact")).toBeVisible();
+  await expect(page.getByTestId("plan-contact-link")).toHaveAttribute("href", /^mailto:.+@.+\?subject=.*Plan%20Agency$/);
 
   for (let i = 0; i < 3; i++) {
     await openStartDialog(page, clientUrl);

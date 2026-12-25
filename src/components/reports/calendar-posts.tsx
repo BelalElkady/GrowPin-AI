@@ -30,7 +30,7 @@ export function usePartLabel(channel: string | undefined) {
 function OverLimit({ issues }: { issues: LimitIssue[] }) {
   const t = useTranslations("reports.posts");
   return issues.map((i, k) => (
-    <p key={k} className="text-xs font-medium text-amber-700 dark:text-amber-300" data-testid="post-limit">
+    <p key={k} className="text-xs font-medium text-amber-800 dark:text-amber-300" data-testid="post-limit">
       {t("limit", { got: i.got, max: i.min && i.got < i.min ? `${i.min}–${i.max}` : i.max, unit: t(`units.${i.unit}`) })}
     </p>
   ));
@@ -47,7 +47,7 @@ export function Copy({ text, language, label, channel, part }: { text: string; l
   const list = partPieces(channel, part, text);
   return (
     <div className="flex flex-col gap-1" lang={language} dir={language === "ar" ? "rtl" : "ltr"}>
-      <h5 className="text-[11px] font-semibold text-muted-foreground">{label}</h5>
+      <h5 className="text-xs font-semibold text-muted-foreground">{label}</h5>
       {list.length > 1 ? (
         <ol className="flex list-decimal flex-col gap-2 ps-5 text-start text-sm leading-relaxed">
           {list.map((p, i) => (
@@ -70,7 +70,7 @@ export function Note({ title, text }: { title: string; text: string | undefined 
   if (!text) return null;
   return (
     <div className="flex flex-col gap-1">
-      <h5 className="text-[11px] font-semibold text-muted-foreground">{title}</h5>
+      <h5 className="text-xs font-semibold text-muted-foreground">{title}</h5>
       <p className="align-page whitespace-pre-wrap text-sm leading-relaxed" dir={textDirection(text)}>
         <Figures text={text} />
       </p>
@@ -83,7 +83,7 @@ function Category({ item }: { item: CalendarEntry }) {
   if (!item.category) return null;
   return (
     <span
-      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${item.category === "lead_generation" ? "bg-primary text-primary-foreground" : "border"}`}
+      className={`rounded-full px-2 py-0.5 text-xs font-semibold ${item.category === "lead_generation" ? "bg-primary text-primary-foreground" : "border"}`}
       data-testid="report-post-category"
     >
       {t(item.category === "lead_generation" ? "leadGeneration" : "engagement")}
@@ -212,7 +212,7 @@ export function CalendarPosts({
         {t("title")} <span className="font-normal text-muted-foreground">· {t(articles ? "countArticles" : "count", { count: items.length })}</span>
       </h2>
       {actions}
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t("mix")}>
         <table className="w-full max-w-2xl text-sm" data-testid="report-posts-mix">
           <caption className="sr-only">{t("mix")}</caption>
           <thead className="text-xs text-muted-foreground">

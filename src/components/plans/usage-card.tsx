@@ -56,7 +56,7 @@ function StorageMeter({ used, limit }: { used: number; limit: number }) {
   );
 }
 
-// The agency's plan and what it has used. There is no payment yet: changing plan means contacting us.
+// The agency's plan and what it has used.
 export function UsageCard({ e, storage }: { e: Entitlements; storage: { used: number; limit: number } | null }) {
   const t = useTranslations("plans");
   const locale = useLocale();
@@ -79,7 +79,6 @@ export function UsageCard({ e, storage }: { e: Entitlements; storage: { used: nu
       <Meter label={t("seats")} used={e.seatsUsed} limit={e.seatsLimit} testId="meter-seats" />
       {storage ? <StorageMeter {...storage} /> : <p className="text-sm text-muted-foreground">{t("storageUnavailable")}</p>}
       <p className="text-sm text-muted-foreground">{t("concurrent", { count: e.concurrentLimit })}</p>
-      <p className="rounded-lg border p-3 text-sm" data-testid="plan-contact">{t("contact")}</p>
     </div>
   );
 }

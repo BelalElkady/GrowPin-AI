@@ -1,4 +1,5 @@
 import { isUuid } from "@/lib/agency/queries";
+import { loaded } from "@/lib/supabase/loaded";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { StoredStatus, SubscriptionView } from "./state";
 
@@ -16,12 +17,12 @@ export type PlanOffer = {
 // Plans a customer can see: active, not the trial, and priced in at least one currency.
 export async function listPlanOffers(): Promise<PlanOffer[]> {
   const supabase = await createSupabaseServerClient();
-  const { data } = await supabase
+  const { data } = loaded(await supabase
     .from("plans")
     .select("key, name_en, name_ar, runs_per_month, active_clients, seats, price_usd, price_egp")
     .eq("active", true)
     .neq("key", "trial")
-    .order("sort_order");
+    .order("sort_order"));
   return (data ?? [])
     .filter((p) => p.price_usd != null || p.price_egp != null)
     .map((p) => ({
@@ -42,12 +43,12 @@ export type AgencySubscription = SubscriptionView & { planKey: string; provider:
 export async function getSubscription(agencyId: string): Promise<AgencySubscription | null> {
   if (!isUuid(agencyId)) return null;
   const supabase = await createSupabaseServerClient();
-  const { data } = await supabase
+  const { data } = loaded(await supabase
     .from("subscriptions")
     .select("plan_key, provider, status, current_period_end, cancel_at_period_end, grace_ends_at")
     .eq("agency_id", agencyId)
     .neq("status", "canceled")
-    .maybeSingle();
+    .maybeSingle());
   if (!data) return null;
   return {
     planKey: data.plan_key,

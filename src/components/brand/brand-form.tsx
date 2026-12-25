@@ -186,7 +186,7 @@ function LogoField({
             {t("chosenFile", { name: file.name })}
           </span>
         )}
-        {removed && <span className="text-xs text-amber-700 dark:text-amber-300">{t("willRemove")}</span>}
+        {removed && <span className="text-xs text-amber-800 dark:text-amber-300">{t("willRemove")}</span>}
         {tooBig && (
           <span role="alert" className="text-xs text-destructive" data-testid={`logo-toobig-${key}`}>
             {t("logoTooBig")}

@@ -14,8 +14,8 @@ import { deckLabels } from "@/lib/pptx/labels";
 import { deckLogo } from "@/lib/pptx/logo";
 import { hasArticles, hasPosts } from "@/lib/reports/calendar";
 import { parseReportData } from "@/lib/reports/model";
-import { listReportVersions } from "@/lib/reports/queries";
-import { getRunDetail } from "@/lib/runs/queries";
+import { listReportVersions, type ReportVersion } from "@/lib/reports/queries";
+import { getRunDetail, type RunDetail } from "@/lib/runs/queries";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { buildCalendarWorkbook } from "@/lib/xlsx/calendar-workbook";
 import { workbookLabels } from "@/lib/xlsx/labels";
@@ -54,9 +54,16 @@ export async function downloadReportAction(
   const supabase = await createSupabaseServerClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return { ok: false, error: "not_authenticated" };
-  const run = await getRunDetail(runId);
-  if (!run || !run.result) return { ok: false, error: "not_found" };
-  const picked = (await listReportVersions(run)).find((v) => v.version === version);
+  let run: RunDetail | null;
+  let versions: ReportVersion[];
+  try {
+    run = await getRunDetail(runId);
+    if (!run || !run.result) return { ok: false, error: "not_found" };
+    versions = await listReportVersions(run);
+  } catch {
+    return { ok: false, error: "unknown" };
+  }
+  const picked = versions.find((v) => v.version === version);
   if (!picked) return { ok: false, error: "invalid_input" };
   const data = parseReportData({ data: picked.data });
   // The spreadsheet and the calendar file are the calendar's posts; a report without them has none to offer.

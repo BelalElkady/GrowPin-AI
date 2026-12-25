@@ -1,4 +1,5 @@
 import { useTranslations } from "next-intl";
+import { readableOn } from "@/lib/brand/colors";
 import { logoUrl } from "@/lib/brand/logo-url";
 import type { BrandKit } from "@/lib/brand/queries";
 
@@ -46,7 +47,7 @@ export function BrandPreview({ kit }: { kit: BrandKit }) {
         <BrandHeader kit={kit} />
         <div className="flex flex-col gap-2 px-4 py-6">
           <span className="text-sm font-semibold">{t("previewTitle")}</span>
-          <span className="inline-block w-fit rounded px-2 py-1 text-xs font-semibold text-white" style={{ background: kit.accentColor }}>
+          <span className="inline-block w-fit rounded px-2 py-1 text-xs font-semibold" style={{ background: kit.accentColor, color: readableOn(kit.accentColor) }}>
             {t("previewAccent")}
           </span>
         </div>

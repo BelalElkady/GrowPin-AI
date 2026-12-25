@@ -117,7 +117,7 @@ function AddForm({ runId, entries, qaVerdict, version, added, earlierVersion, on
                     <Bidi className="break-words" text={entry.topic} />
                   </span>
                 </span>
-                {isAdded && <span className="rounded-full border px-2 py-0.5 text-[11px] font-semibold">{t("added")}</span>}
+                {isAdded && <span className="rounded-full border px-2 py-0.5 text-xs font-semibold">{t("added")}</span>}
               </label>
             </li>
           );

@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { postAuthTarget, signInErrorPath } from "@/lib/auth/redirects";
+import { authFailurePath, postAuthTarget } from "@/lib/auth/redirects";
 import { publicEnv } from "@/lib/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -19,6 +19,6 @@ export async function GET(request: NextRequest) {
     if (!error) return NextResponse.redirect(new URL(target.path, origin));
   }
   return NextResponse.redirect(
-    new URL(signInErrorPath(target.locale, "auth_failed", target.next), origin),
+    new URL(authFailurePath(target, "auth_failed"), origin),
   );
 }

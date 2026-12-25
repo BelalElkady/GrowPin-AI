@@ -134,6 +134,15 @@ export function AuthForm({
               {t("auth.passwordHint")}
             </p>
           )}
+          {!isSignUp && (
+            <Link
+              href={`/forgot-password${nextQuery}`}
+              className="self-start py-1 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+              data-testid="forgot-password"
+            >
+              {t("auth.forgot.link")}
+            </Link>
+          )}
         </div>
         {error && (
           <p

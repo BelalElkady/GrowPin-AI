@@ -8,6 +8,8 @@ import { SendDialog, type SendRequest } from "@/components/approvals/send-dialog
 import { PostFiles } from "@/components/posts/post-files";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import type { ActionResult, ErrorCode } from "@/lib/errors";
@@ -30,8 +32,7 @@ import { cn } from "@/lib/utils";
 // Parts written over several lines, with the height they start at.
 const LINES: Record<string, number> = { body: 16, script: 8, caption: 5, on_screen: 2, pinned_comment: 2, meta_description: 3, visual_direction: 3 };
 
-const inputClass =
-  "w-full rounded-xl border border-input bg-transparent px-3.5 py-2 text-sm outline-none field-sizing-content focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 read-only:border-transparent read-only:bg-muted/50 dark:bg-input/30";
+const inputClass = "read-only:border-transparent read-only:bg-muted/50";
 
 // A part's name as the channel calls it, without its language.
 function usePartName(channel: string) {
@@ -209,9 +210,9 @@ export function PostEditor({
             {value}
           </p>
         ) : LINES[part] ? (
-          <textarea {...props} rows={LINES[part]} style={{ minHeight: `${LINES[part] * 1.25 + 1}rem` }} />
+          <Textarea {...props} className={`${inputClass} field-sizing-content`} rows={LINES[part]} style={{ minHeight: `${LINES[part] * 1.25 + 1}rem` }} />
         ) : (
-          <input {...props} />
+          <Input {...props} />
         )}
         {canEdit && count && (
           <p className={cn("self-end text-xs tabular-nums", over ? "font-semibold text-warning" : "text-muted-foreground")} data-testid={`count-${f}`}>

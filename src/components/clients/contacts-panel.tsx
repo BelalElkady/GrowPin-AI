@@ -8,6 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import type { Locale } from "@/i18n/routing";
 import { deleteContactAction, saveContactAction, setInternalReviewAction } from "@/lib/contacts/actions";
 import type { Contact } from "@/lib/contacts/queries";
@@ -223,15 +224,14 @@ export function ContactForm({
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="contactLanguage">{t("language")}</Label>
-        <select
+        <NativeSelect
           id="contactLanguage"
-          className="h-10 rounded-xl border border-input bg-popover px-3 text-sm"
           value={values.language}
           onChange={(e) => setValues({ ...values, language: e.target.value as ContactLanguage })}
         >
           <option value="ar">{tc("arabic")}</option>
           <option value="en">{tc("english")}</option>
-        </select>
+        </NativeSelect>
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="contactEmail">{t("email")}</Label>

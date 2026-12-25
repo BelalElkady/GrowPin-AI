@@ -15,6 +15,7 @@ export type ErrorCode =
   | "invalid_credentials"
   | "email_taken"
   | "weak_password"
+  | "same_password"
   | "limit_runs"
   | "trial_ended"
   | "limit_clients"
@@ -90,6 +91,10 @@ const AUTH_CODES: Record<string, ErrorCode> = {
   user_already_exists: "email_taken",
   email_exists: "email_taken",
   weak_password: "weak_password",
+  same_password: "same_password",
+  over_email_send_rate_limit: "rate_limited",
+  over_request_rate_limit: "rate_limited",
+  session_not_found: "not_authenticated",
   email_not_confirmed: "email_unconfirmed",
 };
 

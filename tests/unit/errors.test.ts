@@ -18,6 +18,8 @@ describe("toErrorCode", () => {
     expect(toErrorCode({ code: "email_exists" })).toBe("email_taken");
     expect(toErrorCode({ code: "weak_password" })).toBe("weak_password");
     expect(toErrorCode({ code: "email_not_confirmed" })).toBe("email_unconfirmed");
+    expect(toErrorCode({ code: "same_password" })).toBe("same_password");
+    expect(toErrorCode({ code: "over_email_send_rate_limit" })).toBe("rate_limited");
   });
   it("falls back to unknown", () => {
     expect(toErrorCode(new Error("boom"))).toBe("unknown");

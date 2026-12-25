@@ -7,6 +7,7 @@ import { ContactGate, ContactPicker, useApprovalOptions } from "@/components/app
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import type { Locale } from "@/i18n/routing";
 import { recordApprovalAction } from "@/lib/approvals/actions";
 import { NOTE_MAX } from "@/lib/approvals/validate";
@@ -71,14 +72,13 @@ function RecordForm({ request, onClose }: { request: RecordRequest; onClose: () 
         <ContactPicker options={options} label={t("contact")} disabled={pending} />
         <div className="flex flex-col gap-2">
           <Label htmlFor="recordNote">{t("note")}</Label>
-          <textarea
+          <Textarea
             id="recordNote"
             rows={3}
             maxLength={NOTE_MAX}
             dir={textDirection(note)}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            className="w-full rounded-xl border border-input bg-transparent px-3.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
           />
         </div>
         {error && (

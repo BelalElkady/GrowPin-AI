@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import type { ErrorCode } from "@/lib/errors";
@@ -95,10 +96,9 @@ export function ShareManager({
         >
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="share-version">{t("version")}</Label>
-            <select
+            <NativeSelect
               id="share-version"
               data-testid="share-version"
-              className="h-9 rounded-xl border border-input bg-transparent px-2 text-sm"
               value={version}
               onChange={(e) => setVersion(Number(e.target.value))}
             >
@@ -107,7 +107,7 @@ export function ShareManager({
                   {v === 1 ? t("versionOriginal") : t("versionN", { n: v })}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
           <label className="flex items-center gap-2 text-sm">
             <input
@@ -186,7 +186,7 @@ export function ShareManager({
                 </span>
                 <span>{l.version === 1 ? t("versionOriginal") : t("versionN", { n: l.version })}</span>
                 {l.includeAppendices && <span>{t("withAppendices")}</span>}
-                {l.qaOverride && <span className="text-amber-700 dark:text-amber-300">{t("overridden")}</span>}
+                {l.qaOverride && <span className="text-amber-800 dark:text-amber-300">{t("overridden")}</span>}
                 <span className="text-muted-foreground">
                   {l.expiresAt
                     ? t("expiresOn", { date: format.dateTime(new Date(l.expiresAt), { dateStyle: "medium" }) })

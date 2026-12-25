@@ -6,6 +6,7 @@ import { isUuid } from "@/lib/agency/queries";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
 import { type ActionResult, toErrorCode } from "@/lib/errors";
 import type { MetaPlatform } from "@/lib/meta/oauth";
+import { loaded } from "@/lib/supabase/loaded";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 // A client's connected Instagram and Facebook accounts. Tokens never come here: the table grants
@@ -24,11 +25,11 @@ export type ConnectedAccount = {
 export async function listClientAccounts(clientId: string): Promise<ConnectedAccount[]> {
   if (!isUuid(clientId)) return [];
   const supabase = await createSupabaseServerClient();
-  const { data } = await supabase
+  const { data } = loaded(await supabase
     .from("client_accounts")
     .select("id, platform, handle, display_name, status, token_expires_at, connected_at")
     .eq("client_id", clientId)
-    .order("platform", { ascending: false });
+    .order("platform", { ascending: false }));
   return (data ?? []).map((a) => ({
     id: a.id,
     platform: a.platform as MetaPlatform,

@@ -3,6 +3,7 @@
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import type { Locale } from "@/i18n/routing";
 import type { ErrorCode } from "@/lib/errors";
 import { textDirection } from "@/lib/i18n/direction";
@@ -52,7 +53,7 @@ export function PostComments({ postId, comments, zone, canEdit }: { postId: stri
       )}
       {canEdit && (
         <form onSubmit={onSubmit} className="flex flex-col gap-2">
-          <textarea
+          <Textarea
             aria-label={t("label")}
             placeholder={t("label")}
             dir={textDirection(body)}
@@ -61,7 +62,6 @@ export function PostComments({ postId, comments, zone, canEdit }: { postId: stri
             value={body}
             onChange={(e) => setBody(e.target.value)}
             data-testid="comment-body"
-            className="w-full rounded-xl border border-input bg-transparent px-3.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
           />
           {error && (
             <p role="alert" className="text-sm text-destructive">

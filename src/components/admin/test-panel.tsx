@@ -4,11 +4,10 @@ import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import type { Locale } from "@/i18n/routing";
 import { testAgentAction, type TestOutcome } from "@/lib/admin/actions";
 
-const selectClass =
-  "h-8 w-full rounded-xl border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30";
 
 // The readable part of a validated result: narrative, QA summary, planner objective or first fact.
 function headline(parsed: unknown): string | null {
@@ -56,9 +55,8 @@ export function TestPanel({
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="testVersion">{t("version")}</Label>
-          <select
+          <NativeSelect
             id="testVersion"
-            className={selectClass}
             value={version}
             onChange={(e) => setVersion(e.target.value)}
           >
@@ -67,19 +65,18 @@ export function TestPanel({
                 {v}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="testLanguage">{t("language")}</Label>
-          <select
+          <NativeSelect
             id="testLanguage"
-            className={selectClass}
             value={language}
             onChange={(e) => setLanguage(e.target.value === "ar" ? "ar" : "en")}
           >
             <option value="en">English</option>
             <option value="ar">العربية</option>
-          </select>
+          </NativeSelect>
         </div>
       </div>
       <div>

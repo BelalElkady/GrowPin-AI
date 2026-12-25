@@ -1,5 +1,6 @@
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { priceFor, type EffectiveStatus } from "@/lib/billing/state";
+import { CONTACT_EMAIL } from "@/lib/privacy/policy";
 import type { AgencySubscription, PlanOffer } from "@/lib/billing/queries";
 import { effectiveStatus } from "@/lib/billing/state";
 
@@ -29,8 +30,26 @@ export function SubscriptionCard({ sub }: { sub: AgencySubscription }) {
   );
 }
 
-// The plans on offer with their list prices. Paying online comes with the payment provider;
-// until then a plan change is arranged with us.
+// Paying online comes with the payment provider; until then a plan change is arranged with us. The
+// address is shown in full, for people whose browser opens no mail program.
+export function PlanContact({ agencyName }: { agencyName: string }) {
+  const t = useTranslations("plans");
+  const href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(t("contactSubject", { agency: agencyName }))}`;
+  return (
+    <p className="max-w-xl rounded-lg border p-3 text-sm" data-testid="plan-contact">
+      {t.rich("contact", {
+        email: CONTACT_EMAIL,
+        link: (chunks) => (
+          <a href={href} dir="ltr" className="font-medium underline underline-offset-4" data-testid="plan-contact-link">
+            {chunks}
+          </a>
+        ),
+      })}
+    </p>
+  );
+}
+
+// The plans on offer with their list prices.
 export function PlanOffers({ offers, currentKey }: { offers: PlanOffer[]; currentKey: string | null }) {
   const t = useTranslations("plans.offers");
   const locale = useLocale();
@@ -63,7 +82,6 @@ export function PlanOffers({ offers, currentKey }: { offers: PlanOffer[]; curren
           );
         })}
       </ul>
-      <p className="text-sm text-muted-foreground">{t("contact")}</p>
     </section>
   );
 }

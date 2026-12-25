@@ -1,4 +1,5 @@
 import { isUuid } from "@/lib/agency/queries";
+import { loaded } from "@/lib/supabase/loaded";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { type Provider, readFigures, type SystemFigures } from "./figures";
 
@@ -18,11 +19,11 @@ export type ClientSystem = {
 export async function listClientSystems(clientId: string): Promise<ClientSystem[]> {
   if (!isUuid(clientId)) return [];
   const supabase = await createSupabaseServerClient();
-  const { data } = await supabase
+  const { data } = loaded(await supabase
     .from("client_systems")
     .select("id, provider, status, error_code, key_expires_on, figures, figures_at")
     .eq("client_id", clientId)
-    .order("provider");
+    .order("provider"));
   return (data ?? []).map((s) => ({
     id: s.id,
     provider: s.provider as Provider,

@@ -68,7 +68,7 @@ function Columns({ series }: { series: Series[] }) {
           <span
             key={t}
             dir="ltr"
-            className="absolute end-0 translate-y-1/2 text-[10px] tabular-nums text-muted-foreground"
+            className="absolute end-0 translate-y-1/2 text-[11px] tabular-nums text-muted-foreground"
             style={{ bottom: `${pctOf(t, top)}%` }}
           >
             {short(t)}
@@ -98,7 +98,7 @@ function Columns({ series }: { series: Series[] }) {
                     {showValues && (
                       <span
                         dir="ltr"
-                        className="absolute inset-x-0 -top-4 text-center text-[10px] font-medium tabular-nums"
+                        className="absolute inset-x-0 -top-4 text-center text-[11px] font-medium tabular-nums"
                       >
                         {short(v)}
                       </span>
@@ -194,7 +194,7 @@ function Stacked({ series, rtl }: { series: Series[]; rtl: boolean }) {
           </div>
         </div>
       ))}
-      <div className="grid grid-cols-[minmax(4rem,8rem)_1fr] gap-3 text-[10px] text-muted-foreground">
+      <div className="grid grid-cols-[minmax(4rem,8rem)_1fr] gap-3 text-[11px] text-muted-foreground">
         <span />
         <div className="relative me-16 h-3 border-t">
           {ticks.map((tk) => (
@@ -236,7 +236,7 @@ function Funnel({ series }: { series: Series[] }) {
           <div className="flex flex-col items-start leading-tight">
             <span dir="ltr" className="text-sm font-semibold tabular-nums">{n(p.value)}</span>
             {rates[i] != null && (
-              <span className="text-[10px] text-muted-foreground">
+              <span className="text-[11px] text-muted-foreground">
                 <Figures text={t("funnelRate", { pct: format.number(rates[i]!, { maximumFractionDigits: 1 }) })} />
               </span>
             )}
@@ -332,7 +332,7 @@ function Line({ series, rtl }: { series: Series[]; rtl: boolean }) {
           <span
             key={t}
             dir="ltr"
-            className="absolute end-0 translate-y-1/2 text-[10px] tabular-nums text-muted-foreground"
+            className="absolute end-0 translate-y-1/2 text-[11px] tabular-nums text-muted-foreground"
             style={{ bottom: `${pctOf(t, top)}%` }}
           >
             {short(t)}
@@ -402,7 +402,7 @@ function Line({ series, rtl }: { series: Series[]; rtl: boolean }) {
                 title={`${s.name} · ${s.points[pi]?.label}: ${s.points[pi]?.value ?? "—"}`}
               >
                 {si === 0 && n <= 8 && (
-                  <span dir="ltr" className="absolute -top-4 start-1/2 -translate-x-1/2 text-[10px] font-medium tabular-nums">
+                  <span dir="ltr" className="absolute -top-4 start-1/2 -translate-x-1/2 text-[11px] font-medium tabular-nums">
                     {short(s.points[pi]?.value ?? null)}
                   </span>
                 )}

@@ -73,6 +73,7 @@ function Tile({
         <div
           className="h-2 overflow-hidden rounded-full bg-muted"
           role="progressbar"
+          aria-label={label}
           aria-valuenow={Math.round(used * 100)}
           aria-valuemin={0}
           aria-valuemax={100}
@@ -385,6 +386,7 @@ export default async function AgencyHomePage({
               <div
                 className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"
                 role="progressbar"
+                aria-label={t("gettingStarted")}
                 aria-valuenow={doneCount}
                 aria-valuemin={0}
                 aria-valuemax={steps.length}

@@ -31,7 +31,7 @@ export function AgentsTable({ agents, locale }: { agents: AgentRow[]; locale: st
             <TableCell>
               <Link
                 href={`/admin/agents/${a.key}`}
-                className="font-medium text-primary underline underline-offset-4"
+                className="font-medium text-foreground underline dark:text-primary underline-offset-4"
               >
                 {locale === "ar" ? a.name_ar : a.name_en}
               </Link>

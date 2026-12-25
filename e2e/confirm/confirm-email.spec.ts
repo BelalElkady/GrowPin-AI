@@ -1,28 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { createAgency, inviteMember, uniqueEmail } from "../helpers";
+import { createAgency, emailedLink, inviteMember, uniqueEmail } from "../helpers";
 
 // Runs only through `npm run e2e:confirm` (local stack with confirmations ON).
-const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:55324";
 const password = "Passw0rd!x";
-
-async function confirmationLink(email: string): Promise<string> {
-  const deadline = Date.now() + 30_000;
-  while (Date.now() < deadline) {
-    const search = await fetch(
-      `${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`,
-    ).then((r) => r.json());
-    const id = search.messages?.[0]?.ID;
-    if (id) {
-      const msg = await fetch(`${MAILPIT}/api/v1/message/${id}`).then((r) =>
-        r.json(),
-      );
-      const href = /href="([^"]*\/auth\/confirm[^"]*)"/.exec(msg.HTML)?.[1];
-      if (href) return href.replace(/&amp;/g, "&");
-    }
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  throw new Error(`No confirmation email for ${email}`);
-}
 
 test("sign-up confirmation from another device keeps the invite and the language", async ({
   browser,
@@ -43,7 +23,7 @@ test("sign-up confirmation from another device keeps the invite and the language
   await owner.getByTestId("auth-submit").click();
   await expect(owner.getByTestId("check-email")).toContainText(ownerEmail);
   await expect(owner.getByTestId("auth-error")).toHaveCount(0);
-  await owner.goto(await confirmationLink(ownerEmail));
+  await owner.goto(await emailedLink(ownerEmail));
   await owner.waitForURL(/\/ar\/app\/new-agency$/);
   const agencyId = await createAgency(owner, { name: "Delta Studio", locale: "ar" });
   const inviteeEmail = uniqueEmail("cinv");
@@ -69,7 +49,7 @@ test("sign-up confirmation from another device keeps the invite and the language
   await expect(notice.locator("bdi")).toHaveText(inviteeEmail);
 
   // Device B (no cookies, no PKCE verifier): open the emailed link
-  const confirm = await confirmationLink(inviteeEmail);
+  const confirm = await emailedLink(inviteeEmail);
   expect(confirm).toContain("/auth/confirm?token_hash=");
   await b.goto(confirm);
   await b.waitForURL((u) => u.pathname === invitePath);

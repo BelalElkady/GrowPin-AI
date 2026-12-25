@@ -6,6 +6,7 @@ import { CountrySelect, NO_COUNTRY } from "@/components/agency/country-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import type { Locale } from "@/i18n/routing";
 import { setAgencyTimeZoneAction } from "@/lib/agency/actions";
 import type { ErrorCode } from "@/lib/errors";
@@ -81,9 +82,8 @@ export function AgencySettingsForm({
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="settingsTimeZone">{t("timeZone")}</Label>
-        <select
+        <NativeSelect
           id="settingsTimeZone"
-          className="h-10 rounded-xl border border-input bg-popover px-3 text-sm disabled:cursor-not-allowed disabled:opacity-50"
           value={timeZone}
           onChange={(e) => setTimeZone(e.target.value)}
           disabled={!canEdit}
@@ -94,7 +94,7 @@ export function AgencySettingsForm({
               {z}
             </option>
           ))}
-        </select>
+        </NativeSelect>
         <p className="text-xs text-muted-foreground">{t("timeZoneHint")}</p>
       </div>
       {!canEdit && (

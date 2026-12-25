@@ -138,6 +138,7 @@ export function InviteDialog({
               <Label htmlFor="inviteRole">{t("inviteDialog.role")}</Label>
               <RoleSelect
                 id="inviteRole"
+                inForm
                 testId="invite-role"
                 value={role}
                 options={roles}

@@ -18,6 +18,7 @@ export function RoleSelect({
   testId,
   id,
   ariaLabel,
+  inForm = false,
 }: {
   value: AgencyRole;
   options: AgencyRole[];
@@ -26,6 +27,8 @@ export function RoleSelect({
   testId?: string;
   id?: string;
   ariaLabel?: string;
+  // In a form it matches the text boxes around it; in a table row it stays small.
+  inForm?: boolean;
 }) {
   const t = useTranslations("team.roles");
   const list = options.includes(value) ? options : [value, ...options];
@@ -39,8 +42,8 @@ export function RoleSelect({
         id={id}
         data-testid={testId}
         aria-label={ariaLabel}
-        size="sm"
-        className="w-36"
+        size={inForm ? "default" : "sm"}
+        className={inForm ? "w-full" : "w-36"}
       >
         <SelectValue />
       </SelectTrigger>

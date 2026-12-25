@@ -2,6 +2,7 @@ import { cache } from "react";
 import { z } from "zod";
 import { isUuid } from "@/lib/agency/queries";
 import { parseAccountCheck, type AccountCheck } from "@/lib/reports/account-check";
+import { loaded } from "@/lib/supabase/loaded";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { TOKEN_PATTERN } from "./status";
 
@@ -22,11 +23,11 @@ export type ShareLinkRow = {
 export async function listShareLinks(runId: string): Promise<ShareLinkRow[]> {
   if (!isUuid(runId)) return [];
   const supabase = await createSupabaseServerClient();
-  const { data } = await supabase
+  const { data } = loaded(await supabase
     .from("share_links")
     .select("id, token, version, include_appendices, qa_override, expires_at, revoked_at, last_opened_at, open_count, created_at")
     .eq("run_id", runId)
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false }));
   return (data ?? []).map((l) => ({
     id: l.id,
     token: l.token,

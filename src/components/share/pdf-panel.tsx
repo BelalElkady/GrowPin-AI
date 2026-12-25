@@ -4,6 +4,7 @@ import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import type { ErrorCode } from "@/lib/errors";
@@ -65,10 +66,9 @@ export function PdfPanel({ runId, versions, qaVerdict, exports }: { runId: strin
       >
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="pdf-version">{ts("version")}</Label>
-          <select
+          <NativeSelect
             id="pdf-version"
             data-testid="pdf-version"
-            className="h-9 rounded-xl border border-input bg-transparent px-2 text-sm"
             value={version}
             onChange={(e) => setVersion(Number(e.target.value))}
           >
@@ -77,14 +77,14 @@ export function PdfPanel({ runId, versions, qaVerdict, exports }: { runId: strin
                 {v === 1 ? ts("versionOriginal") : ts("versionN", { n: v })}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" data-testid="pdf-appendices" checked={appendices} onChange={(e) => setAppendices(e.target.checked)} />
           {ts("appendices")}
         </label>
         {qaVerdict === "not_checked" && (
-          <p className="text-sm text-amber-700 dark:text-amber-300">{ts("notCheckedWarning")}</p>
+          <p className="text-sm text-amber-800 dark:text-amber-300">{ts("notCheckedWarning")}</p>
         )}
         {needsOverride && (
           <label className="flex items-center gap-2 text-sm">

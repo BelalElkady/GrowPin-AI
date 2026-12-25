@@ -6,6 +6,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import type { Locale } from "@/i18n/routing";
 import type { ErrorCode } from "@/lib/errors";
 import {
@@ -16,8 +17,6 @@ import { DATA_KINDS } from "@/lib/files/constants";
 import { classifyUpload, objectPath } from "@/lib/files/limits";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
-const selectClass =
-  "h-8 w-full rounded-xl border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 dark:bg-input/30";
 
 // Storage reports a refused write (not an editor of this client) as a policy error.
 export function storageErrorCode(e: { message?: string }): ErrorCode {
@@ -100,10 +99,9 @@ export function UploadButton({
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex w-48 flex-col gap-1">
             <Label htmlFor="data-kind">{t("upload.kind")}</Label>
-            <select
+            <NativeSelect
               id="data-kind"
               data-testid="data-kind"
-              className={selectClass}
               value={dataKind}
               disabled={busy}
               onChange={(e) => setDataKind(e.target.value)}
@@ -113,7 +111,7 @@ export function UploadButton({
                   {t(`kinds.${k}`)}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
           <div className="flex flex-col gap-1">
             <Label htmlFor="data-period-start">{t("upload.periodStart")}</Label>

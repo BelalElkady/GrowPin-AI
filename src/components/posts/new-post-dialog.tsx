@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import type { ErrorCode } from "@/lib/errors";
@@ -15,7 +16,6 @@ import { createPostAction } from "@/lib/posts/actions";
 import { POST_LANGUAGES, type PostLanguage } from "@/lib/posts/content";
 import { type Channel, CHANNELS } from "@/lib/reports/channels";
 
-const selectClass = "h-10 rounded-xl border border-input bg-popover px-3 text-sm";
 
 export function NewPostDialog({ agencyId, clients, clientId }: { agencyId: string; clients: { id: string; name: string }[]; clientId: string | null }) {
   const t = useTranslations("content");
@@ -72,35 +72,35 @@ function NewPostForm({ agencyId, clients, clientId }: { agencyId: string; client
       {clientId === null && (
         <div className="flex flex-col gap-2">
           <Label htmlFor="postClient">{t("client")}</Label>
-          <select id="postClient" className={selectClass} value={client} onChange={(e) => setClient(e.target.value)}>
+          <NativeSelect id="postClient" value={client} onChange={(e) => setClient(e.target.value)}>
             {clients.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
       )}
       <div className="grid grid-cols-2 gap-3">
         <div className="flex flex-col gap-2">
           <Label htmlFor="postChannel">{t("channel")}</Label>
-          <select id="postChannel" className={selectClass} value={channel} onChange={(e) => setChannel(e.target.value as Channel)}>
+          <NativeSelect id="postChannel" value={channel} onChange={(e) => setChannel(e.target.value as Channel)}>
             {CHANNELS.map((c) => (
               <option key={c} value={c}>
                 {tch(c)}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="postLanguage">{t("language")}</Label>
-          <select id="postLanguage" className={selectClass} value={language} onChange={(e) => setLanguage(e.target.value as PostLanguage)}>
+          <NativeSelect id="postLanguage" value={language} onChange={(e) => setLanguage(e.target.value as PostLanguage)}>
             {POST_LANGUAGES.map((l) => (
               <option key={l} value={l}>
                 {tl(l)}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
       </div>
       <div className="flex flex-col gap-2">

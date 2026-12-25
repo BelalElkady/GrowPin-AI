@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import type { ErrorCode } from "@/lib/errors";
@@ -12,8 +13,6 @@ import { textDirection } from "@/lib/i18n/direction";
 import { saveReportEditsAction } from "@/lib/reports/actions";
 import type { ReportEdits } from "@/lib/reports/edit";
 
-const textareaClass =
-  "min-h-40 w-full rounded-xl border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30";
 
 // Numbers are typed as text so a half-typed value is not lost; "" means no value.
 type Draft = {
@@ -59,6 +58,20 @@ const ACTIVITY_FIELDS: ActivityField[] = [
   { key: "result", label: "result", number: "decimal" },
   { key: "unit", label: "unit" },
 ];
+
+// On a phone each row is a box of its own; on a wide screen the rows read as a table.
+const rowClass = "grid gap-2 max-sm:rounded-lg max-sm:border max-sm:p-3 sm:items-end";
+
+// A field with its name above it. In a table (`first` is given) a wide screen shows the names once, over the
+// first row; screen readers hear them on every row.
+function Field({ label, first = true, className, ...props }: React.ComponentProps<typeof Input> & { label: string; first?: boolean }) {
+  return (
+    <label className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground">
+      <span className={first ? undefined : "sm:sr-only"}>{label}</span>
+      <Input className={`text-foreground ${className ?? ""}`} {...props} />
+    </label>
+  );
+}
 
 const show = (v: number | null) => (v == null ? "" : String(v));
 
@@ -194,9 +207,9 @@ export function ReportEditor({
 
       <section className="flex flex-col gap-1.5">
         <Label htmlFor="edit-narrative">{t("narrative")}</Label>
-        <textarea
+        <Textarea
           id="edit-narrative"
-          className={textareaClass}
+          className="min-h-40"
           data-testid="edit-narrative"
           maxLength={100000}
           dir={textDirection(draft.narrative)}
@@ -209,9 +222,10 @@ export function ReportEditor({
         <section className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold">{t("figures")}</h2>
           {draft.metrics.map((m, i) => (
-            <div key={i} className="grid gap-2 sm:grid-cols-[1fr_8rem_6rem]">
-              <Input
-                aria-label={t("label")}
+            <div key={i} className={`${rowClass} sm:grid-cols-[1fr_8rem_6rem]`}>
+              <Field
+                label={t("label")}
+                first={i === 0}
                 data-testid={`edit-metric-label-${i}`}
                 dir={textDirection(m.label)}
                 value={m.label}
@@ -219,8 +233,9 @@ export function ReportEditor({
                   set((d) => void (d.metrics[i].label = e.target.value))
                 }
               />
-              <Input
-                aria-label={t("value")}
+              <Field
+                label={t("value")}
+                first={i === 0}
                 dir="ltr"
                 inputMode="decimal"
                 data-testid={`edit-metric-value-${i}`}
@@ -229,8 +244,9 @@ export function ReportEditor({
                   set((d) => void (d.metrics[i].value = e.target.value))
                 }
               />
-              <Input
-                aria-label={t("unit")}
+              <Field
+                label={t("unit")}
+                first={i === 0}
                 dir={textDirection(m.unit)}
                 value={m.unit}
                 onChange={(e) =>
@@ -244,8 +260,8 @@ export function ReportEditor({
 
       {draft.charts.map((c, ci) => (
         <section key={ci} className="flex flex-col gap-3">
-          <Input
-            aria-label={t("chartTitle")}
+          <Field
+            label={t("chartTitle")}
             className="font-semibold"
             dir={textDirection(c.title)}
             value={c.title}
@@ -255,8 +271,8 @@ export function ReportEditor({
           />
           {c.series.map((s, si) => (
             <div key={si} className="flex flex-col gap-2 ps-3">
-              <Input
-                aria-label={t("seriesName")}
+              <Field
+                label={t("seriesName")}
                 dir={textDirection(s.name)}
                 value={s.name}
                 onChange={(e) =>
@@ -266,9 +282,10 @@ export function ReportEditor({
                 }
               />
               {s.points.map((p, pi) => (
-                <div key={pi} className="grid gap-2 sm:grid-cols-[1fr_8rem]">
-                  <Input
-                    aria-label={t("label")}
+                <div key={pi} className={`${rowClass} sm:grid-cols-[1fr_8rem]`}>
+                  <Field
+                    label={t("label")}
+                    first={pi === 0}
                     dir={textDirection(p.label)}
                     value={p.label}
                     onChange={(e) =>
@@ -279,8 +296,9 @@ export function ReportEditor({
                       )
                     }
                   />
-                  <Input
-                    aria-label={t("value")}
+                  <Field
+                    label={t("value")}
+                    first={pi === 0}
                     dir="ltr"
                     inputMode="decimal"
                     data-testid={`edit-point-${ci}-${si}-${pi}`}
@@ -306,18 +324,20 @@ export function ReportEditor({
           {draft.roadmap.map((r, i) => (
             <div
               key={i}
-              className="grid gap-2 sm:grid-cols-[1fr_2fr_5rem_5rem_1fr]"
+              className={`${rowClass} sm:grid-cols-[1fr_2fr_5rem_5rem_1fr]`}
             >
-              <Input
-                aria-label={t("workstream")}
+              <Field
+                label={t("workstream")}
+                first={i === 0}
                 dir={textDirection(r.workstream)}
                 value={r.workstream}
                 onChange={(e) =>
                   set((d) => void (d.roadmap[i].workstream = e.target.value))
                 }
               />
-              <Input
-                aria-label={t("item")}
+              <Field
+                label={t("item")}
+                first={i === 0}
                 data-testid={`edit-roadmap-item-${i}`}
                 dir={textDirection(r.item)}
                 value={r.item}
@@ -325,8 +345,9 @@ export function ReportEditor({
                   set((d) => void (d.roadmap[i].item = e.target.value))
                 }
               />
-              <Input
-                aria-label={t("startWeek")}
+              <Field
+                label={t("startWeek")}
+                first={i === 0}
                 dir="ltr"
                 inputMode="numeric"
                 value={r.start_week}
@@ -334,8 +355,9 @@ export function ReportEditor({
                   set((d) => void (d.roadmap[i].start_week = e.target.value))
                 }
               />
-              <Input
-                aria-label={t("endWeek")}
+              <Field
+                label={t("endWeek")}
+                first={i === 0}
                 dir="ltr"
                 inputMode="numeric"
                 value={r.end_week}
@@ -343,8 +365,9 @@ export function ReportEditor({
                   set((d) => void (d.roadmap[i].end_week = e.target.value))
                 }
               />
-              <Input
-                aria-label={t("owner")}
+              <Field
+                label={t("owner")}
+                first={i === 0}
                 dir={textDirection(r.owner)}
                 value={r.owner}
                 onChange={(e) =>

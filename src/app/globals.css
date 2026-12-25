@@ -116,7 +116,7 @@
   --muted-foreground: #5F6368;
   --accent: #F3F4F6;
   --accent-foreground: #111111;
-  --destructive: #DC2626;
+  --destructive: #B91C1C;
   --border: #E5E7EB;
   --input: #D1D5DB;
   --ring: #111111;
@@ -126,8 +126,8 @@
   --chart-4: #E8590C;
   --chart-5: #7C3AED;
   --chart-6: #DB2777;
-  --success: #0E9F78;
-  --warning: #B45309;
+  --success: #0B6E54;
+  --warning: #92400E;
   --card-shadow: 0 1px 2px rgb(17 17 17 / 0.04), 0 4px 14px -8px rgb(17 17 17 / 0.08);
   --lift-shadow: 0 2px 4px rgb(17 17 17 / 0.04), 0 18px 40px -18px rgb(17 17 17 / 0.18);
   --sidebar: #F7F7F5;
@@ -150,8 +150,10 @@
 }
 
 /* Arabic font comes first for lang="ar". */
+/* Manrope by name, because --font-latin also carries its stand-in, Arial, which has Arabic letters and
+   would take Arabic words on English pages before the Arabic font gets its turn. */
 html {
-  --font-app: var(--font-latin), var(--font-arabic), ui-sans-serif, system-ui, sans-serif;
+  --font-app: "Manrope", var(--font-arabic), var(--font-latin), ui-sans-serif, system-ui, sans-serif;
 }
 [lang="ar"] {
   --font-app: var(--font-arabic), var(--font-latin), ui-sans-serif, system-ui, sans-serif;
@@ -167,6 +169,10 @@ html {
   }
   html {
     @apply font-sans;
+  }
+  /* The browser's own tick boxes and round buttons, in the app's colour and at one size. */
+  input:is([type="checkbox"], [type="radio"]) {
+    @apply size-4 shrink-0 accent-primary;
   }
 }
 

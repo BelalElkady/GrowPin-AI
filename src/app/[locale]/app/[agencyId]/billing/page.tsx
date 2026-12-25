@@ -1,5 +1,5 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { PlanOffers, SubscriptionCard } from "@/components/billing/plan-offers";
+import { PlanContact, PlanOffers, SubscriptionCard } from "@/components/billing/plan-offers";
 import { UsageCard } from "@/components/plans/usage-card";
 import { getMembership } from "@/lib/agency/queries";
 import { requireUser } from "@/lib/auth/require-user";
@@ -27,6 +27,7 @@ export default async function PlanPage({ params }: { params: Promise<{ locale: s
       {e ? <UsageCard e={e} storage={storage} /> : <p className="text-sm text-muted-foreground">{t("unavailable")}</p>}
       {sub && <SubscriptionCard sub={sub} />}
       <PlanOffers offers={offers} currentKey={e?.source === "grant" ? e.planKey : null} />
+      <PlanContact agencyName={membership.agency.name} />
     </div>
   );
 }

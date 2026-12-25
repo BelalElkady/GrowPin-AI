@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import type { Locale } from "@/i18n/routing";
 import { savePromptAction } from "@/lib/admin/actions";
 
@@ -44,13 +45,13 @@ export function PromptEditor({
     <section data-testid="prompt-editor" className="flex flex-col gap-3 rounded-xl border p-4">
       <h2 className="text-lg font-semibold">{t("prompt.title")}</h2>
       <p className="text-sm text-muted-foreground">{t("prompt.hint")}</p>
-      <textarea
+      <Textarea
         id="promptBody"
         data-testid="prompt-body"
         dir="auto"
         value={body}
         onChange={(e) => setBody(e.target.value)}
-        className="min-h-80 w-full rounded-xl border border-input bg-transparent p-3 font-mono text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+        className="min-h-80 font-mono"
       />
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="promptNote">{t("prompt.note")}</Label>
