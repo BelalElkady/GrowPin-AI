@@ -280,6 +280,17 @@ html {
 }
 
 @media print {
+  /* The app is dark by default, and the page's own colour also fills the paper's margins. */
+  html:has([data-testid="shared-report"]),
+  html:has([data-testid="shared-report"]) body {
+    color-scheme: light;
+    background: #fff;
+  }
+  /* The agency's contact line never sits alone on a last page. */
+  [data-testid="shared-report"] [data-testid="brand-footer"] {
+    break-before: avoid;
+    break-inside: avoid;
+  }
   figure,
   details,
   [data-testid="report-tile"],

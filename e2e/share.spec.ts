@@ -101,6 +101,18 @@ test("sharing needs a brand kit; a shared page shows the client view and can be 
   expect(await visitor.evaluate(() => window.localStorage.getItem("gp-shared-theme"))).toBe("dark"); // remembered for the next visit
   await visitor.getByTestId("shared-theme-toggle").click();
   await expect(visitor.getByTestId("shared-report")).toHaveAttribute("data-theme", "light");
+  // On paper the margins are white too (they take the colour of the page behind the report),
+  // and every week of the timeline fits the width of an A4 page.
+  await visitor.setViewportSize({ width: 718, height: 1000 });
+  await visitor.emulateMedia({ media: "print" });
+  expect(await visitor.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(255, 255, 255)");
+  expect(await visitor.getByTestId("roadmap-timeline").getByRole("group").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  await visitor.emulateMedia({ media: null });
+  // On a phone the funnel is wide enough to read.
+  await visitor.setViewportSize({ width: 375, height: 800 });
+  const bar = await visitor.getByTestId("chart-funnel").first().locator("> div > div").first().boundingBox();
+  expect(bar!.width).toBeGreaterThan(80);
+  await visitor.setViewportSize({ width: 1280, height: 720 });
   // A light page whatever the app theme is.
   const bg = await page.evaluate((el) => getComputedStyle(el).backgroundColor, await page.elementHandle());
   const [r, g, b] = bg.match(/\d+/g)!.map(Number);
