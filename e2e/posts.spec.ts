@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { acceptInvite, createAgency, createClient, inviteMember, setPostStatusForTest, signIn, signUp, uniqueEmail } from "./helpers";
+import { acceptInvite, createAgency, createClient, inviteMember, setPostStatusForTest, signIn, signUp, uniqueEmail, untilSaved } from "./helpers";
 
 const password = "Passw0rd!x";
 
@@ -17,9 +17,7 @@ async function newPost(page: Page, content: string, o: { topic: string; date?: s
 
 async function save(page: Page) {
   // The button is also disabled while the save is on its way, so wait for the server's answer first.
-  const answered = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/content/"));
-  await page.getByTestId("post-save").click();
-  await (await answered).finished();
+  await untilSaved(page, () => page.getByTestId("post-save").click());
   await expect(page.getByTestId("post-save")).toBeDisabled();
 }
 
