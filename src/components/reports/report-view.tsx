@@ -8,7 +8,8 @@ import { clientTabHref } from "@/lib/clients/tabs";
 import { getDirection } from "@/lib/i18n/direction";
 import { reportParts } from "@/lib/runs/departments";
 import type { RunDetail } from "@/lib/runs/queries";
-import { parseAccountCheck } from "@/lib/reports/account-check";
+import type { MetaAccess } from "@/lib/meta/env";
+import { noneConnected, reportChecks } from "@/lib/reports/account-check";
 import { parseReportData } from "@/lib/reports/model";
 import type { ReportVersion } from "@/lib/reports/queries";
 import { RunStatusBadge } from "@/components/runs/run-status-badge";
@@ -30,6 +31,7 @@ export function ReportView({
   versions,
   canEdit,
   calendarPosts,
+  metaAccess,
 }: {
   run: RunDetail;
   agencyId: string;
@@ -38,6 +40,7 @@ export function ReportView({
   canEdit: boolean;
   // What was already added to the content calendar, for someone who may add.
   calendarPosts: { version: number; added: number[]; earlierVersion: number } | null;
+  metaAccess: MetaAccess;
 }) {
   const t = useTranslations("reports");
   const tq = useTranslations("runs.verdict");
@@ -51,14 +54,17 @@ export function ReportView({
   // An Arabic report reads RTL, in Arabic, whatever the app's language; any other report
   // follows the app, as its headings are the app's.
   const reading = language === "ar" ? "ar" : locale;
-  const step = run.steps.find((s) => s.stepKey === "check:account" && s.status === "completed");
-  const accountCheck = step ? parseAccountCheck(step.data) : null;
+  const checks = reportChecks(run.steps);
   // Posts are made from the run's own calendar, whichever version is being read: edits never change it.
   const entries = parseReportData(run.result)?.calendar ?? [];
   // A calendar from before channels mixes platforms, which a post cannot.
   const canBecomePosts = entries.length > 0 && entries.every((e) => e.channel_key);
   const sections: ReportSectionsProps = {
-    accountCheck: accountCheck && { check: accountCheck, clientHref: `/${locale}${clientTabHref(agencyId, run.clientId, "profile", "client-accounts")}` },
+    accountChecks: {
+      checks,
+      noneConnected: noneConnected(run.plan?.accounts, metaAccess),
+      clientHref: `/${locale}${clientTabHref(agencyId, run.clientId, "profile", "client-accounts")}`,
+    },
     data,
     unreadable: !data && version.data != null,
     narrative: version.narrative,
@@ -165,7 +171,7 @@ export function ReportView({
               </Link>
             ))}
         </div>
-        {canEdit && accountCheck?.status === "checked" && <AccountCheckVisibility runId={run.id} visible={run.accountCheckVisible} />}
+        {canEdit && checks.some((c) => c.status === "checked") && <AccountCheckVisibility runId={run.id} visible={run.accountCheckVisible} />}
         {version.version > 1 && (
           <p
             className="text-sm text-violet-700 dark:text-violet-300"

@@ -4,11 +4,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const rpc = vi.fn();
 let user: { id: string } | null = { id: "u1" };
+// The agency the client really belongs to, whatever an address says.
+let clientAgency: string | null = null;
 
 vi.mock("@/lib/supabase/server", () => ({
   createSupabaseServerClient: async () => ({
     auth: { getUser: async () => ({ data: { user } }) },
     rpc,
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: clientAgency && { agency_id: clientAgency } }) }) }) }),
   }),
 }));
 
@@ -60,6 +63,8 @@ function expectCookieCleared(res: Response) {
 
 beforeEach(() => {
   user = { id: "u1" };
+  clientAgency = AGENCY;
+  vi.stubEnv("META_TEST_AGENCIES", "");
   rpc.mockReset().mockResolvedValue({ data: true, error: null });
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
@@ -93,13 +98,7 @@ describe("GET /api/meta/connect", () => {
     // The site is http://localhost, so the cookie cannot be Secure there.
     expect(cookie).not.toMatch(/Secure/i);
     const state = JSON.parse(Buffer.from(location.searchParams.get("state")!, "base64url").toString("utf8"));
-    expect(state).toEqual({ nonce, agencyId: AGENCY, clientId: CLIENT, locale: "ar", from: "profile" });
-  });
-
-  it("remembers that the person came from the setup", async () => {
-    const location = new URL((await connectRequest("&from=setup")).headers.get("location")!);
-    const state = JSON.parse(Buffer.from(location.searchParams.get("state")!, "base64url").toString("utf8"));
-    expect(state.from).toBe("setup");
+    expect(state).toEqual({ nonce, agencyId: AGENCY, clientId: CLIENT, locale: "ar" });
   });
 
   it("sends a signed-out person to sign in, back to the client page", async () => {
@@ -114,21 +113,33 @@ describe("GET /api/meta/connect", () => {
   it("refuses someone who cannot edit the client, with no cookie", async () => {
     rpc.mockResolvedValue({ data: false, error: null });
     const res = await connectRequest();
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=not_allowed#client-accounts`);
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}/accounts/done?error=not_allowed`);
     expect(res.headers.get("set-cookie")).toBeNull();
+  });
+
+  it("lets only a test agency's client through while Meta's approval is pending", async () => {
+    vi.stubEnv("META_TEST_AGENCIES", AGENCY);
+    expect((await connectRequest()).headers.get("location")).toContain("https://www.facebook.com/");
+    // The address still names the test agency; the client belongs to another one, or cannot be seen.
+    for (const real of ["99999999-9999-4999-8999-999999999999", null]) {
+      clientAgency = real;
+      const res = await connectRequest();
+      expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}/accounts/done?error=not_allowed`);
+      expect(res.headers.get("set-cookie")).toBeNull();
+    }
   });
 
   it("refuses when the Meta app is not configured", async () => {
     vi.stubEnv("META_APP_SECRET", "");
     const res = await connectRequest();
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=not_allowed#client-accounts`);
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}/accounts/done?error=not_allowed`);
   });
 });
 
 describe("GET /api/meta/callback/facebook", () => {
   it("gives `state` for a cookie that does not match, and calls neither Meta nor the database", async () => {
     const res = await callbackRequest({ nonce: "nonce-a", cookie: "nonce-b" });
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=state#client-accounts`);
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}/accounts/done?error=state`);
     expect(rpc).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
     expectCookieCleared(res);
@@ -136,14 +147,14 @@ describe("GET /api/meta/callback/facebook", () => {
 
   it("gives `state` when the cookie is missing", async () => {
     const res = await callbackRequest({ nonce: "nonce-a" });
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=state#client-accounts`);
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}/accounts/done?error=state`);
     expect(rpc).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("gives `denied` when the person cancelled at Meta", async () => {
     const res = await callbackRequest({ nonce: "n1", cookie: "n1", query: "error=access_denied" });
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=denied#client-accounts`);
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}/accounts/done?error=denied`);
     expect(fetchMock).not.toHaveBeenCalled();
     expectCookieCleared(res);
   });
@@ -151,7 +162,16 @@ describe("GET /api/meta/callback/facebook", () => {
   it("gives `exchange_failed` when Meta refuses the code", async () => {
     fetchMock.mockResolvedValue(json({ error: { code: 100 } }, 400));
     const res = await callbackRequest({ nonce: "n1", cookie: "n1" });
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=exchange_failed#client-accounts`);
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}/accounts/done?error=exchange_failed`);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("exchanges and stores nothing for a client outside the test agencies", async () => {
+    vi.stubEnv("META_TEST_AGENCIES", AGENCY);
+    clientAgency = "99999999-9999-4999-8999-999999999999";
+    const res = await callbackRequest({ nonce: "n1", cookie: "n1" });
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}/accounts/done?error=not_allowed`);
+    expect(fetchMock).not.toHaveBeenCalled();
     expect(rpc).not.toHaveBeenCalled();
   });
 
@@ -194,7 +214,7 @@ describe("GET /api/meta/callback/facebook", () => {
       _meta_user_id: "fbuser",
       _page: { id: "101", name: "Nile Dental", token: "page-1", instagram: { id: "1789", username: "niledental", name: null } },
     });
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile#client-accounts`);
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}/accounts/done`);
     expectCookieCleared(res);
   });
 
@@ -202,13 +222,13 @@ describe("GET /api/meta/callback/facebook", () => {
     facebook([{ id: "101", name: "Nile Dental", access_token: "page-1" }]);
     rpc.mockResolvedValue({ data: null, error: { message: "GP:not_allowed" } });
     const res = await callbackRequest({ nonce: "n1", cookie: "n1" });
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=not_allowed#client-accounts`);
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}/accounts/done?error=not_allowed`);
   });
 
   it("gives `no_page` when the person manages no Page", async () => {
     facebook([]);
     const res = await callbackRequest({ nonce: "n1", cookie: "n1" });
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=no_page#client-accounts`);
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}/accounts/done?error=no_page`);
     expect(rpc).not.toHaveBeenCalled();
   });
 });

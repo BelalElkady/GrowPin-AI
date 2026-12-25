@@ -11,7 +11,7 @@ import {
   type Fetch,
 } from "@/lib/meta/oauth";
 
-const env: MetaEnv = { appId: "app-1", appSecret: "secret-1", loginConfigId: null, fakeBaseUrl: null };
+const env: MetaEnv = { appId: "app-1", appSecret: "secret-1", loginConfigId: null, fakeBaseUrl: null, testAgencies: null };
 const AGENCY = "11111111-1111-4111-8111-111111111111";
 const CLIENT = "22222222-2222-4222-8222-222222222222";
 const state = { nonce: "n-123", agencyId: AGENCY, clientId: CLIENT, locale: "ar" } as const;

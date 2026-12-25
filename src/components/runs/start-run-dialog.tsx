@@ -16,7 +16,9 @@ import {
 import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { ProfileFieldRow } from "@/components/knowledge/profile-form";
+import { useAccountSignIn } from "@/components/clients/account-sign-in";
 import { CalendarQuestions } from "@/components/runs/calendar-questions";
+import { RunAccounts, type RunAccountsProps } from "@/components/runs/run-accounts";
 import { completeCalendar, EMPTY_CALENDAR } from "@/lib/reports/calendar-draft";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -43,9 +45,11 @@ import { textDirection } from "@/lib/i18n/direction";
 import type { Locale } from "@/i18n/routing";
 import type { ErrorCode } from "@/lib/errors";
 import { startRunAction } from "@/lib/runs/actions";
+import { CHECK_PLATFORMS } from "@/lib/runs/checks";
 import { inputAnswers, inputsToAsk } from "@/lib/runs/inputs";
 import { playbookOf } from "@/lib/runs/playbook";
 import type { DeliverableTypeDetail } from "@/lib/runs/queries";
+import { calendarPlatforms, readsAccounts } from "@/lib/runs/reads-accounts";
 import { RUN_LANGUAGES, SPECIALIST_KEYS } from "@/lib/runs/validate";
 
 // Each deliverable gets its own icon and one of the chart colours, so the choice reads at a glance.
@@ -72,9 +76,10 @@ export function StartRunDialog({
   facts,
   team,
   specialists,
-}: {
-  agencyId: string;
-  clientId: string;
+  accounts,
+  canConnect,
+  access,
+}: RunAccountsProps & {
   types: DeliverableTypeDetail[];
   // The project's profile: what it lacks for the chosen deliverable is asked here.
   facts: KnowledgeFact[];
@@ -88,6 +93,7 @@ export function StartRunDialog({
   const te = useTranslations("errors");
   const locale = useLocale() as Locale;
   const router = useRouter();
+  const signInError = useAccountSignIn(clientId);
   const [open, setOpen] = useState(false);
   const [typeKey, setTypeKey] = useState(types.find((d) => missingAgents(d, team, specialists).length === 0)?.key ?? "");
   const [language, setLanguage] = useState<(typeof RUN_LANGUAGES)[number]>(locale === "ar" ? "ar" : "en");
@@ -110,6 +116,22 @@ export function StartRunDialog({
   }));
   // Said before the run starts: it follows from how the project sells, answered here or in the profile.
   const playbook = playbookOf(typeKey, edits.business_model?.text || facts.find((f) => f.field === "business_model")?.value);
+  // The client's social accounts this work starts from, asked about before it does.
+  const chosen = types.find((d) => d.key === typeKey);
+  const reads = chosen && !isCalendar ? readsAccounts(chosen, [...requested], team, specialists) : "no";
+  const platforms = isCalendar ? calendarPlatforms(calendar.channel) : reads === "no" ? [] : CHECK_PLATFORMS;
+  const accountsQuestion = platforms.length > 0 && (
+    <RunAccounts
+      agencyId={agencyId}
+      clientId={clientId}
+      accounts={accounts}
+      canConnect={canConnect}
+      access={access}
+      platforms={[...platforms]}
+      maybe={reads === "maybe"}
+      error={signInError}
+    />
+  );
   const list = new Intl.ListFormat(locale, { type: "conjunction" });
   const lacking = types.map((d) => missingAgents(d, team, specialists));
 
@@ -262,7 +284,22 @@ export function StartRunDialog({
               {t(`playbook.${playbook}`)}
             </p>
           )}
-          {isCalendar && <CalendarQuestions draft={calendar} onChange={setCalendar} />}
+          {!isCalendar && accountsQuestion}
+          {isCalendar && (
+            <CalendarQuestions
+              draft={calendar}
+              onChange={setCalendar}
+              account={
+                platforms.length > 0 ? (
+                  accountsQuestion
+                ) : calendar.channel && calendar.channel !== "blog" ? (
+                  <p className="text-xs text-muted-foreground" data-testid="run-accounts-unsupported">
+                    {t("accountsUnsupported")}
+                  </p>
+                ) : null
+              }
+            />
+          )}
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="runLanguage">{isCalendar ? t("reportLanguage") : t("language")}</Label>
             <Select value={language} onValueChange={(v) => setLanguage(v as (typeof RUN_LANGUAGES)[number])}>

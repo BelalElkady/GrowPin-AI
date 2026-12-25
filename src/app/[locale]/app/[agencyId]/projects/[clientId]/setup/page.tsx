@@ -21,7 +21,7 @@ import { defaultBrandKit, getProjectBrandKit } from "@/lib/brand/queries";
 import { listClientAccounts } from "@/lib/clients/accounts";
 import { getClient } from "@/lib/clients/queries";
 import { getClientKnowledge } from "@/lib/knowledge/queries";
-import { readMetaEnv } from "@/lib/meta/env";
+import { metaAccess, readMetaEnv } from "@/lib/meta/env";
 import { missingRequired, openStep, setupHref } from "@/lib/projects/setup";
 import { listActiveSpecialists, listDeliverableTypes } from "@/lib/runs/queries";
 import { listClientSystems } from "@/lib/systems/queries";
@@ -98,7 +98,7 @@ export default async function ProjectSetupPage({
       )}
       {step === "accounts" && (
         <>
-          {/* First, and outside the form: connecting leaves the page, and answers typed before it would be lost. */}
+          {/* Outside the form: connecting is optional, and its sign-in opens in a tab of its own. */}
           <section id="client-accounts" className="flex scroll-mt-6 flex-col gap-3">
             <h3 className={heading}>{t("accounts.title")}</h3>
             <ConnectedAccounts
@@ -106,8 +106,7 @@ export default async function ProjectSetupPage({
               clientId={clientId}
               accounts={accounts}
               canEdit
-              configured={readMetaEnv(process.env) !== null}
-              from="setup"
+              access={metaAccess(readMetaEnv(process.env), agencyId)}
             />
           </section>
           <section id="client-systems" className="flex scroll-mt-6 flex-col gap-3">

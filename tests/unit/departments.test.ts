@@ -68,6 +68,7 @@ describe("stepName", () => {
     expect(name("spec:seo", two)).toEqual({ who: "seo" });
     expect(name("qa", two)).toEqual({ step: "qa" });
     expect(name("check:account", two)).toEqual({ step: "accountCheck" });
+    expect(name("check:instagram", two)).toEqual({ step: "accountCheck", platform: "instagram" });
     expect(name("cal:3", two)).toEqual({ step: "calendarBatch", n: "3" });
   });
   it("a run from before managers, and a calendar, belong to marketing", () => {

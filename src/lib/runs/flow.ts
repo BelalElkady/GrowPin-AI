@@ -3,8 +3,9 @@
 // A run from before managers, and a calendar, has one plan instead: the plan, the
 // specialists in the order the plan needs them, the consolidation and the QA review, then a
 // revision when QA asked for one. A calendar for Instagram or Facebook has an account check between the plan
-// and the specialists. Pure layout, so it is tested without a browser.
+// and the specialists; a plan with Marketing has one for each connected account before Marketing's brief. Pure layout, so it is tested without a browser.
 
+import { CHECK_PLATFORMS, CHECK_STEP, isCheckStep, planCheckKey } from "./checks";
 import { CONSULTANT } from "./departments";
 
 export type FlowStep = { stepKey: string; status: string };
@@ -28,7 +29,6 @@ export type FlowNode = {
 export type FlowEdge = { from: string; to: string; path: string };
 export type Flow = { nodes: FlowNode[]; edges: FlowEdge[]; width: number; height: number };
 
-export const CHECK_KEY = "check:account";
 export const NODE_W = 220;
 export const NODE_H = 64;
 const COL_GAP = 62;
@@ -67,8 +67,8 @@ export function buildFlow(plan: FlowPlan, steps: FlowStep[], o: { rtl?: boolean 
   const st = (key: string) => status.get(key) ?? "pending";
   const specs = plan?.steps ?? [];
   const depth = depthOf(specs);
-  // Only when the step exists: a calendar for another channel has none.
-  const hasCheck = status.has(CHECK_KEY);
+  // Only when the step exists: a calendar for another channel has none, nor a plan with nothing connected.
+  const checks: string[] = [CHECK_STEP, ...CHECK_PLATFORMS.map(planCheckKey)].filter((k) => status.has(k));
   // Until the briefs are one plan, the managers are the ones already briefing.
   const managers = plan?.managers ?? steps.flatMap((s) => (s.stepKey.startsWith("brief:") ? [s.stepKey.slice("brief:".length)] : []));
   // A manager may have nobody to brief, so a plan with managers and no specialists is a plan too.
@@ -76,7 +76,7 @@ export function buildFlow(plan: FlowPlan, steps: FlowStep[], o: { rtl?: boolean 
   const combining = managers.length > 1 && planned;
   const handsOn = (plan?.handsOn ?? []).filter((m) => managers.includes(m));
   const consulted = specs.some((s) => s.agent === CONSULTANT);
-  const shift = (hasCheck ? 1 : 0) + (managers.length ? 1 : 0);
+  const shift = (checks.length ? 1 : 0) + (managers.length ? 1 : 0);
   const layerCount = specs.length ? Math.max(...specs.map((s) => depth.get(s.agent) ?? 0)) + 1 : 0;
 
   type Draft = Omit<FlowNode, "x" | "y">;
@@ -88,8 +88,9 @@ export function buildFlow(plan: FlowPlan, steps: FlowStep[], o: { rtl?: boolean 
     return r;
   };
   rows.set(0, 1);
-  if (hasCheck) drafts.push({ key: CHECK_KEY, kind: "check", status: st(CHECK_KEY), col: 1, row: 0 });
-  for (const m of managers) drafts.push({ key: `brief:${m}`, kind: "brief", status: st(`brief:${m}`), col: 1, row: nextRow(1) });
+  for (const key of checks) drafts.push({ key, kind: "check", status: st(key), col: 1, row: nextRow(1) });
+  const briefing = checks.length ? 2 : 1;
+  for (const m of managers) drafts.push({ key: `brief:${m}`, kind: "brief", status: st(`brief:${m}`), col: briefing, row: nextRow(briefing) });
   for (const s of specs) {
     const col = 1 + shift + (depth.get(s.agent) ?? 0);
     drafts.push({ key: `spec:${s.agent}`, kind: "spec", agent: s.agent, status: st(`spec:${s.agent}`), col, row: nextRow(col) });
@@ -129,10 +130,11 @@ export function buildFlow(plan: FlowPlan, steps: FlowStep[], o: { rtl?: boolean 
   const at = new Map(nodes.map((n) => [n.key, n]));
 
   const pairs: [string, string][] = [];
-  // The specialists with nothing to wait for start from the check when there is one.
-  const root = hasCheck ? CHECK_KEY : "plan";
-  if (hasCheck) pairs.push(["plan", CHECK_KEY]);
-  for (const m of managers) pairs.push([root, `brief:${m}`]);
+  // A calendar's specialists with nothing to wait for start from its check when there is one. A plan's checks
+  // are Marketing's: the other managers are briefed straight from the direction.
+  const root = managers.length ? "plan" : (checks[0] ?? "plan");
+  for (const key of checks) pairs.push(["plan", key]);
+  for (const m of managers) for (const from of m === "marketing" && checks.length ? checks : ["plan"]) pairs.push([from, `brief:${m}`]);
   // The consultant waits for everyone; an arrow from those nobody else waits for says the same.
   const working = specs.filter((s) => s.agent !== CONSULTANT || !managers.length);
   const waitedFor = (agent: string, by?: string) => working.some((s) => s.depends_on.includes(agent) && (by === undefined || s.by === by));
@@ -207,15 +209,15 @@ export function ancestorsOf(key: string, edges: FlowEdge[]): string[] {
 }
 
 // The earlier boxes that have not finished successfully. A re-run from `key` is only allowed when
-// this is empty (the database applies the same rule). The account check never holds a re-run back: a
-// calendar goes on without it.
+// this is empty (the database applies the same rule). An account check never holds a re-run back: the
+// work goes on without it.
 export function unfinishedBefore(key: string, flow: Flow): string[] {
   const status = new Map(flow.nodes.map((n) => [n.key, n.status]));
-  return ancestorsOf(key, flow.edges).filter((k) => k !== CHECK_KEY && status.get(k) !== "completed");
+  return ancestorsOf(key, flow.edges).filter((k) => !isCheckStep(k) && status.get(k) !== "completed");
 }
 
-// The database cannot re-run from the account check (rerun_run_from rejects it): a re-run from the plan
-// checks again, and one from a specialist keeps the check it has.
+// The database cannot re-run from an account check (rerun_run_from rejects it): a re-run from the plan
+// checks again, and one from anywhere later keeps the checks it has.
 export function canRerunFrom(key: string): boolean {
-  return key !== CHECK_KEY;
+  return !isCheckStep(key);
 }

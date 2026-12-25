@@ -8,13 +8,14 @@ import { fillFromSpecialists, mustCarry, writerGaps } from "@/lib/reports/comple
 import type { ReportData } from "@/lib/reports/model";
 import { CALENDAR_CONTEXT_CHARS, CALENDAR_PARALLEL } from "./limits";
 import { accountCheck } from "./account-check";
+import { checkPlanAccounts, savedPlanAccounts } from "./plan-accounts";
 import { allowedAgents, layers, onTeam, type PlanInput } from "./plan";
 import {
   briefSpec, COMBINE_AGENT, departmentsOf, fixedRoute, managersIn, mergeBriefs, ownWork, partTitle, readsBriefFirst,
   ROUTE_AGENT, routeSpec, SIGNOFF_AGENT, withoutRetired, writerRole, type RunNeeds, type TeamPlan,
 } from "./hierarchy";
 import { playbookAgents, playbookBrief, playbookCheck, playbookPart, playbookReport, playbookRoute } from "./playbooks";
-import type { Manager } from "@/lib/runs/departments";
+import { departmentOf, type Manager } from "@/lib/runs/departments";
 import { section } from "./section";
 import { executeStep } from "./step";
 import type { Deps, RunPatch, RunRow, StepResult, StepSpec } from "./types";
@@ -201,6 +202,8 @@ export async function advanceRun(
 
   // 2. Plan.
   let plan = run!.plan as TeamPlan | null;
+  // What the client's connected accounts showed: for Marketing, the final writer and the quality check.
+  let accounts = plan?.managers?.includes("marketing") ? await savedPlanAccounts(store, runId) : "";
   if (!plan && !answered && run!.flow === 2) {
     // The Commercial Director's direction, then every needed manager's brief at once, then one plan.
     const type = await store.getDeliverableType(run!.type_key);
@@ -237,7 +240,18 @@ export async function advanceRun(
     if (!(await reread())) return DONE;
     if (halted()) return LATER;
     const managers = managersIn(route);
-    const briefs = await deps.runner.runSpecialists(managers.map((m) => briefSpec(base, context + playbookBrief(playbook, m), needs, route, m)));
+    let checked: TeamPlan["accounts"];
+    if (managers.includes("marketing")) {
+      const r = await checkPlanAccounts(deps, run!);
+      if (r.state === "busy") return settle([{ status: "busy" }]);
+      if (!(await reread())) return DONE;
+      if (halted()) return LATER;
+      accounts = r.block;
+      checked = r.accounts;
+    }
+    const briefs = await deps.runner.runSpecialists(
+      managers.map((m) => briefSpec(base, context + (m === "marketing" ? accounts : "") + playbookBrief(playbook, m), needs, route, m)),
+    );
     if (!(await reread())) return DONE;
     if (briefs.some((r) => r.status !== "completed")) return settle(briefs);
     plan = mergeBriefs(
@@ -245,6 +259,7 @@ export async function advanceRun(
       managers.map((manager, i) => ({ manager, plan: (briefs[i] as Extract<StepResult, { status: "completed" }>).data as PlanInput })),
       route.steps.find((s) => s.agent === "commercial")?.task ?? null,
     );
+    if (checked !== undefined) plan = { ...plan, accounts: checked };
     await store.updateRun(runId, { plan: plan as unknown as RunPatch["plan"] });
   }
   if (!plan && answered) {
@@ -335,6 +350,7 @@ export async function advanceRun(
         // A calendar is dated from today; no model knows the date.
         (isCalendar ? section("TODAY", run!.created_at.slice(0, 10)) : "") +
         (s.agent === "content_social" ? channelBlock(answered) + accountBlock : "") +
+        (departmentOf(s.agent) === "marketing" ? accounts : "") +
         playbookPart(playbook, s.agent) +
         section("YOUR TASK", s.task) +
         (s.depends_on.length
@@ -429,6 +445,7 @@ export async function advanceRun(
           requireVisuals: handsOn(m),
           userMessage:
             ctx +
+            (m === "marketing" ? accounts : "") +
             writerRole(m, false, hasTeam(m)) +
             own(m) +
             playbookPart(playbook, m) +
@@ -455,7 +472,7 @@ export async function advanceRun(
       agentKey: author,
       kind: "consolidator",
       requireVisuals: managers?.length === 1 && handsOn(managers[0]),
-      userMessage: ctx + material + (carry && section("WHAT THE REPORT MUST CARRY", carry)) + playbookReport(playbook) + extra,
+      userMessage: ctx + accounts + material + (carry && section("WHAT THE REPORT MUST CARRY", carry)) + playbookReport(playbook) + extra,
       reportCheck: carry ? (data) => writerGaps(run!.type_key, data, worked, budget) : undefined,
     });
   // The report keeps the consolidation's own figures and charts and gains the specialists' where it
@@ -490,6 +507,7 @@ export async function advanceRun(
       userMessage:
         ctx +
         channelBlock(answered) +
+        accounts +
         playbookCheck(playbook) +
         section("CONSOLIDATED DELIVERABLE", outputBlock("deliverable", o)) +
         costBlock(o),

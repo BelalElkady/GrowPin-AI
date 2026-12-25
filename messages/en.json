@@ -827,10 +827,20 @@
         "no_account": "The account check was skipped: no account is connected for this channel.",
         "expired": "The account check was skipped: the connected account's access has expired.",
         "budget": "The account check was skipped: this run's budget had no room for it.",
-        "failed": "The account check could not finish, so the calendar was planned without it."
+        "failed": "The account check could not finish, so the work was planned without it."
       },
       "connectLink": "Open the project's connected accounts",
-      "visible": "Show the account check to the client"
+      "visible": "Show the account checks to the client",
+      "figures": {
+        "title": "Starting figures",
+        "followers": "Followers",
+        "posts": "Posts",
+        "views": "Views, last 28 days",
+        "viewers": "Unique viewers, last 28 days",
+        "interactions": "Interactions, last 28 days"
+      },
+      "notGiven": "Not given by {platform}",
+      "noneConnected": "No Facebook or Instagram account is connected, so this plan does not use the client's own figures."
     },
     "origin": {
       "edited": "Edited by agency",
@@ -845,7 +855,8 @@
       "profile": "Project profile",
       "document": "Document",
       "data_file": "Data file",
-      "website": "Website page"
+      "website": "Website page",
+      "account": "Connected account"
     },
     "evidence": {
       "title": "Evidence and limitations",
@@ -1041,6 +1052,7 @@
       "partnerships": "Business Development Manager: partners"
     },
     "start": {
+      "accountsUnsupported": "GrowPin can read only Instagram and Facebook accounts for now, so this calendar is planned from the project's profile.",
       "open": "Run a deliverable",
       "title": "Run a deliverable",
       "description": "The AI team works in the background. You can close this tab; the run page shows its progress.",
@@ -1175,6 +1187,19 @@
       "next": "Next",
       "summary": "Runs by status",
       "progress": "Progress"
+    },
+    "accounts": {
+      "title": "Social accounts to analyse",
+      "titleOne": "{platform} account to analyse",
+      "connected": "GrowPin reads this before planning, so the work builds on what already does well there.",
+      "expired": "GrowPin's access has ended. Reconnect, so it can read the client's accounts before planning.",
+      "none": "Nothing is connected yet. Sign in with Facebook and choose the client's Page, and GrowPin reads it before planning. It never posts or changes anything.",
+      "connect": "Connect and choose a Page",
+      "reconnect": "Reconnect",
+      "change": "Use a different Page",
+      "newTab": "The sign-in opens in a new tab. What you typed here stays.",
+      "optional": "This is optional. Without it, the work is planned from the project's profile only.",
+      "maybe": "The accounts are read only if your brief needs marketing work."
     },
     "calendar": {
       "intro": "Answer these first. Only what you choose here is produced, so a smaller calendar costs less.",
@@ -1830,9 +1855,17 @@
     }
   },
   "accounts": {
+    "newTab": "(opens in a new tab)",
+    "done": {
+      "title": "Facebook is connected",
+      "failed": "Facebook was not connected",
+      "body": "The client's Page is connected, with its linked Instagram account if it has one.",
+      "close": "You can close this tab and go on in the one you came from.",
+      "project": "Open the project here instead"
+    },
     "title": "Connected accounts",
-    "intro": "Sign in with Facebook once to connect the client's Facebook Page and the Instagram account linked to it. Before a Facebook or Instagram content calendar is planned, GrowPin reads the account to see what works. It never posts or changes anything.",
-    "notConfigured": "Connecting accounts is not set up for this workspace yet. Content calendars still run without it.",
+    "intro": "Sign in with Facebook once to connect the client's Facebook Page and the Instagram account linked to it. Before a marketing plan, or a Facebook or Instagram content calendar, GrowPin reads the accounts to see what works. It never posts or changes anything.",
+    "notConfigured": "Connecting accounts is not set up for this workspace yet. Plans and calendars still run without it.",
     "connect": "Connect Facebook and Instagram",
     "connectAgain": "Connect again",
     "noInstagram": "No Instagram account is connected. It must be a business or creator account linked to this Facebook Page. Link it in the Page's settings, then connect again.",
@@ -1859,7 +1892,8 @@
       "exchange_failed": "Meta did not complete the connection. Please try again.",
       "expired_choice": "The Page choice expired after 10 minutes. Please connect again."
     },
-    "privacy": "How we use this data"
+    "privacy": "How we use this data",
+    "notAvailableYet": "Connecting Facebook and Instagram is not available yet. Plans and calendars still run without it."
   },
   "systems": {
     "title": "CRM and ERP",
@@ -2368,7 +2402,7 @@
       },
       "accounts": {
         "title": "Connected Facebook and Instagram accounts",
-        "body": "You can choose to connect a Facebook Page, and the Instagram business or creator account linked to it, by signing in with Facebook. This is optional, and only for accounts you are allowed to manage.\nWhat we read:\n- The names and IDs of the Pages you manage and of the Instagram accounts linked to them, so that you can choose one, and your Facebook user ID, so that we can act on your deletion request.\n- For the connected accounts: the profile name, username, category, and follower, following and post counts.\n- Their posts: date, format and caption, and the number of likes, reactions and comments.\n- Their statistics, such as views, reach, clicks, saves, shares and interactions.\nWe do not read private messages, the text of comments, or who liked, commented on or followed an account. We never publish, edit or delete anything on these accounts.\nWe use this only to understand what works on the account and to prepare the content plans and reports you ask for.\nThe access key Facebook gives us is stored encrypted, and we keep it only while the account is connected. If you manage several Pages, access to all of them is held for a short time, normally no more than 20 minutes, while you choose one. We do not keep a full copy of the account's posts."
+        "body": "You can choose to connect a Facebook Page, and the Instagram business or creator account linked to it, by signing in with Facebook. This is optional, and only for accounts you are allowed to manage.\nWhat we read:\n- The names and IDs of the Pages you manage and of the Instagram accounts linked to them, so that you can choose one, and your Facebook user ID, so that we can act on your deletion request.\n- For the connected accounts: the profile name, username, category, and follower, following and post counts.\n- Their posts: date, format and caption, and the number of likes, reactions and comments.\n- Their statistics, such as views, reach, clicks, saves, shares and interactions.\nWe do not read private messages, the text of comments, or who liked, commented on or followed an account. We never publish, edit or delete anything on these accounts.\nWe use this only to understand what works on the account and to prepare the marketing plans, content calendars and reports you ask for. A plan or report keeps the account's figures it was made from, such as its followers and recent views.\nThe access key Facebook gives us is stored encrypted, and we keep it only while the account is connected. If you manage several Pages, access to all of them is held for a short time, normally no more than 20 minutes, while you choose one. We do not keep a full copy of the account's posts."
       },
       "systems": {
         "title": "Connected CRM and ERP systems",

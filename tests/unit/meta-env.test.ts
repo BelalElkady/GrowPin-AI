@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { metaUrl, readMetaEnv } from "@/lib/meta/env";
+import { metaAccess, metaUrl, readMetaEnv } from "@/lib/meta/env";
 
 describe("readMetaEnv", () => {
   it("trims the app id and secret", () => {
@@ -8,6 +8,7 @@ describe("readMetaEnv", () => {
       appSecret: "s3cret",
       loginConfigId: null,
       fakeBaseUrl: null,
+      testAgencies: null,
     });
   });
 
@@ -36,8 +37,8 @@ describe("readMetaEnv", () => {
 });
 
 describe("metaUrl", () => {
-  const real = { appId: "1", appSecret: "s", loginConfigId: null, fakeBaseUrl: null };
-  const fake = { appId: "1", appSecret: "s", loginConfigId: null, fakeBaseUrl: "http://127.0.0.1:4010" };
+  const real = { appId: "1", appSecret: "s", loginConfigId: null, fakeBaseUrl: null, testAgencies: null };
+  const fake = { appId: "1", appSecret: "s", loginConfigId: null, fakeBaseUrl: "http://127.0.0.1:4010", testAgencies: null };
 
   it("builds the real URL", () => {
     expect(metaUrl(real, "graph.facebook.com", "/v25.0/me")).toBe("https://graph.facebook.com/v25.0/me");
@@ -48,5 +49,27 @@ describe("metaUrl", () => {
     expect(metaUrl(fake, "www.facebook.com", "/dialog/oauth")).toBe(
       "http://127.0.0.1:4010/www.facebook.com/dialog/oauth",
     );
+  });
+});
+
+describe("metaAccess", () => {
+  const A = "11111111-1111-4111-8111-11111111111a";
+  const B = "22222222-2222-4222-8222-222222222222";
+  const env = (list?: string) => readMetaEnv({ META_APP_ID: "1", META_APP_SECRET: "s", META_TEST_AGENCIES: list });
+
+  it("is off without Meta, and open to everyone without a list", () => {
+    expect(metaAccess(null, A)).toBe("off");
+    expect(metaAccess(env(), A)).toBe("open");
+    expect(metaAccess(env("  "), A)).toBe("open");
+  });
+
+  it("is open to the agencies on the list, whatever the case and spaces, and pending for the rest", () => {
+    const e = env(` ${A.toUpperCase()} , `);
+    expect(metaAccess(e, A)).toBe("open");
+    expect(metaAccess(e, B)).toBe("pending");
+  });
+
+  it("lets in nobody when the list holds no valid id", () => {
+    for (const list of ["abc", ",", `${A}x`]) expect(metaAccess(env(list), A), list).toBe("pending");
   });
 });

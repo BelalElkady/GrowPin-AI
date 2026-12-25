@@ -35,7 +35,7 @@ import { parseClientTab } from "@/lib/clients/tabs";
 import { listContacts } from "@/lib/contacts/queries";
 import { computeGaps } from "@/lib/knowledge/gaps";
 import { getClientKnowledge } from "@/lib/knowledge/queries";
-import { readMetaEnv } from "@/lib/meta/env";
+import { metaAccess, readMetaEnv } from "@/lib/meta/env";
 import { setupHref } from "@/lib/projects/setup";
 import { countClientRuns, getOfficeRun, listActiveSpecialists, listDeliverableTypes } from "@/lib/runs/queries";
 import { listSupportGrants } from "@/lib/support/queries";
@@ -149,7 +149,17 @@ export default async function ClientPage({
         actions={
           <>
             {canWrite(membership.role) && types.length > 0 && (
-              <StartRunDialog agencyId={agencyId} clientId={client.id} types={types} facts={knowledge.facts} team={client.team} specialists={specialists} />
+              <StartRunDialog
+                agencyId={agencyId}
+                clientId={client.id}
+                types={types}
+                facts={knowledge.facts}
+                team={client.team}
+                specialists={specialists}
+                accounts={accounts}
+                canConnect={editor}
+                access={metaAccess(readMetaEnv(process.env), agencyId)}
+              />
             )}
             {manager && (
               <AssignMembersDialog clientId={client.id} members={team} assigned={client.members.map((m) => m.userId)} />
@@ -266,7 +276,7 @@ export default async function ClientPage({
               accounts={accounts}
               // Support access is read-only: it never connects or disconnects (rule 7).
               canEdit={canWrite(membership.role) && !membership.support}
-              configured={readMetaEnv(process.env) !== null}
+              access={metaAccess(readMetaEnv(process.env), agencyId)}
             />
           </section>
 
