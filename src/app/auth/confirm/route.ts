@@ -11,11 +11,12 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 const OTP_TYPES: readonly EmailOtpType[] = ["email", "signup", "recovery"];
 
 export async function GET(request: NextRequest) {
-  const { searchParams, origin } = new URL(request.url);
+  const { searchParams } = new URL(request.url);
+  // The public address: behind the proxy, request.url holds the server's own (0.0.0.0:3000).
+  const { siteUrl } = publicEnv();
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type") as EmailOtpType | null;
-  const origins = [origin, publicEnv().siteUrl];
-  const target = postAuthTarget(searchParams.get("next"), origins);
+  const target = postAuthTarget(searchParams.get("next"), [siteUrl]);
 
   if (tokenHash && type && OTP_TYPES.includes(type)) {
     const supabase = await createSupabaseServerClient();
@@ -32,10 +33,10 @@ export async function GET(request: NextRequest) {
         type === "recovery" && !isResetPasswordPath(target.next)
           ? resetPasswordPath(locale, target.next)
           : (target.next ?? `/${locale}/app`);
-      return NextResponse.redirect(new URL(path, origin));
+      return NextResponse.redirect(new URL(path, siteUrl));
     }
   }
   return NextResponse.redirect(
-    new URL(authFailurePath(target, "confirm_failed", type === "recovery"), origin),
+    new URL(authFailurePath(target, "confirm_failed", type === "recovery"), siteUrl),
   );
 }
