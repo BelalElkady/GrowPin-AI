@@ -110,7 +110,7 @@ select set_eq($$ select path from worker_orphan_objects(1000) where bucket = 'br
 select tests.clear_authentication();
 
 -- How many files an hour ---------------------------------------------------------------------------
-delete from storage.objects where bucket_id in ('client-files', 'work-files', 'brand-logos');
+update storage.objects set created_at = now() - interval '2 hours' where bucket_id in ('client-files', 'work-files', 'brand-logos');
 create function pg_temp.up(_bucket text, _folder text, _ext text, _count int) returns void language sql as $$
   insert into storage.objects(bucket_id, name) select _bucket, _folder || '/' || gen_random_uuid() || '.' || _ext from generate_series(1, _count) $$;
 grant execute on function pg_temp.up(text, text, text, int) to public;
