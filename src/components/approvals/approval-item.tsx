@@ -8,6 +8,7 @@ import { Figures } from "@/components/reports/bidi";
 import { Copy, Note, usePartLabel } from "@/components/reports/calendar-posts";
 import { Narrative } from "@/components/reports/narrative";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import type { ApprovalFile, ApprovalPost } from "@/lib/approvals/queries";
 import { type Decision, NOTE_MAX } from "@/lib/approvals/validate";
 import { textDirection } from "@/lib/i18n/direction";
@@ -205,7 +206,7 @@ export function ApprovalItem({
             {t("noteLabel")}
           </label>
           {/* 16 px text, so a phone does not zoom in on it. */}
-          <textarea
+          <Textarea
             id={noteId}
             autoFocus
             rows={4}
@@ -214,7 +215,6 @@ export function ApprovalItem({
             dir={textDirection(draft.text)}
             value={draft.text}
             onChange={(e) => onDraft({ open: true, text: e.target.value })}
-            className="w-full rounded-xl border border-input bg-background px-3 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
             data-testid="approval-note"
           />
           <div className="grid grid-cols-2 gap-2">

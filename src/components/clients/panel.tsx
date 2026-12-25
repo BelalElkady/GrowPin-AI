@@ -22,7 +22,7 @@ export function Panel({
       <p className="max-w-md text-sm text-muted-foreground">{body}</p>
       <Link
         href={backHref}
-        className="font-medium text-primary underline underline-offset-4"
+        className="font-medium text-foreground underline dark:text-primary underline-offset-4"
       >
         {backLabel}
       </Link>

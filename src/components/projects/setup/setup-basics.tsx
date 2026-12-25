@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { SetupNav } from "@/components/projects/setup/setup-nav";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { clientInputSchema } from "@/lib/clients/schema";
@@ -72,12 +73,11 @@ export function SetupBasics({
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="projectCountry">{tk("fields.country.label")}</Label>
-          <select
+          <NativeSelect
             id="projectCountry"
             value={country}
             onChange={(e) => setCountry(e.target.value)}
             required
-            className="h-9 w-full rounded-xl border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
           >
             <option value="" />
             {COUNTRY_CODES.map((c) => (
@@ -85,7 +85,7 @@ export function SetupBasics({
                 {names.of(c) ?? c}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="clientWebsite">{t("website")}</Label>

@@ -41,7 +41,7 @@ export default async function AgencyLayout({
         <p className="max-w-md text-sm text-muted-foreground">{t("body")}</p>
         <Link
           href="/app"
-          className="font-medium text-primary underline underline-offset-4"
+          className="font-medium text-foreground underline dark:text-primary underline-offset-4"
         >
           {t("back")}
         </Link>

@@ -77,6 +77,7 @@ export function ClientTable({
                 <div
                   className="h-2 w-24 overflow-hidden rounded-full bg-muted"
                   role="progressbar"
+                  aria-label={t("gaps")}
                   aria-valuenow={Math.round(
                     ((required - Math.min(required, c.gapCount)) / required) *
                       100,

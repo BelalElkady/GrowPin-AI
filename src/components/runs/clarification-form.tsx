@@ -4,13 +4,12 @@ import { MessageCircleQuestionIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import type { Locale } from "@/i18n/routing";
 import type { ErrorCode } from "@/lib/errors";
 import { answerRunAction } from "@/lib/runs/actions";
 import { cn } from "@/lib/utils";
 
-const textareaClass =
-  "field-sizing-content min-h-24 max-h-72 w-full resize-y rounded-xl border border-input bg-background px-3 py-2 text-base leading-relaxed outline-none placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm";
 
 // The Director's questions, answered once by an editor; the run then resumes. Every answer is needed,
 // so a question the person cannot answer has a shortcut that says so in plain words.
@@ -88,9 +87,9 @@ export function ClarificationForm({ runId, questions }: { runId: string; questio
                 <label htmlFor={`answer-${i}`} className="text-base font-medium leading-snug" dir="auto">
                   {q}
                 </label>
-                <textarea
+                <Textarea
                   id={`answer-${i}`}
-                  className={textareaClass}
+                  className="field-sizing-content max-h-72 min-h-24 resize-y leading-relaxed"
                   dir="auto"
                   maxLength={2000}
                   placeholder={t("answerPlaceholder")}

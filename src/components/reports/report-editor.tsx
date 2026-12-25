@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import type { ErrorCode } from "@/lib/errors";
@@ -12,8 +13,6 @@ import { textDirection } from "@/lib/i18n/direction";
 import { saveReportEditsAction } from "@/lib/reports/actions";
 import type { ReportEdits } from "@/lib/reports/edit";
 
-const textareaClass =
-  "min-h-40 w-full rounded-xl border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30";
 
 // Numbers are typed as text so a half-typed value is not lost; "" means no value.
 type Draft = {
@@ -208,9 +207,9 @@ export function ReportEditor({
 
       <section className="flex flex-col gap-1.5">
         <Label htmlFor="edit-narrative">{t("narrative")}</Label>
-        <textarea
+        <Textarea
           id="edit-narrative"
-          className={textareaClass}
+          className="min-h-40"
           data-testid="edit-narrative"
           maxLength={100000}
           dir={textDirection(draft.narrative)}

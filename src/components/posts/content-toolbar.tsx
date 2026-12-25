@@ -2,14 +2,13 @@ import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Link } from "@/i18n/navigation";
 import { POST_STATUSES } from "@/lib/posts/content";
 import { filtersHref, type PostFilters, shiftMonth } from "@/lib/posts/filters";
 import { CHANNELS } from "@/lib/reports/channels";
 import { cn } from "@/lib/utils";
 
-const selectClass =
-  "h-9 min-w-0 rounded-xl border border-input bg-transparent px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30";
 
 // The filters live in the address, so a filtered calendar can be shared. `clients` is null where the
 // client is already chosen; `children` are the page's own actions, at the far end.
@@ -34,14 +33,14 @@ export function ContentToolbar({
   const select = (name: string, label: string, value: string | null, options: [string, string][]) => (
     <label className="flex min-w-32 flex-1 flex-col gap-1 text-xs text-muted-foreground sm:flex-none">
       {label}
-      <select name={name} defaultValue={value ?? ""} className={selectClass} data-testid={`filter-${name}`}>
+      <NativeSelect name={name} defaultValue={value ?? ""} data-testid={`filter-${name}`}>
         <option value="">{t("all")}</option>
         {options.map(([key, text]) => (
           <option key={key} value={key}>
             {text}
           </option>
         ))}
-      </select>
+      </NativeSelect>
     </label>
   );
   return (

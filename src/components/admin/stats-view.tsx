@@ -67,8 +67,8 @@ export function StatsView({ stats, days }: { stats: RunStats; days: number }) {
         <section className="flex flex-col gap-2" data-testid="stats-agencies">
           <h2 className="text-lg font-semibold">{t("byAgency")}</h2>
           <ul className="text-sm">
-            {stats.cost_by_agency.map((a) => (
-              <li key={a.agency} className="flex justify-between border-b py-1"><bdi>{a.agency}</bdi><span dir="ltr">{money(a.cost)} · {a.runs}</span></li>
+            {stats.cost_by_agency.map((a, i) => (
+              <li key={i} className="flex justify-between border-b py-1"><bdi>{a.agency}</bdi><span dir="ltr">{money(a.cost)} · {a.runs}</span></li>
             ))}
           </ul>
         </section>

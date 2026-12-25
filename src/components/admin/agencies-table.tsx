@@ -15,12 +15,11 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import type { Locale } from "@/i18n/routing";
 import { grantPlanAction, revokeGrantAction } from "@/lib/admin/actions";
 import type { AgencyAdminRow } from "@/lib/admin/queries";
 
-const selectClass =
-  "h-8 w-full rounded-xl border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30";
 
 function GrantDialog({ agency, plans }: { agency: AgencyAdminRow; plans: { key: string; name: string }[] }) {
   const t = useTranslations("admin.agencies");
@@ -61,13 +60,13 @@ function GrantDialog({ agency, plans }: { agency: AgencyAdminRow; plans: { key: 
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
             <Label htmlFor="grantPlan">{t("plan")}</Label>
-            <select id="grantPlan" className={selectClass} value={planKey} onChange={(e) => setPlanKey(e.target.value)} data-testid="grant-plan">
+            <NativeSelect id="grantPlan" value={planKey} onChange={(e) => setPlanKey(e.target.value)} data-testid="grant-plan">
               {plans.map((p) => (
                 <option key={p.key} value={p.key}>
                   {p.name}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
           <div className="flex flex-col gap-1">
             <Label htmlFor="grantReason">{t("reason")}</Label>

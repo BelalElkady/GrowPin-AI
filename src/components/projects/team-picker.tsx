@@ -114,7 +114,7 @@ export function TeamPicker({
           <fieldset key={g} className="flex flex-col gap-2">
             <legend className="mb-2 font-semibold">{t(`groups.${g}`)}</legend>
             <div className="flex items-center gap-3 rounded-2xl border border-dashed p-3" data-testid={`team-manager-${g}`}>
-              <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/12 text-primary">
+              <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/12 text-foreground dark:text-primary">
                 <UserRoundCogIcon className="size-4" />
               </span>
               <span className="flex flex-col gap-0.5">

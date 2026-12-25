@@ -4,10 +4,10 @@ import { clientOrigin, type Origin } from "@/lib/reports/model";
 export type Audience = "agency" | "client";
 
 const STYLE: Record<Origin, string> = {
-  client_data: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
-  target: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
-  assumption: "bg-orange-500/15 text-orange-700 dark:text-orange-300",
-  benchmark: "bg-sky-500/15 text-sky-700 dark:text-sky-300",
+  client_data: "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300",
+  target: "bg-amber-500/15 text-amber-800 dark:text-amber-300",
+  assumption: "bg-orange-500/15 text-orange-800 dark:text-orange-300",
+  benchmark: "bg-sky-500/15 text-sky-800 dark:text-sky-300",
   unknown: "bg-muted text-muted-foreground",
   edited: "bg-violet-500/15 text-violet-700 dark:text-violet-300",
 };
@@ -20,7 +20,7 @@ export function OriginTag({ origin, audience = "agency", testId }: { origin: Ori
     const c = clientOrigin(origin);
     return (
       <span
-        className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${c === "client_data" ? "bg-muted text-muted-foreground" : STYLE[c === "estimate" ? "assumption" : c]}`}
+        className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${c === "client_data" ? "bg-muted text-muted-foreground" : STYLE[c === "estimate" ? "assumption" : c]}`}
         data-testid={testId}
         data-origin={c}
       >
@@ -29,7 +29,7 @@ export function OriginTag({ origin, audience = "agency", testId }: { origin: Ori
     );
   }
   return (
-    <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${STYLE[origin]}`} data-testid={testId} data-origin={origin}>
+    <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${STYLE[origin]}`} data-testid={testId} data-origin={origin}>
       {t(origin)}
     </span>
   );

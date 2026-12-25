@@ -3,6 +3,7 @@
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
 import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import type { ErrorCode } from "@/lib/errors";
@@ -40,9 +41,8 @@ export function SupportPanel({ clientId, grants }: { clientId: string; grants: S
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-sm">
           {t("duration")}
-          <select
+          <NativeSelect
             data-testid="support-hours"
-            className="h-9 rounded-xl border border-input bg-transparent px-2"
             value={hours}
             onChange={(e) => setHours(Number(e.target.value))}
           >
@@ -51,7 +51,7 @@ export function SupportPanel({ clientId, grants }: { clientId: string; grants: S
                 {t(`hours.${h}`)}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
         <Button type="button" disabled={pending} data-testid="support-grant" onClick={() => act(() => grantSupportAccessAction(locale, clientId, hours))}>
           {t("grant")}

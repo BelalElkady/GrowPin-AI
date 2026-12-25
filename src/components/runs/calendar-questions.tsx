@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Textarea } from "@/components/ui/textarea";
 import { textDirection } from "@/lib/i18n/direction";
 import { writtenCount, withChannel, type CalendarDraft } from "@/lib/reports/calendar-draft";
 import {
@@ -68,8 +69,8 @@ export function CalendarQuestions({ draft, onChange }: { draft: CalendarDraft; o
         <>
           <label className="flex flex-col gap-1.5">
             <span className="text-sm font-medium">{t("audience")}</span>
-            <textarea
-              className="min-h-16 w-full rounded-xl border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            <Textarea
+              className="min-h-16"
               maxLength={AUDIENCE_MAX}
               dir={textDirection(draft.audience)}
               value={draft.audience}
@@ -92,7 +93,7 @@ export function CalendarQuestions({ draft, onChange }: { draft: CalendarDraft; o
           )}
           <Choice name="language" legend={t("language")} values={POST_LANGUAGES} value={draft.language} label={(v) => t(`languages.${v}`)} onChange={(language) => set({ language })} />
           {blog && draft.language === "both" && (
-            <p className="text-xs text-amber-700 dark:text-amber-300" data-testid="cal-both-cost">
+            <p className="text-xs text-amber-800 dark:text-amber-300" data-testid="cal-both-cost">
               {t("bothCost")}
             </p>
           )}
@@ -114,7 +115,7 @@ export function CalendarQuestions({ draft, onChange }: { draft: CalendarDraft; o
                 );
               })}
             {!draft.review && (
-              <p className="text-xs text-amber-700 dark:text-amber-300" data-testid="cal-no-review">
+              <p className="text-xs text-amber-800 dark:text-amber-300" data-testid="cal-no-review">
                 {t("noReview")}
               </p>
             )}

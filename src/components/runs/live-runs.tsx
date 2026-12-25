@@ -103,7 +103,7 @@ export function LiveRuns({
                       </span>
                       <span
                         className={cn(
-                          "shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold",
+                          "shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold",
                           r.status === "running" && "border-primary/40 bg-primary/10",
                           r.status === "waiting_for_input" && "border-warning/40 bg-warning/12 text-warning",
                         )}
@@ -126,7 +126,7 @@ export function LiveRuns({
                             style={r.total == null ? undefined : { width: `${pct}%` }}
                           />
                         </div>
-                        <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
                           {r.total == null ? t("stepsUnknown") : t("steps", { done: r.done, total: r.total })}
                         </span>
                       </div>

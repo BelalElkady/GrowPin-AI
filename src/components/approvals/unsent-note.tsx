@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { textDirection } from "@/lib/i18n/direction";
 
 // At least 44 px high, for a thumb.
@@ -31,14 +32,13 @@ export function UnsentNote({ text, title }: { text: string; title?: string }) {
         </p>
       )}
       <p className="font-medium">{t("unsentNote")}</p>
-      <textarea
+      <Textarea
         ref={box}
         readOnly
         rows={3}
         dir={textDirection(text)}
         value={text}
         aria-label={t("unsentNote")}
-        className="w-full rounded-xl border border-input bg-background px-3 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
         data-testid="approval-unsent-note"
       />
       <Button type="button" variant="outline" className={`${tapClass} self-start`} onClick={() => void copy()} data-testid="approval-unsent-copy">

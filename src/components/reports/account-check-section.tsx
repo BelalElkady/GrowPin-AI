@@ -41,7 +41,7 @@ export function AccountCheckSection({ check, audience, clientHref }: { check: Ac
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-lg font-semibold">{t("title")}</h2>
         <span
-          className="inline-block rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
+          className="inline-block rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300"
           data-testid="report-account-check-origin"
         >
           {t("origin")}

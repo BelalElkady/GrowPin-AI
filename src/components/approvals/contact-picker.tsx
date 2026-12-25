@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ContactForm } from "@/components/clients/contacts-panel";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { approvalOptionsAction } from "@/lib/approvals/actions";
 
 type Options = NonNullable<Awaited<ReturnType<typeof approvalOptionsAction>>>;
@@ -68,9 +69,9 @@ export function ContactPicker({ options: o, label, disabled }: { options: Approv
     <div className="flex flex-col gap-2">
       <Label htmlFor="approvalContact">{label}</Label>
       <div className="flex flex-wrap gap-2">
-        <select
+        <NativeSelect
           id="approvalContact"
-          className="h-10 min-w-0 flex-1 rounded-xl border border-input bg-popover px-3 text-sm"
+          className="w-auto flex-1"
           value={o.contact}
           disabled={disabled}
           onChange={(e) => o.setContact(e.target.value)}
@@ -80,7 +81,7 @@ export function ContactPicker({ options: o, label, disabled }: { options: Approv
               {c.name}
             </option>
           ))}
-        </select>
+        </NativeSelect>
         <Button type="button" variant="outline" className="h-10" disabled={disabled} onClick={() => o.setAdding(true)} data-testid="approval-add-contact">
           {t("addContact")}
         </Button>

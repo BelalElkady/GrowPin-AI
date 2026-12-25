@@ -110,14 +110,14 @@ function Timeline({ items }: { items: Item[] }) {
   return (
     <div className="flex flex-col gap-2" data-testid="roadmap-timeline">
       <h3 className="text-xs font-semibold text-muted-foreground">{t("timeline")}</h3>
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t("timeline")}>
         <div
           className="grid min-w-[40rem] items-center gap-y-2 text-xs"
           style={{ gridTemplateColumns: `minmax(11rem, 15rem) repeat(${weeks}, minmax(1.5rem, 1fr))` }}
         >
           <span />
           {Array.from({ length: weeks }, (_, i) => (
-            <span key={i} className="border-s text-center text-[10px] text-muted-foreground" dir="ltr">
+            <span key={i} className="border-s text-center text-[11px] text-muted-foreground" dir="ltr">
               {i + 1}
             </span>
           ))}
@@ -130,7 +130,7 @@ function Timeline({ items }: { items: Item[] }) {
                   <Bidi className="block text-[11px] text-muted-foreground" text={it.item} />
                 </div>
                 <div
-                  className="flex h-6 items-center justify-center rounded-md px-1.5 text-[10px] font-semibold text-black"
+                  className="flex h-6 items-center justify-center rounded-md px-1.5 text-[11px] font-semibold text-black"
                   style={{
                     gridColumn: `${bar.start + 1} / span ${bar.span}`,
                     gridRow: i + 2,
@@ -147,7 +147,7 @@ function Timeline({ items }: { items: Item[] }) {
           })}
         </div>
       </div>
-      <p className="text-[10px] text-muted-foreground">{t("weeksNote")}</p>
+      <p className="text-[11px] text-muted-foreground">{t("weeksNote")}</p>
     </div>
   );
 }
@@ -196,9 +196,9 @@ export function CalendarView({ items }: { items: ReportData["calendar"] }) {
         const [y, m] = ym.split("-").map(Number);
         const inMonth = items.filter((i) => i.date.startsWith(ym));
         return (
-          <div key={ym} className="flex flex-col gap-1 overflow-x-auto">
+          <div key={ym} className="flex flex-col gap-1 overflow-x-auto" tabIndex={0} role="group" aria-label={monthName(ym)}>
             <h3 className="text-xs font-medium">{monthName(ym)}</h3>
-            <table className="w-full min-w-[32rem] table-fixed border-collapse text-[10px]">
+            <table className="w-full min-w-[32rem] table-fixed border-collapse text-[11px]">
               <thead>
                 <tr>
                   {Array.from({ length: 7 }, (_, i) => (

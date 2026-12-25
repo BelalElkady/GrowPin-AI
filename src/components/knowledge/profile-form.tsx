@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import type { Locale } from "@/i18n/routing";
 import type { ErrorCode } from "@/lib/errors";
 import { textDirection } from "@/lib/i18n/direction";
@@ -20,10 +22,6 @@ const PERIODS = ["month", "quarter", "year", "total"] as const;
 
 export type Sources = { documents: DocumentItem[]; dataFiles: DataFileItem[]; snapshots: SnapshotRef[] };
 
-const selectClass =
-  "h-8 w-full rounded-xl border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30";
-const textareaClass =
-  "min-h-20 w-full rounded-xl border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30";
 
 // What a draft of this source may cite. Parsed files of this client can be cited, and the one
 // already cited stays listed. Website snapshots come latest first.
@@ -120,11 +118,11 @@ export function ProfileFieldRow({
   let control: React.ReactNode;
   if (field.type === "longtext" || field.type === "list" || field.type === "links" || field.type === "products")
     control = (
-      <textarea
+      <Textarea
         id={id}
         data-testid={`profile-field-${key}`}
         dir={textDirection(draft.text)}
-        className={textareaClass}
+        className="min-h-20"
         value={draft.text}
         disabled={missing}
         onChange={(e) => edit({ text: e.target.value })}
@@ -136,13 +134,12 @@ export function ProfileFieldRow({
         ? (field.options ?? []).map((o) => ({ value: o, label: t(`options.${key}.${o}`) }))
         : COUNTRY_CODES.map((c) => ({ value: c as string, label: countryName.of(c) ?? c }));
     control = (
-      <select
+      <NativeSelect
         id={id}
         data-testid={`profile-field-${key}`}
         value={draft.text}
         disabled={missing}
         onChange={(e) => edit({ text: e.target.value })}
-        className={selectClass}
       >
         <option value="" />
         {options.map((o) => (
@@ -150,18 +147,17 @@ export function ProfileFieldRow({
             {o.label}
           </option>
         ))}
-      </select>
+      </NativeSelect>
     );
   } else if (field.type === "target")
     control = (
       <div className="flex flex-wrap gap-2 sm:flex-nowrap">
-        <select
+        <NativeSelect
           aria-label={t("profile.measure")}
           data-testid={`profile-measure-${key}`}
           value={draft.text}
           disabled={missing}
           onChange={(e) => edit({ text: e.target.value })}
-          className={selectClass}
         >
           <option value="">{t("profile.measure")}</option>
           {TARGET_MEASURES.map((m) => (
@@ -169,7 +165,7 @@ export function ProfileFieldRow({
               {t(`options.target.${m}`)}
             </option>
           ))}
-        </select>
+        </NativeSelect>
         <Input
           id={id}
           data-testid={`profile-field-${key}`}
@@ -180,20 +176,20 @@ export function ProfileFieldRow({
           disabled={missing}
           onChange={(e) => edit({ amount: e.target.value })}
         />
-        <select
+        <NativeSelect
           aria-label={t("profile.periodLabel")}
           data-testid={`profile-period-${key}`}
           value={draft.period}
           disabled={missing}
           onChange={(e) => edit({ period: e.target.value })}
-          className={`${selectClass} w-36`}
+          className="w-36 shrink-0"
         >
           {PERIODS.map((p) => (
             <option key={p} value={p}>
               {t(`profile.period.${p}`)}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </div>
     );
   else if (field.type === "money")
@@ -219,20 +215,20 @@ export function ProfileFieldRow({
           disabled={missing}
           onChange={(e) => edit({ currency: e.target.value })}
         />
-        <select
+        <NativeSelect
           aria-label={t("profile.periodLabel")}
           data-testid={`profile-period-${key}`}
           value={draft.period}
           disabled={missing}
           onChange={(e) => edit({ period: e.target.value })}
-          className={`${selectClass} w-36`}
+          className="w-36 shrink-0"
         >
           {PERIODS.map((p) => (
             <option key={p} value={p}>
               {t(`profile.period.${p}`)}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </div>
     );
   else
@@ -284,12 +280,11 @@ export function ProfileFieldRow({
             <Label htmlFor={`${id}-ref`} className="sr-only">
               {t("profile.reference")}
             </Label>
-            <select
+            <NativeSelect
               id={`${id}-ref`}
               data-testid={`profile-ref-${key}`}
               value={draft.ref}
               onChange={(e) => edit({ ref: e.target.value })}
-              className={selectClass}
             >
               {items.length === 0 && <option value="">{t("profile.noReference")}</option>}
               {items.map((i) => (
@@ -297,7 +292,7 @@ export function ProfileFieldRow({
                   {i.label}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
         )}
         {fact && onClear && (

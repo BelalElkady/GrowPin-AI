@@ -15,7 +15,7 @@ function Figure({ figure, unit, audience }: { figure: ActivityFigure; unit: stri
       </span>
       <OriginTag origin={figure.origin} audience={audience} />
       {figure.note && (
-        <span className="text-[11px] leading-snug text-muted-foreground align-page" dir={textDirection(figure.note)}>
+        <span className="text-xs leading-snug text-muted-foreground align-page" dir={textDirection(figure.note)}>
           <Figures text={figure.note} />
         </span>
       )}
@@ -41,7 +41,7 @@ export function Activities({ data, audience = "agency" }: { data: ReportData; au
   const heads = ["activity", "owner", "weeks", "cost", "kpi", "result"] as const;
   const cell = "p-2 align-top max-sm:flex max-sm:flex-col max-sm:items-start max-sm:gap-0.5 max-sm:p-0";
   const Label = ({ of }: { of: (typeof heads)[number] }) => (
-    <span className="text-[11px] text-muted-foreground sm:hidden">{ta(of)}</span>
+    <span className="text-xs text-muted-foreground sm:hidden">{ta(of)}</span>
   );
   return (
     <section className="flex flex-col gap-3 rounded-lg border bg-card p-4" data-testid="report-activities">

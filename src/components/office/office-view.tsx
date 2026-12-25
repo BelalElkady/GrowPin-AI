@@ -161,7 +161,7 @@ export function OfficeView({
                 }}
                 onClick={() => onPick(p.id)}
                 className={cn(
-                  "absolute start-0 top-0 rounded-full border bg-card px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap opacity-0 shadow-card transition-opacity duration-200 sm:text-xs",
+                  "absolute start-0 top-0 rounded-full border bg-card px-2 py-0.5 text-xs font-semibold whitespace-nowrap opacity-0 shadow-card transition-opacity duration-200 sm:text-xs",
                   p.mood === "break" && "text-muted-foreground",
                   p.mood === "asking" && "border-warning",
                   p.mood === "failed" && "border-destructive",
