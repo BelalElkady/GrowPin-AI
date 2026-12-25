@@ -4,6 +4,7 @@ import { type Draft, type FactChange, isChanged, toChange } from "@/lib/knowledg
 import { fieldByKey } from "@/lib/knowledge/fields";
 import { computeGaps, type FactRow } from "@/lib/knowledge/gaps";
 import type { KnowledgeFact } from "@/lib/knowledge/queries";
+import type { AccountOrigin } from "@/lib/meta/origin";
 
 export const SETUP_STEPS = ["basics", "business", "goals", "sources", "accounts", "team", "brand", "review"] as const;
 export type SetupStep = (typeof SETUP_STEPS)[number];
@@ -40,7 +41,9 @@ export function setupHref(agencyId: string, clientId: string, step?: SetupStep):
 }
 
 // Where a person goes back to after signing in to a social account.
-export function accountsHref(agencyId: string, clientId: string, from: "setup" | "profile" | undefined, error?: string): string {
+export function accountsHref(agencyId: string, clientId: string, from: AccountOrigin | undefined, error?: string): string {
+  // The start window opens by itself again, on the calendar being asked for.
+  if (from === "calendar") return `${clientTabHref(agencyId, clientId, "overview")}?start=calendar${error ? `&account_error=${error}` : ""}`;
   const base = from === "setup" ? setupHref(agencyId, clientId, "accounts") : clientTabHref(agencyId, clientId, "profile");
   return `${base}${error ? `&account_error=${error}` : ""}#client-accounts`;
 }

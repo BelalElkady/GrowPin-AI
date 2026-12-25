@@ -43,8 +43,8 @@ function meta(routes: Record<string, unknown>) {
   });
 }
 
-function callbackRequest(o: { nonce: string; cookie?: string; query?: string }) {
-  const state = encodeState({ nonce: o.nonce, agencyId: AGENCY, clientId: CLIENT, locale: "ar" });
+function callbackRequest(o: { nonce: string; cookie?: string; query?: string; from?: "calendar" }) {
+  const state = encodeState({ nonce: o.nonce, agencyId: AGENCY, clientId: CLIENT, locale: "ar", from: o.from });
   const url = `${SITE}/api/meta/callback/facebook?${o.query ?? "code=the-code"}&state=${state}`;
   const headers = o.cookie === undefined ? undefined : { cookie: `gp_meta_state=${o.cookie}` };
   return callback(new NextRequest(url, { headers }));
@@ -96,10 +96,10 @@ describe("GET /api/meta/connect", () => {
     expect(state).toEqual({ nonce, agencyId: AGENCY, clientId: CLIENT, locale: "ar", from: "profile" });
   });
 
-  it("remembers that the person came from the setup", async () => {
-    const location = new URL((await connectRequest("&from=setup")).headers.get("location")!);
+  it.each([["setup", "setup"], ["calendar", "calendar"], ["elsewhere", "profile"]])("remembers where the person came from: %s", async (from, kept) => {
+    const location = new URL((await connectRequest(`&from=${from}`)).headers.get("location")!);
     const state = JSON.parse(Buffer.from(location.searchParams.get("state")!, "base64url").toString("utf8"));
-    expect(state.from).toBe("setup");
+    expect(state.from).toBe(kept);
   });
 
   it("sends a signed-out person to sign in, back to the client page", async () => {
@@ -139,6 +139,11 @@ describe("GET /api/meta/callback/facebook", () => {
     expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=state#client-accounts`);
     expect(rpc).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("goes back to the calendar's start window when the sign-in began there", async () => {
+    const res = await callbackRequest({ nonce: "n1", cookie: "n1", query: "error=access_denied", from: "calendar" });
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?start=calendar&account_error=denied`);
   });
 
   it("gives `denied` when the person cancelled at Meta", async () => {

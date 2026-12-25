@@ -14,8 +14,10 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
 import { ProfileFieldRow } from "@/components/knowledge/profile-form";
+import { CalendarAccount, type CalendarAccountProps } from "@/components/runs/calendar-account";
 import { CalendarQuestions } from "@/components/runs/calendar-questions";
 import { completeCalendar, EMPTY_CALENDAR } from "@/lib/reports/calendar-draft";
 import { Button } from "@/components/ui/button";
@@ -38,6 +40,7 @@ import { type Draft, projectCurrency, toDraft } from "@/lib/knowledge/drafts";
 import { fieldByKey } from "@/lib/knowledge/fields";
 import type { KnowledgeFact } from "@/lib/knowledge/queries";
 import { editedDraft, type StepProblem } from "@/lib/projects/setup";
+import { connectErrorOf } from "@/lib/meta/origin";
 import { missingAgents } from "@/lib/projects/team";
 import { textDirection } from "@/lib/i18n/direction";
 import type { Locale } from "@/i18n/routing";
@@ -46,6 +49,7 @@ import { startRunAction } from "@/lib/runs/actions";
 import { inputAnswers, inputsToAsk } from "@/lib/runs/inputs";
 import { playbookOf } from "@/lib/runs/playbook";
 import type { DeliverableTypeDetail } from "@/lib/runs/queries";
+import { clearStartDraft, readStartDraft, saveStartDraft } from "@/lib/runs/start-draft";
 import { RUN_LANGUAGES, SPECIALIST_KEYS } from "@/lib/runs/validate";
 
 // Each deliverable gets its own icon and one of the chart colours, so the choice reads at a glance.
@@ -72,9 +76,10 @@ export function StartRunDialog({
   facts,
   team,
   specialists,
-}: {
-  agencyId: string;
-  clientId: string;
+  accounts,
+  canConnect,
+  configured,
+}: CalendarAccountProps & {
   types: DeliverableTypeDetail[];
   // The project's profile: what it lacks for the chosen deliverable is asked here.
   facts: KnowledgeFact[];
@@ -88,19 +93,24 @@ export function StartRunDialog({
   const te = useTranslations("errors");
   const locale = useLocale() as Locale;
   const router = useRouter();
-  const [open, setOpen] = useState(false);
-  const [typeKey, setTypeKey] = useState(types.find((d) => missingAgents(d, team, specialists).length === 0)?.key ?? "");
-  const [language, setLanguage] = useState<(typeof RUN_LANGUAGES)[number]>(locale === "ar" ? "ar" : "en");
-  const [brief, setBrief] = useState("");
-  const [requested, setRequested] = useState<Set<string>>(new Set());
+  const searchParams = useSearchParams();
+  // Back from connecting an account: the window opens again with the answers given before leaving.
+  const returned = searchParams.get("start") === "calendar";
+  const [saved] = useState(() => (returned ? readStartDraft(clientId) : null));
+  const [open, setOpen] = useState(returned);
+  const available = types.filter((d) => missingAgents(d, team, specialists).length === 0).map((d) => d.key);
+  const [typeKey, setTypeKey] = useState(returned && available.includes("content_calendar") ? "content_calendar" : (available[0] ?? ""));
+  const [language, setLanguage] = useState<(typeof RUN_LANGUAGES)[number]>(saved?.language ?? (locale === "ar" ? "ar" : "en"));
+  const [brief, setBrief] = useState(saved?.brief ?? "");
+  const [requested, setRequested] = useState<Set<string>>(new Set(saved?.requested));
   const [error, setError] = useState<ErrorCode | null>(null);
   const [pending, startTransition] = useTransition();
-  const [calendar, setCalendar] = useState(EMPTY_CALENDAR);
+  const [calendar, setCalendar] = useState(saved?.calendar ?? EMPTY_CALENDAR);
   const isCalendar = typeKey === "content_calendar";
   const answers = isCalendar ? completeCalendar(calendar) : null;
   // The content specialist always runs for a calendar, so it is not an extra to ask for.
   const extras = SPECIALIST_KEYS.filter((k) => specialists.includes(k) && (!team || team.includes(k)) && !(isCalendar && k === "content_social"));
-  const [edits, setEdits] = useState<Record<string, Draft>>({});
+  const [edits, setEdits] = useState<Record<string, Draft>>(saved?.edits ?? {});
   const [problems, setProblems] = useState<Record<string, StepProblem>>({});
   const [refused, setRefused] = useState<Record<string, ErrorCode>>({});
   const currency = edits.currency?.text || projectCurrency(facts);
@@ -134,6 +144,17 @@ export function StartRunDialog({
     setRefused(without);
   }
 
+  // The kept answers and the address that opened the window are used once.
+  function forgetReturn() {
+    clearStartDraft(clientId);
+    if (returned) window.history.replaceState(null, "", window.location.pathname);
+  }
+
+  function changeOpen(next: boolean) {
+    setOpen(next);
+    if (!next) forgetReturn();
+  }
+
   function submit() {
     setError(null);
     setRefused({});
@@ -159,14 +180,14 @@ export function StartRunDialog({
         ...(answers ? { calendar: answers } : {}),
       });
       if (res.ok) {
-        setOpen(false);
+        changeOpen(false);
         router.push(`/app/${agencyId}/runs/${res.data.runId}`);
       } else setError(res.error);
     });
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
         <Button type="button" data-testid="run-open">
           {t("open")}
@@ -262,7 +283,26 @@ export function StartRunDialog({
               {t(`playbook.${playbook}`)}
             </p>
           )}
-          {isCalendar && <CalendarQuestions draft={calendar} onChange={setCalendar} />}
+          {isCalendar && (
+            <CalendarQuestions
+              draft={calendar}
+              onChange={setCalendar}
+              account={
+                calendar.channel && (
+                  <CalendarAccount
+                    agencyId={agencyId}
+                    clientId={clientId}
+                    accounts={accounts}
+                    canConnect={canConnect}
+                    configured={configured}
+                    channel={calendar.channel}
+                    error={returned ? connectErrorOf(searchParams.get("account_error")) : null}
+                    onConnect={() => saveStartDraft(clientId, { language, brief, requested: [...requested], calendar, edits })}
+                  />
+                )
+              }
+            />
+          )}
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="runLanguage">{isCalendar ? t("reportLanguage") : t("language")}</Label>
             <Select value={language} onValueChange={(v) => setLanguage(v as (typeof RUN_LANGUAGES)[number])}>

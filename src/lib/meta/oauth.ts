@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { META_GRAPH_VERSION, META_SCOPES } from "./endpoints";
 import { metaUrl, type MetaEnv } from "./env";
+import { ACCOUNT_ORIGINS, type AccountOrigin } from "./origin";
 
 export type MetaPlatform = "instagram" | "facebook";
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
@@ -37,7 +38,7 @@ export type StateData = {
   clientId: string;
   locale: "en" | "ar";
   /** Where the person started, and goes back to. Absent means the project's profile. */
-  from?: "setup" | "profile";
+  from?: AccountOrigin;
 };
 
 const stateSchema = z.object({
@@ -45,7 +46,7 @@ const stateSchema = z.object({
   agencyId: z.uuid(),
   clientId: z.uuid(),
   locale: z.enum(["en", "ar"]),
-  from: z.enum(["setup", "profile"]).optional(),
+  from: z.enum(ACCOUNT_ORIGINS).optional(),
 });
 
 export function encodeState(s: StateData): string {

@@ -5,6 +5,7 @@ import { ChoosePage } from "@/components/clients/connected-accounts";
 import { isUuid } from "@/lib/agency/queries";
 import { requireUser } from "@/lib/auth/require-user";
 import { resolveLocale } from "@/lib/auth/resolve-locale";
+import { accountOrigin, choosePageHref } from "@/lib/meta/origin";
 import { accountsHref } from "@/lib/projects/setup";
 
 // Reached from /api/meta/callback/facebook when the person manages several Pages. The choice is
@@ -18,13 +19,13 @@ export default async function ChoosePagePage({
 }) {
   const { locale: rawLocale, agencyId, clientId } = await params;
   const { choice, from: rawFrom } = await searchParams;
-  const from = rawFrom === "setup" ? "setup" : "profile";
+  const from = accountOrigin(rawFrom);
   const locale = resolveLocale(rawLocale);
   setRequestLocale(locale);
   const choiceId = typeof choice === "string" && isUuid(choice) ? choice : null;
   const { supabase } = await requireUser(
     locale,
-    `/app/${agencyId}/projects/${clientId}/accounts/choose${choiceId ? `?choice=${choiceId}${from === "setup" ? "&from=setup" : ""}` : ""}`,
+    choiceId ? choosePageHref(agencyId, clientId, choiceId, from) : `/app/${agencyId}/projects/${clientId}/accounts/choose`,
   );
   const expired = `/${locale}${accountsHref(agencyId, clientId, from, "expired_choice")}`;
   if (!choiceId || !isUuid(clientId)) redirect(expired);

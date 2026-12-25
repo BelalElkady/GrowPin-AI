@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { textDirection } from "@/lib/i18n/direction";
@@ -51,8 +52,9 @@ function Choice<T extends string | number>({
 // Channels whose picture is a cover or thumbnail rather than the post itself.
 const VIDEO: readonly Channel[] = ["tiktok", "snapchat", "youtube"];
 
-// The channel is asked first; the other questions are the ones that channel needs.
-export function CalendarQuestions({ draft, onChange }: { draft: CalendarDraft; onChange: (d: CalendarDraft) => void }) {
+// The channel is asked first; the other questions are the ones that channel needs. `account` is the
+// account question for the chosen channel, shown right after it.
+export function CalendarQuestions({ draft, onChange, account }: { draft: CalendarDraft; onChange: (d: CalendarDraft) => void; account?: ReactNode }) {
   const t = useTranslations("runs.calendar");
   const set = (patch: Partial<CalendarDraft>) => onChange({ ...draft, ...patch });
   const channel = draft.channel;
@@ -67,6 +69,7 @@ export function CalendarQuestions({ draft, onChange }: { draft: CalendarDraft; o
       <Choice name="channel" legend={t("channelLabel")} values={CHANNELS} value={channel} label={(c) => t(`channel.${c}`)} onChange={(c) => onChange(withChannel(draft, c))} />
       {channel && (
         <>
+          {account}
           <label className="flex flex-col gap-1.5">
             <span className="text-sm font-medium">{t("audience")}</span>
             <Textarea

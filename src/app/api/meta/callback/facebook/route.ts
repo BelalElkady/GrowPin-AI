@@ -4,6 +4,7 @@ import { toErrorCode } from "@/lib/errors";
 import { publicEnv } from "@/lib/env";
 import { readMetaEnv } from "@/lib/meta/env";
 import { exchangeFacebookCode, MetaError, type MetaPage, readState, type Fetch, type StateData } from "@/lib/meta/oauth";
+import { choosePageHref } from "@/lib/meta/origin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 type ConnectError = "denied" | "state" | "not_allowed" | "no_page" | "exchange_failed";
@@ -83,8 +84,7 @@ function rpcError(error: unknown): Outcome {
 }
 
 function withOutcome(site: string, s: StateData, outcome: Outcome): string {
-  const clientPage = `${site}/${s.locale}/app/${s.agencyId}/projects/${s.clientId}`;
-  if ("choice" in outcome) return `${clientPage}/accounts/choose?choice=${encodeURIComponent(outcome.choice)}${s.from === "setup" ? "&from=setup" : ""}`;
+  if ("choice" in outcome) return `${site}/${s.locale}${choosePageHref(s.agencyId, s.clientId, outcome.choice, s.from)}`;
   return `${site}/${s.locale}${accountsHref(s.agencyId, s.clientId, s.from, "error" in outcome ? outcome.error : undefined)}`;
 }
 

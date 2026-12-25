@@ -149,7 +149,17 @@ export default async function ClientPage({
         actions={
           <>
             {canWrite(membership.role) && types.length > 0 && (
-              <StartRunDialog agencyId={agencyId} clientId={client.id} types={types} facts={knowledge.facts} team={client.team} specialists={specialists} />
+              <StartRunDialog
+                agencyId={agencyId}
+                clientId={client.id}
+                types={types}
+                facts={knowledge.facts}
+                team={client.team}
+                specialists={specialists}
+                accounts={accounts}
+                canConnect={editor}
+                configured={readMetaEnv(process.env) !== null}
+              />
             )}
             {manager && (
               <AssignMembersDialog clientId={client.id} members={team} assigned={client.members.map((m) => m.userId)} />

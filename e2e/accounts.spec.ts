@@ -48,13 +48,17 @@ async function startCalendar(page: Page, clientUrl: string): Promise<string> {
 // Signs in with Facebook and picks one of the two Pages, then comes back to the page it started from.
 async function connectPage(page: Page, index: number, backTo: string): Promise<void> {
   await page.getByTestId("account-connect").click();
+  await choosePage(page, index);
+  await page.waitForURL(`${backTo}#client-accounts`);
+}
+
+async function choosePage(page: Page, index: number): Promise<void> {
   await page.waitForURL(/\/accounts\/choose\?choice=[0-9a-f-]{36}/);
   const options = page.getByTestId("account-page-option");
   await expect(options).toHaveCount(2);
   await expect(options.nth(1)).toContainText("@niledental");
   await options.nth(index).click();
   await page.getByTestId("account-page-choose").click();
-  await page.waitForURL(`${backTo}#client-accounts`);
 }
 
 // Meta's sign-in is played by the fake server on :3998 (e2e/fixtures/meta-server.mjs).
@@ -201,6 +205,43 @@ test("an Instagram calendar checks the connected account first, and the check ca
   await expect(visitor.getByTestId("report-account-check")).toContainText("FAKE-MODEL-OUTPUT finding");
   // A skip line is for the agency, so it is never on the share page.
   await expect(visitor.getByTestId("report-account-check-skipped")).toHaveCount(0);
+});
+
+test("the start window asks which account to analyse, and keeps the answers while one is connected", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const owner = await (await browser.newContext()).newPage();
+  await signUp(owner, { name: "Sara Owner", email: uniqueEmail("calask"), password });
+  await owner.waitForURL(/\/en\/app\/new-agency$/);
+  const agencyId = await createAgency(owner, { name: "Nile Digital" });
+  const clientUrl = await createClient(owner, agencyId, "Nile Dental");
+  await owner.goto(clientUrl);
+  await owner.getByTestId("run-open").click();
+  await owner.getByTestId("run-type-option-content_calendar").click();
+  await expect(owner.getByTestId("cal-account")).toHaveCount(0);
+  await owner.getByTestId("cal-channel-tiktok").click();
+  await expect(owner.getByTestId("cal-account-unsupported")).toBeVisible();
+  await owner.getByTestId("cal-channel-instagram").click();
+  const account = owner.getByTestId("cal-account");
+  await expect(account).toHaveAttribute("data-state", "none");
+  await owner.getByTestId("cal-length-2w").click();
+  await owner.locator("#runBrief").fill("Plan the next two weeks.");
+
+  // Signing in and choosing a Page comes back to the same window, with the answers still there.
+  await owner.getByTestId("cal-account-connect").click();
+  await choosePage(owner, 1);
+  await owner.waitForURL(`${clientUrl}?start=calendar`);
+  await expect(account).toHaveAttribute("data-state", "connected");
+  await expect(account).toContainText("@niledental");
+  await expect(owner.getByTestId("cal-length-2w").getByRole("radio")).toBeChecked();
+  await expect(owner.locator("#runBrief")).toHaveValue("Plan the next two weeks.");
+
+  // Closing the window forgets the return, so a reload does not open it again.
+  await owner.keyboard.press("Escape");
+  await expect(owner.getByTestId("run-dialog")).toHaveCount(0);
+  await expect(owner).toHaveURL(clientUrl);
+  await owner.reload();
+  await expect(owner.getByTestId("run-open")).toBeVisible();
+  await expect(owner.getByTestId("run-dialog")).toHaveCount(0);
 });
 
 test("a calendar for a client with no account shows the skip to the agency only", async ({ browser }) => {

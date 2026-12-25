@@ -5,6 +5,7 @@ import { accountsHref } from "@/lib/projects/setup";
 import { publicEnv } from "@/lib/env";
 import { readMetaEnv } from "@/lib/meta/env";
 import { authorizeUrl, encodeState } from "@/lib/meta/oauth";
+import { accountOrigin } from "@/lib/meta/origin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 // Starts Meta's sign-in for one client: a plain navigation, so no security header changes.
@@ -14,7 +15,7 @@ export async function GET(request: NextRequest) {
   const locale = resolveLocale(q.get("locale"));
   const agencyId = q.get("agency") ?? "";
   const clientId = q.get("client") ?? "";
-  const from = q.get("from") === "setup" ? "setup" : "profile";
+  const from = accountOrigin(q.get("from"));
   const site = publicEnv().siteUrl;
   if (!isUuid(agencyId) || !isUuid(clientId))
     return NextResponse.redirect(`${site}/${locale}/app`);

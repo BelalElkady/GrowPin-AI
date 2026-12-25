@@ -48,6 +48,8 @@ describe("setup steps", () => {
     expect(accountsHref("a", "c", "setup")).toBe("/app/a/projects/c/setup?step=accounts#client-accounts");
     expect(accountsHref("a", "c", "setup", "denied")).toBe("/app/a/projects/c/setup?step=accounts&account_error=denied#client-accounts");
     expect(accountsHref("a", "c", undefined, "denied")).toBe("/app/a/projects/c?tab=profile&account_error=denied#client-accounts");
+    expect(accountsHref("a", "c", "calendar")).toBe("/app/a/projects/c?start=calendar");
+    expect(accountsHref("a", "c", "calendar", "denied")).toBe("/app/a/projects/c?start=calendar&account_error=denied");
   });
 
   it("lists the required answers a step still needs", () => {

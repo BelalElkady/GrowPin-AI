@@ -18,11 +18,8 @@ import { Link, useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { choosePageAction, type ConnectedAccount, disconnectAccountAction } from "@/lib/clients/accounts";
 import type { ErrorCode } from "@/lib/errors";
+import { type AccountOrigin, connectAccountsHref, connectErrorOf } from "@/lib/meta/origin";
 import { accountsHref } from "@/lib/projects/setup";
-
-// The codes /api/meta/callback and the choose page send back in `?account_error=`.
-const CONNECT_ERRORS = ["denied", "state", "not_allowed", "no_page", "exchange_failed", "expired_choice"] as const;
-type ConnectError = (typeof CONNECT_ERRORS)[number];
 
 // The client's Facebook Page and the Instagram account linked to it. Editors connect both through one
 // Facebook sign-in (a plain link to /api/meta/connect) and disconnect here; viewers and support access see the list only.
@@ -40,7 +37,7 @@ export function ConnectedAccounts({
   canEdit: boolean;
   configured: boolean;
   /** Where Meta's sign-in brings the person back to. */
-  from?: "setup" | "profile";
+  from?: AccountOrigin;
 }) {
   const t = useTranslations("accounts");
   const te = useTranslations("errors");
@@ -52,11 +49,10 @@ export function ConnectedAccounts({
   const [actionError, setActionError] = useState<ErrorCode | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const rawError = searchParams.get("account_error");
-  const connectError = CONNECT_ERRORS.includes(rawError as ConnectError) ? (rawError as ConnectError) : null;
+  const connectError = connectErrorOf(searchParams.get("account_error"));
   const error = actionError ? te(actionError) : connectError ? t(`errors.${connectError}`) : null;
 
-  const connectHref = `/api/meta/connect?${new URLSearchParams({ agency: agencyId, client: clientId, locale, from })}`;
+  const connectHref = connectAccountsHref({ agencyId, clientId, locale, from });
   const has = (platform: string) => accounts.some((a) => a.platform === platform);
   const canConnect = canEdit && configured;
 
@@ -179,7 +175,7 @@ export function ChoosePage({
   agencyId: string;
   choiceId: string;
   pages: { id: string; name: string; instagram: string | null }[];
-  from: "setup" | "profile";
+  from: AccountOrigin;
 }) {
   const t = useTranslations("accounts");
   const te = useTranslations("errors");

@@ -1177,6 +1177,17 @@
       "progress": "Progress"
     },
     "calendar": {
+      "account": {
+        "title": "{platform} account to analyse",
+        "connected": "GrowPin reads this account before planning, so the calendar builds on what already works there.",
+        "expired": "GrowPin's access to this account has ended. Reconnect it so it can be read before planning.",
+        "none": "No account is connected yet. Sign in with Facebook and choose the client's Page, and GrowPin reads it before planning. It never posts or changes anything.",
+        "connect": "Connect and choose a Page",
+        "reconnect": "Reconnect",
+        "change": "Use a different Page",
+        "optional": "You can also continue without it. The calendar is then planned from the project's profile only.",
+        "unsupported": "GrowPin can read only Instagram and Facebook accounts for now, so this calendar is planned from the project's profile."
+      },
       "intro": "Answer these first. Only what you choose here is produced, so a smaller calendar costs less.",
       "length": "How long should it cover?",
       "lengths": {
