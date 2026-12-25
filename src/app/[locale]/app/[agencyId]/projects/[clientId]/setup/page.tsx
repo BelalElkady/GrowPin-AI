@@ -98,7 +98,7 @@ export default async function ProjectSetupPage({
       )}
       {step === "accounts" && (
         <>
-          {/* First, and outside the form: connecting leaves the page, and answers typed before it would be lost. */}
+          {/* Outside the form: connecting is optional, and its sign-in opens in a tab of its own. */}
           <section id="client-accounts" className="flex scroll-mt-6 flex-col gap-3">
             <h3 className={heading}>{t("accounts.title")}</h3>
             <ConnectedAccounts
@@ -107,7 +107,6 @@ export default async function ProjectSetupPage({
               accounts={accounts}
               canEdit
               access={metaAccess(readMetaEnv(process.env), agencyId)}
-              from="setup"
             />
           </section>
           <section id="client-systems" className="flex scroll-mt-6 flex-col gap-3">

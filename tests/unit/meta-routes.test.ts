@@ -46,8 +46,8 @@ function meta(routes: Record<string, unknown>) {
   });
 }
 
-function callbackRequest(o: { nonce: string; cookie?: string; query?: string; from?: "calendar" }) {
-  const state = encodeState({ nonce: o.nonce, agencyId: AGENCY, clientId: CLIENT, locale: "ar", from: o.from });
+function callbackRequest(o: { nonce: string; cookie?: string; query?: string }) {
+  const state = encodeState({ nonce: o.nonce, agencyId: AGENCY, clientId: CLIENT, locale: "ar" });
   const url = `${SITE}/api/meta/callback/facebook?${o.query ?? "code=the-code"}&state=${state}`;
   const headers = o.cookie === undefined ? undefined : { cookie: `gp_meta_state=${o.cookie}` };
   return callback(new NextRequest(url, { headers }));
@@ -98,13 +98,7 @@ describe("GET /api/meta/connect", () => {
     // The site is http://localhost, so the cookie cannot be Secure there.
     expect(cookie).not.toMatch(/Secure/i);
     const state = JSON.parse(Buffer.from(location.searchParams.get("state")!, "base64url").toString("utf8"));
-    expect(state).toEqual({ nonce, agencyId: AGENCY, clientId: CLIENT, locale: "ar", from: "profile" });
-  });
-
-  it.each([["setup", "setup"], ["calendar", "calendar"], ["elsewhere", "profile"]])("remembers where the person came from: %s", async (from, kept) => {
-    const location = new URL((await connectRequest(`&from=${from}`)).headers.get("location")!);
-    const state = JSON.parse(Buffer.from(location.searchParams.get("state")!, "base64url").toString("utf8"));
-    expect(state.from).toBe(kept);
+    expect(state).toEqual({ nonce, agencyId: AGENCY, clientId: CLIENT, locale: "ar" });
   });
 
   it("sends a signed-out person to sign in, back to the client page", async () => {
@@ -119,7 +113,7 @@ describe("GET /api/meta/connect", () => {
   it("refuses someone who cannot edit the client, with no cookie", async () => {
     rpc.mockResolvedValue({ data: false, error: null });
     const res = await connectRequest();
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=not_allowed#client-accounts`);
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}/accounts/done?error=not_allowed`);
     expect(res.headers.get("set-cookie")).toBeNull();
   });
 
@@ -130,7 +124,7 @@ describe("GET /api/meta/connect", () => {
     for (const real of ["99999999-9999-4999-8999-999999999999", null]) {
       clientAgency = real;
       const res = await connectRequest();
-      expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=not_allowed#client-accounts`);
+      expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}/accounts/done?error=not_allowed`);
       expect(res.headers.get("set-cookie")).toBeNull();
     }
   });
@@ -138,14 +132,14 @@ describe("GET /api/meta/connect", () => {
   it("refuses when the Meta app is not configured", async () => {
     vi.stubEnv("META_APP_SECRET", "");
     const res = await connectRequest();
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=not_allowed#client-accounts`);
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}/accounts/done?error=not_allowed`);
   });
 });
 
 describe("GET /api/meta/callback/facebook", () => {
   it("gives `state` for a cookie that does not match, and calls neither Meta nor the database", async () => {
     const res = await callbackRequest({ nonce: "nonce-a", cookie: "nonce-b" });
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=state#client-accounts`);
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}/accounts/done?error=state`);
     expect(rpc).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
     expectCookieCleared(res);
@@ -153,19 +147,14 @@ describe("GET /api/meta/callback/facebook", () => {
 
   it("gives `state` when the cookie is missing", async () => {
     const res = await callbackRequest({ nonce: "nonce-a" });
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=state#client-accounts`);
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}/accounts/done?error=state`);
     expect(rpc).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("goes back to the calendar's start window when the sign-in began there", async () => {
-    const res = await callbackRequest({ nonce: "n1", cookie: "n1", query: "error=access_denied", from: "calendar" });
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?start=calendar&account_error=denied`);
-  });
-
   it("gives `denied` when the person cancelled at Meta", async () => {
     const res = await callbackRequest({ nonce: "n1", cookie: "n1", query: "error=access_denied" });
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=denied#client-accounts`);
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}/accounts/done?error=denied`);
     expect(fetchMock).not.toHaveBeenCalled();
     expectCookieCleared(res);
   });
@@ -173,7 +162,7 @@ describe("GET /api/meta/callback/facebook", () => {
   it("gives `exchange_failed` when Meta refuses the code", async () => {
     fetchMock.mockResolvedValue(json({ error: { code: 100 } }, 400));
     const res = await callbackRequest({ nonce: "n1", cookie: "n1" });
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=exchange_failed#client-accounts`);
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}/accounts/done?error=exchange_failed`);
     expect(rpc).not.toHaveBeenCalled();
   });
 
@@ -181,7 +170,7 @@ describe("GET /api/meta/callback/facebook", () => {
     vi.stubEnv("META_TEST_AGENCIES", AGENCY);
     clientAgency = "99999999-9999-4999-8999-999999999999";
     const res = await callbackRequest({ nonce: "n1", cookie: "n1" });
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=not_allowed#client-accounts`);
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}/accounts/done?error=not_allowed`);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(rpc).not.toHaveBeenCalled();
   });
@@ -225,7 +214,7 @@ describe("GET /api/meta/callback/facebook", () => {
       _meta_user_id: "fbuser",
       _page: { id: "101", name: "Nile Dental", token: "page-1", instagram: { id: "1789", username: "niledental", name: null } },
     });
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile#client-accounts`);
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}/accounts/done`);
     expectCookieCleared(res);
   });
 
@@ -233,13 +222,13 @@ describe("GET /api/meta/callback/facebook", () => {
     facebook([{ id: "101", name: "Nile Dental", access_token: "page-1" }]);
     rpc.mockResolvedValue({ data: null, error: { message: "GP:not_allowed" } });
     const res = await callbackRequest({ nonce: "n1", cookie: "n1" });
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=not_allowed#client-accounts`);
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}/accounts/done?error=not_allowed`);
   });
 
   it("gives `no_page` when the person manages no Page", async () => {
     facebook([]);
     const res = await callbackRequest({ nonce: "n1", cookie: "n1" });
-    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}?tab=profile&account_error=no_page#client-accounts`);
+    expect(res.headers.get("location")).toBe(`${CLIENT_PAGE}/accounts/done?error=no_page`);
     expect(rpc).not.toHaveBeenCalled();
   });
 });

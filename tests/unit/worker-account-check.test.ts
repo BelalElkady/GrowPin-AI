@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ModelRequest, ModelResult, ToolCall } from "@/lib/ai/openrouter";
 import { MetaError } from "@/lib/meta/oauth";
 import { parseAccountCheck } from "@/lib/reports/account-check";
@@ -370,6 +370,9 @@ describe("accountCheck: text from the account stays data (rule 27)", () => {
 });
 
 describe("accountCheck: the posting rate", () => {
+  // The posts are dated from the run's day, so the clock stands still there.
+  beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-15T10:00:00Z") }));
+  afterEach(() => void vi.useRealTimers());
   const dated = (id: string, daysAgo: number) => post(id, { date: new Date(Date.parse("2026-12-15T09:00:00Z") - daysAgo * 86_400_000).toISOString() });
 
   it("is not known when the posts read stop inside the 30 days and the listing went on", async () => {

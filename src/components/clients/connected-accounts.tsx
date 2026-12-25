@@ -1,10 +1,10 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
+import { ConnectAccountsLink, useAccountSignIn } from "@/components/clients/account-sign-in";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogClose,
@@ -19,18 +19,16 @@ import type { Locale } from "@/i18n/routing";
 import { choosePageAction, type ConnectedAccount, disconnectAccountAction } from "@/lib/clients/accounts";
 import type { ErrorCode } from "@/lib/errors";
 import type { MetaAccess } from "@/lib/meta/env";
-import { type AccountOrigin, connectAccountsHref, connectErrorOf } from "@/lib/meta/origin";
-import { accountsHref } from "@/lib/projects/setup";
+import { accountsDoneHref } from "@/lib/meta/links";
 
 // The client's Facebook Page and the Instagram account linked to it. Editors connect both through one
-// Facebook sign-in (a plain link to /api/meta/connect) and disconnect here; viewers and support access see the list only.
+// Facebook sign-in (a link that opens in a new tab) and disconnect here; viewers and support access see the list only.
 export function ConnectedAccounts({
   agencyId,
   clientId,
   accounts,
   canEdit,
   access,
-  from = "profile",
 }: {
   agencyId: string;
   clientId: string;
@@ -38,23 +36,19 @@ export function ConnectedAccounts({
   canEdit: boolean;
   /** Off: Meta is not set up. Pending: only test agencies may connect until Meta approves the app. */
   access: MetaAccess;
-  /** Where Meta's sign-in brings the person back to. */
-  from?: AccountOrigin;
 }) {
   const t = useTranslations("accounts");
   const te = useTranslations("errors");
   const tc = useTranslations("common");
   const locale = useLocale() as Locale;
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const connectError = useAccountSignIn(clientId);
   const [confirming, setConfirming] = useState<ConnectedAccount | null>(null);
   const [actionError, setActionError] = useState<ErrorCode | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const connectError = connectErrorOf(searchParams.get("account_error"));
   const error = actionError ? te(actionError) : connectError ? t(`errors.${connectError}`) : null;
 
-  const connectHref = connectAccountsHref({ agencyId, clientId, locale, from });
   const has = (platform: string) => accounts.some((a) => a.platform === platform);
   const canConnect = canEdit && access === "open";
 
@@ -107,9 +101,7 @@ export function ConnectedAccounts({
               {canEdit && (
                 <span className="ms-auto flex items-center gap-2">
                   {a.status === "expired" && access === "open" && (
-                    <a href={connectHref} className={buttonVariants({ size: "sm" })} data-testid="account-reconnect">
-                      {t("reconnect")}
-                    </a>
+                    <ConnectAccountsLink agencyId={agencyId} clientId={clientId} label={t("reconnect")} size="sm" data-testid="account-reconnect" />
                   )}
                   <Button
                     type="button"
@@ -133,11 +125,13 @@ export function ConnectedAccounts({
         </p>
       )}
       {canConnect && !(has("facebook") && has("instagram")) && (
-        <div>
-          <a href={connectHref} className={buttonVariants({ variant: "outline" })} data-testid="account-connect">
-            {t(accounts.length > 0 ? "connectAgain" : "connect")}
-          </a>
-        </div>
+        <ConnectAccountsLink
+          agencyId={agencyId}
+          clientId={clientId}
+          label={t(accounts.length > 0 ? "connectAgain" : "connect")}
+          variant="outline"
+          data-testid="account-connect"
+        />
       )}
       <Dialog open={confirming !== null} onOpenChange={(open) => !open && setConfirming(null)}>
         <DialogContent>
@@ -172,12 +166,10 @@ export function ChoosePage({
   agencyId,
   choiceId,
   pages,
-  from,
 }: {
   agencyId: string;
   choiceId: string;
   pages: { id: string; name: string; instagram: string | null }[];
-  from: AccountOrigin;
 }) {
   const t = useTranslations("accounts");
   const te = useTranslations("errors");
@@ -192,7 +184,7 @@ export function ChoosePage({
     setError(null);
     startTransition(async () => {
       const res = await choosePageAction(locale, choiceId, selected);
-      if (res.ok) router.push(accountsHref(agencyId, res.data.clientId, from));
+      if (res.ok) router.push(accountsDoneHref(agencyId, res.data.clientId));
       else setError(res.error);
     });
   }

@@ -1,10 +1,8 @@
 // The guided setup of a new project: its steps, what each one asks, and where a person may go.
-import { clientTabHref } from "@/lib/clients/tabs";
 import { type Draft, type FactChange, isChanged, toChange } from "@/lib/knowledge/drafts";
 import { fieldByKey } from "@/lib/knowledge/fields";
 import { computeGaps, type FactRow } from "@/lib/knowledge/gaps";
 import type { KnowledgeFact } from "@/lib/knowledge/queries";
-import type { AccountOrigin } from "@/lib/meta/origin";
 
 export const SETUP_STEPS = ["basics", "business", "goals", "sources", "accounts", "team", "brand", "review"] as const;
 export type SetupStep = (typeof SETUP_STEPS)[number];
@@ -38,14 +36,6 @@ export const previousStep = (step: SetupStep): SetupStep | null => SETUP_STEPS[s
 // Without the locale, which next-intl's Link and router add.
 export function setupHref(agencyId: string, clientId: string, step?: SetupStep): string {
   return `/app/${agencyId}/projects/${clientId}/setup${step ? `?step=${step}` : ""}`;
-}
-
-// Where a person goes back to after signing in to a social account.
-export function accountsHref(agencyId: string, clientId: string, from: AccountOrigin | undefined, error?: string): string {
-  // The start window opens by itself again, on the calendar being asked for.
-  if (from === "calendar") return `${clientTabHref(agencyId, clientId, "overview")}?start=calendar${error ? `&account_error=${error}` : ""}`;
-  const base = from === "setup" ? setupHref(agencyId, clientId, "accounts") : clientTabHref(agencyId, clientId, "profile");
-  return `${base}${error ? `&account_error=${error}` : ""}#client-accounts`;
 }
 
 // The required fields of a step (or of every step) that have no usable answer.

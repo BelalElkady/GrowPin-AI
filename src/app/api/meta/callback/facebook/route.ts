@@ -1,14 +1,12 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { accountsHref } from "@/lib/projects/setup";
 import { toErrorCode } from "@/lib/errors";
 import { publicEnv } from "@/lib/env";
 import { mayConnectMeta } from "@/lib/meta/access";
 import { readMetaEnv } from "@/lib/meta/env";
 import { exchangeFacebookCode, MetaError, type MetaPage, readState, type Fetch, type StateData } from "@/lib/meta/oauth";
-import { choosePageHref } from "@/lib/meta/origin";
+import { accountsDoneHref, choosePageHref, type ConnectError } from "@/lib/meta/links";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-type ConnectError = "denied" | "state" | "not_allowed" | "no_page" | "exchange_failed";
 type Outcome = { error: ConnectError } | { choice: string } | { ok: true };
 
 const COOKIE = "gp_meta_state";
@@ -28,7 +26,7 @@ export async function GET(request: NextRequest) {
   let target: string;
   if (!state) {
     // The state did not match: it still names where the person came from, which is only used to
-    // send them back to their client page (an id-checked path on this site) with the error.
+    // send them to their client's last sign-in page (an id-checked path on this site) with the error.
     const back = readState(raw, nonceOf(raw));
     target = back ? withOutcome(site, back, { error: "state" }) : `${site}/en/app`;
   } else if (q.get("error") || !q.get("code")) {
@@ -86,8 +84,8 @@ function rpcError(error: unknown): Outcome {
 }
 
 function withOutcome(site: string, s: StateData, outcome: Outcome): string {
-  if ("choice" in outcome) return `${site}/${s.locale}${choosePageHref(s.agencyId, s.clientId, outcome.choice, s.from)}`;
-  return `${site}/${s.locale}${accountsHref(s.agencyId, s.clientId, s.from, "error" in outcome ? outcome.error : undefined)}`;
+  if ("choice" in outcome) return `${site}/${s.locale}${choosePageHref(s.agencyId, s.clientId, outcome.choice)}`;
+  return `${site}/${s.locale}${accountsDoneHref(s.agencyId, s.clientId, "error" in outcome ? outcome.error : undefined)}`;
 }
 
 // The nonce the state itself carries; only used to read a mismatched state's return address.

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { toDraft } from "@/lib/knowledge/drafts";
 import { FIELDS, fieldByKey } from "@/lib/knowledge/fields";
 import type { KnowledgeFact } from "@/lib/knowledge/queries";
-import { accountsHref, missingRequired, nextStep, openStep, previousStep, SETUP_STEPS, setupHref, editedDraft, STEP_FIELDS, stepChanges, stepNumber, stepOfField } from "@/lib/projects/setup";
+import { missingRequired, nextStep, openStep, previousStep, SETUP_STEPS, setupHref, editedDraft, STEP_FIELDS, stepChanges, stepNumber, stepOfField } from "@/lib/projects/setup";
 import { missingAgents, TEAM_GROUPS, TEAM_LEAD } from "@/lib/projects/team";
 import { SPECIALIST_KEYS } from "@/lib/runs/validate";
 
@@ -43,13 +43,8 @@ describe("setup steps", () => {
     expect(stepOfField("currency")).toBe("goals");
   });
 
-  it("returns to where a social sign-in began", () => {
+  it("gives the address of the setup", () => {
     expect(setupHref("a", "c")).toBe("/app/a/projects/c/setup");
-    expect(accountsHref("a", "c", "setup")).toBe("/app/a/projects/c/setup?step=accounts#client-accounts");
-    expect(accountsHref("a", "c", "setup", "denied")).toBe("/app/a/projects/c/setup?step=accounts&account_error=denied#client-accounts");
-    expect(accountsHref("a", "c", undefined, "denied")).toBe("/app/a/projects/c?tab=profile&account_error=denied#client-accounts");
-    expect(accountsHref("a", "c", "calendar")).toBe("/app/a/projects/c?start=calendar");
-    expect(accountsHref("a", "c", "calendar", "denied")).toBe("/app/a/projects/c?start=calendar&account_error=denied");
   });
 
   it("lists the required answers a step still needs", () => {

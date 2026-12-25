@@ -1052,6 +1052,7 @@
       "partnerships": "Business Development Manager: partners"
     },
     "start": {
+      "accountsUnsupported": "GrowPin can read only Instagram and Facebook accounts for now, so this calendar is planned from the project's profile.",
       "open": "Run a deliverable",
       "title": "Run a deliverable",
       "description": "The AI team works in the background. You can close this tab; the run page shows its progress.",
@@ -1187,18 +1188,20 @@
       "summary": "Runs by status",
       "progress": "Progress"
     },
+    "accounts": {
+      "title": "Social accounts to analyse",
+      "titleOne": "{platform} account to analyse",
+      "connected": "GrowPin reads this before planning, so the work builds on what already does well there.",
+      "expired": "GrowPin's access has ended. Reconnect, so it can read the client's accounts before planning.",
+      "none": "Nothing is connected yet. Sign in with Facebook and choose the client's Page, and GrowPin reads it before planning. It never posts or changes anything.",
+      "connect": "Connect and choose a Page",
+      "reconnect": "Reconnect",
+      "change": "Use a different Page",
+      "newTab": "The sign-in opens in a new tab. What you typed here stays.",
+      "optional": "This is optional. Without it, the work is planned from the project's profile only.",
+      "maybe": "The accounts are read only if your brief needs marketing work."
+    },
     "calendar": {
-      "account": {
-        "title": "{platform} account to analyse",
-        "connected": "GrowPin reads this account before planning, so the calendar builds on what already works there.",
-        "expired": "GrowPin's access to this account has ended. Reconnect it so it can be read before planning.",
-        "none": "No account is connected yet. Sign in with Facebook and choose the client's Page, and GrowPin reads it before planning. It never posts or changes anything.",
-        "connect": "Connect and choose a Page",
-        "reconnect": "Reconnect",
-        "change": "Use a different Page",
-        "optional": "You can also continue without it. The calendar is then planned from the project's profile only.",
-        "unsupported": "GrowPin can read only Instagram and Facebook accounts for now, so this calendar is planned from the project's profile."
-      },
       "intro": "Answer these first. Only what you choose here is produced, so a smaller calendar costs less.",
       "length": "How long should it cover?",
       "lengths": {
@@ -1852,6 +1855,14 @@
     }
   },
   "accounts": {
+    "newTab": "(opens in a new tab)",
+    "done": {
+      "title": "Facebook is connected",
+      "failed": "Facebook was not connected",
+      "body": "The client's Page is connected, with its linked Instagram account if it has one.",
+      "close": "You can close this tab and go on in the one you came from.",
+      "project": "Open the project here instead"
+    },
     "title": "Connected accounts",
     "intro": "Sign in with Facebook once to connect the client's Facebook Page and the Instagram account linked to it. Before a marketing plan, or a Facebook or Instagram content calendar, GrowPin reads the accounts to see what works. It never posts or changes anything.",
     "notConfigured": "Connecting accounts is not set up for this workspace yet. Plans and calendars still run without it.",

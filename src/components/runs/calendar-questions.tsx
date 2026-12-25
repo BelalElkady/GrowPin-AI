@@ -53,7 +53,7 @@ function Choice<T extends string | number>({
 const VIDEO: readonly Channel[] = ["tiktok", "snapchat", "youtube"];
 
 // The channel is asked first; the other questions are the ones that channel needs. `account` is the
-// account question for the chosen channel, shown right after it.
+// account question for the chosen channel, shown just below it.
 export function CalendarQuestions({ draft, onChange, account }: { draft: CalendarDraft; onChange: (d: CalendarDraft) => void; account?: ReactNode }) {
   const t = useTranslations("runs.calendar");
   const set = (patch: Partial<CalendarDraft>) => onChange({ ...draft, ...patch });
